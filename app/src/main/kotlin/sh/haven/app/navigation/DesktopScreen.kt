@@ -641,6 +641,9 @@ fun DesktopScreen(
                             onFullscreenChanged = onFullscreenChanged,
                             cursor = null,
                             pointerPos = tab.pointerPos,
+                            // A relative kvmd mouse can't take absolute warps:
+                            // same raw-delta touchpad path as SPICE server mode.
+                            relativeMouseOnly = tab.session.relativeMouse,
                             inputMode = inputMode,
                             onSetInputMode = onSetInputMode,
                             touchpadSensitivity = touchpadSensitivity,

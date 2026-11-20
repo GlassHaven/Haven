@@ -32,6 +32,10 @@ class GlkvmClientTest {
     /** Recorded requests: path -> queries, in call order (HID + video API only). */
     private val reqs = mutableListOf<Pair<String, Map<String, String>>>()
 
+    /** Body served for `GET /api/hid` (null = 404, like a device without the route). */
+    @Volatile
+    private var hidStateBody: String? = null
+
     @Before
     fun setUp() {
         server = MockWebServer()
@@ -67,6 +71,8 @@ class GlkvmClientTest {
             synchronized(reqs) { reqs.add(path to query) }
             return when {
                 path.startsWith("/api/hid/events/") -> MockResponse().setBody("""{"ok":true}""")
+                path == "/api/hid" -> hidStateBody?.let { MockResponse().setBody(it) }
+                    ?: MockResponse().setResponseCode(404).setBody("nope")
                 path == "/streamer/snapshot" -> onSnapshot?.invoke(this, loginCount)
                     ?: MockResponse().setBody(Buffer().write(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0x42.toByte())))
                         .setHeader("Content-Type", "image/jpeg")
@@ -221,6 +227,79 @@ class GlkvmClientTest {
 
         assertEquals("/api/hid/events/send_mouse_move", calls[4].first)
         assertEquals("/api/hid/events/send_mouse_button", calls[5].first)
+    }
+
+    private fun hidBody(mouse: String) =
+        """{"ok":true,"result":{"enabled":true,"online":true,"mouse":$mouse}}"""
+
+    @Test
+    fun `detectMouseMode reads a relative mouse from api hid`() {
+        hidStateBody = hidBody("""{"online":true,"absolute":false,"outputs":{"available":["usb_rel"],"active":"usb_rel"}}""")
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.mouseMode) // default before detection
+        assertEquals(GlkvmClient.MouseMode.RELATIVE, client.detectMouseMode())
+        assertEquals(GlkvmClient.MouseMode.RELATIVE, client.mouseMode)
+        assertEquals("/api/hid", synchronized(reqs) { reqs.last().first })
+    }
+
+    @Test
+    fun `detectMouseMode keeps absolute for absolute and hybrid mice`() {
+        hidStateBody = hidBody("""{"online":true,"absolute":true,"outputs":{"available":["usb","usb_rel"],"active":"usb"}}""")
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.detectMouseMode())
+        hidStateBody = hidBody("""{"online":true,"absolute":true,"outputs":{"available":["usb","usb_hybrid"],"active":"usb_hybrid"}}""")
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.detectMouseMode())
+    }
+
+    @Test
+    fun `detectMouseMode falls back to absolute when api hid is missing or malformed`() {
+        hidStateBody = null // 404
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.detectMouseMode())
+        hidStateBody = "not json"
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.detectMouseMode())
+        hidStateBody = """{"ok":true,"result":{}}"""
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.detectMouseMode())
+    }
+
+    @Test
+    fun `detectMouseMode resets to absolute when the device switches back`() {
+        hidStateBody = hidBody("""{"absolute":false,"outputs":{"active":"usb_rel"}}""")
+        client.detectMouseMode()
+        hidStateBody = hidBody("""{"absolute":true,"outputs":{"active":"usb"}}""")
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.detectMouseMode())
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.mouseMode)
+    }
+
+    @Test
+    fun `parseMouseMode handles output-only and missing fields`() {
+        fun mode(json: String?) = GlkvmClient.parseMouseMode(json?.let { org.json.JSONObject(it) })
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, mode(null))
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, mode("""{"mouse":{}}"""))
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, mode("""{"mouse":{"absolute":null}}"""))
+        assertEquals(GlkvmClient.MouseMode.RELATIVE, mode("""{"mouse":{"absolute":false}}"""))
+        assertEquals(GlkvmClient.MouseMode.RELATIVE, mode("""{"mouse":{"outputs":{"active":"usb_rel"}}}"""))
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, mode("""{"mouse":{"outputs":{"active":"usb"}}}"""))
+    }
+
+    @Test
+    fun `relative move posts delta_x delta_y and splits beyond the kvmd range`() {
+        client.sendMouseRelative(10, -20)
+        client.sendMouseRelative(300, -5)
+        client.sendMouseRelative(0, 0) // nothing to send
+
+        val rel = synchronized(reqs) { reqs.filter { it.first == "/api/hid/events/send_mouse_relative" } }
+        assertEquals(listOf("10" to "-20", "127" to "-5", "127" to "0", "46" to "0"),
+            rel.map { it.second["delta_x"]!! to it.second["delta_y"]!! })
+        assertTrue("no absolute move in relative path",
+            synchronized(reqs) { reqs.none { it.first == "/api/hid/events/send_mouse_move" } })
+    }
+
+    @Test
+    fun `relative click presses in place without a move`() {
+        client.sendMouseButtonClick("right")
+        val calls = synchronized(reqs) { reqs.toList() }
+        assertEquals(1, calls.size)
+        assertEquals("/api/hid/events/send_mouse_button", calls[0].first)
+        assertEquals("right", calls[0].second["button"])
+        assertFalse(calls[0].second.containsKey("state"))
     }
 
     @Test
@@ -689,6 +768,68 @@ class GlkvmClientTest {
         } finally {
             c.close()
             rm1.shutdown()
+        }
+    }
+
+    @Test(timeout = 15_000)
+    fun `relative moves ride the open stream ws as one frame, over http before it opens`() {
+        val kvmd = MockWebServer()
+        val wsMessages = java.util.Collections.synchronizedList(mutableListOf<List<Int>>())
+        val httpHid = java.util.Collections.synchronizedList(mutableListOf<Pair<String, Map<String, String>>>())
+        kvmd.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val url = request.requestUrl ?: return MockResponse().setResponseCode(400)
+                return when {
+                    url.encodedPath == "/api/auth/login" ->
+                        MockResponse().setBody("""{"ok":true,"result":{"token":"tok-ws"}}""")
+                    url.encodedPath == "/api/ws" -> MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {
+                        override fun onMessage(webSocket: okhttp3.WebSocket, bytes: okio.ByteString) {
+                            wsMessages.add(bytes.toByteArray().map { it.toInt() })
+                        }
+
+                        override fun onClosing(webSocket: okhttp3.WebSocket, code: Int, reason: String) {
+                            webSocket.close(code, reason)
+                        }
+                    })
+                    url.encodedPath.startsWith("/api/hid/events/") -> {
+                        httpHid.add(url.encodedPath to url.queryParameterNames.filter { it != "auth_token" }.associateWith { url.queryParameter(it) ?: "" })
+                        MockResponse().setBody("""{"ok":true}""")
+                    }
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+        }
+        kvmd.start()
+        val c = GlkvmClient.Builder().apply {
+            baseUrlOverride = "http://127.0.0.1:${kvmd.port}"
+            user = "admin"
+            password = "secret"
+        }.build()
+        try {
+            c.sendMouseRelative(5, 6)
+            assertEquals(listOf("/api/hid/events/send_mouse_relative"), httpHid.map { it.first })
+            httpHid.clear()
+
+            assertTrue(c.ensureStreamSession())
+            c.sendMouseRelative(300, -5)
+            c.sendMouseRelative(0, 0) // nothing
+            val deadline = System.currentTimeMillis() + 3_000
+            while (wsMessages.isEmpty() && System.currentTimeMillis() < deadline) Thread.sleep(10)
+            assertEquals(wsMessages.toString(), 1, wsMessages.size)
+            assertTrue("no HTTP hid call while the socket is open: $httpHid", httpHid.isEmpty())
+            // op 4, squash, then (dx, dy) signed byte pairs
+            assertEquals(listOf(4, 1, 127, -5, 127, 0, 46, 0), wsMessages[0])
+
+            // A socket that worked before is reopened rather than falling back.
+            c.closeStreamSession()
+            c.sendMouseRelative(-3, 4)
+            val reopened = System.currentTimeMillis() + 3_000
+            while (wsMessages.size < 2 && System.currentTimeMillis() < reopened) Thread.sleep(10)
+            assertEquals(listOf(4, 1, -3, 4), wsMessages[1])
+            assertTrue("no HTTP hid call once reopened: $httpHid", httpHid.isEmpty())
+        } finally {
+            c.close()
+            kvmd.shutdown()
         }
     }
 

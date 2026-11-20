@@ -40,7 +40,14 @@ import java.io.Closeable
  *
  * The GL absolute-mouse mode maps only the middle 90% of frame width, so
  * clicks in the outer 5% margins land at the reachable edge (see
- * [GlkvmGeometry] docs) — relative moves will close that gap later.
+ * [GlkvmGeometry] docs).
+ *
+ * The mouse mode is read from `GET /api/hid` once the first frame lands
+ * ([detectMouseMode], exposed as [relativeMouse]). In relative mode the
+ * viewer runs in TOUCHPAD mode and feeds raw drag deltas to
+ * [sendMouseDelta] (no cursor tracking),
+ * absolute [sendMouseMove] is ignored, taps click in place, and the wheel
+ * position re-assert is skipped.
  */
 class GlkvmDesktopSession(
     private val client: GlkvmClient,
@@ -115,6 +122,17 @@ class GlkvmDesktopSession(
         dimensionsOf = { bmp -> bmp.width to bmp.height },
     )
 
+    private val _relativeMouse = MutableStateFlow(false)
+
+    /**
+     * True once [detectMouseMode] found a relative mouse. The UI uses it
+     * to pin the viewer to TOUCHPAD input; false until detection completes.
+     */
+    val relativeMouse: StateFlow<Boolean> get() = _relativeMouse
+
+    private val isRelativeMouse: Boolean
+        get() = client.mouseMode == GlkvmClient.MouseMode.RELATIVE
+
     /** Detected active horizontal bounds `[activeLeftPx, activeLeftPx + activeWidthPx]` within the captured frame. */
     val activeLeftPx: Int get() = client.activeLeftPx
     val activeWidthPx: Int get() = client.activeWidthPx
@@ -123,6 +141,19 @@ class GlkvmDesktopSession(
     fun start() {
         check(pollJob == null) { "GlkvmDesktopSession.start() called twice" }
         pollJob = scope.launch { pollLoop() }
+    }
+
+    /**
+     * Read the device's mouse mode (`GET /api/hid`) and publish it on
+     * [relativeMouse]. Failures keep absolute behaviour.
+     */
+    internal fun detectMouseMode() {
+        val mode = runCatching { client.detectMouseMode() }
+            .getOrDefault(GlkvmClient.MouseMode.ABSOLUTE)
+        if (mode == GlkvmClient.MouseMode.RELATIVE) {
+            Log.i(TAG, "GLKVM mouse is relative; using touchpad deltas")
+        }
+        _relativeMouse.value = mode == GlkvmClient.MouseMode.RELATIVE
     }
 
     /** One snapshot fetch+decode+dispatch. */
@@ -165,6 +196,7 @@ class GlkvmDesktopSession(
         try {
             // First snapshot decides "connected"; failures here surface via onError.
             pollOnce()
+            detectMouseMode()
             connecting = false
             onConnected()
             while (coroutineContext.isActive) {
@@ -311,16 +343,29 @@ class GlkvmDesktopSession(
     // -- RemoteDesktopSession ------------------------------------------------
 
     override fun sendMouseMove(x: Int, y: Int) = runCatchingInput {
+        // A relative mouse has no absolute position to warp to; motion arrives
+        // through sendMouseDelta.
+        if (isRelativeMouse) return@runCatchingInput
         lastTargetMouseX = x
         lastTargetMouseY = y
         lastMousePositionAtMs = System.currentTimeMillis()
         client.sendMouseMove(x, y)
     }
 
+    /** Raw touchpad motion, used only when the target's mouse is relative. */
+    override fun sendMouseDelta(dx: Int, dy: Int) {
+        if (isRelativeMouse) runCatchingInput { client.sendMouseRelative(dx, dy) }
+    }
+
     override fun sendMouseButton(button: Int, pressed: Boolean) =
         runCatchingInput { client.sendMouseButton(toKvmdButton(button), pressed) }
 
     override fun sendMouseClick(x: Int, y: Int, button: Int) = runCatchingInput {
+        if (isRelativeMouse) {
+            // No absolute warp: click where the cursor is.
+            client.sendMouseButtonClick(toKvmdButton(button))
+            return@runCatchingInput
+        }
         lastTargetMouseX = x
         lastTargetMouseY = y
         lastMousePositionAtMs = System.currentTimeMillis()
@@ -339,7 +384,8 @@ class GlkvmDesktopSession(
             val tx = lastTargetMouseX
             val ty = lastTargetMouseY
             val now = System.currentTimeMillis()
-            if (tx >= 0 && ty >= 0 && now - lastMousePositionAtMs >= GLKVM_WOBBLE_REASSERT_MS) {
+            // Relative mice have no absolute position to re-assert.
+            if (!isRelativeMouse && tx >= 0 && ty >= 0 && now - lastMousePositionAtMs >= GLKVM_WOBBLE_REASSERT_MS) {
                 client.sendMouseMove(tx, ty)
                 lastMousePositionAtMs = now
             }

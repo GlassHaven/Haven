@@ -91,6 +91,14 @@ class GlkvmClient private constructor(
     @Volatile var activeLeftPx: Int = 0
     @Volatile var activeWidthPx: Int = 2560
 
+    /**
+     * Mouse mode of the target HID, set by [detectMouseMode]. Defaults to
+     * [MouseMode.ABSOLUTE] (stock PiKVM and older GL firmware) until the
+     * device says otherwise.
+     */
+    @Volatile var mouseMode: MouseMode = MouseMode.ABSOLUTE
+        private set
+
     @Volatile
     private var authSession: AuthSession? = null
     private val tokenLock = Any()
@@ -542,10 +550,27 @@ class GlkvmClient private constructor(
         )
     }
 
-    /** Move to (x, y) then full press+release (device default when state omitted). */
-    fun sendMouseClick(x: Int, y: Int, button: String = "left") {
-        sendMouseMove(x, y)
-        Thread.sleep(35)
+    /**
+     * Relative mouse move: [dx]/[dy] are signed device units. kvmd accepts
+     * -127..127 per delta, so larger moves are split
+     * ([GlkvmGeometry.splitRelativeDelta]): into one binary `/api/ws` frame
+     * carrying the whole delta list when the socket is open, otherwise into
+     * one POST per step. A zero move sends nothing.
+     */
+    fun sendMouseRelative(dx: Int, dy: Int) {
+        val steps = GlkvmGeometry.splitRelativeDelta(dx, dy)
+        if (steps.isEmpty()) return
+        if (trySendWsFrames(listOf(encodeWsMouseRelativeFrame(steps)))) return
+        for ((sx, sy) in steps) {
+            postOk(
+                "/api/hid/events/send_mouse_relative",
+                mapOf("delta_x" to sx.toString(), "delta_y" to sy.toString()),
+            )
+        }
+    }
+
+    /** Full press+release at the current cursor position (no move). */
+    fun sendMouseButtonClick(button: String = "left") {
         val down = encodeWsMouseButtonFrame(button, pressed = true)
         val up = encodeWsMouseButtonFrame(button, pressed = false)
         if (down != null && up != null) {
@@ -557,6 +582,26 @@ class GlkvmClient private constructor(
             if (sentViaWs) return
         }
         postOk("/api/hid/events/send_mouse_button", mapOf("button" to button))
+    }
+    /**
+     * Read `GET /api/hid` and record whether the mouse is absolute or
+     * relative. Relative when `result.mouse.absolute` is `false` or the
+     * active output is `usb_rel`; anything else (including an unreadable or
+     * unexpected reply, or a device that predates the field) stays absolute so
+     * existing setups behave as before. Returns the detected mode.
+     */
+    fun detectMouseMode(): MouseMode {
+        val mode = runCatching { parseMouseMode(callJson("/api/hid").optJSONObject("result")) }
+            .getOrDefault(MouseMode.ABSOLUTE)
+        mouseMode = mode
+        return mode
+    }
+
+    /** Move to (x, y) then full press+release (device default when state omitted). */
+    fun sendMouseClick(x: Int, y: Int, button: String = "left") {
+        sendMouseMove(x, y)
+        Thread.sleep(35)
+        sendMouseButtonClick(button)
     }
 
     /**
@@ -874,6 +919,17 @@ class GlkvmClient private constructor(
         (vy and 0xFF).toByte(),
     ).toByteString()
 
+    private fun encodeWsMouseRelativeFrame(steps: List<Pair<Int, Int>>): ByteString {
+        val buf = ByteArray(2 + steps.size * 2)
+        buf[0] = WS_OP_MOUSE_RELATIVE
+        buf[1] = 1 // squash: kvmd merges steps only while they stay within +/-127
+        steps.forEachIndexed { i, (x, y) ->
+            buf[2 + i * 2] = x.toByte()
+            buf[3 + i * 2] = y.toByte()
+        }
+        return buf.toByteString()
+    }
+
     private fun encodeWsMouseWheelFrame(dx: Int, dy: Int): ByteString = byteArrayOf(
         WS_OP_MOUSE_WHEEL,
         0,
@@ -1075,12 +1131,26 @@ class GlkvmClient private constructor(
         http.dispatcher.executorService.shutdown()
     }
 
+    /** How the target's USB mouse interprets motion; see [detectMouseMode]. */
+    enum class MouseMode { ABSOLUTE, RELATIVE }
+
     companion object {
+        /** Pure parse of the `result` object of `GET /api/hid`; null/unknown -> [MouseMode.ABSOLUTE]. */
+        fun parseMouseMode(hidResult: JSONObject?): MouseMode {
+            val mouse = hidResult?.optJSONObject("mouse") ?: return MouseMode.ABSOLUTE
+            if (mouse.has("absolute") && !mouse.isNull("absolute") && !mouse.optBoolean("absolute", true)) {
+                return MouseMode.RELATIVE
+            }
+            val active = mouse.optJSONObject("outputs")?.optString("active", "").orEmpty()
+            return if (active == "usb_rel") MouseMode.RELATIVE else MouseMode.ABSOLUTE
+        }
+
         private const val STREAM_WS_HEARTBEAT_MS = 15_000L
         private const val STREAM_WS_PING_EVENT = """{"event_type":"ping","event":{}}"""
         private const val WS_OP_KEY: Byte = 1
         private const val WS_OP_MOUSE_BUTTON: Byte = 2
         private const val WS_OP_MOUSE_MOVE: Byte = 3
+        private const val WS_OP_MOUSE_RELATIVE: Byte = 4
         private const val WS_OP_MOUSE_WHEEL: Byte = 5
         private const val WS_BIN_MAX_NAME_BYTES = 32
         private const val PRINT_EVENT_DELAY_FLOOR_MS = 30L

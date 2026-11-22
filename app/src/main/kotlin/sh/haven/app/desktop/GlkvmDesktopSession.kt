@@ -17,21 +17,31 @@ import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import sh.haven.core.data.db.entities.ConnectionProfile.GlkvmMouseMode
+import sh.haven.core.glkvm.AccessUnitAssembler
+import sh.haven.core.glkvm.AnnexBNalSplitter
 import sh.haven.core.glkvm.GlkvmCertMismatch
 import sh.haven.core.glkvm.GlkvmClient
 import sh.haven.core.glkvm.GlkvmException
 import org.json.JSONArray
 import org.json.JSONObject
+import sh.haven.core.glkvm.GlkvmH264Decoder
 import java.io.Closeable
+import java.io.IOException
 
 /**
  * [RemoteDesktopSession] over a [GlkvmClient] (GLKVM kvmd HTTPS API).
  *
- * Unlike VNC/SPICE the kvmd API has no push stream for this client — video
- * is a snapshot JPEG pulled on a timer, so this class owns the poll loop
- * and decodes into the caller's frame callback. The kvmd API exposes no
- * remote clipboard, so `sendClipboardText` is a no-op (same as SPICE's
- * adapter until it grows a verb).
+ * Video comes from the device's live H.264 stream (`/streamer/stream`) when it
+ * serves one, decoded by the hardware codec and painted into one bitmap that is
+ * updated in place (the viewer repaints on [frameSeq], like RDP). The first
+ * frame is always a snapshot JPEG, and the session stays on snapshot polling
+ * (a JPEG pulled on a timer, decoded into the caller's frame callback) when the
+ * stream is not `video/h264` (stock PiKVM serves MJPEG there), fails to open,
+ * or the decoder fails, so this class owns both the video loop and the poll
+ * loop.
+ *
+ * The kvmd API exposes no remote clipboard, so `sendClipboardText` is a no-op
+ * (same as SPICE's adapter until it grows a verb).
  *
  * The interface's +deltaY-is-up wheel convention is flipped here: the
  * device convention (measured in kvmd.py) is delta_y = -3 per notch down.
@@ -69,6 +79,10 @@ class GlkvmDesktopSession(
     private val onDisconnected: () -> Unit,
     /** Optional test hook overriding the single-frame snapshot fetch+decode. */
     private val pollSnap: (() -> Unit)? = null,
+    /** Try the live H.264 stream; false keeps the session on snapshot polling. */
+    private val useVideoStream: Boolean = true,
+    /** Cap on frames converted and shown from the video stream. */
+    private val videoMaxFps: Int = GLKVM_VIDEO_MAX_FPS,
 ) : RemoteDesktopSession, Closeable {
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
@@ -101,7 +115,10 @@ class GlkvmDesktopSession(
 
     private val activeInputs = java.util.concurrent.atomic.AtomicInteger(0)
 
-    /** Bumped once per framebuffer update so draw scopes repaint without recomposing viewer chrome. */
+    /**
+     * Bumped once per frame shown. Both paths paint a reused bitmap in place,
+     * so the viewer repaints on this counter rather than on the bitmap.
+     */
     val frameSeq: StateFlow<Long> get() = _frameSeq
     private val _frameSeq = MutableStateFlow(0L)
 
@@ -146,11 +163,33 @@ class GlkvmDesktopSession(
     private val isRelativeMouse: Boolean
         get() = client.mouseMode == GlkvmClient.MouseMode.RELATIVE
 
+    /** True while H.264 frames are arriving; MCP capture then waits for a live frame instead of fetching a snapshot. */
+    @Volatile
+    private var videoActive = false
+
+    /** Wall-clock ms before which the session will not try the video stream again; [Long.MAX_VALUE] = never this session. */
+    @Volatile
+    private var videoRetryAtMs = 0L
+
+    @Volatile
+    private var videoEverWorked = false
+
+    @Volatile
+    private var videoStream: GlkvmClient.VideoStream? = null
+
+    private var videoOpenFailures = 0
+
+    /** The bitmap the video path paints into; replaced only when the picture size changes. */
+    private var videoBitmap: Bitmap? = null
+
+    @Volatile
+    private var lastGeometryAtMs = 0L
+
     /** Detected active horizontal bounds `[activeLeftPx, activeLeftPx + activeWidthPx]` within the captured frame. */
     val activeLeftPx: Int get() = client.activeLeftPx
     val activeWidthPx: Int get() = client.activeWidthPx
 
-    /** Launch the snapshot poll loop. Non-blocking (unlike SPICE's blocking start()). */
+    /** Launch the video / snapshot loop. Non-blocking (unlike SPICE's blocking start()). */
     fun start() {
         check(pollJob == null) { "GlkvmDesktopSession.start() called twice" }
         pollJob = scope.launch { pollLoop() }
@@ -217,6 +256,20 @@ class GlkvmDesktopSession(
         val now = System.currentTimeMillis()
         val inputSinceLastFrame = lastInputSeq > lastFrameSeq ||
             (lastInputAtMs > 0L && lastFrameAtMs < lastInputAtMs + minSettleMs)
+        if (videoActive && !paused) {
+            // Frames are already flowing: wait for one painted after the input
+            // had time to reach the target, round-trip the capture and encoder.
+            val wanted = maxOf(
+                if (lastInputAtMs > 0L) lastInputAtMs + minSettleMs + GLKVM_VIDEO_LATENCY_MS else 0L,
+                if (force) now else 0L,
+            )
+            val deadline = now + GLKVM_VIDEO_REFRESH_WAIT_MS
+            while (lastFrameAtMs < wanted && videoActive && System.currentTimeMillis() < deadline) {
+                Thread.sleep(15)
+            }
+            if (lastFrameAtMs >= wanted) return
+            // Stream stalled; fall through to a one-off snapshot below.
+        }
         val needsRefresh = force || paused || lastFrameSeq == 0L || inputSinceLastFrame
         if (!needsRefresh) return
 
@@ -240,6 +293,10 @@ class GlkvmDesktopSession(
                 if (paused) {
                     client.keepStreamAliveIfNeeded()
                     withTimeoutOrNull(GLKVM_PAUSE_IDLE_MS) { pauseWake.receive() }
+                    continue
+                }
+                if (useVideoStream && System.currentTimeMillis() >= videoRetryAtMs) {
+                    runVideo()
                     continue
                 }
                 delay(pollIntervalMs)
@@ -315,6 +372,153 @@ class GlkvmDesktopSession(
         onFrame(bmp)
         lastFrameSeq = eventSeq.incrementAndGet()
         lastFrameAtMs = System.currentTimeMillis()
+    }
+
+    // -- live H.264 video ------------------------------------------------------
+
+    /**
+     * Play the device's H.264 stream until it ends, the tab is paused, or it
+     * fails. Returns normally in every case; it records in [videoRetryAtMs]
+     * when the caller should not come straight back (snapshot polling then
+     * carries the session). Blocking reads run on this coroutine's IO thread
+     * and are unblocked by closing [videoStream] (pause, stall watchdog) or
+     * the client (close).
+     */
+    private suspend fun runVideo() {
+        val stream = try {
+            client.openVideoStream()
+        } catch (e: Exception) {
+            if (paused || closed) return
+            videoOpenFailures++
+            Log.w(TAG, "GLKVM video stream open failed ($videoOpenFailures): ${e.message}")
+            if (videoOpenFailures >= MAX_VIDEO_OPEN_FAILURES) giveUpOnVideo("could not open the stream")
+            else delay(GLKVM_VIDEO_RETRY_DELAY_MS)
+            return
+        }
+        if (!stream.isH264) {
+            // Stock PiKVM: MJPEG (or nothing useful) on this route. Keep polling snapshots.
+            Log.i(TAG, "GLKVM /streamer/stream is ${stream.contentType}, not H.264; using snapshots")
+            stream.close()
+            videoRetryAtMs = Long.MAX_VALUE
+            return
+        }
+        videoStream = stream
+        if (paused || closed) {
+            stream.close()
+            videoStream = null
+            return
+        }
+        videoOpenFailures = 0
+
+        val framesBefore = videoFramesPublished
+        val startedAtMs = System.currentTimeMillis()
+        val lastAuAtMs = java.util.concurrent.atomic.AtomicLong(startedAtMs)
+        var decoderFailure: Throwable? = null
+        val decoder = GlkvmH264Decoder(
+            minFrameIntervalMs = 1000L / videoMaxFps.coerceAtLeast(1),
+            sink = ::publishVideoFrame,
+        )
+        val watchdog = scope.launch {
+            while (isActive) {
+                delay(GLKVM_VIDEO_WATCHDOG_MS)
+                // Keeps the stream WebSocket (and so ustreamer and the token) alive.
+                runCatching { client.ensureStreamSession() }
+                val now = System.currentTimeMillis()
+                val lastProgress = maxOf(lastFrameAtMs, startedAtMs)
+                if (now - lastAuAtMs.get() > GLKVM_VIDEO_STALL_MS || now - lastProgress > GLKVM_VIDEO_STALL_MS) {
+                    Log.w(TAG, "GLKVM video stalled; closing stream")
+                    stream.close()
+                    return@launch
+                }
+            }
+        }
+        try {
+            val input = stream.input
+            val splitter = AnnexBNalSplitter()
+            val assembler = AccessUnitAssembler()
+            val buf = ByteArray(READ_CHUNK)
+            while (true) {
+                val n = input.read(buf)
+                if (n < 0) break
+                splitter.feed(buf, 0, n) { nal ->
+                    assembler.push(nal)?.let { au ->
+                        lastAuAtMs.set(System.currentTimeMillis())
+                        decoder.decode(au)
+                    }
+                }
+            }
+        } catch (e: GlkvmH264Decoder.DecoderException) {
+            decoderFailure = e
+        } catch (e: IOException) {
+            if (!paused && !closed) Log.w(TAG, "GLKVM video stream ended: ${e.message}")
+        } catch (e: RuntimeException) {
+            decoderFailure = e
+        } finally {
+            watchdog.cancel()
+            decoder.close()
+            stream.close()
+            videoStream = null
+            videoActive = false
+        }
+        if (paused || closed) return
+
+        val gotFrames = videoFramesPublished > framesBefore
+        when {
+            decoderFailure != null -> {
+                Log.w(TAG, "GLKVM H.264 decode failed: ${decoderFailure.message}")
+                giveUpOnVideo("decoder failure")
+            }
+            gotFrames -> delay(GLKVM_VIDEO_RETRY_DELAY_MS) // dropped mid-session: reconnect
+            else -> {
+                videoOpenFailures++
+                if (videoOpenFailures >= MAX_VIDEO_OPEN_FAILURES) giveUpOnVideo("no frames from the stream")
+                else delay(GLKVM_VIDEO_RETRY_DELAY_MS)
+            }
+        }
+    }
+
+    /**
+     * Stop using the stream: for good when it never produced a frame, or for
+     * [GLKVM_VIDEO_BACKOFF_MS] when it worked before (a network blip should not
+     * pin the session to snapshots forever).
+     */
+    private fun giveUpOnVideo(reason: String) {
+        videoOpenFailures = 0
+        if (videoEverWorked) {
+            Log.w(TAG, "GLKVM video $reason; snapshots for ${GLKVM_VIDEO_BACKOFF_MS}ms")
+            videoRetryAtMs = System.currentTimeMillis() + GLKVM_VIDEO_BACKOFF_MS
+        } else {
+            Log.w(TAG, "GLKVM video $reason; using snapshots for this session")
+            videoRetryAtMs = Long.MAX_VALUE
+        }
+    }
+
+    @Volatile
+    private var videoFramesPublished = 0L
+
+    /** Decoder output: paint [argb] into the shared bitmap and publish it. Runs on the decoder's output thread. */
+    private fun publishVideoFrame(argb: IntArray, width: Int, height: Int) {
+        var bmp = videoBitmap
+        val resized = bmp == null || bmp.width != width || bmp.height != height
+        if (resized) {
+            bmp = Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888)
+            videoBitmap = bmp
+        }
+        bmp!!.setPixels(argb, 0, width, 0, 0, width, height)
+        // Pillarbox detection samples pixels; once a second is plenty to follow a mode change.
+        val now = System.currentTimeMillis()
+        if (resized || now - lastGeometryAtMs >= GLKVM_GEOMETRY_INTERVAL_MS) {
+            lastGeometryAtMs = now
+            updateFrameGeometry(bmp)
+        }
+        videoEverWorked = true
+        videoActive = true
+        videoFramesPublished++
+        consecutiveFailures = 0
+        _frameSeq.value = _frameSeq.value + 1
+        onFrame(bmp)
+        lastFrameSeq = eventSeq.incrementAndGet()
+        lastFrameAtMs = now
     }
 
     /**
@@ -471,6 +675,8 @@ class GlkvmDesktopSession(
 
     override fun pause() {
         paused = true
+        // No point streaming to a hidden tab; resume reopens it.
+        videoStream?.close()
     }
 
     override fun resume() {
@@ -553,6 +759,34 @@ class GlkvmDesktopSession(
 
         /** Parked loop delay while paused (don't busy-spin, don't drift far either). */
         const val GLKVM_PAUSE_IDLE_MS = 500L
+
+        /** Cap on frames converted and shown from the video stream. */
+        const val GLKVM_VIDEO_MAX_FPS = 30
+
+        /** Capture + encode + network delay on top of the HID settle window before a video frame reflects an input. */
+        const val GLKVM_VIDEO_LATENCY_MS = 150L
+
+        /** Longest an MCP capture waits for a live frame before pulling a snapshot instead. */
+        const val GLKVM_VIDEO_REFRESH_WAIT_MS = 1_000L
+
+        /** How often the stream watchdog keeps the session alive and checks for a stall. */
+        const val GLKVM_VIDEO_WATCHDOG_MS = 1_000L
+
+        /** No data, or no decoded frame, for this long means the stream is dead. */
+        const val GLKVM_VIDEO_STALL_MS = 5_000L
+
+        const val GLKVM_VIDEO_RETRY_DELAY_MS = 500L
+
+        /** Snapshot-only period after a stream that worked before gives up. */
+        const val GLKVM_VIDEO_BACKOFF_MS = 15_000L
+
+        /** Minimum gap between pillarbox scans of video frames. */
+        const val GLKVM_GEOMETRY_INTERVAL_MS = 1_000L
+
+        /** Failed attempts to start the stream before the session stays on snapshots. */
+        const val MAX_VIDEO_OPEN_FAILURES = 3
+
+        private const val READ_CHUNK = 64 * 1024
 
         /** Fail ticks before the session is declared dead. */
         const val MAX_CONSECUTIVE_FAILURES = 12

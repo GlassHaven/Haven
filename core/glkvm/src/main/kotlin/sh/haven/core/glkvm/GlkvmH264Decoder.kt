@@ -26,6 +26,11 @@ import java.util.concurrent.TimeUnit
  * are released untouched. The converter is the expensive part at 1080p, so this
  * is what lets a 60 fps stream cost no more CPU than a 30 fps one.
  *
+ * A frame identical to the last one shown (a static screen decodes to the same
+ * pixels every time, see [FrameChangeDetector]) is not converted or passed to
+ * [sink]; [onUnchanged] is called instead, so the caller still knows the stream
+ * is alive and current.
+ *
  * [sink] runs on the output thread. The array it receives is reused, so copy
  * out of it before returning. The codec is created on the first access unit
  * that carries an SPS, and rebuilt if a later SPS changes the picture size.
@@ -36,6 +41,7 @@ import java.util.concurrent.TimeUnit
 class GlkvmH264Decoder(
     private val minFrameIntervalMs: Long,
     private val sink: (argb: IntArray, width: Int, height: Int) -> Unit,
+    private val onUnchanged: () -> Unit = {},
 ) : Closeable {
 
     class DecoderException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
@@ -102,6 +108,7 @@ class GlkvmH264Decoder(
         private var uArr = ByteArray(0)
         private var vArr = ByteArray(0)
         private var argb = IntArray(0)
+        private val changes = FrameChangeDetector()
 
         init {
             val format = MediaFormat.createVideoFormat(MediaFormat.MIMETYPE_VIDEO_AVC, width, height).apply {
@@ -178,6 +185,8 @@ class GlkvmH264Decoder(
 
         private fun readColorInfo(format: MediaFormat) {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return
+            val oldMatrix = matrix
+            val oldFullRange = fullRange
             if (format.containsKey(MediaFormat.KEY_COLOR_STANDARD)) {
                 matrix = when (format.getInteger(MediaFormat.KEY_COLOR_STANDARD)) {
                     MediaFormat.COLOR_STANDARD_BT601_PAL,
@@ -190,6 +199,8 @@ class GlkvmH264Decoder(
             if (format.containsKey(MediaFormat.KEY_COLOR_RANGE)) {
                 fullRange = format.getInteger(MediaFormat.KEY_COLOR_RANGE) == MediaFormat.COLOR_RANGE_FULL
             }
+            // Same planes under another matrix or range are a different picture.
+            if (matrix != oldMatrix || fullRange != oldFullRange) changes.reset()
         }
 
         private fun handleOutput(index: Int, info: MediaCodec.BufferInfo) {
@@ -204,6 +215,8 @@ class GlkvmH264Decoder(
                         } finally {
                             image.close()
                         }
+                        // Paces unchanged frames too, so a static screen is compared
+                        // once per interval, not once per decoded frame.
                         lastDeliverNs = now
                     }
                 }
@@ -231,6 +244,12 @@ class GlkvmH264Decoder(
             copyPlane(planes[0], left, top, w, h, yArr)
             copyPlane(planes[1], left / 2, top / 2, cw, ch, uArr)
             copyPlane(planes[2], left / 2, top / 2, cw, ch, vArr)
+
+            val cLen = cw * ch * uPs
+            if (changes.isUnchanged(yArr, w * h, uArr, cLen, vArr, cLen)) {
+                onUnchanged()
+                return
+            }
 
             val cStride = cw * uPs
             val m = matrix

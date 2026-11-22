@@ -4,6 +4,7 @@ import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
 import org.junit.After
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
@@ -119,6 +120,28 @@ class GlkvmDesktopSessionVideoTest {
         // on video for good rather than reconnect forever.
         verify(atLeast = 1) { h264.close() }
         verify(atMost = GlkvmDesktopSession.MAX_VIDEO_OPEN_FAILURES) { client.openVideoStream() }
+    }
+
+    @Test
+    fun `an unchanged video frame refreshes liveness without painting`() {
+        var painted = 0
+        session.close()
+        session = GlkvmDesktopSession(
+            client = client,
+            pollIntervalMs = 10L,
+            onFrame = { painted++ }, onConnected = {}, onError = {}, onDisconnected = {},
+            pollSnap = { snapshots.incrementAndGet() },
+        )
+        val seqBefore = session.frameSeq.value
+        assertEquals(0L, session.lastFrameAtMs)
+
+        session.noteVideoFrameUnchanged()
+
+        // The stall watchdog reads lastFrameAtMs, so a static screen is not a dead stream...
+        assertTrue(session.lastFrameAtMs > 0L)
+        // ...but nothing is repainted: no bitmap callback and no frameSeq bump.
+        assertEquals(0, painted)
+        assertEquals(seqBefore, session.frameSeq.value)
     }
 
     @Test

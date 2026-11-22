@@ -108,7 +108,8 @@ class GlkvmDesktopSession(
     private var lastInputSeq = 0L
 
     @Volatile
-    private var lastFrameAtMs = 0L
+    internal var lastFrameAtMs = 0L
+        private set
 
     @Volatile
     private var lastInputAtMs = 0L
@@ -417,6 +418,7 @@ class GlkvmDesktopSession(
         val decoder = GlkvmH264Decoder(
             minFrameIntervalMs = 1000L / videoMaxFps.coerceAtLeast(1),
             sink = ::publishVideoFrame,
+            onUnchanged = ::noteVideoFrameUnchanged,
         )
         val watchdog = scope.launch {
             while (isActive) {
@@ -495,6 +497,18 @@ class GlkvmDesktopSession(
 
     @Volatile
     private var videoFramesPublished = 0L
+
+    /**
+     * Decoder output: the frame matches the one on screen, so nothing is painted
+     * or republished. It still counts as the latest frame: the stall watchdog
+     * must not mistake a static screen for a dead stream, and a capture waiting
+     * for a frame newer than the last input is satisfied by one that confirms
+     * the screen did not change.
+     */
+    internal fun noteVideoFrameUnchanged() {
+        lastFrameSeq = eventSeq.incrementAndGet()
+        lastFrameAtMs = System.currentTimeMillis()
+    }
 
     /** Decoder output: paint [argb] into the shared bitmap and publish it. Runs on the decoder's output thread. */
     private fun publishVideoFrame(argb: IntArray, width: Int, height: Int) {

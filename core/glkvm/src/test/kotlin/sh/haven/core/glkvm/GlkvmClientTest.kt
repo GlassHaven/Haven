@@ -494,6 +494,180 @@ class GlkvmClientTest {
         }
     }
 
+    // -- live video ------------------------------------------------------------
+
+    private fun videoServer(contentType: String?, body: ByteArray, onRequest: (RecordedRequest) -> Unit = {}): MockWebServer {
+        val srv = MockWebServer()
+        srv.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.requestUrl?.encodedPath ?: return MockResponse().setResponseCode(400)
+                if (path == "/api/auth/login") {
+                    return MockResponse().setBody("""{"ok":true,"result":{"token":"vtok"}}""")
+                }
+                if (path == "/streamer/stream") {
+                    onRequest(request)
+                    return MockResponse().setBody(Buffer().write(body)).also { r ->
+                        if (contentType != null) r.setHeader("Content-Type", contentType)
+                    }
+                }
+                return MockResponse().setResponseCode(404)
+            }
+        }
+        srv.start()
+        return srv
+    }
+
+    private fun clientFor(srv: MockWebServer) = GlkvmClient.Builder().apply {
+        baseUrlOverride = "http://127.0.0.1:${srv.port}"
+        user = "u"
+        password = "p"
+    }.build()
+
+    @Test
+    fun `content type check accepts video h264 and nothing else`() {
+        assertTrue(GlkvmClient.isH264ContentType("video/h264"))
+        assertTrue(GlkvmClient.isH264ContentType("Video/H264; profile=high"))
+        assertTrue(GlkvmClient.isH264ContentType("video/x-h264"))
+        assertFalse(GlkvmClient.isH264ContentType("multipart/x-mixed-replace;boundary=boundarydonotcross"))
+        assertFalse(GlkvmClient.isH264ContentType("image/jpeg"))
+        assertFalse(GlkvmClient.isH264ContentType("text/html"))
+        assertFalse(GlkvmClient.isH264ContentType(null))
+        assertFalse(GlkvmClient.isH264ContentType(""))
+    }
+
+    @Test
+    fun `openVideoStream returns the raw h264 body with the auth the snapshot uses`() {
+        val payload = byteArrayOf(0, 0, 0, 1, 0x67, 0x64, 0x00, 0x28)
+        var seen: RecordedRequest? = null
+        val srv = videoServer("video/h264", payload) { seen = it }
+        val c = clientFor(srv)
+        try {
+            c.openVideoStream().use { stream ->
+                assertTrue(stream.isH264)
+                assertEquals("video/h264", stream.contentType)
+                assertTrue(stream.input.readBytes().contentEquals(payload))
+            }
+            assertEquals("vtok", seen!!.getHeader("token"))
+            assertEquals("vtok", seen!!.requestUrl!!.queryParameter("auth_token"))
+        } finally {
+            c.close()
+            srv.shutdown()
+        }
+    }
+
+    @Test
+    fun `openVideoStream flags an MJPEG stream as not h264 so the caller can fall back`() {
+        val srv = videoServer("multipart/x-mixed-replace;boundary=boundarydonotcross", ByteArray(8))
+        val c = clientFor(srv)
+        try {
+            c.openVideoStream().use { assertFalse(it.isH264) }
+        } finally {
+            c.close()
+            srv.shutdown()
+        }
+    }
+
+    @Test
+    fun `openVideoStream without a content type is not h264`() {
+        val srv = videoServer(null, ByteArray(8))
+        val c = clientFor(srv)
+        try {
+            c.openVideoStream().use { assertFalse(it.isH264) }
+        } finally {
+            c.close()
+            srv.shutdown()
+        }
+    }
+
+    @Test
+    fun `openVideoStream surfaces an HTTP error`() {
+        val srv = MockWebServer()
+        srv.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                if (request.requestUrl?.encodedPath == "/api/auth/login") {
+                    MockResponse().setBody("""{"ok":true,"result":{"token":"vtok"}}""")
+                } else {
+                    MockResponse().setResponseCode(404).setBody("no stream")
+                }
+        }
+        srv.start()
+        val c = clientFor(srv)
+        try {
+            try {
+                c.openVideoStream()
+                fail("expected GlkvmException")
+            } catch (e: GlkvmException) {
+                assertTrue(e.message!!.contains("404"))
+            }
+        } finally {
+            c.close()
+            srv.shutdown()
+        }
+    }
+
+    @Test
+    fun `openVideoStream relogs in once on a stale-token 403`() {
+        val srv = MockWebServer()
+        var logins = 0
+        srv.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.requestUrl?.encodedPath
+                if (path == "/api/auth/login") {
+                    logins++
+                    return MockResponse().setBody("""{"ok":true,"result":{"token":"t$logins"}}""")
+                }
+                return if (request.requestUrl?.queryParameter("auth_token") == "t1") {
+                    MockResponse().setResponseCode(403).setBody("""{"ok":false,"message":"ForbiddenError"}""")
+                } else {
+                    MockResponse().setBody("x").setHeader("Content-Type", "video/h264")
+                }
+            }
+        }
+        srv.start()
+        val c = clientFor(srv)
+        try {
+            c.openVideoStream().use { assertTrue(it.isH264) }
+            assertEquals(2, logins)
+        } finally {
+            c.close()
+            srv.shutdown()
+        }
+    }
+
+    @Test
+    fun `closing a video stream aborts a blocked read`() {
+        val srv = MockWebServer()
+        srv.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.requestUrl?.encodedPath == "/api/auth/login") {
+                    return MockResponse().setBody("""{"ok":true,"result":{"token":"vtok"}}""")
+                }
+                // Headers, one byte, then silence.
+                return MockResponse().setHeader("Content-Type", "video/h264")
+                    .setBody(Buffer().write(byteArrayOf(1)))
+                    .setBodyDelay(30, TimeUnit.SECONDS)
+            }
+        }
+        srv.start()
+        val c = clientFor(srv)
+        try {
+            val stream = c.openVideoStream()
+            var result: Throwable? = null
+            val reader = Thread {
+                result = try { stream.input.read(ByteArray(16)); null } catch (t: Throwable) { t }
+            }
+            reader.start()
+            Thread.sleep(200)
+            stream.close()
+            reader.join(5_000)
+            assertFalse("read should have been unblocked", reader.isAlive)
+            assertNotNull(result)
+        } finally {
+            c.close()
+            srv.shutdown()
+        }
+    }
+
     // -- TLS -----------------------------------------------------------------
 
     private fun fakeCert(vararg bytes: Byte) = mockk<java.security.cert.X509Certificate> {

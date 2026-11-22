@@ -63,6 +63,7 @@ class GlkvmCertMismatch(message: String) : GlkvmException(message)
 class GlkvmClient private constructor(
     private val http: OkHttpClient,
     private val snapshotHttp: OkHttpClient,
+    private val videoHttp: OkHttpClient,
     private val wsHttp: OkHttpClient,
     private val baseUrl: HttpUrl,
     private val user: String,
@@ -160,6 +161,12 @@ class GlkvmClient private constructor(
         /** Per-attempt read timeout on snapshot GETs so a sleeping/stalled streamer self-heals promptly. */
         var snapshotReadTimeoutMs: Long = 6_000L
 
+        /**
+         * Read timeout on the live `streamer/stream` body. A connected H.264 stream
+         * delivers data every frame, so a quiet socket this long means it stalled.
+         */
+        var videoReadTimeoutMs: Long = 8_000L
+
         /** Max handshake wait for `GET /api/ws?stream=1` HTTP 101 upgrade. */
         var streamWsOpenTimeoutMs: Long = 2_000L
 
@@ -205,6 +212,9 @@ class GlkvmClient private constructor(
             val snapHttp = coreHttp.newBuilder()
                 .readTimeout(snapshotReadTimeoutMs.coerceAtLeast(50L), TimeUnit.MILLISECONDS)
                 .build()
+            val videoClient = coreHttp.newBuilder()
+                .readTimeout(videoReadTimeoutMs.coerceAtLeast(50L), TimeUnit.MILLISECONDS)
+                .build()
             val wsClient = coreHttp.newBuilder()
                 .readTimeout(0, TimeUnit.MILLISECONDS)
                 .pingInterval(15, TimeUnit.SECONDS)
@@ -212,6 +222,7 @@ class GlkvmClient private constructor(
             return GlkvmClient(
                 http = coreHttp,
                 snapshotHttp = snapHttp,
+                videoHttp = videoClient,
                 wsHttp = wsClient,
                 baseUrl = base.toHttpUrl(),
                 user = user,
@@ -1078,6 +1089,69 @@ class GlkvmClient private constructor(
         return snapshotHttp.newCall(rb.get().build()).execute()
     }
 
+    /**
+     * Open the live video stream (`GET streamer/stream`, the same ustreamer route
+     * as [snapshot]). GL.iNet firmware serves a raw Annex B H.264 elementary
+     * stream (`Content-Type: video/h264`); stock PiKVM serves MJPEG
+     * (`multipart/x-mixed-replace`) or nothing there, so the caller must check
+     * [VideoStream.isH264] and fall back to [snapshot] polling when it is false.
+     *
+     * Authenticates like every other call (one forced relogin on a stale
+     * session). Throws [GlkvmException] on any HTTP error, and lets IO errors
+     * propagate. The caller owns the returned stream and must [VideoStream.close]
+     * it; closing from another thread aborts a blocked read.
+     */
+    fun openVideoStream(): VideoStream {
+        keepStreamAliveIfNeeded()
+        var reloginUsed = false
+        while (true) {
+            val auth = login(force = false)
+            val (_, rb) = buildAuthedRequest(VIDEO_PATH, auth)
+            val call = videoHttp.newCall(rb.get().build())
+            val resp = call.execute()
+            val code = resp.code
+            if (code == 401 || code == 403) {
+                val errText = resp.use { it.body?.string().orEmpty() }
+                if (!reloginUsed && (code == 401 || errText.contains("ForbiddenError"))) {
+                    reloginUsed = true
+                    login(force = true)
+                    continue
+                }
+                throw GlkvmException("/$VIDEO_PATH -> HTTP $code: ${errText.take(200)}")
+            }
+            if (code >= 400) {
+                val errText = resp.use { it.body?.string().orEmpty() }
+                throw GlkvmException("/$VIDEO_PATH -> HTTP $code: ${errText.take(200)}")
+            }
+            val body = resp.body
+            if (body == null) {
+                resp.close()
+                throw GlkvmException("/$VIDEO_PATH: empty response")
+            }
+            return VideoStream(resp.header("Content-Type"), call, resp, body.byteStream())
+        }
+    }
+
+    /**
+     * An open `streamer/stream` response. [input] yields the raw body; [close]
+     * cancels the underlying call, so it is safe to call from another thread to
+     * unblock a pending read.
+     */
+    class VideoStream internal constructor(
+        val contentType: String?,
+        private val call: okhttp3.Call,
+        private val response: okhttp3.Response,
+        val input: java.io.InputStream,
+    ) : java.io.Closeable {
+        /** True when the server is sending a raw H.264 elementary stream. */
+        val isH264: Boolean get() = isH264ContentType(contentType)
+
+        override fun close() {
+            call.cancel()
+            runCatching { response.close() }
+        }
+    }
+
     /** HDMI/capture state: signal, resolution string, captured fps. */
     fun videoState(): VideoState {
         val result = callJson("/api/streamer").optJSONObject("result")
@@ -1191,6 +1265,20 @@ class GlkvmClient private constructor(
             }
             val active = mouse.optJSONObject("outputs")?.optString("active", "").orEmpty()
             return if (active == "usb_rel") MouseMode.RELATIVE else MouseMode.ABSOLUTE
+        }
+
+        /** Live video route relative to the base URL; nginx proxies it to ustreamer next to `streamer/snapshot`. */
+        const val VIDEO_PATH = "streamer/stream"
+
+        /**
+         * True for the `video/h264` content type GL.iNet firmware sends on
+         * [VIDEO_PATH]. Parameters and case are ignored. Anything else (MJPEG's
+         * `multipart/x-mixed-replace`, an HTML error page, no header) means the
+         * caller should use snapshot polling instead.
+         */
+        fun isH264ContentType(contentType: String?): Boolean {
+            val base = contentType?.substringBefore(';')?.trim()?.lowercase() ?: return false
+            return base == "video/h264" || base == "video/x-h264"
         }
 
         private const val STREAM_WS_HEARTBEAT_MS = 15_000L

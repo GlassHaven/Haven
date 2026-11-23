@@ -36,6 +36,10 @@ class GlkvmClientTest {
     @Volatile
     private var hidStateBody: String? = null
 
+    /** Called for `POST /api/hid/set_params` with the `mouse_output` value; return false to answer 500. */
+    @Volatile
+    private var onSetMouseOutput: (String?) -> Boolean = { true }
+
     @Before
     fun setUp() {
         server = MockWebServer()
@@ -71,6 +75,9 @@ class GlkvmClientTest {
             synchronized(reqs) { reqs.add(path to query) }
             return when {
                 path.startsWith("/api/hid/events/") -> MockResponse().setBody("""{"ok":true}""")
+                path == "/api/hid/set_params" ->
+                    if (onSetMouseOutput(query["mouse_output"])) MockResponse().setBody("""{"ok":true,"result":{}}""")
+                    else MockResponse().setResponseCode(500).setBody("boom")
                 path == "/api/hid" -> hidStateBody?.let { MockResponse().setBody(it) }
                     ?: MockResponse().setResponseCode(404).setBody("nope")
                 path == "/streamer/snapshot" -> onSnapshot?.invoke(this, loginCount)
@@ -268,6 +275,96 @@ class GlkvmClientTest {
         assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.mouseMode)
     }
 
+    private val bothOutputsAbsolute =
+        hidBody("""{"online":true,"absolute":true,"outputs":{"available":["usb","usb_rel"],"active":"usb"}}""")
+    private val bothOutputsRelative =
+        hidBody("""{"online":true,"absolute":false,"outputs":{"available":["usb","usb_rel"],"active":"usb_rel"}}""")
+
+    /** A device that really switches when asked, like kvmd's otg HID. */
+    private fun switchingDevice() {
+        onSetMouseOutput = { out ->
+            hidStateBody = if (out == "usb_rel") bothOutputsRelative else bothOutputsAbsolute
+            true
+        }
+    }
+
+    @Test
+    fun `readMouseState is switchable only when both usb and usb_rel are available`() {
+        hidStateBody = bothOutputsAbsolute
+        assertEquals(GlkvmClient.MouseState(GlkvmClient.MouseMode.ABSOLUTE, true), client.readMouseState())
+        assertTrue(client.mouseSwitchable)
+        hidStateBody = bothOutputsRelative
+        assertEquals(GlkvmClient.MouseState(GlkvmClient.MouseMode.RELATIVE, true), client.readMouseState())
+        hidStateBody = hidBody("""{"absolute":true,"outputs":{"available":["usb"],"active":"usb"}}""")
+        assertEquals(GlkvmClient.MouseState(GlkvmClient.MouseMode.ABSOLUTE, false), client.readMouseState())
+        assertFalse(client.mouseSwitchable)
+        hidStateBody = hidBody("""{"absolute":false,"outputs":{"available":[],"active":""}}""")
+        assertEquals(GlkvmClient.MouseState(GlkvmClient.MouseMode.RELATIVE, false), client.readMouseState())
+        hidStateBody = hidBody("""{"absolute":true,"outputs":{"available":["usb","usb_win98"],"active":"usb"}}""")
+        assertFalse(client.readMouseState().switchable)
+        hidStateBody = null // unreadable: absolute, locked
+        assertEquals(GlkvmClient.MouseState(GlkvmClient.MouseMode.ABSOLUTE, false), client.readMouseState())
+        assertFalse(client.mouseSwitchable)
+    }
+
+    @Test
+    fun `setMouseMode posts set_params with the output name and confirms with api hid`() {
+        switchingDevice()
+        hidStateBody = bothOutputsAbsolute
+        client.readMouseState()
+        clearRecordings()
+
+        assertEquals(GlkvmClient.MouseMode.RELATIVE, client.setMouseMode(GlkvmClient.MouseMode.RELATIVE))
+        assertEquals(GlkvmClient.MouseMode.RELATIVE, client.mouseMode)
+        assertEquals(listOf("/api/hid/set_params", "/api/hid"), paths())
+        assertEquals(mapOf("mouse_output" to "usb_rel"), synchronized(reqs) { reqs.first().second.filterKeys { it != "auth_token" } })
+
+        clearRecordings()
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.setMouseMode(GlkvmClient.MouseMode.ABSOLUTE))
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.mouseMode)
+        assertEquals(mapOf("mouse_output" to "usb"), synchronized(reqs) { reqs.first().second.filterKeys { it != "auth_token" } })
+        assertTrue(client.mouseSwitchable)
+    }
+
+    @Test
+    fun `setMouseMode does nothing when already in the wanted mode`() {
+        switchingDevice()
+        hidStateBody = bothOutputsRelative
+        client.readMouseState()
+        clearRecordings()
+        assertEquals(GlkvmClient.MouseMode.RELATIVE, client.setMouseMode(GlkvmClient.MouseMode.RELATIVE))
+        assertEquals(emptyList<String>(), paths())
+    }
+
+    @Test
+    fun `setMouseMode is locked to the only output a device offers`() {
+        onSetMouseOutput = { error("a single-output device must not be asked to switch") }
+        hidStateBody = hidBody("""{"absolute":false,"outputs":{"available":["usb_rel"],"active":"usb_rel"}}""")
+        client.readMouseState()
+        clearRecordings()
+        assertEquals(GlkvmClient.MouseMode.RELATIVE, client.setMouseMode(GlkvmClient.MouseMode.ABSOLUTE))
+        assertEquals(GlkvmClient.MouseMode.RELATIVE, client.mouseMode)
+
+        hidStateBody = hidBody("""{"absolute":true,"outputs":{"available":["usb"],"active":"usb"}}""")
+        client.readMouseState()
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.setMouseMode(GlkvmClient.MouseMode.RELATIVE))
+        assertTrue(paths().none { it == "/api/hid/set_params" })
+    }
+
+    @Test
+    fun `setMouseMode returns what the device reports when it refuses or fails`() {
+        hidStateBody = bothOutputsAbsolute
+        client.readMouseState()
+
+        onSetMouseOutput = { true } // accepted but the output does not change
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.setMouseMode(GlkvmClient.MouseMode.RELATIVE))
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.mouseMode)
+
+        onSetMouseOutput = { false } // HTTP 500
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.setMouseMode(GlkvmClient.MouseMode.RELATIVE))
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.mouseMode)
+    }
+
     @Test
     fun `parseMouseMode handles output-only and missing fields`() {
         fun mode(json: String?) = GlkvmClient.parseMouseMode(json?.let { org.json.JSONObject(it) })
@@ -277,6 +374,34 @@ class GlkvmClientTest {
         assertEquals(GlkvmClient.MouseMode.RELATIVE, mode("""{"mouse":{"absolute":false}}"""))
         assertEquals(GlkvmClient.MouseMode.RELATIVE, mode("""{"mouse":{"outputs":{"active":"usb_rel"}}}"""))
         assertEquals(GlkvmClient.MouseMode.ABSOLUTE, mode("""{"mouse":{"outputs":{"active":"usb"}}}"""))
+    }
+
+    @Test
+    fun `a failed hid read keeps the last known mouse state`() {
+        val kvmd = MockWebServer()
+        var fail = false
+        kvmd.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when {
+                request.requestUrl?.encodedPath == "/api/auth/login" ->
+                    MockResponse().setBody("""{"ok":true,"result":{"token":"t"}}""")
+                fail -> MockResponse().setResponseCode(500)
+                else -> MockResponse().setBody("""{"ok":true,"result":{"mouse":{"absolute":false}}}""")
+            }
+        }
+        kvmd.start()
+        val c = GlkvmClient.Builder().apply {
+            baseUrlOverride = "http://127.0.0.1:${kvmd.port}"
+            user = "admin"
+            password = "secret"
+        }.build()
+        try {
+            assertEquals(GlkvmClient.MouseMode.RELATIVE, c.readMouseState().mode)
+            fail = true
+            assertEquals(GlkvmClient.MouseMode.RELATIVE, c.readMouseState().mode)
+        } finally {
+            c.close()
+            kvmd.shutdown()
+        }
     }
 
     @Test

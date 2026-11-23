@@ -58,7 +58,7 @@ import sh.haven.core.data.db.entities.WorkspaceProfile
         ChatConversation::class,
         ChatMessage::class,
     ],
-    version = 99,
+    version = 100,
     exportSchema = true,
 )
 abstract class HavenDatabase : RoomDatabase() {
@@ -1489,6 +1489,13 @@ abstract class HavenDatabase : RoomDatabase() {
         val MIGRATION_98_99 = object : Migration(98, 99) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 addColumnIfMissing(db, "connection_profiles", "spiceCompression", "TEXT NOT NULL DEFAULT 'AUTO'")
+            }
+        }
+
+        /** GLKVM mouse mode ("AUTO" | "ABSOLUTE" | "RELATIVE"; null = Auto). */
+        val MIGRATION_99_100 = object : Migration(99, 100) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                addColumnIfMissing(db, "connection_profiles", "glkvmMouseMode", "TEXT DEFAULT NULL")
             }
         }
 

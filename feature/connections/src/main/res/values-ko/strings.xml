@@ -596,6 +596,11 @@
     <string name="connections_section_glkvm">GLKVM 설정</string>
     <string name="connections_field_glkvm_layout">대상 키보드 레이아웃</string>
     <string name="connections_helper_glkvm">GLKVM (HTTPS 기반 PiKVM 방식 KVM) — 대상 장비의 실제 마우스와 키보드를 직접 제어합니다. TLS는 trust-on-first-use를 사용하며 입력되는 문자는 대상 장비의 키보드 레이아웃을 따릅니다. SSH 터널이나 WireGuard/Tailscale 프로필로 LAN 밖에서도 접근할 수 있습니다.</string>
+    <string name="connections_field_glkvm_mouse_mode">마우스 모드</string>
+    <string name="connections_glkvm_mouse_auto">자동 (장치를 따름)</string>
+    <string name="connections_glkvm_mouse_absolute">절대</string>
+    <string name="connections_glkvm_mouse_relative">상대</string>
+    <string name="connections_helper_glkvm_mouse_mode">상대 모드는 BIOS/UEFI 설정, OS 설치 프로그램, 절대 포인팅을 지원하지 않는 대상에 적합합니다. 전환은 두 가지 마우스 출력을 모두 제공하는 장치에서만 적용됩니다.</string>
     <string name="connections_toggle_forward_x11">X11 디스플레이 포워딩</string>
     <string name="connections_helper_forward_x11">원격 포트 6010을 휴대폰의 X11 서버로 터널링하고 필요한 경우 설치된 X11 데스크톱을 시작한 뒤 SSH 셸에서 DISPLAY=localhost:10.0을 내보냅니다.</string>
     <string name="connections_toggle_forward_pulseaudio">PulseAudio 포워딩</string>

@@ -16,6 +16,7 @@ import kotlinx.coroutines.isActive
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
+import sh.haven.core.data.db.entities.ConnectionProfile.GlkvmMouseMode
 import sh.haven.core.glkvm.GlkvmCertMismatch
 import sh.haven.core.glkvm.GlkvmClient
 import sh.haven.core.glkvm.GlkvmException
@@ -42,8 +43,13 @@ import java.io.Closeable
  * clicks in the outer 5% margins land at the reachable edge (see
  * [GlkvmGeometry] docs).
  *
- * The mouse mode is read from `GET /api/hid` once the first frame lands
- * ([detectMouseMode], exposed as [relativeMouse]). In relative mode the
+ * Mouse mode: the device's active mouse output is read from `GET /api/hid`
+ * once the first frame lands ([applyMouseMode]) and published on
+ * [relativeMouse]. With [mouseMode] AUTO the session follows it; with
+ * ABSOLUTE or RELATIVE it asks a device that offers both outputs to switch
+ * (`POST /api/hid/set_params`) and uses whatever the device then reports. A
+ * device with a single output stays in that mode ([mouseSwitchable] false).
+ * [setMouseMode] flips it later from the session UI. In relative mode the
  * viewer runs in TOUCHPAD mode and feeds raw drag deltas to
  * [sendMouseDelta] (no cursor tracking),
  * absolute [sendMouseMove] is ignored, taps click in place, and the wheel
@@ -53,6 +59,8 @@ class GlkvmDesktopSession(
     private val client: GlkvmClient,
     /** Target machine's OS keyboard layout for IME char strokes ("uk"/"us", null = uk). */
     val targetLayout: String? = null,
+    /** Profile's mouse mode setting; applied once after the first frame. */
+    private val mouseMode: GlkvmMouseMode = GlkvmMouseMode.AUTO,
     /** ms between snapshot fetches while the tab is live and foregrounded. */
     private val pollIntervalMs: Long = GLKVM_POLL_INTERVAL_MS,
     private val onFrame: (Bitmap) -> Unit,
@@ -125,10 +133,15 @@ class GlkvmDesktopSession(
     private val _relativeMouse = MutableStateFlow(false)
 
     /**
-     * True once [detectMouseMode] found a relative mouse. The UI uses it
-     * to pin the viewer to TOUCHPAD input; false until detection completes.
+     * True while the device's active mouse output is relative. The UI uses it
+     * to pin the viewer to TOUCHPAD input; false until [applyMouseMode] runs.
      */
     val relativeMouse: StateFlow<Boolean> get() = _relativeMouse
+
+    private val _mouseSwitchable = MutableStateFlow(false)
+
+    /** True when the device offers both mouse outputs, so [setMouseMode] can switch. */
+    val mouseSwitchable: StateFlow<Boolean> get() = _mouseSwitchable
 
     private val isRelativeMouse: Boolean
         get() = client.mouseMode == GlkvmClient.MouseMode.RELATIVE
@@ -144,16 +157,40 @@ class GlkvmDesktopSession(
     }
 
     /**
-     * Read the device's mouse mode (`GET /api/hid`) and publish it on
-     * [relativeMouse]. Failures keep absolute behaviour.
+     * Read the device's mouse state (`GET /api/hid`), switch outputs when the
+     * profile's [mouseMode] asks for the other one and the device offers it,
+     * and publish the mode the device ends up reporting. Failures keep
+     * absolute behaviour.
      */
-    internal fun detectMouseMode() {
-        val mode = runCatching { client.detectMouseMode() }
-            .getOrDefault(GlkvmClient.MouseMode.ABSOLUTE)
-        if (mode == GlkvmClient.MouseMode.RELATIVE) {
-            Log.i(TAG, "GLKVM mouse is relative; using touchpad deltas")
+    internal fun applyMouseMode() {
+        runCatching {
+            val state = client.readMouseState()
+            val wanted = when (mouseMode) {
+                GlkvmMouseMode.AUTO -> null
+                GlkvmMouseMode.ABSOLUTE -> GlkvmClient.MouseMode.ABSOLUTE
+                GlkvmMouseMode.RELATIVE -> GlkvmClient.MouseMode.RELATIVE
+            }
+            if (wanted != null && state.switchable && state.mode != wanted) client.setMouseMode(wanted)
+        }.onFailure { Log.w(TAG, "GLKVM mouse mode setup failed: ${it.message}") }
+        publishMouseMode()
+    }
+
+    /**
+     * Switch a device that offers both outputs to relative or absolute from
+     * the session UI, then publish what it reports.
+     */
+    fun setMouseMode(relative: Boolean) = runCatchingInput {
+        client.setMouseMode(if (relative) GlkvmClient.MouseMode.RELATIVE else GlkvmClient.MouseMode.ABSOLUTE)
+        publishMouseMode()
+    }
+
+    private fun publishMouseMode() {
+        val relative = client.mouseMode == GlkvmClient.MouseMode.RELATIVE
+        if (relative != _relativeMouse.value) {
+            Log.i(TAG, "GLKVM mouse is ${if (relative) "relative: using touchpad deltas" else "absolute"}")
         }
-        _relativeMouse.value = mode == GlkvmClient.MouseMode.RELATIVE
+        _relativeMouse.value = relative
+        _mouseSwitchable.value = client.mouseSwitchable
     }
 
     /** One snapshot fetch+decode+dispatch. */
@@ -196,7 +233,7 @@ class GlkvmDesktopSession(
         try {
             // First snapshot decides "connected"; failures here surface via onError.
             pollOnce()
-            detectMouseMode()
+            applyMouseMode()
             connecting = false
             onConnected()
             while (coroutineContext.isActive) {
@@ -350,6 +387,15 @@ class GlkvmDesktopSession(
         lastTargetMouseY = y
         lastMousePositionAtMs = System.currentTimeMillis()
         client.sendMouseMove(x, y)
+    }
+
+    /**
+     * Guard for callers that aim at screen coordinates (MCP tools): a relative
+     * mouse would click wherever the cursor happens to be, so fail loudly.
+     */
+    fun requireAbsoluteMouse() = check(!isRelativeMouse) {
+        "GLKVM mouse is in relative mode: it cannot move to or click at coordinates. " +
+            "Switch the connection's Mouse mode to Absolute, or use the keyboard."
     }
 
     /** Raw touchpad motion, used only when the target's mouse is relative. */

@@ -337,6 +337,7 @@ fun ConnectionEditDialog(
     var keyboardLayout by rememberSaveable { mutableStateOf(existing?.keyboardLayout.orEmpty()) }
     var glkvmPassword by rememberSaveable { mutableStateOf(existing?.glkvmPassword ?: "") }
     var glkvmTargetLayout by rememberSaveable { mutableStateOf(existing?.glkvmTargetLayout ?: "uk") }
+    var glkvmMouseMode by rememberSaveable { mutableStateOf(existing?.resolvedGlkvmMouseMode?.name ?: "AUTO") }
     var glkvmSshForward by rememberSaveable {
         mutableStateOf(existing?.let { strictTunnelInitialEnabled(it.connectionType, "GLKVM", it.glkvmSshForward, it.glkvmSshProfileId) } ?: false)
     }
@@ -2710,6 +2711,47 @@ fun ConnectionEditDialog(
                         }
                     }
                     Spacer(Modifier.height(4.dp))
+                    var mouseModeExpanded by remember { mutableStateOf(false) }
+                    val mouseModeOptions = listOf(
+                        "AUTO" to stringResource(R.string.connections_glkvm_mouse_auto),
+                        "ABSOLUTE" to stringResource(R.string.connections_glkvm_mouse_absolute),
+                        "RELATIVE" to stringResource(R.string.connections_glkvm_mouse_relative),
+                    )
+                    ExposedDropdownMenuBox(
+                        expanded = mouseModeExpanded,
+                        onExpandedChange = { mouseModeExpanded = it },
+                    ) {
+                        OutlinedTextField(
+                            value = mouseModeOptions.firstOrNull { it.first == glkvmMouseMode }?.second.orEmpty(),
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(stringResource(R.string.connections_field_glkvm_mouse_mode)) },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(mouseModeExpanded) },
+                        )
+                        ExposedDropdownMenu(
+                            expanded = mouseModeExpanded,
+                            onDismissRequest = { mouseModeExpanded = false },
+                        ) {
+                            mouseModeOptions.forEach { (v, lbl) ->
+                                DropdownMenuItem(
+                                    text = { Text(lbl) },
+                                    onClick = {
+                                        glkvmMouseMode = v
+                                        mouseModeExpanded = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Text(
+                        stringResource(R.string.connections_helper_glkvm_mouse_mode),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(4.dp))
                     Text(
                         stringResource(R.string.connections_helper_glkvm),
                         style = MaterialTheme.typography.bodySmall,
@@ -4646,6 +4688,7 @@ fun ConnectionEditDialog(
                                 glkvmPort = glkvmPortInt,
                                 glkvmPassword = glkvmPassword.ifBlank { null },
                                 glkvmTargetLayout = glkvmTargetLayout.ifBlank { null },
+                                glkvmMouseMode = glkvmMouseMode.takeIf { it != "AUTO" },
                                 glkvmSshForward = glkvmSshForward,
                                 glkvmSshProfileId = tunnelCarrierForSave(glkvmSshForward, glkvmSshProfileId),
                                 colorTag = colorTag,

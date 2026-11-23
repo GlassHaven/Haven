@@ -39,19 +39,21 @@ class GlkvmDesktopSessionRelativeMouseTest {
 
     private fun relativeDevice() {
         every { client.mouseMode } returns GlkvmClient.MouseMode.RELATIVE
-        every { client.detectMouseMode() } returns GlkvmClient.MouseMode.RELATIVE
+        every { client.mouseSwitchable } returns false
+        every { client.readMouseState() } returns GlkvmClient.MouseState(GlkvmClient.MouseMode.RELATIVE, false)
     }
 
     private fun absoluteDevice() {
         every { client.mouseMode } returns GlkvmClient.MouseMode.ABSOLUTE
-        every { client.detectMouseMode() } returns GlkvmClient.MouseMode.ABSOLUTE
+        every { client.mouseSwitchable } returns false
+        every { client.readMouseState() } returns GlkvmClient.MouseState(GlkvmClient.MouseMode.ABSOLUTE, false)
     }
 
     @Test
     fun `detection publishes relative without moving the cursor`() {
         relativeDevice()
         assertFalse(session.relativeMouse.value)
-        session.detectMouseMode()
+        session.applyMouseMode()
         assertTrue(session.relativeMouse.value)
         verify(exactly = 0) { client.sendMouseRelative(any(), any()) }
         verify(exactly = 0) { client.sendMouseMove(any(), any()) }
@@ -60,7 +62,7 @@ class GlkvmDesktopSessionRelativeMouseTest {
     @Test
     fun `detection leaves absolute devices alone`() {
         absoluteDevice()
-        session.detectMouseMode()
+        session.applyMouseMode()
         assertFalse(session.relativeMouse.value)
         verify(exactly = 0) { client.sendMouseRelative(any(), any()) }
     }
@@ -68,8 +70,8 @@ class GlkvmDesktopSessionRelativeMouseTest {
     @Test
     fun `detection failure keeps absolute behaviour`() {
         every { client.mouseMode } returns GlkvmClient.MouseMode.ABSOLUTE
-        every { client.detectMouseMode() } throws RuntimeException("boom")
-        session.detectMouseMode()
+        every { client.readMouseState() } throws RuntimeException("boom")
+        session.applyMouseMode()
         assertFalse(session.relativeMouse.value)
     }
 
@@ -79,6 +81,7 @@ class GlkvmDesktopSessionRelativeMouseTest {
         session.sendMouseDelta(3, -1)
         verify(exactly = 0) { client.sendMouseRelative(any(), any()) }
         relativeDevice()
+        session.applyMouseMode()
         session.sendMouseDelta(3, -1)
         verify(exactly = 1) { client.sendMouseRelative(3, -1) }
     }
@@ -86,7 +89,7 @@ class GlkvmDesktopSessionRelativeMouseTest {
     @Test
     fun `absolute moves are ignored in relative mode`() {
         relativeDevice()
-        session.detectMouseMode()
+        session.applyMouseMode()
         session.sendMouseMove(40, 30)
         verify(exactly = 0) { client.sendMouseMove(any(), any()) }
         verify(exactly = 0) { client.sendMouseRelative(any(), any()) }
@@ -95,7 +98,7 @@ class GlkvmDesktopSessionRelativeMouseTest {
     @Test
     fun `relative tap sends a button click in place with no move`() {
         relativeDevice()
-        session.detectMouseMode()
+        session.applyMouseMode()
         session.sendMouseClick(40, 30, button = 3)
         session.sendMouseClick(0, 0, button = 1)
         verifyOrder {
@@ -110,7 +113,7 @@ class GlkvmDesktopSessionRelativeMouseTest {
     @Test
     fun `button press and release pass straight through in relative mode`() {
         relativeDevice()
-        session.detectMouseMode()
+        session.applyMouseMode()
         session.sendMouseButton(1, true)
         session.sendMouseButton(1, false)
         verifyOrder {
@@ -122,7 +125,7 @@ class GlkvmDesktopSessionRelativeMouseTest {
     @Test
     fun `relative wheel does not re-assert an absolute position`() {
         relativeDevice()
-        session.detectMouseMode()
+        session.applyMouseMode()
         Thread.sleep(GlkvmDesktopSession.GLKVM_WOBBLE_REASSERT_MS + 50)
         session.sendMouseWheel(deltaY = 1)
         verify(exactly = 0) { client.sendMouseMove(any(), any()) }
@@ -132,7 +135,7 @@ class GlkvmDesktopSessionRelativeMouseTest {
     @Test
     fun `absolute devices keep the absolute move click and wheel re-assert`() {
         absoluteDevice()
-        session.detectMouseMode()
+        session.applyMouseMode()
         session.sendMouseMove(100, 200)
         session.sendMouseClick(300, 400, button = 1)
         verifyOrder {

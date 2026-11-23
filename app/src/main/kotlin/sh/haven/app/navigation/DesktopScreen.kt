@@ -595,6 +595,15 @@ fun DesktopScreen(
                         // in core/glkvm). kvmd pushes no cursor shape, so no
                         // cursor flow.
                         is DesktopTab.Glkvm -> RdpSessionContent(
+                            relativeMouseOn = tab.session.relativeMouse.collectAsState().value,
+                            // Units with both mouse outputs get a toolbar switch.
+                            onToggleMouseMode = if (tab.session.mouseSwitchable.collectAsState().value) {
+                                {
+                                    desktopViewModel.setGlkvmMouseMode(!tab.session.relativeMouse.value)
+                                }
+                            } else {
+                                null
+                            },
                             protocolLabel = tab.protocol,
                             connected = tab.connected,
                             frame = tab.frame,

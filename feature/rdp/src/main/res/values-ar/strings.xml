@@ -18,6 +18,8 @@
     <string name="rdp_cd_input_mode_direct">وضع اللمس المباشر (اضغط للوحة التتبع)</string>
     <string name="rdp_cd_input_mode_touchscreen_on">وضع شاشة اللمس الأصلية مفعل (اضغط للماوس المباشر)</string>
     <string name="rdp_cd_trackpad_sensitivity">حساسية لوحة التتبع</string>
+    <string name="rdp_cd_mouse_mode_relative">الفأرة النسبية مفعّلة (اضغط للمطلقة)</string>
+    <string name="rdp_cd_mouse_mode_absolute">الفأرة المطلقة مفعّلة (اضغط للنسبية)</string>
     <string name="rdp_orientation_landscape_desc">تثبيت أفقي (اضغط للتبديل إلى عمودي)</string>
     <string name="rdp_orientation_portrait_desc">تثبيت عمودي (اضغط للتبديل إلى تلقائي)</string>
     <string name="rdp_orientation_auto_desc">دوران تلقائي (اضغط للتبديل إلى أفقي)</string>

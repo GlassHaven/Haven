@@ -17,6 +17,8 @@
     <string name="rdp_cd_input_mode_touchscreen_on">Native touchscreen mode on (tap for direct mouse)</string>
     <string name="rdp_cd_input_mode_direct">Direct touch mode (tap for trackpad)</string>
     <string name="rdp_cd_trackpad_sensitivity">Trackpad sensitivity</string>
+    <string name="rdp_cd_mouse_mode_relative">Relative mouse on (tap for absolute)</string>
+    <string name="rdp_cd_mouse_mode_absolute">Absolute mouse on (tap for relative)</string>
     <string name="rdp_cd_two_finger_viewport">Two-finger pans the view (tap to scroll the remote)</string>
     <string name="rdp_cd_two_finger_scroll_on">Two-finger scrolls the remote (tap to pan the view)</string>
     <string name="rdp_cd_touchscreen_viewport_nav_off">Viewport navigation off (tap to zoom or pan view)</string>

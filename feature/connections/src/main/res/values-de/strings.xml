@@ -604,6 +604,11 @@
     <string name="connections_section_glkvm">GLKVM-Einstellungen</string>
     <string name="connections_field_glkvm_layout">Tastaturlayout des Ziels</string>
     <string name="connections_helper_glkvm">GLKVM (PiKVM-artiges KVM über HTTPS) — steuert die physische Maus und Tastatur des Ziels. TLS nutzt Trust-on-first-use; das Tastaturlayout des Ziels bestimmt die getippten Zeichen. Über einen SSH-Tunnel oder ein WireGuard/Tailscale-Profil auch von außerhalb des LANs erreichbar.</string>
+    <string name="connections_field_glkvm_mouse_mode">Mausmodus</string>
+    <string name="connections_glkvm_mouse_auto">Automatisch (dem Gerät folgen)</string>
+    <string name="connections_glkvm_mouse_absolute">Absolut</string>
+    <string name="connections_glkvm_mouse_relative">Relativ</string>
+    <string name="connections_helper_glkvm_mouse_mode">Der relative Modus eignet sich für BIOS/UEFI-Setup, Betriebssystem-Installer und Ziele ohne absolute Zeigerunterstützung. Das Umschalten gilt nur für Geräte mit beiden Mausausgängen.</string>
     <string name="connections_toggle_forward_x11">X11-Anzeige weiterleiten</string>
     <string name="connections_helper_forward_x11">Tunnelt den entfernten Port 6010 zum X11-Server Ihres Telefons, startet bei Bedarf einen installierten X11-Desktop und exportiert DISPLAY=localhost:10.0 in der SSH-Shell.</string>
     <string name="connections_toggle_forward_pulseaudio">PulseAudio weiterleiten</string>

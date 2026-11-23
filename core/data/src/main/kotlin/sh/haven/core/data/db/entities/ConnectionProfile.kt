@@ -190,6 +190,12 @@ data class ConnectionProfile @Ignore constructor(
     val glkvmTargetLayout: String? = null,
     val glkvmSshForward: Boolean = false,
     val glkvmSshProfileId: String? = null,
+    /**
+     * GLKVM mouse mode: `"AUTO"` (follow the device's active mouse output),
+     * `"ABSOLUTE"` or `"RELATIVE"` (switch to it on connect when the device
+     * offers both). Null = Auto; see [resolvedGlkvmMouseMode].
+     */
+    val glkvmMouseMode: String? = null,
     val smbPort: Int = 445,
     val smbShare: String? = null,
     val smbDomain: String? = null,
@@ -524,13 +530,13 @@ data class ConnectionProfile @Ignore constructor(
      * lastSessionName). Kept on the [@Ignore]-annotated primary constructor
      * so Kotlin's generated [copy] preserves it across credential encryption,
      * identity substitution, and host rediscovery, while Room uses the
-     * 116-column secondary constructor below with zero schema change.
+     * 119-column secondary constructor below with zero schema change.
      */
     @field:Ignore
     @get:Ignore
     var ephemeral: Boolean = false,
 ) {
-    /** Room persistence constructor matching the 118 database columns (leaves [ephemeral] false). */
+    /** Room persistence constructor matching the 119 database columns (leaves [ephemeral] false). */
     constructor(
         id: String,
         label: String,
@@ -590,6 +596,7 @@ data class ConnectionProfile @Ignore constructor(
         glkvmTargetLayout: String?,
         glkvmSshForward: Boolean,
         glkvmSshProfileId: String?,
+        glkvmMouseMode: String?,
         smbPort: Int,
         smbShare: String?,
         smbDomain: String?,
@@ -721,6 +728,7 @@ data class ConnectionProfile @Ignore constructor(
         glkvmTargetLayout = glkvmTargetLayout,
         glkvmSshForward = glkvmSshForward,
         glkvmSshProfileId = glkvmSshProfileId,
+        glkvmMouseMode = glkvmMouseMode,
         smbPort = smbPort,
         smbShare = smbShare,
         smbDomain = smbDomain,
@@ -971,6 +979,20 @@ data class ConnectionProfile @Ignore constructor(
 
     val resolvedLocalShellMode: LocalShellMode
         get() = LocalShellMode.fromRaw(localShellMode, useAndroidShell)
+
+    /** Which kvmd mouse output a GLKVM profile asks for; see [glkvmMouseMode]. */
+    enum class GlkvmMouseMode {
+        AUTO,
+        ABSOLUTE,
+        RELATIVE;
+
+        companion object {
+            fun fromRaw(raw: String?): GlkvmMouseMode = entries.firstOrNull { it.name == raw } ?: AUTO
+        }
+    }
+
+    val resolvedGlkvmMouseMode: GlkvmMouseMode
+        get() = GlkvmMouseMode.fromRaw(glkvmMouseMode)
 
     val isLocal: Boolean get() = connectionType == "LOCAL"
     val isProotShell: Boolean get() = isLocal && resolvedLocalShellMode == LocalShellMode.PROOT

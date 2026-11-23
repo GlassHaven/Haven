@@ -92,11 +92,19 @@ class GlkvmClient private constructor(
     @Volatile var activeWidthPx: Int = 2560
 
     /**
-     * Mouse mode of the target HID, set by [detectMouseMode]. Defaults to
-     * [MouseMode.ABSOLUTE] (stock PiKVM and older GL firmware) until the
-     * device says otherwise.
+     * Mouse mode of the target HID as last reported by the device
+     * ([readMouseState], [setMouseMode]). Defaults to [MouseMode.ABSOLUTE]
+     * (stock PiKVM and older GL firmware) until the device says otherwise.
      */
     @Volatile var mouseMode: MouseMode = MouseMode.ABSOLUTE
+        private set
+
+    /**
+     * True when the device offers both mouse outputs (`usb` and `usb_rel`), so
+     * [setMouseMode] can switch between them. False for a single-output device
+     * or before the first [readMouseState].
+     */
+    @Volatile var mouseSwitchable: Boolean = false
         private set
 
     @Volatile
@@ -584,17 +592,47 @@ class GlkvmClient private constructor(
         postOk("/api/hid/events/send_mouse_button", mapOf("button" to button))
     }
     /**
-     * Read `GET /api/hid` and record whether the mouse is absolute or
-     * relative. Relative when `result.mouse.absolute` is `false` or the
-     * active output is `usb_rel`; anything else (including an unreadable or
-     * unexpected reply, or a device that predates the field) stays absolute so
-     * existing setups behave as before. Returns the detected mode.
+     * Read `GET /api/hid` and record the active mouse mode and whether the
+     * device can switch ([mouseSwitchable]). Relative when `result.mouse.absolute`
+     * is `false` or the active output is `usb_rel`; an unexpected reply, or a
+     * device that predates the field, is absolute and not switchable. A failed
+     * request leaves the last known state (initially absolute, not switchable).
      */
-    fun detectMouseMode(): MouseMode {
-        val mode = runCatching { parseMouseMode(callJson("/api/hid").optJSONObject("result")) }
-            .getOrDefault(MouseMode.ABSOLUTE)
-        mouseMode = mode
-        return mode
+    fun readMouseState(): MouseState =
+        fetchMouseState() ?: MouseState(mouseMode, mouseSwitchable)
+
+    /** `GET /api/hid`, tried twice; null (nothing recorded) when both fail. */
+    private fun fetchMouseState(): MouseState? {
+        repeat(2) {
+            val state = runCatching { parseMouseState(callJson("/api/hid").optJSONObject("result")) }.getOrNull()
+            if (state != null) {
+                mouseMode = state.mode
+                mouseSwitchable = state.switchable
+                return state
+            }
+        }
+        return null
+    }
+
+    /** [readMouseState] reduced to the active mode. */
+    fun detectMouseMode(): MouseMode = readMouseState().mode
+
+    /**
+     * Ask the device for [wanted] with `POST /api/hid/set_params?mouse_output=usb|usb_rel`
+     * (the call the kvmd web UI's Mouse mode menu makes), then re-read
+     * `GET /api/hid` and return what the device reports, which is what
+     * [mouseMode] holds afterwards. Does nothing when the device is already in
+     * [wanted] or has only one output ([mouseSwitchable] false); a failed
+     * switch leaves the reported mode unchanged. The device keeps the mode
+     * until it is changed again, so nothing is restored on disconnect.
+     */
+    fun setMouseMode(wanted: MouseMode): MouseMode {
+        if (!mouseSwitchable || mouseMode == wanted) return mouseMode
+        val output = if (wanted == MouseMode.RELATIVE) "usb_rel" else "usb"
+        val accepted = runCatching { postOk("/api/hid/set_params", mapOf("mouse_output" to output)) }.isSuccess
+        // If the device took the switch but cannot be re-read, trust the switch.
+        if (fetchMouseState() == null && accepted) mouseMode = wanted
+        return mouseMode
     }
 
     /** Move to (x, y) then full press+release (device default when state omitted). */
@@ -1134,7 +1172,17 @@ class GlkvmClient private constructor(
     /** How the target's USB mouse interprets motion; see [detectMouseMode]. */
     enum class MouseMode { ABSOLUTE, RELATIVE }
 
+    /** Active mouse mode plus whether the device offers both outputs to switch between. */
+    data class MouseState(val mode: MouseMode, val switchable: Boolean)
+
     companion object {
+        /** Pure parse of the `result` object of `GET /api/hid`: active mode, and switchable when `mouse.outputs.available` has both `usb` and `usb_rel`. */
+        fun parseMouseState(hidResult: JSONObject?): MouseState {
+            val available = hidResult?.optJSONObject("mouse")?.optJSONObject("outputs")?.optJSONArray("available")
+            val names = (0 until (available?.length() ?: 0)).map { available!!.optString(it) }
+            return MouseState(parseMouseMode(hidResult), switchable = "usb" in names && "usb_rel" in names)
+        }
+
         /** Pure parse of the `result` object of `GET /api/hid`; null/unknown -> [MouseMode.ABSOLUTE]. */
         fun parseMouseMode(hidResult: JSONObject?): MouseMode {
             val mouse = hidResult?.optJSONObject("mouse") ?: return MouseMode.ABSOLUTE

@@ -604,6 +604,11 @@
     <string name="connections_section_glkvm">GLKVM 設定</string>
     <string name="connections_field_glkvm_layout">ターゲットのキーボードレイアウト</string>
     <string name="connections_helper_glkvm">GLKVM（HTTPS 経由の PiKVM 風 KVM）— ターゲット機の物理マウスとキーボードを操作します。TLS は trust-on-first-use、タイピングされる文字はターゲット機のキーボードレイアウトで決まります。SSH トンネルか WireGuard/Tailscale プロファイル経由なら LAN の外からも届きます。</string>
+    <string name="connections_field_glkvm_mouse_mode">マウスモード</string>
+    <string name="connections_glkvm_mouse_auto">自動（デバイスに従う）</string>
+    <string name="connections_glkvm_mouse_absolute">絶対</string>
+    <string name="connections_glkvm_mouse_relative">相対</string>
+    <string name="connections_helper_glkvm_mouse_mode">相対モードは、BIOS/UEFI の設定、OS インストーラー、絶対ポインターに対応しないターゲットに向いています。切り替えは、両方のマウス出力を備えたユニットでのみ有効です。</string>
     <string name="connections_toggle_forward_x11">X11 ディスプレイを転送</string>
     <string name="connections_helper_forward_x11">リモートポート 6010 を端末の X11 サーバーにトンネルし、必要に応じてインストール済み X11 デスクトップを起動して SSH シェルで DISPLAY=localhost:10.0 をエクスポートします。</string>
     <string name="connections_toggle_forward_pulseaudio">PulseAudio を転送</string>

@@ -604,6 +604,11 @@
     <string name="connections_section_glkvm">Réglages GLKVM</string>
     <string name="connections_field_glkvm_layout">Disposition du clavier de la cible</string>
     <string name="connections_helper_glkvm">GLKVM (KVM style PiKVM via HTTPS) — pilote la souris et le clavier physiques de la cible. TLS utilise une confiance au premier usage ; la disposition du clavier de la cible détermine les caractères tapés. Passez par un tunnel SSH ou un profil WireGuard/Tailscale pour l\'atteindre hors LAN.</string>
+    <string name="connections_field_glkvm_mouse_mode">Mode souris</string>
+    <string name="connections_glkvm_mouse_auto">Automatique (suivre l\'appareil)</string>
+    <string name="connections_glkvm_mouse_absolute">Absolu</string>
+    <string name="connections_glkvm_mouse_relative">Relatif</string>
+    <string name="connections_helper_glkvm_mouse_mode">Le mode relatif convient à la configuration BIOS/UEFI, aux installateurs de système et aux cibles sans pointage absolu. Le changement ne s\'applique qu\'aux appareils proposant les deux sorties souris.</string>
     <string name="connections_toggle_forward_x11">Transférer l\'affichage X11</string>
     <string name="connections_helper_forward_x11">Achemine le port distant 6010 vers le serveur X11 du téléphone, démarre un bureau X11 installé si nécessaire et exporte DISPLAY=localhost:10.0 dans le shell SSH.</string>
     <string name="connections_toggle_forward_pulseaudio">Transférer PulseAudio</string>

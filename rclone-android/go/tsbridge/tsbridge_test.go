@@ -200,3 +200,62 @@ func TestDialFirstReachableBlackHoledFirstIsBounded(t *testing.T) {
 		t.Errorf("elapsed %v, want well under the 6s overall budget (per-attempt split failed)", elapsed)
 	}
 }
+
+func TestPickTailscaleAddrPrefersIPv4FallbackIPv6(t *testing.T) {
+	v4 := netip.MustParseAddr("100.88.1.2")
+	v6 := netip.MustParseAddr("fd7a:115c:a1e0::1")
+	if got := pickTailscaleAddr(v4, v6); got != "100.88.1.2" {
+		t.Errorf("got %q, want 100.88.1.2", got)
+	}
+	if got := pickTailscaleAddr(netip.Addr{}, v6); got != "fd7a:115c:a1e0::1" {
+		t.Errorf("got %q, want fd7a:115c:a1e0::1", got)
+	}
+	if got := pickTailscaleAddr(netip.Addr{}, netip.Addr{}); got != "" {
+		t.Errorf("got %q, want empty", got)
+	}
+}
+
+func TestListenerAcceptAndConnSetDeadlineMs(t *testing.T) {
+	rawLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen: %v", err)
+	}
+	ln := &Listener{ln: rawLn}
+	defer ln.Close()
+
+	done := make(chan net.Conn, 1)
+	go func() {
+		c, err := net.Dial("tcp", ln.Addr())
+		if err != nil {
+			return
+		}
+		done <- c
+	}()
+
+	srvConn, err := ln.Accept()
+	if err != nil {
+		t.Fatalf("Accept: %v", err)
+	}
+	defer srvConn.Close()
+	peer := <-done
+	defer peer.Close()
+
+	if err := srvConn.SetDeadlineMs(40); err != nil {
+		t.Fatalf("SetDeadlineMs: %v", err)
+	}
+	_, err = srvConn.Read(16)
+	var netErr net.Error
+	if !errors.As(err, &netErr) || !netErr.Timeout() {
+		t.Fatalf("expected net.Error Timeout(), got %v", err)
+	}
+
+	// Clearing the deadline (0) allows subsequent reads once data arrives.
+	if err := srvConn.SetDeadlineMs(0); err != nil {
+		t.Fatalf("SetDeadlineMs(0): %v", err)
+	}
+	_, _ = peer.Write([]byte("ping"))
+	got, err := srvConn.Read(16)
+	if err != nil || string(got) != "ping" {
+		t.Fatalf("Read after clearing deadline = (%q, %v), want (\"ping\", nil)", got, err)
+	}
+}

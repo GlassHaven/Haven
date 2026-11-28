@@ -56,6 +56,9 @@ class SettingsViewModel @Inject constructor(
     private val updateChecker: UpdateChecker,
     private val mcpToolCatalog: sh.haven.core.data.agent.McpToolCatalog,
     private val mcpLocalTlsManager: sh.haven.core.security.McpLocalTlsManager,
+    private val tunnelConfigRepository: sh.haven.core.data.repository.TunnelConfigRepository,
+    private val pairedMutinyPeerRepository: sh.haven.core.data.agent.PairedMutinyPeerRepository,
+    private val mutinyPeerClient: sh.haven.core.tunnel.mutiny.MutinyPeerClient,
 ) : ViewModel() {
     // --- Credential storage health + recovery (#579) ---
 
@@ -661,13 +664,111 @@ class SettingsViewModel @Inject constructor(
         preferencesRepository.mcpTunnelEndpointProfileId
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
 
-    /** Whether the MCP server also binds on the active WireGuard tunnel. */
+    /** Whether the MCP server also binds on an active Haven tunnel. */
     val mcpWireguardEnabled: StateFlow<Boolean> = preferencesRepository.mcpWireguardEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
     fun setMcpWireguardEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setMcpWireguardEnabled(enabled)
+        }
+    }
+
+    /** Live tunnel MCP URL published by [McpServer] when bound (e.g. `http://100.64.0.5:8730/mcp` or `https://10.8.0.6:8730/mcp`). */
+    val mcpTunnelEndpointUrl: StateFlow<String?> = mcpStatusHolder.tunnelEndpointUrl
+
+    /** Standalone tunnels capable of hosting inbound `listenTcp` for MCP. */
+    val inboundCapableTunnels: StateFlow<List<McpTunnelEndpointOption>> =
+        tunnelConfigRepository.observeStandalone()
+            .map { configs ->
+                configs.filter { cfg ->
+                    runCatching {
+                        sh.haven.core.data.db.entities.TunnelConfigType.fromStorage(cfg.type).supportsInboundListenTcp
+                    }.getOrDefault(false)
+                }.map { McpTunnelEndpointOption(it.id, "${it.label} (${it.type})") }
+            }
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+
+    /** Selected MCP carrier tunnel config id, or null for automatic first-live tunnel. */
+    val mcpWireguardTunnelConfigId: StateFlow<String?> =
+        preferencesRepository.mcpWireguardTunnelConfigId
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), null)
+
+    fun setMcpWireguardTunnelConfigId(configId: String?) {
+        viewModelScope.launch {
+            preferencesRepository.setMcpWireguardTunnelConfigId(configId)
+        }
+    }
+
+    val mcpTunnelTlsMode: StateFlow<UserPreferencesRepository.McpTunnelTlsMode> =
+        preferencesRepository.mcpTunnelTlsMode
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5000),
+                UserPreferencesRepository.McpTunnelTlsMode.AUTO,
+            )
+
+    fun setMcpTunnelTlsMode(mode: UserPreferencesRepository.McpTunnelTlsMode) {
+        viewModelScope.launch {
+            preferencesRepository.setMcpTunnelTlsMode(mode)
+        }
+    }
+
+    val mcpTunnelAllowedPeers: StateFlow<String> =
+        preferencesRepository.mcpTunnelAllowedPeers
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
+    fun setMcpTunnelAllowedPeers(peers: String) {
+        viewModelScope.launch {
+            preferencesRepository.setMcpTunnelAllowedPeers(peers)
+        }
+    }
+
+    val mcpAllowNewPairings: StateFlow<Boolean> =
+        preferencesRepository.mcpAllowNewPairings
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
+    fun setMcpAllowNewPairings(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setMcpAllowNewPairings(enabled)
+        }
+    }
+
+    val pairedMutinyPeers: StateFlow<List<sh.haven.core.data.agent.PairedMutinyPeer>> =
+        pairedMutinyPeerRepository.peers
+
+    private val _mutinyPairingInProgress = MutableStateFlow(false)
+    val mutinyPairingInProgress: StateFlow<Boolean> = _mutinyPairingInProgress.asStateFlow()
+
+    fun pairMutinyPeer(
+        label: String,
+        url: String,
+        tunnelConfigId: String?,
+        defaultSshProfileId: String?,
+        preSharedToken: String?,
+        onDone: (Result<sh.haven.core.data.agent.PairedMutinyPeer>) -> Unit,
+    ) {
+        if (_mutinyPairingInProgress.value) return
+        viewModelScope.launch {
+            _mutinyPairingInProgress.value = true
+            val res = runCatching {
+                mutinyPeerClient.pairPeer(
+                    label = label,
+                    url = url,
+                    tunnelConfigId = tunnelConfigId,
+                    defaultSshProfileId = defaultSshProfileId,
+                    preSharedToken = preSharedToken,
+                    clientName = "Haven (${android.os.Build.MODEL ?: "Android"})",
+                )
+            }
+            _mutinyPairingInProgress.value = false
+            onDone(res)
+        }
+    }
+
+    fun revokeMutinyPeer(idOrLabel: String) {
+        viewModelScope.launch {
+            pairedMutinyPeerRepository.remove(idOrLabel)
         }
     }
 

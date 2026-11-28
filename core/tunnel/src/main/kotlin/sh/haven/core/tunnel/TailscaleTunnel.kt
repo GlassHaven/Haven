@@ -1,15 +1,106 @@
 package sh.haven.core.tunnel
 
 import sh.haven.rclone.binding.tsbridge.Conn as NativeConn
+import sh.haven.rclone.binding.tsbridge.Listener as NativeListener
 import sh.haven.rclone.binding.tsbridge.Tsbridge
 import sh.haven.rclone.binding.tsbridge.TunnelHandle as NativeHandle
 import sh.haven.rclone.binding.tsbridge.UDPConn as NativeUDPConn
 import java.io.File
 import java.io.IOException
 import java.io.InputStream
-import java.io.InterruptedIOException
 import java.io.OutputStream
 import java.net.InetSocketAddress
+import java.net.SocketTimeoutException
+
+internal interface TsNativeDevice : AutoCloseable {
+    fun dial(host: String, port: Long, timeoutMs: Long): TsNativeConn
+    fun listenUdp(): TsNativeUdpConn
+    fun startSocksListener(): Long
+    fun listenTcp(port: Long): TsNativeListener
+    fun localAddress(): String
+}
+
+internal interface TsNativeConn : AutoCloseable {
+    fun read(size: Long): ByteArray?
+    fun write(data: ByteArray)
+    fun remoteAddrHost(): String
+    fun setDeadlineMs(timeoutMs: Long) {}
+    override fun close()
+}
+
+internal interface TsNativeListener : AutoCloseable {
+    fun accept(): TsNativeConn
+    override fun close()
+}
+
+internal class TsUdpPacket(
+    val data: ByteArray?,
+    val fromHost: String?,
+    val fromPort: Int,
+)
+
+internal interface TsNativeUdpConn : AutoCloseable {
+    fun readFrom(size: Long, timeoutMs: Long): TsUdpPacket?
+    fun writeTo(data: ByteArray, host: String, port: Long)
+    override fun close()
+}
+
+private object GomobileTsNative {
+    fun start(authKey: String, stateDir: String, hostname: String, controlURL: String): TsNativeDevice {
+        val handle: NativeHandle = Tsbridge.startTunnel(authKey, stateDir, hostname, controlURL)
+        return object : TsNativeDevice {
+            override fun dial(host: String, port: Long, timeoutMs: Long): TsNativeConn =
+                TsConnBinding(handle.dial(host, port, timeoutMs))
+
+            override fun listenUdp(): TsNativeUdpConn = TsUdpBinding(handle.listenUDP())
+
+            override fun startSocksListener(): Long = handle.startSocksListener()
+
+            override fun listenTcp(port: Long): TsNativeListener =
+                TsListenerBinding(handle.listenTCP(port))
+
+            override fun localAddress(): String = handle.localAddress()
+
+            override fun close() {
+                handle.close()
+            }
+        }
+    }
+}
+
+private class TsConnBinding(private val conn: NativeConn) : TsNativeConn {
+    override fun read(size: Long): ByteArray? = conn.read(size)
+    override fun write(data: ByteArray) {
+        conn.write(data)
+    }
+    override fun remoteAddrHost(): String = conn.remoteAddrHost()
+    override fun setDeadlineMs(timeoutMs: Long) {
+        conn.setDeadlineMs(timeoutMs)
+    }
+    override fun close() {
+        conn.close()
+    }
+}
+
+private class TsListenerBinding(private val ln: NativeListener) : TsNativeListener {
+    override fun accept(): TsNativeConn = TsConnBinding(ln.accept())
+    override fun close() {
+        ln.close()
+    }
+}
+
+private class TsUdpBinding(private val udp: NativeUDPConn) : TsNativeUdpConn {
+    override fun readFrom(size: Long, timeoutMs: Long): TsUdpPacket? {
+        val r = udp.readFrom(size, timeoutMs) ?: return null
+        return TsUdpPacket(r.data, r.fromHost, r.fromPort.toInt())
+    }
+    override fun writeTo(data: ByteArray, host: String, port: Long) {
+        udp.writeTo(data, host, port)
+    }
+    override fun close() {
+        udp.close()
+    }
+}
 
 /**
  * [Tunnel] implementation backed by Tailscale's `tsnet` library via the
@@ -29,17 +120,21 @@ import java.net.InetSocketAddress
  * coordination server; empty keeps the default controlplane.tailscale.com.
  */
 class TailscaleTunnel internal constructor(
-    authKey: String,
-    stateDir: File,
-    hostname: String,
-    controlURL: String = "",
+    private val native: TsNativeDevice,
 ) : Tunnel {
 
-    private val native: NativeHandle = try {
-        Tsbridge.startTunnel(authKey, stateDir.absolutePath, hostname, controlURL)
-    } catch (e: Exception) {
-        throw IOException("Failed to start Tailscale tunnel: ${e.message}", e)
-    }
+    internal constructor(
+        authKey: String,
+        stateDir: File,
+        hostname: String,
+        controlURL: String = "",
+    ) : this(
+        native = try {
+            GomobileTsNative.start(authKey, stateDir.absolutePath, hostname, controlURL)
+        } catch (e: Exception) {
+            throw IOException("Failed to start Tailscale tunnel: ${e.message}", e)
+        },
+    )
 
     @Volatile
     private var socksCached: InetSocketAddress? = null
@@ -55,7 +150,7 @@ class TailscaleTunnel internal constructor(
 
     override fun listenUdp(): TunneledDatagramSocket? {
         val udp = try {
-            native.listenUDP()
+            native.listenUdp()
         } catch (e: Exception) {
             throw IOException("Tailscale listenUDP failed: ${e.message}", e)
         }
@@ -75,6 +170,18 @@ class TailscaleTunnel internal constructor(
         }
     }
 
+    override fun listenTcp(port: Int): TunneledServerSocket? {
+        val ln = try {
+            native.listenTcp(port.toLong())
+        } catch (e: Exception) {
+            throw IOException("Tailscale listenTCP $port failed: ${e.message}", e)
+        }
+        return TailscaleTunneledServerSocket(ln)
+    }
+
+    override fun localAddress(): String? =
+        runCatching { native.localAddress() }.getOrNull()?.takeIf { it.isNotBlank() }
+
     override fun close() {
         try {
             native.close()
@@ -84,18 +191,42 @@ class TailscaleTunnel internal constructor(
     }
 }
 
+private class TailscaleTunneledServerSocket(
+    private val ln: TsNativeListener,
+) : TunneledServerSocket {
+
+    override fun accept(): TunneledConnection {
+        val conn = try {
+            ln.accept()
+        } catch (e: Exception) {
+            throw IOException("Tailscale accept failed: ${e.message}", e)
+        }
+        return TailscaleConnection(conn)
+    }
+
+    override fun close() {
+        try {
+            ln.close()
+        } catch (_: Throwable) { /* idempotent */ }
+    }
+}
+
 /**
- * Wraps a native [NativeConn] as [TunneledConnection]. Mirrors the
+ * Wraps a native [TsNativeConn] as [TunneledConnection]. Mirrors the
  * WireGuard wrapper — gomobile copies `[]byte` across the JNI boundary,
  * so `Conn.read(size)` returns a fresh slice each call and we copy into
  * the caller's buffer in the [InputStream] shim.
  */
 private class TailscaleConnection(
-    private val conn: NativeConn,
+    private val conn: TsNativeConn,
 ) : TunneledConnection {
 
     override val remoteAddress: String?
         get() = runCatching { conn.remoteAddrHost() }.getOrNull()?.takeIf { it.isNotBlank() }
+
+    override fun setSoTimeoutMs(timeoutMs: Int) {
+        runCatching { conn.setDeadlineMs(timeoutMs.toLong()) }
+    }
 
     override val inputStream: InputStream = object : InputStream() {
         private var eof = false
@@ -111,7 +242,10 @@ private class TailscaleConnection(
             if (len == 0) return 0
             val bytes = try {
                 conn.read(len.toLong())
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                if (isTunnelTimeoutException(e)) {
+                    throw SocketTimeoutException(e.message ?: "Tailscale read timed out")
+                }
                 eof = true
                 return -1
             }
@@ -147,15 +281,8 @@ private class TailscaleConnection(
     }
 }
 
-/**
- * Wraps a native [NativeUDPConn] as [TunneledDatagramSocket]. Mirrors
- * the WireGuard wrapper — same gomobile copy-out-of-fresh-slice pattern,
- * same heuristic for translating Go's "i/o timeout" exception into a
- * null return so the Mosh receive loop's contract holds for both
- * backends.
- */
 private class TailscaleDatagramSocket(
-    private val udp: NativeUDPConn,
+    private val udp: TsNativeUdpConn,
 ) : TunneledDatagramSocket {
 
     override fun send(data: ByteArray, host: String, port: Int) {
@@ -170,7 +297,7 @@ private class TailscaleDatagramSocket(
         val result = try {
             udp.readFrom(buf.size.toLong(), timeoutMs.toLong())
         } catch (e: Exception) {
-            if (isTimeoutException(e)) return null
+            if (isTunnelTimeoutException(e)) return null
             throw IOException("Tailscale UDP readFrom failed: ${e.message}", e)
         }
         if (result == null) return null
@@ -179,8 +306,8 @@ private class TailscaleDatagramSocket(
         System.arraycopy(bytes, 0, buf, 0, n)
         return ReceivedPacket(
             length = n,
-            srcHost = result.fromHost,
-            srcPort = result.fromPort.toInt(),
+            srcHost = result.fromHost ?: "",
+            srcPort = result.fromPort,
         )
     }
 
@@ -188,12 +315,5 @@ private class TailscaleDatagramSocket(
         try {
             udp.close()
         } catch (_: Throwable) { /* idempotent */ }
-    }
-
-    private fun isTimeoutException(e: Throwable): Boolean {
-        if (e is InterruptedIOException) return true
-        val msg = e.message ?: return false
-        return msg.contains("i/o timeout", ignoreCase = true) ||
-            msg.contains("deadline exceeded", ignoreCase = true)
     }
 }

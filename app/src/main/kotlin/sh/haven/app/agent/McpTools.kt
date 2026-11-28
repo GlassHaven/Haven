@@ -57,21 +57,9 @@ import javax.inject.Inject
 import javax.inject.Singleton
 
 /**
- * Tool implementations for the MCP agent transport.
- *
- * Every tool:
- * 1. Has a name, a human description, and a JSON Schema for its
- *    arguments, discoverable via `tools/list`.
- * 2. Runs its work on the same repositories and session managers
- *    the UI uses, so "what the agent sees" and "what the user sees"
- *    come from the same source of truth.
- * 3. Returns a JSON object that both serialises to text (for MCP's
- *    `content[].text` field) and is structured (for
- *    `structuredContent`).
- *
- * v1 is read-only. Mutating tools (convert, upload, disconnect,
- * delete, add-port-forward, ...) will ship in v2 behind a per-action
- * consent mechanism that lives in the UI.
+ * Tool implementations for the MCP agent transport. Every tool exposes a JSON
+ * Schema via `tools/list`, runs on the same repositories and session managers
+ * as the UI, and returns structured JSON (`structuredContent` + `content[].text`).
  */
 @Singleton
 class McpTools private constructor(
@@ -285,6 +273,8 @@ class McpTools private constructor(
             ),
         extraProviders: Set<ToolProvider> = emptySet(),
         adbBridgeController: AdbWirelessBridgeController = AdbWirelessBridgeController(context),
+        mutinyPeerRepository: sh.haven.core.data.agent.PairedMutinyPeerRepository =
+            sh.haven.core.data.agent.PairedMutinyPeerRepository(context),
     ) : this(
         injectedProviders = linkedSetOf<ToolProvider>(
             KeyStoreToolProvider(
@@ -295,6 +285,11 @@ class McpTools private constructor(
             TunnelToolProvider(
                 tunnelConfigRepository = tunnelConfigRepository,
                 tunnelManager = tunnelManager,
+            ),
+            MutinyPeerToolProvider(
+                peerRepository = mutinyPeerRepository,
+                mutinyPeerClient = sh.haven.core.tunnel.mutiny.MutinyPeerClient(mutinyPeerRepository, tunnelManager),
+                sshSessionManager = sshSessionManager,
             ),
             SshKeyToolProvider(sshKeyRepository = sshKeyRepository),
             HostKeyToolProvider(knownHostDao = knownHostDao),
@@ -1886,11 +1881,10 @@ class McpTools private constructor(
         // seeing the near (SSH) carrier's live state without a separate
         // lookup. See McpNearCarrier for what "near" means today.
         put("mcpCarriers", JSONObject().apply {
-            // Which carrier actually delivered THIS call. The fields below
-            // describe what is configured, which is a different question: a
-            // reader seeing `near.active = false` beside a call that plainly
-            // worked would otherwise have to guess how it arrived.
+            // Which carrier actually delivered THIS call vs what is currently bound.
             put("servedVia", currentOrigin ?: JSONObject.NULL)
+            put("tunnelEndpointUrl", mcpStatusHolder.tunnelEndpointUrl.value ?: JSONObject.NULL)
+            put("httpsEndpointUrl", mcpStatusHolder.httpsEndpointUrl.value ?: JSONObject.NULL)
             val collision = mcpStatusHolder.wireguardCollision.value
             put("wireguardCollision", collision?.let { "${it.vpnInterface} @ ${it.address}" } ?: JSONObject.NULL)
             val near = mcpStatusHolder.nearCarrier.value

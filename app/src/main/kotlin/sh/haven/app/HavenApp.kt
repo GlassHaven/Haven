@@ -227,6 +227,30 @@ class HavenApp : Application(), Configuration.Provider {
             .onEach { if (mcpWasStarted) mcpServer.get().setWireguardEnabled(it) }
             .launchIn(appScope)
 
+        preferencesRepository.mcpWireguardTunnelConfigId
+            .drop(1)
+            .distinctUntilChanged()
+            .onEach { if (mcpWasStarted) mcpServer.get().rebindTunnelCarrier() }
+            .launchIn(appScope)
+
+        preferencesRepository.mcpTunnelTlsMode
+            .drop(1)
+            .distinctUntilChanged()
+            .onEach { if (mcpWasStarted) mcpServer.get().rebindTunnelCarrier() }
+            .launchIn(appScope)
+
+        preferencesRepository.mcpAllowNewPairings
+            .drop(1)
+            .distinctUntilChanged()
+            .onEach { if (mcpWasStarted) mcpServer.get().setAllowNewPairings(it) }
+            .launchIn(appScope)
+
+        preferencesRepository.mcpTunnelAllowedPeers
+            .drop(1)
+            .distinctUntilChanged()
+            .onEach { if (mcpWasStarted) mcpServer.get().setTunnelAllowedPeers(it) }
+            .launchIn(appScope)
+
         // Bind/unbind the MCP Wi-Fi/LAN listener when the user toggles it
         // while the server is running. drop(1): start() reads the initial
         // value itself, so this only reacts to later changes.

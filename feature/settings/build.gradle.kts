@@ -91,6 +91,7 @@ dependencies {
     implementation(project(":core:data"))
     implementation(project(":core:local"))
     implementation(project(":core:security"))
+    implementation(project(":core:tunnel"))
 
     implementation(libs.activity.compose)
     implementation(libs.appcompat)

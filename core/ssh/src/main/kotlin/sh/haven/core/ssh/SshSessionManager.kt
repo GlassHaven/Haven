@@ -1783,6 +1783,20 @@ class SshSessionManager @Inject constructor(
 
     fun getSession(sessionId: String): SessionState? = _sessions.value[sessionId]
 
+    /**
+     * Run a lightweight non-interactive one-shot command on a live SSH session's
+     * existing connection. Returns stdout on exit 0, or null on any error.
+     */
+    suspend fun execCommandOnSession(sessionId: String, command: String): String? {
+        val client = _sessions.value[sessionId]?.client ?: return null
+        return kotlinx.coroutines.withContext(Dispatchers.IO) {
+            runCatching {
+                val res = client.execCommand(command)
+                if (res.exitStatus == 0) res.stdout else null
+            }.getOrNull()
+        }
+    }
+
     fun wasSessionRemoved(sessionId: String): Boolean = sessionId in removedSessionIds
 
     // --- Profile-level helpers ---

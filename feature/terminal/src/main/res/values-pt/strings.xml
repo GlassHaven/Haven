@@ -186,4 +186,21 @@
     <string name="terminal_split_with_named">Dividir com %1$s</string>
     <string name="terminal_unsplit">Fechar divisão</string>
     <string name="terminal_resize_split_panes">Redimensionar painéis divididos</string>
+    <string name="terminal_mutiny_open_in">Abrir no Mutiny</string>
+    <string name="terminal_mutiny_present_menu">Apresentar no Mutiny…</string>
+    <string name="terminal_mutiny_sessions_menu">Sessões do Mutiny…</string>
+    <string name="terminal_mutiny_sessions_title">Sessões do desktop Mutiny</string>
+    <string name="terminal_mutiny_loading">Consultando Mutiny…</string>
+    <string name="terminal_mutiny_mux_heading">Sessões do multiplexador (toque para anexar aba SSH)</string>
+    <string name="terminal_mutiny_panes_heading">Painéis ativos do Mutiny (toque para ver e controlar)</string>
+    <string name="terminal_mutiny_input_hint">Digite comando ou texto para o painel remoto…</string>
+    <string name="terminal_mutiny_present_title">Apresentar no Mutiny</string>
+    <string name="terminal_mutiny_present_notice_label">Mensagem de aviso ou URL</string>
+    <string name="terminal_mutiny_present_media_label">Ou caminho de imagem na estação de trabalho (Kitty)</string>
+    <string name="terminal_mutiny_present_send">Enviar</string>
+    <string name="terminal_mutiny_shared_offer">Mutiny (%1$s) compartilha a sessão tmux “%2$s”</string>
+    <string name="terminal_mutiny_shared_pair">Parear</string>
+    <string name="terminal_mutiny_shared_dismiss">Dispensar</string>
+    <string name="terminal_mutiny_shared_pairing">Pareando com Mutiny (%1$s)…</string>
+    <string name="terminal_mutiny_shared_paired">Pareado com Mutiny (%1$s)</string>
 </resources>

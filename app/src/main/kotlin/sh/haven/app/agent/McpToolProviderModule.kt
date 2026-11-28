@@ -252,4 +252,17 @@ object McpToolProviderModule {
         pendingAuthPromptHolder = pendingAuthPromptHolder,
         sessionSelectionHolder = sessionSelectionHolder,
     )
+
+    @Provides
+    @IntoSet
+    @Singleton
+    fun provideMutinyPeerToolProvider(
+        peerRepository: sh.haven.core.data.agent.PairedMutinyPeerRepository,
+        mutinyPeerClient: sh.haven.core.tunnel.mutiny.MutinyPeerClient,
+        sshSessionManager: SshSessionManager,
+    ): ToolProvider = MutinyPeerToolProvider(
+        peerRepository = peerRepository,
+        mutinyPeerClient = mutinyPeerClient,
+        sshSessionManager = sshSessionManager,
+    )
 }

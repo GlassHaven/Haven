@@ -186,4 +186,21 @@
     <string name="terminal_split_with_named">与 %1$s 分屏</string>
     <string name="terminal_unsplit">取消分屏</string>
     <string name="terminal_resize_split_panes">调整分屏大小</string>
+    <string name="terminal_mutiny_open_in">在 Mutiny 中打开</string>
+    <string name="terminal_mutiny_present_menu">投送到 Mutiny…</string>
+    <string name="terminal_mutiny_sessions_menu">Mutiny 会话…</string>
+    <string name="terminal_mutiny_sessions_title">Mutiny 桌面会话</string>
+    <string name="terminal_mutiny_loading">正在查询 Mutiny…</string>
+    <string name="terminal_mutiny_mux_heading">复用器会话（点击以打开 SSH 标签页连接）</string>
+    <string name="terminal_mutiny_panes_heading">活动 Mutiny 窗格（点击查看并操控）</string>
+    <string name="terminal_mutiny_input_hint">输入要发送到远程窗格的命令或文本…</string>
+    <string name="terminal_mutiny_present_title">投送到 Mutiny</string>
+    <string name="terminal_mutiny_present_notice_label">通知消息或 URL</string>
+    <string name="terminal_mutiny_present_media_label">或工作站上的图像路径（Kitty 图形协议）</string>
+    <string name="terminal_mutiny_present_send">发送</string>
+    <string name="terminal_mutiny_shared_offer">Mutiny (%1$s) 正在共享 tmux 会话“%2$s”</string>
+    <string name="terminal_mutiny_shared_pair">配对</string>
+    <string name="terminal_mutiny_shared_dismiss">忽略</string>
+    <string name="terminal_mutiny_shared_pairing">正在与 Mutiny (%1$s) 配对…</string>
+    <string name="terminal_mutiny_shared_paired">已与 Mutiny (%1$s) 配对</string>
 </resources>

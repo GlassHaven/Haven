@@ -378,6 +378,15 @@ func (c *Conn) Close() error {
 	return c.c.Close()
 }
 
+// SetDeadlineMs sets (timeoutMs > 0) or clears (timeoutMs <= 0) the read/write
+// deadline on the underlying connection.
+func (c *Conn) SetDeadlineMs(timeoutMs int64) error {
+	if timeoutMs > 0 {
+		return c.c.SetDeadline(time.Now().Add(time.Duration(timeoutMs) * time.Millisecond))
+	}
+	return c.c.SetDeadline(time.Time{})
+}
+
 // ReadFrom blocks until a datagram arrives or the deadline expires. A
 // timeoutMs <= 0 blocks indefinitely; >0 sets a one-shot read deadline.
 // On timeout returns ("", 0, net.Error) with .Timeout() true — the Kotlin

@@ -33,6 +33,7 @@ import java.io.ByteArrayOutputStream
 import java.io.File
 import java.math.BigInteger
 import java.net.InetAddress
+import java.security.KeyFactory
 import java.security.KeyPair
 import java.security.KeyPairGenerator
 import java.security.KeyStore
@@ -43,6 +44,7 @@ import java.security.Signature
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
 import java.security.spec.ECGenParameterSpec
+import java.security.spec.PKCS8EncodedKeySpec
 import java.util.Base64
 import java.util.Date
 import javax.inject.Inject
@@ -119,17 +121,87 @@ class McpLocalTlsManager internal constructor(
     private val caFile: File get() = File(storageDir, "local_ca.p12.enc")
     private val leafFile: File get() = File(storageDir, "local_leaf.p12.enc")
     private val customFile: File get() = File(storageDir, "custom_server.p12.enc")
+    private val extraIpSansFile: File get() = File(storageDir, "extra_ip_sans.txt")
 
-    /** Build an [SSLServerSocketFactory] backed by the active custom bundle or local CA leaf. */
+    /** Build an [SSLServerSocketFactory] backed by the active custom bundle or local CA leaf, enforcing TLS 1.2/1.3. */
     fun buildServerSocketFactory(): SSLServerSocketFactory = synchronized(lock) {
+        TlsFloorServerSocketFactory(buildSslContextLocked().serverSocketFactory)
+    }
+
+    private class TlsFloorServerSocketFactory(
+        private val delegate: SSLServerSocketFactory,
+    ) : SSLServerSocketFactory() {
+        override fun getDefaultCipherSuites(): Array<String> = delegate.defaultCipherSuites
+        override fun getSupportedCipherSuites(): Array<String> = delegate.supportedCipherSuites
+        override fun createServerSocket(port: Int) = configure(delegate.createServerSocket(port))
+        override fun createServerSocket(port: Int, backlog: Int) = configure(delegate.createServerSocket(port, backlog))
+        override fun createServerSocket(port: Int, backlog: Int, ifAddress: InetAddress?) =
+            configure(delegate.createServerSocket(port, backlog, ifAddress))
+
+        private fun configure(sock: java.net.ServerSocket): java.net.ServerSocket {
+            if (sock is javax.net.ssl.SSLServerSocket) {
+                val modern = sock.supportedProtocols.filter { it == "TLSv1.3" || it == "TLSv1.2" }
+                if (modern.isNotEmpty()) {
+                    sock.enabledProtocols = modern.toTypedArray()
+                }
+            }
+            return sock
+        }
+    }
+
+    /**
+     * Wrap a pre-connected [java.net.Socket] (such as a `TunneledSocket` over a
+     * userspace VPN netstack) in server-mode TLS 1.2/1.3 using the active
+     * custom PKCS#12 bundle or auto-generated local CA leaf certificate.
+     */
+    fun wrapServerSocket(socket: java.net.Socket): javax.net.ssl.SSLSocket = synchronized(lock) {
+        val sslContext = buildSslContextLocked()
+        val host = socket.inetAddress?.hostAddress ?: "127.0.0.1"
+        val port = socket.port.coerceAtLeast(1)
+        (sslContext.socketFactory.createSocket(socket, host, port, true) as javax.net.ssl.SSLSocket).apply {
+            useClientMode = false
+            val modern = supportedProtocols.filter { it == "TLSv1.3" || it == "TLSv1.2" }
+            if (modern.isNotEmpty()) {
+                enabledProtocols = modern.toTypedArray()
+            }
+        }
+    }
+
+    /**
+     * Ensure the auto-generated local CA server leaf includes [ipAddress] as an
+     * X.509 `iPAddress` Subject Alternative Name so strict TLS clients verify
+     * `https://<tunnel-ip>:<port>/mcp` against the exported local CA. No-op when
+     * a custom PKCS#12 bundle is active or [ipAddress] is already covered.
+     */
+    fun ensureLeafCoversIp(ipAddress: String) = synchronized(lock) {
+        if (hasCustomPkcs12()) return@synchronized
+        val parsed = parseLiteralIpNoDns(ipAddress) ?: return@synchronized
+        val canonical = parsed.hostAddress ?: return@synchronized
+        if (canonical == "127.0.0.1" || canonical == "::1" || canonical == "0:0:0:0:0:0:0:1") {
+            return@synchronized
+        }
+        val currentExtras = loadExtraIpSansLocked().toMutableSet()
+        val leafCovers = runCatching {
+            val ks = loadOrCreateLocalLeafKeyStoreLocked()
+            val leaf = ks.getCertificateChain(ENTRY_ALIAS)?.firstOrNull() as? X509Certificate
+            leaf != null && certificateCoversIp(leaf, parsed.address)
+        }.getOrDefault(false)
+        if (leafCovers && canonical in currentExtras) return@synchronized
+
+        currentExtras.add(canonical)
+        saveExtraIpSansLocked(currentExtras)
+        leafFile.delete()
+        loadOrCreateLocalLeafKeyStoreLocked()
+    }
+
+    private fun buildSslContextLocked(): SSLContext {
         val ks = loadActiveServerKeyStoreLocked()
         val kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply {
             init(ks, INTERNAL_STORE_PASSWORD)
         }
-        val sslContext = SSLContext.getInstance("TLS").apply {
+        return SSLContext.getInstance("TLS").apply {
             init(kmf.keyManagers, null, random)
         }
-        sslContext.serverSocketFactory
     }
 
     /** Export the auto-generated Haven Local MCP Root CA as PEM (`.crt`) bytes. */
@@ -180,7 +252,7 @@ class McpLocalTlsManager internal constructor(
         }
         SSLContext.getInstance("TLS").init(kmf.keyManagers, null, random)
 
-        writeEncryptedKeyStoreLocked(customFile, canonicalKs)
+        writeEncryptedBundleLocked(customFile, privateKey, rawChain)
         summaryFromKeyStore(canonicalKs, Mode.CUSTOM_PKCS12)
     }
 
@@ -206,25 +278,33 @@ class McpLocalTlsManager internal constructor(
 
     private fun tryLoadCustomKeyStoreLocked(): KeyStore? {
         if (!customFile.isFile) return null
-        return runCatching { readEncryptedKeyStoreLocked(customFile) }.getOrNull()
+        return try {
+            readEncryptedKeyStoreLocked(customFile)
+        } catch (e: Exception) {
+            // Never silently fall back to the local CA when a user-imported custom bundle is
+            // present on disk but corrupt/unreadable — fail closed instead of changing identity.
+            throw java.io.IOException("Stored custom TLS bundle could not be loaded: ${e.message}", e)
+        }
     }
 
     private fun loadOrCreateLocalLeafKeyStoreLocked(): KeyStore {
         val (caKey, caCert) = loadOrCreateLocalCaLocked()
         val now = clockMillis()
         if (leafFile.isFile) {
-            val existing = runCatching { readEncryptedKeyStoreLocked(leafFile) }.getOrNull()
+            val existing = runCatching { readEncryptedBundleLocked(leafFile) }.getOrNull()
             if (existing != null) {
-                val chain = existing.getCertificateChain(ENTRY_ALIAS)?.mapNotNull { it as? X509Certificate }
-                val leaf = chain?.firstOrNull()
-                val caInChain = chain?.lastOrNull()
-                if (leaf != null &&
+                val (leafKey, chain) = existing
+                val leaf = chain.firstOrNull()
+                val caInChain = chain.lastOrNull()
+                if (chain.size >= 2 &&
+                    leaf != null &&
+                    leaf.basicConstraints < 0 &&
                     caInChain != null &&
                     caInChain.encoded.contentEquals(caCert.encoded) &&
                     leaf.notAfter.time - now > LEAF_RENEW_BEFORE_EXPIRY_MS &&
                     leaf.notBefore.time <= now + CLOCK_SKEW_TOLERANCE_MS
                 ) {
-                    return existing
+                    return packKeyStore(leafKey, chain)
                 }
             }
         }
@@ -235,26 +315,26 @@ class McpLocalTlsManager internal constructor(
             leafPublicKey = leafKeyPair.public,
             nowMillis = now,
         )
-        val ks = packKeyStore(leafKeyPair.private, listOf(leafCert, caCert))
-        writeEncryptedKeyStoreLocked(leafFile, ks)
+        val chain = listOf(leafCert, caCert)
+        val ks = packKeyStore(leafKeyPair.private, chain)
+        writeEncryptedBundleLocked(leafFile, leafKeyPair.private, chain)
         return ks
     }
 
     private fun loadOrCreateLocalCaLocked(): Pair<PrivateKey, X509Certificate> {
         if (caFile.isFile) {
-            val existing = runCatching { readEncryptedKeyStoreLocked(caFile) }.getOrNull()
+            val existing = runCatching { readEncryptedBundleLocked(caFile) }.getOrNull()
             if (existing != null) {
-                val key = runCatching { existing.getKey(ENTRY_ALIAS, INTERNAL_STORE_PASSWORD) as? PrivateKey }.getOrNull()
-                val cert = runCatching { existing.getCertificate(ENTRY_ALIAS) as? X509Certificate }.getOrNull()
-                if (key != null && cert != null && cert.notAfter.time > clockMillis()) {
+                val (key, chain) = existing
+                val cert = chain.firstOrNull()
+                if (cert != null && cert.notAfter.time > clockMillis()) {
                     return key to cert
                 }
             }
         }
         val caKeyPair = generateEcP256KeyPair()
         val caCert = mintRootCaCertificate(caKeyPair, clockMillis())
-        val ks = packKeyStore(caKeyPair.private, listOf(caCert))
-        writeEncryptedKeyStoreLocked(caFile, ks)
+        writeEncryptedBundleLocked(caFile, caKeyPair.private, listOf(caCert))
         // Any cached leaf signed by a previous CA is now stale.
         leafFile.delete()
         return caKeyPair.private to caCert
@@ -302,13 +382,17 @@ class McpLocalTlsManager internal constructor(
         val leafSpki = SubjectPublicKeyInfo.getInstance(leafPublicKey.encoded)
         val caSpki = SubjectPublicKeyInfo.getInstance(caCert.publicKey.encoded)
 
-        val sanNames = GeneralNames(
-            arrayOf(
-                GeneralName(GeneralName.dNSName, "localhost"),
-                GeneralName(GeneralName.iPAddress, DEROctetString(byteArrayOf(127, 0, 0, 1))),
-                GeneralName(GeneralName.iPAddress, DEROctetString(InetAddress.getByName("::1").address)),
-            ),
-        )
+        val extraIps = loadExtraIpSansLocked()
+            .mapNotNull { parseLiteralIpNoDns(it) }
+        val sanList = buildList {
+            add(GeneralName(GeneralName.dNSName, "localhost"))
+            add(GeneralName(GeneralName.iPAddress, DEROctetString(byteArrayOf(127, 0, 0, 1))))
+            add(GeneralName(GeneralName.iPAddress, DEROctetString(InetAddress.getByName("::1").address)))
+            for (ip in extraIps) {
+                add(GeneralName(GeneralName.iPAddress, DEROctetString(ip.address)))
+            }
+        }
+        val sanNames = GeneralNames(sanList.toTypedArray())
 
         val extGen = ExtensionsGenerator().apply {
             addExtension(Extension.basicConstraints, true, BasicConstraints(false))
@@ -331,12 +415,14 @@ class McpLocalTlsManager internal constructor(
             )
         }
 
+        // Never mint a leaf that outlives its issuing Root CA.
+        val leafNotAfter = minOf(nowMillis + LEAF_VALIDITY_MS, caCert.notAfter.time)
         return signX509v3Certificate(
             issuer = issuerDn,
             subject = subjectDn,
             subjectSpki = leafSpki,
             notBeforeMillis = nowMillis - BACKDATE_MS,
-            notAfterMillis = nowMillis + LEAF_VALIDITY_MS,
+            notAfterMillis = leafNotAfter,
             extensions = extGen,
             signingKey = caPrivateKey,
         )
@@ -391,12 +477,24 @@ class McpLocalTlsManager internal constructor(
             setKeyEntry(ENTRY_ALIAS, privateKey, INTERNAL_STORE_PASSWORD, chain.toTypedArray())
         }
 
-    private fun writeEncryptedKeyStoreLocked(target: File, ks: KeyStore) {
+    /**
+     * Persist `(privateKey, chain)` in a provider-independent PKCS#8 + ordered X.509
+     * DER format AEAD-encrypted by [protector]. Avoids Android's BouncyCastle
+     * `PKCS12KeyStoreSpi` round-trip quirk where reloading a `[leaf, ca]` PKCS#12 file
+     * can lose/reorder the leaf entry and cause BoringSSL `KEY_USAGE_BIT_INCORRECT`.
+     */
+    private fun writeEncryptedBundleLocked(target: File, privateKey: PrivateKey, chain: List<X509Certificate>) {
         storageDir.mkdirs()
-        val rawP12 = ByteArrayOutputStream().also { out ->
-            ks.store(out, INTERNAL_STORE_PASSWORD)
-        }.toByteArray()
-        val encrypted = protector.encrypt(rawP12)
+        val enc = Base64.getEncoder()
+        val payload = buildString {
+            append(BUNDLE_V2_MAGIC).append('\n')
+            append(privateKey.algorithm).append('\n')
+            append(enc.encodeToString(privateKey.encoded)).append('\n')
+            for (cert in chain) {
+                append(enc.encodeToString(cert.encoded)).append('\n')
+            }
+        }.toByteArray(Charsets.US_ASCII)
+        val encrypted = protector.encrypt(payload)
         val tmp = File(storageDir, "${target.name}.tmp")
         tmp.writeBytes(encrypted)
         if (!tmp.renameTo(target)) {
@@ -405,11 +503,88 @@ class McpLocalTlsManager internal constructor(
         }
     }
 
-    private fun readEncryptedKeyStoreLocked(source: File): KeyStore {
+    private fun readEncryptedBundleLocked(source: File): Pair<PrivateKey, List<X509Certificate>> {
         val decrypted = protector.decrypt(source.readBytes())
-        return KeyStore.getInstance("PKCS12").apply {
+        val magicBytes = "$BUNDLE_V2_MAGIC\n".toByteArray(Charsets.US_ASCII)
+        if (decrypted.size > magicBytes.size &&
+            decrypted.copyOfRange(0, magicBytes.size).contentEquals(magicBytes)
+        ) {
+            val lines = String(decrypted, Charsets.US_ASCII).lines().filter { it.isNotEmpty() }
+            require(lines.size >= 4) { "Truncated TLS bundle" }
+            val dec = Base64.getDecoder()
+            val alg = lines[1]
+            val keyDer = dec.decode(lines[2])
+            val privateKey = KeyFactory.getInstance(alg).generatePrivate(PKCS8EncodedKeySpec(keyDer))
+            val cf = CertificateFactory.getInstance("X.509")
+            val chain = lines.drop(3).map { b64 ->
+                cf.generateCertificate(ByteArrayInputStream(dec.decode(b64))) as X509Certificate
+            }
+            return privateKey to chain
+        }
+        // Legacy v1 PKCS#12 fallback (migrates automatically on next write).
+        val legacyKs = KeyStore.getInstance("PKCS12").apply {
             ByteArrayInputStream(decrypted).use { load(it, INTERNAL_STORE_PASSWORD) }
         }
+        val key = legacyKs.getKey(ENTRY_ALIAS, INTERNAL_STORE_PASSWORD) as? PrivateKey
+            ?: error("Legacy PKCS#12 missing private key")
+        val chain = legacyKs.getCertificateChain(ENTRY_ALIAS)
+            ?.mapNotNull { it as? X509Certificate }
+            ?.takeIf { it.isNotEmpty() }
+            ?: listOfNotNull(legacyKs.getCertificate(ENTRY_ALIAS) as? X509Certificate)
+        require(chain.isNotEmpty()) { "Legacy PKCS#12 missing certificate chain" }
+        return key to chain
+    }
+
+    private fun readEncryptedKeyStoreLocked(source: File): KeyStore {
+        val (key, chain) = readEncryptedBundleLocked(source)
+        return packKeyStore(key, chain)
+    }
+
+    private fun loadExtraIpSansLocked(): Set<String> {
+        if (!extraIpSansFile.isFile) return emptySet()
+        return runCatching {
+            extraIpSansFile.readLines()
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+                .toSet()
+        }.getOrDefault(emptySet())
+    }
+
+    private fun saveExtraIpSansLocked(ips: Set<String>) {
+        storageDir.mkdirs()
+        extraIpSansFile.writeText(ips.sorted().joinToString("\n"))
+    }
+
+    private fun certificateCoversIp(cert: X509Certificate, targetBytes: ByteArray): Boolean {
+        val sans = runCatching { cert.subjectAlternativeNames }.getOrNull() ?: return false
+        for (entry in sans) {
+            val type = entry.getOrNull(0) as? Int ?: continue
+            if (type != GeneralName.iPAddress) continue
+            val value = entry.getOrNull(1)
+            val entryBytes = when (value) {
+                is ByteArray -> value
+                is String -> parseLiteralIpNoDns(value)?.address
+                else -> null
+            } ?: continue
+            if (entryBytes.contentEquals(targetBytes)) return true
+        }
+        return false
+    }
+
+    private fun parseLiteralIpNoDns(raw: String): InetAddress? {
+        val clean = raw.trim().removeSurrounding("[", "]")
+        if (clean.isEmpty()) return null
+        // Only pass IPv4 dotted-quad or colon-containing IPv6 literals so InetAddress never triggers DNS.
+        val ipv4 = Regex("""^(\d{1,3})\.(\d{1,3})\.(\d{1,3})\.(\d{1,3})$""").matchEntire(clean)
+        if (ipv4 != null) {
+            val octets = ipv4.groupValues.drop(1).map { it.toIntOrNull() ?: return null }
+            if (octets.any { it !in 0..255 }) return null
+            return InetAddress.getByAddress(clean, ByteArray(4) { i -> octets[i].toByte() })
+        }
+        if (':' in clean && clean.all { it.isDigit() || it in 'a'..'f' || it in 'A'..'F' || it == ':' || it == '.' }) {
+            return runCatching { InetAddress.getByName(clean) }.getOrNull()
+        }
+        return null
     }
 
     private fun summaryFromKeyStore(ks: KeyStore, mode: Mode): CertSummary {
@@ -494,6 +669,7 @@ class McpLocalTlsManager internal constructor(
         private const val CA_SUBJECT_DN = "CN=Haven Local MCP Root CA,O=Haven"
         private const val LEAF_SUBJECT_DN = "CN=127.0.0.1,O=Haven"
         private const val ENTRY_ALIAS = "mcp-tls"
+        private const val BUNDLE_V2_MAGIC = "HAVEN-TLS-V2"
         private val INTERNAL_STORE_PASSWORD = "haven-mcp-internal".toCharArray()
 
         private const val DAY_MS = 24L * 60L * 60L * 1000L

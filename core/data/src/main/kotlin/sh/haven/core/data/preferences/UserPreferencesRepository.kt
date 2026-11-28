@@ -266,6 +266,9 @@ class UserPreferencesRepository @Inject constructor(
     // survives app restart / re-foreground. Empty/unset preserves the old
     // attach-to-first-live behaviour.
     private val mcpWireguardTunnelConfigIdKey = stringPreferencesKey("mcp_wireguard_tunnel_config_id")
+    private val mcpAllowNewPairingsKey = booleanPreferencesKey("mcp_allow_new_pairings")
+    private val mcpTunnelAllowedPeersKey = stringPreferencesKey("mcp_tunnel_allowed_peers")
+    private val mcpTunnelTlsModeKey = stringPreferencesKey("mcp_tunnel_tls_mode")
 
     val biometricEnabled: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[biometricEnabledKey] ?: false
@@ -1397,16 +1400,14 @@ class UserPreferencesRepository @Inject constructor(
     }
 
     /**
-     * Whether the MCP server also exposes itself on the active WireGuard
-     * tunnel's interface address. Default **true** — when a WireGuard tunnel
-     * is up it is the preferred MCP transport (stable across roams, no SSH
-     * `-R` re-bind collisions), so the SSH reverse tunnel stands down to a
-     * fallback. Harmless with no WG tunnel up (the binder idles). Reach stays
-     * gated by client pairing; widening to every WG peer is the trade for the
-     * roaming-proof path.
+     * Whether the MCP server also exposes itself on an active Haven tunnel's
+     * interface address (`WIREGUARD`, `TAILSCALE`, `NETBIRD`, `YGGDRASIL`,
+     * `OPENVPN`, or `ANYCONNECT`). Default **false** on fresh installs so
+     * network tunnel exposure requires deliberate opt-in; existing installs
+     * that stored an explicit value keep their saved preference.
      */
     val mcpWireguardEnabled: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[mcpWireguardEnabledKey] ?: true
+        prefs[mcpWireguardEnabledKey] ?: false
     }
 
     suspend fun setMcpWireguardEnabled(enabled: Boolean) {
@@ -1489,6 +1490,61 @@ class UserPreferencesRepository @Inject constructor(
             val v = configId?.ifBlank { null }
             if (v == null) prefs.remove(mcpWireguardTunnelConfigIdKey)
             else prefs[mcpWireguardTunnelConfigIdKey] = v
+        }
+    }
+
+    /**
+     * When true (default), unauthenticated `initialize` requests can raise a
+     * single-slot on-device pairing prompt. Turning this off ("Lock new
+     * pairings") rejects all unauthenticated `initialize` handshakes with HTTP
+     * 401 while keeping already-paired Bearer tokens working.
+     */
+    val mcpAllowNewPairings: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[mcpAllowNewPairingsKey] ?: true
+    }
+
+    suspend fun setMcpAllowNewPairings(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[mcpAllowNewPairingsKey] = enabled
+        }
+    }
+
+    /**
+     * Optional comma- or newline-separated source IP / CIDR allowlist enforced
+     * on the tunnel MCP listener before reading HTTP bytes. Blank = allow any
+     * peer on the bound tunnel.
+     */
+    val mcpTunnelAllowedPeers: Flow<String> = dataStore.data.map { prefs ->
+        prefs[mcpTunnelAllowedPeersKey] ?: ""
+    }
+
+    suspend fun setMcpTunnelAllowedPeers(peers: String) {
+        dataStore.edit { prefs ->
+            val trimmed = peers.trim()
+            if (trimmed.isEmpty()) prefs.remove(mcpTunnelAllowedPeersKey)
+            else prefs[mcpTunnelAllowedPeersKey] = trimmed
+        }
+    }
+
+    enum class McpTunnelTlsMode {
+        /** `http://` on E2E encrypted overlays (WG/TS/NetBird/Yggdrasil), mandatory `https://` on OpenVPN/AnyConnect. */
+        AUTO,
+        /** Require `https://` TLS on all tunnel types. */
+        ALWAYS_TLS;
+
+        companion object {
+            fun fromString(value: String?): McpTunnelTlsMode =
+                entries.firstOrNull { it.name.equals(value, ignoreCase = true) } ?: AUTO
+        }
+    }
+
+    val mcpTunnelTlsMode: Flow<McpTunnelTlsMode> = dataStore.data.map { prefs ->
+        McpTunnelTlsMode.fromString(prefs[mcpTunnelTlsModeKey])
+    }
+
+    suspend fun setMcpTunnelTlsMode(mode: McpTunnelTlsMode) {
+        dataStore.edit { prefs ->
+            prefs[mcpTunnelTlsModeKey] = mode.name
         }
     }
 

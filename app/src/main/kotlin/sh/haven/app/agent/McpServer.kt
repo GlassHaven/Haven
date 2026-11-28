@@ -21,12 +21,14 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.collect
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.firstOrNull
 import org.json.JSONArray
 import org.json.JSONObject
 import sh.haven.core.data.agent.AgentConsentManager
 import sh.haven.core.data.agent.ConsentDecision
 import sh.haven.core.data.agent.ConsentLevel
 import sh.haven.core.data.db.entities.AgentAuditEvent
+import sh.haven.core.data.db.entities.typeEnum
 import sh.haven.core.data.font.TerminalFontInstaller
 import sh.haven.core.data.preferences.UserPreferencesRepository
 import sh.haven.core.data.repository.ConnectionRepository
@@ -380,8 +382,17 @@ class McpServer @Inject constructor(
      * client-initialize across the lifetime of the foreground process)
      * but the TTL guards against pathological churn.
      */
-    private data class Session(val clientName: String, val createdAt: Long)
+    private data class Session(
+        val clientName: String,
+        val origin: McpOrigin,
+        val remotelyUsable: Boolean,
+        val tokenHashAtIssue: String?,
+        val expiresAtMs: Long,
+    )
     private val sessions = ConcurrentHashMap<String, Session>()
+
+    /** Injectable clock for deterministic session TTL tests. */
+    internal var clockMillis: () -> Long = System::currentTimeMillis
 
     /**
      * In-memory mirror of [UserPreferencesRepository.mcpAllowedClients]
@@ -409,6 +420,20 @@ class McpServer @Inject constructor(
      */
     @Volatile
     private var trustLoopbackEnabled: Boolean = false
+
+    /** Live mirror of [UserPreferencesRepository.mcpAllowNewPairings] ("Lock new pairings"). */
+    @Volatile
+    private var allowNewPairings: Boolean = true
+
+    /** Live mirror of [UserPreferencesRepository.mcpTunnelAllowedPeers] parsed as CIDR prefixes. */
+    @Volatile
+    private var tunnelAllowlist: McpIpAllowlist = McpIpAllowlist.ALLOW_ALL
+
+    /** Single-slot gate enforcing at most one concurrent unauthenticated `initialize` pairing prompt (HTTP 429). */
+    private val pairingGateBusy = java.util.concurrent.atomic.AtomicBoolean(false)
+
+    /** Header/body read timeout (ms) enforced on tunnel connections before dispatch (`setSoTimeoutMs`). */
+    internal var tunnelHeaderReadTimeoutMs: Int = 15_000
 
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
@@ -582,17 +607,43 @@ class McpServer @Inject constructor(
         _endpointUrl.value = "http://127.0.0.1:$port/mcp"
         // Seed the in-memory allowlist mirror from DataStore. Subsequent
         // pairing approvals append to this on the dispatch thread.
-        allowedClients = runBlocking { preferencesRepository.mcpAllowedClients.first() }
-        clientTokenHashes = runBlocking { preferencesRepository.mcpClientTokenHashes.first() }
-        trustLoopbackEnabled = runBlocking { preferencesRepository.trustLoopbackMcpClients.first() }
-        Log.i(TAG, "MCP server listening on ${_endpointUrl.value} (paired clients: ${allowedClients.size}, trustLoopback=$trustLoopbackEnabled)")
+        allowedClients = runBlocking { preferencesRepository.mcpAllowedClients.firstOrNull() ?: emptySet() }
+        clientTokenHashes = runBlocking { preferencesRepository.mcpClientTokenHashes.firstOrNull() ?: emptyMap() }
+        trustLoopbackEnabled = runBlocking { preferencesRepository.trustLoopbackMcpClients.firstOrNull() ?: false }
+        allowNewPairings = runBlocking { preferencesRepository.mcpAllowNewPairings.firstOrNull() ?: true }
+        tunnelAllowlist = McpIpAllowlist.parse(
+            runBlocking { preferencesRepository.mcpTunnelAllowedPeers.firstOrNull().orEmpty() },
+        )
+        Log.i(TAG, "MCP server listening on ${_endpointUrl.value} (paired clients: ${allowedClients.size}, trustLoopback=$trustLoopbackEnabled, allowNewPairings=$allowNewPairings)")
 
         // Track DataStore so an un-pair (revoking allowlist + token) takes
         // effect immediately, not just after a restart (#mcp-backbone Stage 3).
         trustSyncJob?.cancel()
         trustSyncJob = scope.launch {
-            launch { preferencesRepository.mcpAllowedClients.collect { allowedClients = it } }
-            launch { preferencesRepository.mcpClientTokenHashes.collect { clientTokenHashes = it } }
+            launch {
+                preferencesRepository.mcpAllowedClients.collect { updated ->
+                    val removed = allowedClients - updated
+                    allowedClients = updated
+                    if (removed.isNotEmpty()) {
+                        // Drop revoked clients from the in-memory token hash cache too so a
+                        // stale hash cannot authenticate before the token-hashes flow emits.
+                        clientTokenHashes = clientTokenHashes?.filterKeys { it !in removed }
+                    }
+                    evictRevokedOrRotatedSessions()
+                }
+            }
+            launch {
+                preferencesRepository.mcpClientTokenHashes.collect { updated ->
+                    clientTokenHashes = updated
+                    evictRevokedOrRotatedSessions()
+                }
+            }
+            launch { preferencesRepository.mcpAllowNewPairings.collect { allowNewPairings = it } }
+            launch {
+                preferencesRepository.mcpTunnelAllowedPeers.collect {
+                    tunnelAllowlist = McpIpAllowlist.parse(it)
+                }
+            }
         }
 
         serverThread = acceptThread(ss, "mcp-http", McpOrigin.DEVICE)
@@ -694,7 +745,29 @@ class McpServer @Inject constructor(
      */
     fun setTrustLoopbackEnabled(enabled: Boolean) {
         trustLoopbackEnabled = enabled
+        if (!enabled) {
+            // Immediately invalidate loopback-only sessions when loopback auto-trust is turned off.
+            sessions.entries.removeIf { !it.value.remotelyUsable }
+        }
         Log.i(TAG, "MCP loopback auto-trust ${if (enabled) "enabled" else "disabled"}")
+    }
+
+    /** Toggle whether unauthenticated `initialize` requests may raise new pairing prompts. */
+    fun setAllowNewPairings(enabled: Boolean) {
+        allowNewPairings = enabled
+        Log.i(TAG, "MCP new client pairings ${if (enabled) "unlocked" else "locked"}")
+    }
+
+    /** Update the tunnel source-IP/CIDR allowlist at runtime. */
+    fun setTunnelAllowedPeers(raw: String) {
+        tunnelAllowlist = McpIpAllowlist.parse(raw)
+    }
+
+    /** Rebind the tunnel listener when the selected carrier tunnel or TLS mode changes at runtime. */
+    fun rebindTunnelCarrier() = synchronized(lifecycleLock) {
+        if (!isRunning || wireguardJob == null) return@synchronized
+        stopWireguardBinderLocked()
+        startWireguardBinderLocked()
     }
 
     /** Must hold [lifecycleLock]. Idempotent. */
@@ -730,29 +803,41 @@ class McpServer @Inject constructor(
             while (isRunning && !ss.isClosed) {
                 try {
                     val client = ss.accept()
-                    thread(name = "$name-client", isDaemon = true) {
-                        val overloaded = activeConnections.incrementAndGet() > MAX_CONCURRENT_CONNECTIONS
+                    // Acquire the connection permit BEFORE spawning any worker thread so a flood
+                    // cannot exhaust memory/threads before hitting MAX_CONCURRENT_CONNECTIONS.
+                    if (activeConnections.incrementAndGet() > MAX_CONCURRENT_CONNECTIONS) {
+                        activeConnections.decrementAndGet()
+                        Log.w(TAG, "$name: connection cap ($MAX_CONCURRENT_CONNECTIONS) hit — 503")
                         try {
-                            if (overloaded) {
-                                Log.w(TAG, "$name: connection cap ($MAX_CONCURRENT_CONNECTIONS) hit — 503")
-                                client.soTimeout = 5_000
+                            if (client !is javax.net.ssl.SSLSocket) {
+                                client.soTimeout = 1_000
                                 writeHttpResponse(
                                     client.getOutputStream(),
                                     textResponse(503, "Service Unavailable"),
                                     keepAlive = false,
                                 )
-                            } else {
-                                handleClient(client, origin)
                             }
-                        } catch (e: Throwable) {
-                            // Last-resort guard so one bad request can
-                            // never kill a worker thread silently and
-                            // leave the peer socket in CLOSE_WAIT.
-                            Log.w(TAG, "$name worker crashed: ${e.message}")
+                        } catch (_: Throwable) {
                         } finally {
-                            activeConnections.decrementAndGet()
                             try { client.close() } catch (_: Exception) {}
                         }
+                        continue
+                    }
+                    try {
+                        thread(name = "$name-client", isDaemon = true) {
+                            try {
+                                handleClient(client, origin)
+                            } catch (e: Throwable) {
+                                Log.w(TAG, "$name worker crashed: ${e.message}")
+                            } finally {
+                                activeConnections.decrementAndGet()
+                                try { client.close() } catch (_: Exception) {}
+                            }
+                        }
+                    } catch (e: Throwable) {
+                        activeConnections.decrementAndGet()
+                        try { client.close() } catch (_: Exception) {}
+                        Log.w(TAG, "$name failed to start worker: ${e.message}")
                     }
                 } catch (_: IOException) {
                     // Socket closed by stop() — expected on shutdown
@@ -826,23 +911,19 @@ class McpServer @Inject constructor(
                 // the user has exactly one WireGuard tunnel config, treat that
                 // as the carrier. With several WG configs we stay attach-only
                 // (no guessing) until the pref names one.
-                val carrierId = preferencesRepository.mcpWireguardTunnelConfigId.first()
+                val carrierId = preferencesRepository.mcpWireguardTunnelConfigId.firstOrNull()
                     ?: runCatching {
                         tunnelConfigRepository.getAll()
-                            .filter { it.type == "WIREGUARD" }
+                            .filter { cfg ->
+                                runCatching { cfg.typeEnum.supportsInboundListenTcp }.getOrDefault(false)
+                            }
                             .singleOrNull()?.id
                     }.getOrNull()
                 if (!carrierId.isNullOrBlank()) {
                     try {
                         tunnelManager.acquire(carrierId, wireguardCarrierProfileId)
                     } catch (e: sh.haven.core.tunnel.WireGuardSystemVpnConflict) {
-                        // The tunnel config is also loaded in a VPN app and
-                        // that app's VpnService is up: running Haven's device
-                        // on the same key would fight the app over the
-                        // server-side session. Back off and report the
-                        // collision instead of holding a dead device; the
-                        // retry re-acquires once the system VPN leaves.
-                        Log.w(TAG, "MCP WG carrier paused: ${e.message}")
+                        Log.w(TAG, "MCP tunnel carrier paused: ${e.message}")
                         mcpStatusHolder.setWireguardCollision(
                             sh.haven.core.data.agent.WgCollisionInfo(
                                 vpnInterface = e.vpnInterface,
@@ -852,20 +933,31 @@ class McpServer @Inject constructor(
                         delay(WG_RETRY_MS)
                         continue
                     } catch (e: Exception) {
-                        Log.w(TAG, "MCP WG carrier acquire ($carrierId) failed: ${e.message}")
+                        Log.w(TAG, "MCP tunnel carrier acquire ($carrierId) failed: ${e.message}")
                     }
                 }
-                // Bind on whichever WireGuard tunnel is currently up; holding
-                // it as a dependent keeps it alive while MCP is bound.
-                val tunnel = tunnelManager.acquireFirstWireguard(wireguardProfileId)
-                if (tunnel == null) {
+                // Bind on whichever inbound-capable tunnel is currently up
+                // (preferring carrierId when live); holding it as a dependent
+                // keeps it alive while MCP is bound.
+                val acquired = tunnelManager.acquireInboundTunnel(wireguardProfileId, carrierId)
+                if (acquired == null) {
                     delay(WG_RETRY_MS)
                     continue
                 }
+                val tunnel = acquired.tunnel
+                val tlsMode = preferencesRepository.mcpTunnelTlsMode.firstOrNull()
+                    ?: UserPreferencesRepository.McpTunnelTlsMode.AUTO
+                val isE2eEncrypted = acquired.configType?.isEndToEndEncryptedOverlay
+                    ?: (tunnel is sh.haven.core.tunnel.WireguardTunnel ||
+                        tunnel is sh.haven.core.tunnel.TailscaleTunnel ||
+                        tunnel is sh.haven.core.tunnel.NetbirdTunnel ||
+                        tunnel is sh.haven.core.tunnel.YggdrasilTunnel)
+                val useTls = tlsMode == UserPreferencesRepository.McpTunnelTlsMode.ALWAYS_TLS || !isE2eEncrypted
+
                 val ln = try {
                     tunnel.listenTcp(boundPort)
                 } catch (e: Exception) {
-                    Log.w(TAG, "WG listen on $boundPort failed: ${e.message}")
+                    Log.w(TAG, "Tunnel listen on $boundPort failed: ${e.message}")
                     tunnelManager.release(wireguardProfileId)
                     delay(WG_RETRY_MS)
                     continue
@@ -877,40 +969,85 @@ class McpServer @Inject constructor(
                 }
                 wireguardListener = ln
                 val wgAddr = tunnel.localAddress()
-                _wireguardEndpointUrl.value = wgAddr?.let { "http://$it:$boundPort/mcp" }
+                if (useTls && !wgAddr.isNullOrBlank()) {
+                    runCatching { mcpLocalTlsManager.ensureLeafCoversIp(wgAddr) }
+                        .onFailure { Log.w(TAG, "ensureLeafCoversIp($wgAddr) failed: ${it.message}") }
+                }
+                val scheme = if (useTls) "https" else "http"
+                val url = wgAddr?.let { formatMcpEndpointUrl(scheme, it, boundPort) }
+                _wireguardEndpointUrl.value = url
+                mcpStatusHolder.setTunnelEndpointUrl(url)
                 wireguardBoundAddress = wgAddr
-                Log.i(TAG, "MCP also listening on WireGuard ${_wireguardEndpointUrl.value ?: ":$boundPort"}")
+                Log.i(TAG, "MCP also listening on tunnel (${acquired.configType ?: "TUNNEL"}) ${url ?: ":$boundPort"}")
                 refreshWireguardCollision()
                 try {
                     while (isActive) {
                         val conn = ln.accept()
-                        scope.launch {
+                        // Layer 1: Source-IP / CIDR allowlist before reading any TLS or HTTP bytes!
+                        if (!tunnelAllowlist.allows(conn.remoteAddress)) {
+                            Log.w(TAG, "Tunnel MCP rejected disallowed peer ${conn.remoteAddress ?: "<unknown>"}")
+                            try { conn.close() } catch (_: Exception) {}
+                            continue
+                        }
+                        // Acquire permit BEFORE launching any coroutine or TLS handshake!
+                        if (activeConnections.incrementAndGet() > MAX_CONCURRENT_CONNECTIONS) {
+                            activeConnections.decrementAndGet()
+                            Log.w(TAG, "mcp-tunnel: connection cap ($MAX_CONCURRENT_CONNECTIONS) hit — rejecting")
                             try {
-                                // WireGuard peers are always remote (a WG
-                                // tunnel IP) — never loopback-trusted (#214).
-                                // One-shot (maxRequests=1), NOT keep-alive: the
-                                // netstack connection has no read timeout, so
-                                // an idle keep-alive peer would pin an IO
-                                // thread indefinitely.
-                                serveHttpConnection(conn.inputStream, conn.outputStream, maxRequests = 1) { req ->
-                                    dispatchHttpRequest(req, McpOrigin.WIREGUARD)
+                                if (!useTls) {
+                                    conn.setSoTimeoutMs(1_000)
+                                    writeHttpResponse(
+                                        conn.outputStream,
+                                        textResponse(503, "Service Unavailable"),
+                                        keepAlive = false,
+                                    )
+                                }
+                            } catch (_: Throwable) {
+                            } finally {
+                                try { conn.close() } catch (_: Exception) {}
+                            }
+                            continue
+                        }
+                        scope.launch(Dispatchers.IO) {
+                            try {
+                                conn.setSoTimeoutMs(tunnelHeaderReadTimeoutMs)
+                                if (useTls) {
+                                    val baseSock = sh.haven.core.tunnel.TunneledSocket(
+                                        conn,
+                                        conn.remoteAddress ?: "tunnel-peer",
+                                        boundPort,
+                                    )
+                                    mcpLocalTlsManager.wrapServerSocket(baseSock).use { ssl ->
+                                        serveHttpConnection(ssl.inputStream, ssl.outputStream, maxRequests = 1) { req ->
+                                            conn.setSoTimeoutMs(75_000)
+                                            val resp = dispatchHttpRequest(req, McpOrigin.WIREGUARD)
+                                            conn.setSoTimeoutMs(15_000)
+                                            resp
+                                        }
+                                    }
+                                } else {
+                                    serveHttpConnection(conn.inputStream, conn.outputStream, maxRequests = 1) { req ->
+                                        conn.setSoTimeoutMs(75_000)
+                                        val resp = dispatchHttpRequest(req, McpOrigin.WIREGUARD)
+                                        conn.setSoTimeoutMs(15_000)
+                                        resp
+                                    }
                                 }
                             } catch (e: Throwable) {
-                                Log.w(TAG, "WG worker crashed: ${e.message}")
+                                Log.w(TAG, "Tunnel MCP worker ended: ${e.message}")
                             } finally {
+                                activeConnections.decrementAndGet()
                                 try { conn.close() } catch (_: Exception) {}
                             }
                         }
                     }
                 } catch (e: Exception) {
-                    // accept() throws when the listener or tunnel closes
-                    // (roam re-handshake, profile released the tunnel, or our
-                    // own stop closed it) — fall through to re-acquire.
-                    Log.i(TAG, "WG accept loop ended: ${e.message}")
+                    Log.i(TAG, "Tunnel accept loop ended: ${e.message}")
                 } finally {
                     val boundAddr = wireguardBoundAddress
                     wireguardListener = null
                     _wireguardEndpointUrl.value = null
+                    mcpStatusHolder.setTunnelEndpointUrl(null)
                     wireguardBoundAddress = null
                     if (detectVpnAddressCollision(boundAddr) == null) {
                         mcpStatusHolder.setWireguardCollision(null)
@@ -934,6 +1071,7 @@ class McpServer @Inject constructor(
         try { wireguardListener?.close() } catch (_: Exception) {}
         wireguardListener = null
         _wireguardEndpointUrl.value = null
+        mcpStatusHolder.setTunnelEndpointUrl(null)
         scope.launch {
             tunnelManager.release(wireguardProfileId)
             // Drop our active hold on the carrier tunnel too. If another
@@ -1277,7 +1415,9 @@ class McpServer @Inject constructor(
         val statusText = when (status) {
             200 -> "OK"
             204 -> "No Content"
+            401 -> "Unauthorized"
             404 -> "Not Found"
+            429 -> "Too Many Requests"
             else -> "OK"
         }
         val headers = buildList {
@@ -1354,6 +1494,56 @@ class McpServer @Inject constructor(
         }?.key
     }
 
+    private fun evictRevokedOrRotatedSessions() {
+        val currentHashes = clientTokenHashes
+        sessions.entries.removeIf { (_, s) ->
+            if (!s.remotelyUsable) {
+                !trustLoopbackEnabled
+            } else {
+                val expectedHash = currentHashes?.get(s.clientName)
+                s.tokenHashAtIssue != null && expectedHash != s.tokenHashAtIssue
+            }
+        }
+    }
+
+    /**
+     * Resolve an inbound `Mcp-Session-Id` enforcing expiry, origin binding, and
+     * credential-generation match. Returns null (triggering HTTP 404 re-init)
+     * when unknown, expired, replayed across origins from a loopback-only session,
+     * or issued before a client revocation / token rotation.
+     */
+    private fun resolveSession(sid: String, origin: McpOrigin): Session? {
+        val s = sessions[sid] ?: return null
+        if (clockMillis() > s.expiresAtMs) {
+            sessions.remove(sid, s)
+            return null
+        }
+        if (!s.remotelyUsable) {
+            // Loopback-auto-trusted sessions MUST NEVER authenticate remote origins
+            // and MUST NOT outlive disabling loopback auto-trust.
+            return if (origin == McpOrigin.DEVICE && trustLoopbackEnabled) s else null
+        }
+        val expectedHash = s.tokenHashAtIssue
+        if (expectedHash != null) {
+            val currentHash = tokenHashes()[s.clientName]
+            if (currentHash != expectedHash) {
+                sessions.remove(sid, s)
+                return null
+            }
+        } else if (s.clientName !in allowedClients) {
+            sessions.remove(sid, s)
+            return null
+        }
+        return s
+    }
+
+    private data class InitializeOutcome(
+        val result: JSONObject,
+        val clientName: String,
+        val remotelyUsable: Boolean,
+        val tokenHashAtIssue: String?,
+    )
+
     internal fun handleJsonRpc(
         body: String,
         requestSessionId: String?,
@@ -1376,14 +1566,9 @@ class McpServer @Inject constructor(
         // need to return an empty 200 for the HTTP layer. Return "" for those.
         val isNotification = !req.has("id")
 
-        // Resolve the effective clientName before dispatch, strongest
-        // credential first: a bearer pairing token (survives app + phone
-        // restarts), then the session id (minted by an authenticated
-        // initialize in this process), then — for `initialize` only — the
-        // self-asserted clientInfo.name, which is attribution for the
-        // pairing prompt/audit, never authentication (#mcp-backbone Stage 3).
         val authClient: String? = bearerToken?.let { resolveBearer(it) }
-        val sessionClient: String? = requestSessionId?.let { sessions[it]?.clientName }
+        val resolvedSession: Session? = requestSessionId?.let { resolveSession(it, origin) }
+        val sessionClient: String? = resolvedSession?.clientName
         val callerHint: String? = when {
             authClient != null -> authClient
             sessionClient != null -> sessionClient
@@ -1398,31 +1583,44 @@ class McpServer @Inject constructor(
         var errorMessage: String? = null
         var resultJson: JSONObject? = null
         var newSessionId: String? = null
+        var responseHttpStatus = 200
         val response = try {
-            val result = dispatch(method, params, requestSessionId, origin, authClient, callerHint)
-            if (result is JSONObject) resultJson = result
-            // A successful `initialize` mints a new session id we'll
-            // hand back to the client in the response header. The
-            // client echoes it on subsequent requests and we resolve
-            // it back to a clientName without re-prompting.
-            if (method == "initialize" && result is JSONObject) {
-                if (!callerHint.isNullOrBlank()) {
-                    purgeExpiredSessions()
-                    val sid = UUID.randomUUID().toString()
-                    sessions[sid] = Session(callerHint, System.currentTimeMillis())
-                    newSessionId = sid
+            val rawResult = dispatch(method, params, requestSessionId, resolvedSession, origin, authClient, callerHint)
+            val result = if (rawResult is InitializeOutcome) {
+                purgeExpiredSessions()
+                val sid = UUID.randomUUID().toString()
+                if (sessions.size >= MAX_SESSIONS) {
+                    val oldestKey = sessions.entries.minByOrNull { it.value.expiresAtMs }?.key
+                    if (oldestKey != null) sessions.remove(oldestKey)
                 }
+                sessions[sid] = Session(
+                    clientName = rawResult.clientName,
+                    origin = origin,
+                    remotelyUsable = rawResult.remotelyUsable,
+                    tokenHashAtIssue = rawResult.tokenHashAtIssue,
+                    expiresAtMs = clockMillis() + SESSION_TTL_MS,
+                )
+                newSessionId = sid
+                rawResult.result
+            } else {
+                rawResult
             }
+            if (result is JSONObject) resultJson = result
             if (isNotification) "" else jsonRpcResult(id, result)
         } catch (e: SessionExpiredError) {
-            // Streamable-HTTP signal: the client presented a session
-            // id we don't recognise (we restarted; map was cleared).
-            // Return 404 with empty body — the spec-defined cue that
-            // tells the client to re-`initialize` automatically
-            // instead of propagating an opaque -32001 to the user.
             outcome = AgentAuditEvent.Outcome.ERROR
             errorMessage = e.message
             return JsonRpcOutcome(404, "", null)
+        } catch (e: PairingLockedError) {
+            outcome = AgentAuditEvent.Outcome.DENIED
+            errorMessage = e.message
+            responseHttpStatus = 401
+            if (isNotification) "" else jsonRpcError(id, e.code, e.message ?: "New pairings are locked")
+        } catch (e: PairingBusyError) {
+            outcome = AgentAuditEvent.Outcome.ERROR
+            errorMessage = e.message
+            responseHttpStatus = 429
+            if (isNotification) "" else jsonRpcError(id, e.code, e.message ?: "Pairing prompt already pending")
         } catch (e: ConsentDeniedError) {
             // User denied via the bottom-sheet prompt, or no foreground
             // activity was available to ask. Audit it as DENIED so the
@@ -1476,7 +1674,7 @@ class McpServer @Inject constructor(
             )
         }
 
-        return JsonRpcOutcome(200, response, newSessionId)
+        return JsonRpcOutcome(responseHttpStatus, response, newSessionId)
     }
 
     /**
@@ -1486,10 +1684,10 @@ class McpServer @Inject constructor(
      * belt-and-braces guard against unbounded growth under churn.
      */
     private fun purgeExpiredSessions() {
-        val cutoff = System.currentTimeMillis() - SESSION_TTL_MS
+        val now = clockMillis()
         val it = sessions.entries.iterator()
         while (it.hasNext()) {
-            if (it.next().value.createdAt < cutoff) it.remove()
+            if (it.next().value.expiresAtMs < now) it.remove()
         }
     }
 
@@ -1497,51 +1695,26 @@ class McpServer @Inject constructor(
      * Dispatch an MCP method to its handler.
      *
      * [requestSessionId] is the inbound `Mcp-Session-Id` header. When
-     * present but unrecognised we throw [SessionExpiredError] so the
-     * HTTP layer returns 404 and the client per spec re-initialises.
+     * present but unrecognised (or expired / invalid for [origin]) we throw
+     * [SessionExpiredError] so the HTTP layer returns 404 and the client per
+     * spec re-initialises.
      */
     private fun dispatch(
         method: String,
         params: JSONObject,
         requestSessionId: String?,
+        resolvedSession: Session?,
         origin: McpOrigin,
         authClient: String? = null,
         callerHint: String? = null,
     ): Any? {
-        // Loopback auto-trust: only a DEVICE-origin client (the plain
-        // loopback binder) can be treated as already-paired and
-        // consent-bypassed, and only when the user opted in. TUNNELED
-        // traffic also arrives on 127.0.0.1 but its far end is a remote
-        // host — never trusted (#mcp-backbone Stage 2). LAN / WireGuard
-        // always run the full gate. (#214)
         val trusted = origin == McpOrigin.DEVICE && trustLoopbackEnabled
-        // Authentication gate (#mcp-backbone Stage 3): every method except
-        // the pair-or-fail path itself requires a credential — the bearer
-        // pairing token ([authClient], verified upstream) or a session id
-        // minted by an authenticated `initialize` in this process. A bare
-        // clientInfo.name is NOT a credential and never passes this gate:
-        // that string is chosen by the client, so trusting it let any peer
-        // inherit another client's pairing and grants by using its name.
-        // `ping` is intentionally allowed unauthenticated so a client can
-        // probe for the server's existence without identifying itself.
-        // `notifications/initialized` is a spec-required ack sent right
-        // after `initialize` and is exempt so a paired client that just
-        // finished its handshake doesn't silently fail it.
         if (!trusted && method != "initialize" && method != "ping" && method != "notifications/initialized") {
-            val sessionClient = requestSessionId?.let { sessions[it]?.clientName }
+            val sessionClient = resolvedSession?.clientName
             if (authClient == null && requestSessionId != null && sessionClient == null) {
-                // The client sent a session id we don't recognise.
-                // Almost always means the server restarted while the
-                // client cached its id. Returning -32001 here would
-                // wedge the client; SessionExpiredError → HTTP 404
-                // tells it to re-initialise.
                 throw SessionExpiredError()
             }
-            // A token-verified identity IS paired (the hash lookup is the
-            // allowlist); a session-derived name additionally has to be in
-            // the allowlist so a session minted for a loopback-trusted name
-            // can't be replayed on a remote origin. (#214)
-            val client = authClient ?: sessionClient?.takeIf { it in allowedClients }
+            val client = authClient ?: sessionClient
             if (client.isNullOrBlank()) {
                 throw McpError(
                     -32001,
@@ -1563,18 +1736,13 @@ class McpServer @Inject constructor(
         }
     }
 
-    private fun handleInitialize(params: JSONObject, trusted: Boolean, authClient: String?): JSONObject {
+    private fun handleInitialize(params: JSONObject, trusted: Boolean, authClient: String?): InitializeOutcome {
         val clientProtoVersion = params.optString("protocolVersion", "2025-06-18")
         val clientInfo = params.optJSONObject("clientInfo")
         val clientName = clientInfo?.optString("name")?.takeIf { it.isNotBlank() }
-        val clientVersion = clientInfo?.optString("version")?.takeIf { it.isNotBlank() }
-        Log.i(TAG, "MCP initialize from name=${clientName ?: "<anonymous>"} v=${clientVersion ?: "?"} protocolVersion=$clientProtoVersion trusted=$trusted tokenAuth=${authClient != null}")
+        val clientVersion = clientInfo?.optString("version")?.takeIf { it.isNotBlank() }?.take(64)
+        Log.i(TAG, "MCP initialize from name=${clientName?.take(64) ?: "<anonymous>"} v=${clientVersion ?: "?"} protocolVersion=$clientProtoVersion trusted=$trusted tokenAuth=${authClient != null}")
 
-        // Pairing gate. An empty / unknown name has no way to pair (the
-        // user would tap Allow on "MCP client '' wants to connect" with
-        // no idea who's behind it), so refuse outright. We keep this even
-        // for loopback-trusted clients: a name is cheap to require and
-        // keeps the audit trail meaningful.
         if (clientName.isNullOrBlank()) {
             throw McpError(
                 -32002,
@@ -1582,42 +1750,60 @@ class McpServer @Inject constructor(
                     "cannot be paired and are rejected.",
             )
         }
-        // Loopback auto-trust: skip the pairing prompt entirely. We do NOT
-        // persist the name to the allowlist — trust here is origin-scoped
-        // (loopback binder), not name-scoped, so it must never leak to a
-        // later LAN/WireGuard connection that happens to use the same
-        // clientInfo.name. The dispatch gate is already skipped for these
-        // requests (see [dispatch]). (#214)
-        if (trusted) {
-            Log.i(TAG, "MCP initialize: '$clientName' on loopback — auto-trusted, no pairing prompt")
-            return initializeResult()
+        if (clientName.length > MAX_CLIENT_NAME_CHARS || clientName.any { it.isISOControl() }) {
+            throw McpError(
+                -32602,
+                "MCP clientInfo.name must be <= $MAX_CLIENT_NAME_CHARS characters with no control characters.",
+            )
         }
         // Token-authenticated re-initialize (#mcp-backbone Stage 3): the
-        // bearer credential IS the pairing — no prompt. The identity is the
-        // token's owner, not the self-asserted name.
+        // bearer credential IS the pairing — no prompt. Never mutates
+        // `allowedClients` so a stale token hash cannot resurrect a revoked client.
         if (authClient != null) {
             if (clientName != authClient) {
                 Log.w(TAG, "MCP initialize: token for '$authClient' presented with clientInfo.name='$clientName' — proceeding as '$authClient'")
             }
-            if (authClient !in allowedClients) allowedClients = allowedClients + authClient
             Log.i(TAG, "MCP initialize: '$authClient' authenticated by pairing token; no prompt")
-            return initializeResult()
+            return InitializeOutcome(
+                result = initializeResult(),
+                clientName = authClient,
+                remotelyUsable = true,
+                tokenHashAtIssue = tokenHashes()[authClient],
+            )
         }
-        // No credential → the on-device pairing prompt, ALWAYS — including
-        // for names in the legacy (pre-token) allowlist, which is the
-        // one-time re-pair migration: name-only allowlist membership was
-        // spoofable, so it no longer skips the prompt (#mcp-backbone
-        // Stage 3). Approval mints the client's pairing token, returned
-        // once in the initialize result.
-        Log.i(TAG, "MCP initialize: '$clientName' has no pairing token — queueing pairing prompt")
-        val decision = runBlocking {
-            consentManager.requestClientPairing(clientName, clientVersion)
+        // Loopback auto-trust: skip the pairing prompt, and NEVER mint a remotely-usable session.
+        if (trusted) {
+            Log.i(TAG, "MCP initialize: '$clientName' on loopback — auto-trusted, no pairing prompt")
+            return InitializeOutcome(
+                result = initializeResult(),
+                clientName = clientName,
+                remotelyUsable = false,
+                tokenHashAtIssue = null,
+            )
+        }
+        if (!allowNewPairings) {
+            Log.w(TAG, "MCP initialize rejected for '$clientName': new pairings are locked")
+            throw PairingLockedError()
+        }
+        if (!pairingGateBusy.compareAndSet(false, true)) {
+            Log.w(TAG, "MCP initialize rate-limited (429) for '$clientName': another pairing prompt is pending")
+            throw PairingBusyError()
+        }
+        val decision = try {
+            Log.i(TAG, "MCP initialize: '$clientName' has no pairing token — queueing pairing prompt")
+            runBlocking {
+                consentManager.requestClientPairing(clientName, clientVersion)
+            }
+        } finally {
+            pairingGateBusy.set(false)
         }
         Log.i(TAG, "MCP initialize: pairing decision for '$clientName' = $decision")
         return when (decision) {
             ConsentDecision.ALLOW -> {
                 val token = mintPairingToken()
                 val hash = sha256Hex(token)
+                // Invalidate any prior sessions belonging to this clientName before issuing a rotated token.
+                sessions.entries.removeIf { it.value.clientName == clientName }
                 runBlocking {
                     preferencesRepository.addMcpAllowedClient(clientName)
                     preferencesRepository.setMcpClientTokenHash(clientName, hash)
@@ -1625,7 +1811,12 @@ class McpServer @Inject constructor(
                 allowedClients = allowedClients + clientName
                 clientTokenHashes = (clientTokenHashes ?: emptyMap()) + (clientName to hash)
                 Log.i(TAG, "MCP client '$clientName' paired with Haven; pairing token minted (allowlist size=${allowedClients.size})")
-                initializeResult(pairingToken = token)
+                InitializeOutcome(
+                    result = initializeResult(pairingToken = token),
+                    clientName = clientName,
+                    remotelyUsable = true,
+                    tokenHashAtIssue = hash,
+                )
             }
             ConsentDecision.DENY -> {
                 throw McpError(
@@ -1904,8 +2095,10 @@ class McpServer @Inject constructor(
 
 }
 
-/** Session entries older than this are evicted on the next initialize. */
-private const val SESSION_TTL_MS: Long = 24L * 60L * 60L * 1000L
+/** Session entries older than this are evicted on lookup and on initialize. */
+internal const val SESSION_TTL_MS: Long = 24L * 60L * 60L * 1000L
+private const val MAX_SESSIONS: Int = 256
+private const val MAX_CLIENT_NAME_CHARS: Int = 128
 
 /**
  * Raised by the dispatcher when the user denies a consent prompt (or no
@@ -1915,3 +2108,9 @@ private const val SESSION_TTL_MS: Long = 24L * 60L * 60L * 1000L
  */
 class ConsentDeniedError(toolName: String) :
     McpError(-32000, "User denied: $toolName")
+
+internal class PairingLockedError :
+    McpError(-32001, "New MCP client pairings are locked in Haven Settings.")
+
+internal class PairingBusyError :
+    McpError(-32002, "Another MCP pairing prompt is already pending on Haven; wait for operator decision.")

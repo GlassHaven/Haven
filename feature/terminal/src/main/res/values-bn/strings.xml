@@ -186,4 +186,21 @@
     <string name="terminal_split_with_named">%1$s-এর সাথে স্প্লিট করুন</string>
     <string name="terminal_unsplit">স্প্লিট বন্ধ করুন</string>
     <string name="terminal_resize_split_panes">স্প্লিট প্যানের আকার পরিবর্তন করুন</string>
+    <string name="terminal_mutiny_open_in">Mutiny-তে খুলুন</string>
+    <string name="terminal_mutiny_present_menu">Mutiny-তে পাঠান…</string>
+    <string name="terminal_mutiny_sessions_menu">Mutiny সেশন…</string>
+    <string name="terminal_mutiny_sessions_title">Mutiny ডেস্কটপ সেশন</string>
+    <string name="terminal_mutiny_loading">Mutiny থেকে তথ্য আনা হচ্ছে…</string>
+    <string name="terminal_mutiny_mux_heading">মাল্টিপ্লেক্সার সেশন (SSH ট্যাবে যুক্ত করতে ট্যাপ করুন)</string>
+    <string name="terminal_mutiny_panes_heading">লাইভ Mutiny পেন (দেখতে ও চালাতে ট্যাপ করুন)</string>
+    <string name="terminal_mutiny_input_hint">রিমোট পেনের জন্য কমান্ড বা টেক্সট লিখুন…</string>
+    <string name="terminal_mutiny_present_title">Mutiny-তে প্রদর্শন</string>
+    <string name="terminal_mutiny_present_notice_label">নোটিশ বার্তা বা URL</string>
+    <string name="terminal_mutiny_present_media_label">অথবা ওয়ার্কস্টেশনে ছবির পাথ (Kitty গ্রাফিক্স)</string>
+    <string name="terminal_mutiny_present_send">পাঠান</string>
+    <string name="terminal_mutiny_shared_offer">Mutiny (%1$s) “%2$s” tmux সেশন শেয়ার করছে</string>
+    <string name="terminal_mutiny_shared_pair">পেয়ার করুন</string>
+    <string name="terminal_mutiny_shared_dismiss">বাতিল</string>
+    <string name="terminal_mutiny_shared_pairing">Mutiny (%1$s)-এর সাথে পেয়ার করা হচ্ছে…</string>
+    <string name="terminal_mutiny_shared_paired">Mutiny (%1$s)-এর সাথে পেয়ার হয়েছে</string>
 </resources>

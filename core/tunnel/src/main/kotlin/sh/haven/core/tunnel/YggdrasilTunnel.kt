@@ -10,6 +10,7 @@ import java.io.InputStream
 import java.io.InterruptedIOException
 import java.io.OutputStream
 import java.net.InetSocketAddress
+import java.net.SocketTimeoutException
 
 /**
  * [Tunnel] implementation backed by the yggdrasil-go mesh router via the
@@ -103,6 +104,10 @@ private class YggdrasilConnection(
     override val remoteAddress: String? =
         runCatching { conn.remoteAddrHost() }.getOrNull()?.takeIf { it.isNotBlank() }
 
+    override fun setSoTimeoutMs(timeoutMs: Int) {
+        runCatching { conn.setDeadlineMs(timeoutMs.toLong()) }
+    }
+
     override val inputStream: InputStream = object : InputStream() {
         private var eof = false
 
@@ -117,7 +122,10 @@ private class YggdrasilConnection(
             if (len == 0) return 0
             val bytes = try {
                 conn.read(len.toLong())
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                if (isTunnelTimeoutException(e)) {
+                    throw SocketTimeoutException(e.message ?: "Yggdrasil read timed out")
+                }
                 eof = true
                 return -1
             }

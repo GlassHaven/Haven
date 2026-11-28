@@ -333,6 +333,9 @@ ip netns exec "$NS" env SB_RESOLV="$TMP/resolv.conf" SB_NFT="$NFTRC" SB_USER="$R
     mount --bind "$SB_RESOLV" /etc/resolv.conf
     ip link set lo up
     ip link set tap0 up
-    nft -f "$SB_NFT"
+    nft -f "$SB_NFT" || {
+      echo "haven-sandbox-helper: nftables setup failed; refusing to run target" >&2
+      exit 1
+    }
     exec runuser -u "$SB_USER" -- "$@"
   ' -- "$@"

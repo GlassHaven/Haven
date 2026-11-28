@@ -186,4 +186,21 @@
     <string name="terminal_split_with_named">Mit %1$s teilen</string>
     <string name="terminal_unsplit">Teilung aufheben</string>
     <string name="terminal_resize_split_panes">Geteilte Bereiche anpassen</string>
+    <string name="terminal_mutiny_open_in">In Mutiny öffnen</string>
+    <string name="terminal_mutiny_present_menu">An Mutiny senden…</string>
+    <string name="terminal_mutiny_sessions_menu">Mutiny-Sitzungen…</string>
+    <string name="terminal_mutiny_sessions_title">Mutiny-Desktop-Sitzungen</string>
+    <string name="terminal_mutiny_loading">Mutiny wird abgefragt…</string>
+    <string name="terminal_mutiny_mux_heading">Multiplexer-Sitzungen (Tippen zum Anhängen per SSH)</string>
+    <string name="terminal_mutiny_panes_heading">Aktive Mutiny-Panes (Tippen zum Anzeigen &amp; Steuern)</string>
+    <string name="terminal_mutiny_input_hint">Befehl oder Text für Remote-Pane eingeben…</string>
+    <string name="terminal_mutiny_present_title">An Mutiny senden</string>
+    <string name="terminal_mutiny_present_notice_label">Hinweisnachricht oder URL</string>
+    <string name="terminal_mutiny_present_media_label">Oder Bildpfad auf der Workstation (Kitty-Grafik)</string>
+    <string name="terminal_mutiny_present_send">Senden</string>
+    <string name="terminal_mutiny_shared_offer">Mutiny (%1$s) teilt die tmux-Sitzung „%2$s“</string>
+    <string name="terminal_mutiny_shared_pair">Koppeln</string>
+    <string name="terminal_mutiny_shared_dismiss">Verwerfen</string>
+    <string name="terminal_mutiny_shared_pairing">Kopple mit Mutiny (%1$s)…</string>
+    <string name="terminal_mutiny_shared_paired">Mit Mutiny (%1$s) gekoppelt</string>
 </resources>

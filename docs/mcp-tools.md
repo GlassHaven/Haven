@@ -41,9 +41,9 @@ Tools are grouped into sections by what they touch, and each tool is collapsed �
 expand one for its description and arguments. The tag after each name is its
 consent level:
 
-- **asks every call** — side-effectful or sensitive; a consent sheet describing the specific action on every call (83 tools).
-- **asks once per session** — reversible actions and screen-reading; prompts the first time each session, then proceeds (71 tools).
-- **no per-call prompt** — read-only queries and tap-equivalent UI actions; still behind the endpoint being enabled and the client paired (96 tools).
+- **asks every call** — side-effectful or sensitive; a consent sheet describing the specific action on every call (85 tools).
+- **asks once per session** — reversible actions and screen-reading; prompts the first time each session, then proceeds (73 tools).
+- **no per-call prompt** — read-only queries and tap-equivalent UI actions; still behind the endpoint being enabled and the client paired (98 tools).
 
 ## Sections
 
@@ -56,6 +56,7 @@ consent level:
 - [**Email**](#sec-email) — 15 tools
 - [**Linux guest (proot) & desktops**](#sec-linux) — 59 tools
 - [**Networking — tunnels, port forwarding & egress**](#sec-networking) — 16 tools
+- [**Desktop terminal peering (Mutiny)**](#sec-mutiny) — 6 tools
 - [**USB & host-device brokers**](#sec-usb) — 21 tools
 - [**Security — SSH keys, host keys, TOTP & age**](#sec-security) — 17 tools
 - [**Agent ↔ you (attention & self-drive)**](#sec-agent-you) — 13 tools
@@ -2167,6 +2168,77 @@ Build and send one fwknop SPA packet to a host without committing a profile or c
 - `spaHmacKeyBase64` (boolean) — True if spaHmacKey is base64.
 - `spaKeyBase64` (boolean) — True if spaKey is base64.
 - `spaPort` (integer) — Destination UDP port (default 62201).
+
+</details>
+
+<a id="sec-mutiny"></a>
+
+## Desktop terminal peering (Mutiny) (6)
+
+Bidirectional peering with a desktop Mutiny terminal over Haven tunnels or SSH forwards: pairing, session-tree discovery, multiplexer session handoff, and throwing notices or inline images onto desktop panes.
+
+<details markdown="1">
+<summary><code>get_mutiny_session_tree</code> · no per-call prompt</summary>
+
+Fetch the live session tree (`tmux`/`zellij` multiplexer sessions) and open windows/tabs/panes from a paired desktop Mutiny peer.
+
+- `peer` (string) — Peer ID or label (optional when only one Mutiny peer is paired).
+- `refresh` (boolean) — Force Mutiny to rescan local/SSH multiplexer sessions before returning (default false).
+
+</details>
+
+<details markdown="1">
+<summary><code>handoff_session_to_mutiny</code> · asks once per session</summary>
+
+Hand off an active Haven SSH multiplexer session (by `havenSessionId`) or a named `tmux`/`zellij` session (`sessionName`) to open in a new tab, window, or split on a paired desktop Mutiny peer.
+
+- `havenSessionId` (string) — Optional live Haven terminal session ID (from list_sessions); extracts its attached tmux/zellij session name automatically.
+- `host` (string) — Optional SSH host alias from Mutiny's perspective (omit when the session runs on the Mutiny workstation itself).
+- `kind` (string) — Multiplexer kind: "tmux" (default) or "zellij".
+- `mode` (string) — Where Mutiny should open the session: "tab" (default), "window", "split-right", or "split-down".
+- `peer` (string) — Peer ID or label (optional when only one Mutiny peer is paired).
+- `sessionName` (string) — Explicit tmux/zellij session name on the target host (used when havenSessionId is omitted).
+
+</details>
+
+<details markdown="1">
+<summary><code>list_mutiny_peers</code> · no per-call prompt</summary>
+
+List paired desktop Mutiny peers with redacted metadata (`id`, `label`, `url`, `tunnelConfigId`, `defaultSshProfileId`, `remoteVersion`, `pairedAtMs`, `lastSeenAtMs`). Bearer tokens are never returned.
+
+</details>
+
+<details markdown="1">
+<summary><code>pair_mutiny_peer</code> · asks every call</summary>
+
+Pair Haven with a desktop Mutiny terminal (`mutiny --http-bind <ip>:<port>`) over any Haven userspace tunnel (WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN, AnyConnect — zero Android VpnService needed when `tunnelId` is supplied) or an SSH local forward (`http://127.0.0.1:8730/mcp`). When `token` is omitted, sends an unauthenticated `initialize` handshake (65 s timeout) that raises Mutiny's inline Pairing Bar on the desktop and stores the minted `mty_...` bearer token Tink-encrypted at rest.
+
+- `label` (string, required) — Human-readable peer label (e.g. "Workstation" or "Studio").
+- `url` (string, required) — Mutiny HTTP MCP URL (e.g. "http://100.64.0.10:8730/mcp" or "http://[200:...]:8730/mcp").
+- `defaultSshProfileId` (string) — Optional Haven SSH connection profile ID for attaching native SSH tabs to desktop tmux/zellij sessions on this host.
+- `token` (string) — Optional pre-shared `mty_...` Bearer token; omit for interactive tap-to-pair approval on Mutiny.
+- `tunnelId` (string) — Optional Haven tunnel config ID (from list_tunnels) to dial Mutiny through in userspace.
+
+</details>
+
+<details markdown="1">
+<summary><code>present_to_mutiny</code> · asks once per session</summary>
+
+Throw a text/URL operator notice banner (`message`) or render an inline Kitty image (`remotePath` on the Mutiny workstation) onto a pane in a paired desktop Mutiny peer.
+
+- `message` (string) — Text or URL notice banner to post on the Mutiny pane (mutually exclusive with remotePath).
+- `pane` (integer) — Optional target Mutiny pane ID (defaults to Mutiny's active pane).
+- `peer` (string) — Peer ID or label (optional when only one Mutiny peer is paired).
+- `remotePath` (string) — Absolute image file path on the Mutiny host to display inline via Kitty graphics.
+
+</details>
+
+<details markdown="1">
+<summary><code>revoke_mutiny_peer</code> · asks every call</summary>
+
+Remove a paired desktop Mutiny peer and delete its stored encrypted bearer token.
+
+- `peer` (string, required) — Peer ID or label from list_mutiny_peers.
 
 </details>
 

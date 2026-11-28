@@ -23,6 +23,7 @@ import hmac
 import importlib.util
 import os
 import random
+import re
 import string
 import subprocess
 import sys
@@ -408,6 +409,56 @@ class PolicyHmacAndHelperSecurityTest(unittest.TestCase):
                 text=True,
             )
             self.assertEqual(res.returncode, 2, f"Expected exit 2 for bad endpoint {bad!r}")
+
+    def test_inner_nft_failure_never_executes_target(self):
+        # Execute the exact inner setup body with command stubs, not a copied variant.
+        with open(HELPER_PATH, encoding="utf-8") as f:
+            source = f.read()
+        match = re.search(r"unshare -m bash -c '\n(.*?)\n\s*' -- \"\$@\"", source, re.DOTALL)
+        self.assertIsNotNone(match, "Could not extract the helper's inner setup block")
+        inner_body = match.group(1)
+
+        with tempfile.TemporaryDirectory() as tmp:
+            marker = os.path.join(tmp, "target-ran")
+
+            def stub(name, body):
+                path = os.path.join(tmp, name)
+                with open(path, "w", encoding="utf-8") as f:
+                    f.write("#!/bin/sh\n" + body + "\n")
+                os.chmod(path, 0o755)
+
+            stub("mount", "exit 0")
+            stub("ip", "exit 0")
+            stub("runuser", "printf ran > \"$TARGET_MARKER\"\nexit 0")
+            env = {
+                "PATH": tmp,
+                "SB_RESOLV": os.path.join(tmp, "resolv.conf"),
+                "SB_NFT": os.path.join(tmp, "rules.nft"),
+                "SB_USER": "testuser",
+                "TARGET_MARKER": marker,
+            }
+
+            stub("nft", "exit 1")
+            failed = subprocess.run(
+                ["/bin/bash", "-c", inner_body, "--", "true"],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertNotEqual(failed.returncode, 0, "nft failure must abort inner setup")
+            self.assertFalse(os.path.exists(marker), "Target ran despite nftables setup failure")
+
+            # Positive control: a working nft setup must reach the target, otherwise
+            # the failure assertion above would also pass against a dead test harness.
+            stub("nft", "exit 0")
+            succeeded = subprocess.run(
+                ["/bin/bash", "-c", inner_body, "--", "true"],
+                capture_output=True,
+                text=True,
+                env=env,
+            )
+            self.assertEqual(succeeded.returncode, 0, succeeded.stderr)
+            self.assertTrue(os.path.exists(marker), "Positive control never reached target")
 
     def test_install_check_mode_and_isolated_python_startup(self):
         res = subprocess.run(

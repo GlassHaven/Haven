@@ -101,4 +101,14 @@ class HttpFramingTest {
         assertFalse(isLoopbackOrigin("http://192.168.1.5:8730"))
         assertFalse(isLoopbackOrigin("null"))
     }
+
+    @Test
+    fun `rejects transfer-encoding, malformed content-length, and duplicate security headers`() {
+        assertEquals(400, (parse("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: garbage\r\n\r\n") as HttpParseResult.Fail).status)
+        assertEquals(400, (parse("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: +2\r\n\r\n{}") as HttpParseResult.Fail).status)
+        assertEquals(501, (parse("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nTransfer-Encoding: chunked\r\n\r\n") as HttpParseResult.Fail).status)
+        assertEquals(400, (parse("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nContent-Length: 2\r\nContent-Length: 2\r\n\r\n{}") as HttpParseResult.Fail).status)
+        assertEquals(400, (parse("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nOrigin: http://127.0.0.1\r\nOrigin: https://evil.test\r\n\r\n") as HttpParseResult.Fail).status)
+        assertEquals(400, (parse("POST /mcp HTTP/1.1\r\nHost: 127.0.0.1\r\nHost: evil.test\r\n\r\n") as HttpParseResult.Fail).status)
+    }
 }

@@ -186,4 +186,21 @@
     <string name="terminal_split_with_named">Разделить экран с %1$s</string>
     <string name="terminal_unsplit">Закрыть разделение</string>
     <string name="terminal_resize_split_panes">Изменить размер разделённых панелей</string>
+    <string name="terminal_mutiny_open_in">Открыть в Mutiny</string>
+    <string name="terminal_mutiny_present_menu">Показать в Mutiny…</string>
+    <string name="terminal_mutiny_sessions_menu">Сеансы Mutiny…</string>
+    <string name="terminal_mutiny_sessions_title">Сеансы рабочего стола Mutiny</string>
+    <string name="terminal_mutiny_loading">Запрос к Mutiny…</string>
+    <string name="terminal_mutiny_mux_heading">Сеансы мультиплексора (нажмите для подключения по SSH)</string>
+    <string name="terminal_mutiny_panes_heading">Открытые панели Mutiny (нажмите для просмотра и ввода)</string>
+    <string name="terminal_mutiny_input_hint">Введите команду или текст для удалённой панели…</string>
+    <string name="terminal_mutiny_present_title">Показать в Mutiny</string>
+    <string name="terminal_mutiny_present_notice_label">Текст уведомления или URL</string>
+    <string name="terminal_mutiny_present_media_label">Или путь к изображению на компьютере (графика Kitty)</string>
+    <string name="terminal_mutiny_present_send">Отправить</string>
+    <string name="terminal_mutiny_shared_offer">Mutiny (%1$s) использует общую сессию tmux «%2$s»</string>
+    <string name="terminal_mutiny_shared_pair">Связать</string>
+    <string name="terminal_mutiny_shared_dismiss">Скрыть</string>
+    <string name="terminal_mutiny_shared_pairing">Связывание с Mutiny (%1$s)…</string>
+    <string name="terminal_mutiny_shared_paired">Связано с Mutiny (%1$s)</string>
 </resources>

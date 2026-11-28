@@ -341,19 +341,7 @@ class TerminalViewModel @Inject constructor(
     private val localSessionManager: sh.haven.core.local.LocalSessionManager,
     private val umlGuestManager: sh.haven.core.local.uml.UmlGuestManager,
     private val hostKeyVerifier: HostKeyVerifier,
-    /**
-     * Security-key (FIDO2/SK) authenticator, wired onto the SshClients built
-     * for new sessions/tabs below. Without it an SK-key profile NPEs in
-     * SshClient.addFidoIdentity when opening a second session (the primary
-     * connect path in ConnectionsViewModel already wires this).
-     */
     private val fidoAuthenticator: sh.haven.core.fido.FidoAuthenticator,
-    /**
-     * Security-chip SSH key signer, wired onto the SshClients built for new
-     * sessions/tabs: a stored config can carry a HardwareKey auth method (a
-     * profile with a chip key pinned), and without the signer its connect
-     * fails with "no HardwareSshKeySigner configured".
-     */
     private val keystoreSshKeySigner: sh.haven.core.ssh.KeystoreSshKeySigner,
     private val preferencesRepository: UserPreferencesRepository,
     private val inlineImageConsent: InlineImageConsentRegistry,
@@ -361,30 +349,77 @@ class TerminalViewModel @Inject constructor(
     private val tunnelResolver: sh.haven.core.tunnel.TunnelResolver,
     private val agentUiCommandBus: sh.haven.core.data.agent.AgentUiCommandBus,
     private val userMessageBus: sh.haven.core.data.message.UserMessageBus,
-    /**
-     * Coordinator for the paperclip "attach" flow — see
-     * [sh.haven.feature.sftp.attach.TerminalAttachCoordinator]. Singleton-
-     * scoped, shared with [sh.haven.feature.sftp.SftpViewModel] so the
-     * SFTP screen renders the folder picker while this VM awaits the
-     * destination choice.
-     */
     val attachCoordinator: sh.haven.feature.sftp.attach.TerminalAttachCoordinator,
-    /**
-     * Singleton index of live terminal handles by sessionId. Populated
-     * on tab creation here and on selection/scroll controller hook from
-     * [TerminalScreen]; consumed by the MCP agent transport so it can
-     * inspect / drive the terminal without going through a Compose scope.
-     */
     val terminalSessionRegistry: sh.haven.feature.terminal.agent.TerminalSessionRegistry,
-    /** Owns SSH emulators created at connect time; the VM adopts them (#290 issue #2). */
     private val sshEmulatorOwner: SshTerminalEmulatorOwner,
-    /** ZXing-backed barcode / QR decoder; bitmap-in, string-or-null-out. */
     private val barcodeDecoder: sh.haven.core.scan.BarcodeDecoder,
-    /** Tesseract-backed OCR engine; bitmap-in, string-or-null-out. */
     private val textRecognizer: sh.haven.core.scan.TextRecognizer,
-    /** Hardware-backed biometric unlocker for sudo password autofill. */
     private val sudoPasswordUnlocker: SudoPasswordUnlocker,
+    private val pairedMutinyPeerRepository: sh.haven.core.data.agent.PairedMutinyPeerRepository?,
+    private val mutinyPeerClient: sh.haven.core.tunnel.mutiny.MutinyPeerClient?,
+    private val mcpStatusHolder: sh.haven.core.data.agent.McpStatusHolder?,
 ) : ViewModel() {
+
+    internal constructor(
+        appContext: android.content.Context,
+        sessionManager: SshSessionManager,
+        sshSessionAttacher: sh.haven.core.ssh.SshSessionAttacher,
+        reticulumSessionManager: ReticulumSessionManager,
+        moshSessionManager: MoshSessionManager,
+        etSessionManager: EtSessionManager,
+        btSerialSessionManager: sh.haven.core.btserial.BtSerialSessionManager,
+        bleSerialSessionManager: sh.haven.core.bleserial.BleSerialSessionManager,
+        usbSerialSessionManager: sh.haven.core.usbserial.UsbSerialSessionManager,
+        usbBroker: sh.haven.core.usb.UsbBroker,
+        localSessionManager: sh.haven.core.local.LocalSessionManager,
+        umlGuestManager: sh.haven.core.local.uml.UmlGuestManager,
+        hostKeyVerifier: HostKeyVerifier,
+        fidoAuthenticator: sh.haven.core.fido.FidoAuthenticator,
+        keystoreSshKeySigner: sh.haven.core.ssh.KeystoreSshKeySigner,
+        preferencesRepository: UserPreferencesRepository,
+        inlineImageConsent: InlineImageConsentRegistry,
+        connectionRepository: sh.haven.core.data.repository.ConnectionRepository,
+        tunnelResolver: sh.haven.core.tunnel.TunnelResolver,
+        agentUiCommandBus: sh.haven.core.data.agent.AgentUiCommandBus,
+        userMessageBus: sh.haven.core.data.message.UserMessageBus,
+        attachCoordinator: sh.haven.feature.sftp.attach.TerminalAttachCoordinator,
+        terminalSessionRegistry: sh.haven.feature.terminal.agent.TerminalSessionRegistry,
+        sshEmulatorOwner: SshTerminalEmulatorOwner,
+        barcodeDecoder: sh.haven.core.scan.BarcodeDecoder,
+        textRecognizer: sh.haven.core.scan.TextRecognizer,
+        sudoPasswordUnlocker: SudoPasswordUnlocker,
+    ) : this(
+        appContext,
+        sessionManager,
+        sshSessionAttacher,
+        reticulumSessionManager,
+        moshSessionManager,
+        etSessionManager,
+        btSerialSessionManager,
+        bleSerialSessionManager,
+        usbSerialSessionManager,
+        usbBroker,
+        localSessionManager,
+        umlGuestManager,
+        hostKeyVerifier,
+        fidoAuthenticator,
+        keystoreSshKeySigner,
+        preferencesRepository,
+        inlineImageConsent,
+        connectionRepository,
+        tunnelResolver,
+        agentUiCommandBus,
+        userMessageBus,
+        attachCoordinator,
+        terminalSessionRegistry,
+        sshEmulatorOwner,
+        barcodeDecoder,
+        textRecognizer,
+        sudoPasswordUnlocker,
+        pairedMutinyPeerRepository = null,
+        mutinyPeerClient = null,
+        mcpStatusHolder = null,
+    )
 
     private val _sudoPasswordEntryPrompt = MutableStateFlow<SudoPasswordEntryRequest?>(null)
     val sudoPasswordEntryPrompt: StateFlow<SudoPasswordEntryRequest?> = _sudoPasswordEntryPrompt.asStateFlow()
@@ -2104,6 +2139,9 @@ class TerminalViewModel @Inject constructor(
                 )
             )
             trackedSessionIds.add(sessionId)
+            if (session.sessionManager == SessionManager.TMUX && !session.chosenSessionName.isNullOrBlank()) {
+                probeAndAdvertiseSharedTmuxPeer(sessionId, session.profileId, session.chosenSessionName!!)
+            }
         }
 
         // Create tabs for new Reticulum sessions
@@ -4158,6 +4196,288 @@ class TerminalViewModel @Inject constructor(
             Log.w(TAG, "Overflow SSH client dial failed for $sessionId: ${e.message}")
             runCatching { overflowClient.disconnect() }
             null
+        }
+    }
+
+    // --- Bidirectional Mutiny Desktop Peering (Slice 2B) ---
+
+    val pairedMutinyPeers: StateFlow<List<sh.haven.core.data.agent.PairedMutinyPeer>> =
+        pairedMutinyPeerRepository?.peers ?: MutableStateFlow(emptyList())
+
+    data class MutinyPaneDriverState(
+        val peer: sh.haven.core.data.agent.PairedMutinyPeer,
+        val paneId: Long,
+        val title: String,
+        val screenText: String,
+        val loading: Boolean = false,
+    )
+
+    private val _mutinySessionTree = MutableStateFlow<sh.haven.core.tunnel.mutiny.MutinySessionTree?>(null)
+    val mutinySessionTree: StateFlow<sh.haven.core.tunnel.mutiny.MutinySessionTree?> = _mutinySessionTree.asStateFlow()
+
+    private val _mutinyTreeLoading = MutableStateFlow(false)
+    val mutinyTreeLoading: StateFlow<Boolean> = _mutinyTreeLoading.asStateFlow()
+
+    private val _mutinyPaneDriver = MutableStateFlow<MutinyPaneDriverState?>(null)
+    val mutinyPaneDriver: StateFlow<MutinyPaneDriverState?> = _mutinyPaneDriver.asStateFlow()
+
+    private fun postInfoMessage(text: String) {
+        userMessageBus.emit(
+            sh.haven.core.data.message.UserMessage(
+                text = text,
+                severity = sh.haven.core.data.message.UserMessage.Severity.INFO,
+            ),
+        )
+    }
+
+    fun loadMutinySessionTree(peerIdOrLabel: String = "", refresh: Boolean = true) {
+        val client = mutinyPeerClient ?: return
+        viewModelScope.launch {
+            _mutinyTreeLoading.value = true
+            runCatching { client.getSessionTree(peerIdOrLabel, refresh) }
+                .onSuccess { _mutinySessionTree.value = it }
+                .onFailure { userMessageBus.error(it.message ?: "Mutiny session tree failed") }
+            _mutinyTreeLoading.value = false
+        }
+    }
+
+    fun dismissMutinySessionTree() {
+        _mutinySessionTree.value = null
+    }
+
+    fun handoffTabToMutiny(sessionId: String, peerIdOrLabel: String = "") {
+        val client = mutinyPeerClient ?: return
+        val tab = _tabs.value.firstOrNull { it.sessionId == sessionId }
+        val sshSession = sessionManager.getSession(sessionId)
+        val muxName = sshSession?.chosenSessionName?.takeIf { it.isNotBlank() }
+            ?: tab?.multiplexerName?.takeIf { it.isNotBlank() }
+        val muxKind = sshSession?.sessionManager?.name?.lowercase()?.let {
+            if ("zellij" in it) "zellij" else "tmux"
+        } ?: "tmux"
+        viewModelScope.launch {
+            val result = runCatching {
+                if (muxName != null) {
+                    client.openSession(peerIdOrLabel = peerIdOrLabel, name = muxName, kind = muxKind, mode = "tab")
+                    muxName
+                } else {
+                    val cwd = tab?.cwd?.value
+                    client.spawnPane(peerIdOrLabel = peerIdOrLabel, mode = "tab", cwd = cwd)
+                    tab?.label ?: "tab"
+                }
+            }
+            result.fold(
+                onSuccess = { opened -> postInfoMessage("Opened '$opened' in Mutiny") },
+                onFailure = { err -> userMessageBus.error(err.message ?: "Mutiny handoff failed") },
+            )
+        }
+    }
+
+    fun attachMutinyMuxSession(
+        peer: sh.haven.core.data.agent.PairedMutinyPeer,
+        mux: sh.haven.core.tunnel.mutiny.MutinyMuxSession,
+        fallbackProfileId: String?,
+    ) {
+        val targetProfile = peer.defaultSshProfileId ?: fallbackProfileId
+        if (targetProfile.isNullOrBlank()) {
+            userMessageBus.error("Set a default SSH profile on '${peer.label}' or open from an active SSH tab")
+            return
+        }
+        openRemoteSession(targetProfile, mux.name)
+    }
+
+    fun openMutinyRemotePane(
+        peer: sh.haven.core.data.agent.PairedMutinyPeer,
+        paneId: Long,
+        title: String,
+    ) {
+        val client = mutinyPeerClient ?: return
+        _mutinyPaneDriver.value = MutinyPaneDriverState(
+            peer = peer,
+            paneId = paneId,
+            title = title,
+            screenText = "",
+            loading = true,
+        )
+        viewModelScope.launch {
+            runCatching { client.readPaneSnapshot(peer.id, paneId, maxLines = 80) }
+                .onSuccess { snap ->
+                    _mutinyPaneDriver.value = MutinyPaneDriverState(
+                        peer = peer,
+                        paneId = paneId,
+                        title = snap.title.ifBlank { title },
+                        screenText = snap.screenText,
+                        loading = false,
+                    )
+                }
+                .onFailure { err ->
+                    _mutinyPaneDriver.value = _mutinyPaneDriver.value?.copy(
+                        screenText = "Error: ${err.message}",
+                        loading = false,
+                    )
+                }
+        }
+    }
+
+    fun refreshMutinyRemotePane() {
+        val current = _mutinyPaneDriver.value ?: return
+        openMutinyRemotePane(current.peer, current.paneId, current.title)
+    }
+
+    fun sendMutinyRemotePaneInput(text: String?, keys: List<String> = emptyList()) {
+        val client = mutinyPeerClient ?: return
+        val current = _mutinyPaneDriver.value ?: return
+        viewModelScope.launch {
+            runCatching {
+                client.sendTerminalInput(
+                    peerIdOrLabel = current.peer.id,
+                    paneId = current.paneId,
+                    text = text,
+                    keys = keys,
+                    returnSnapshot = true,
+                ) ?: client.readPaneSnapshot(current.peer.id, current.paneId, maxLines = 80)
+            }.onSuccess { snap ->
+                _mutinyPaneDriver.value = current.copy(
+                    title = snap.title.ifBlank { current.title },
+                    screenText = snap.screenText,
+                    loading = false,
+                )
+            }.onFailure { err ->
+                userMessageBus.error(err.message ?: "Mutiny input failed")
+            }
+        }
+    }
+
+    data class SharedMutinyOffer(
+        val sessionId: String,
+        val label: String,
+        val url: String,
+        val sessionName: String,
+        val tunnelConfigId: String?,
+        val sshProfileId: String,
+        val isRemoteLoopback: Boolean,
+        val port: Int,
+    )
+
+    private val _sharedMutinyOffer = MutableStateFlow<SharedMutinyOffer?>(null)
+    val sharedMutinyOffer: StateFlow<SharedMutinyOffer?> = _sharedMutinyOffer.asStateFlow()
+
+    private val dismissedMutinyOfferUrls = mutableSetOf<String>()
+    private val probedSharedSessions = mutableSetOf<String>()
+
+    private fun probeAndAdvertiseSharedTmuxPeer(
+        sessionId: String,
+        profileId: String,
+        muxSessionName: String,
+    ) {
+        if (!probedSharedSessions.add(sessionId)) return
+        val repo = pairedMutinyPeerRepository ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            // Brief settle so the tmux server and near reverse-tunnel carrier are live.
+            kotlinx.coroutines.delay(1_200)
+            val near = mcpStatusHolder?.nearCarrier?.value
+            val havenUrl = when {
+                near != null && near.active && near.profileId == profileId ->
+                    "http://127.0.0.1:${near.remotePort}/mcp"
+                else -> mcpStatusHolder?.tunnelEndpointUrl?.value
+            }
+            val cmd = sh.haven.core.tunnel.mutiny.SharedSessionBeacon.buildTmuxProbeAndAdvertiseCommand(
+                havenUrl = havenUrl,
+                havenLabel = android.os.Build.MODEL ?: "Haven",
+            )
+            val stdout = sessionManager.execCommandOnSession(sessionId, cmd) ?: return@launch
+            val advertised = sh.haven.core.tunnel.mutiny.SharedSessionBeacon.parseMutinyBeaconOutput(stdout)
+                ?: return@launch
+            if (advertised.url in dismissedMutinyOfferUrls) return@launch
+            val existing = runCatching { repo.getAll() }.getOrDefault(emptyList())
+            val alreadyPaired = existing.any { peer ->
+                peer.url.trimEnd('/') == advertised.url.trimEnd('/') ||
+                    peer.label.equals(advertised.label, ignoreCase = true)
+            }
+            if (alreadyPaired) return@launch
+
+            val sshProfile = runCatching { connectionRepository.getById(profileId) }.getOrNull()
+            val tunnelConfigId = if (advertised.isRemoteLoopback) null else sshProfile?.tunnelConfigId
+            _sharedMutinyOffer.value = SharedMutinyOffer(
+                sessionId = sessionId,
+                label = advertised.label,
+                url = advertised.url,
+                sessionName = muxSessionName,
+                tunnelConfigId = tunnelConfigId,
+                sshProfileId = profileId,
+                isRemoteLoopback = advertised.isRemoteLoopback,
+                port = advertised.port,
+            )
+        }
+    }
+
+    fun dismissSharedMutinyOffer() {
+        _sharedMutinyOffer.value?.let { dismissedMutinyOfferUrls.add(it.url) }
+        _sharedMutinyOffer.value = null
+    }
+
+    fun acceptSharedMutinyOffer() {
+        val offer = _sharedMutinyOffer.value ?: return
+        val client = mutinyPeerClient ?: return
+        dismissedMutinyOfferUrls.add(offer.url)
+        _sharedMutinyOffer.value = null
+        viewModelScope.launch {
+            postInfoMessage(appContext.getString(R.string.terminal_mutiny_shared_pairing, offer.label))
+            val result = runCatching {
+                if (offer.isRemoteLoopback) {
+                    val fwd = SshSessionManager.PortForwardInfo(
+                        ruleId = "mutiny-shared-${offer.port}",
+                        type = SshSessionManager.PortForwardType.LOCAL,
+                        bindAddress = "127.0.0.1",
+                        bindPort = offer.port,
+                        targetHost = "127.0.0.1",
+                        targetPort = offer.port,
+                        critical = false,
+                        selfHealOnBindFailure = true,
+                    )
+                    sessionManager.applyPortForwards(offer.sessionId, listOf(fwd))
+                }
+                client.pairPeer(
+                    label = offer.label,
+                    url = offer.url,
+                    tunnelConfigId = offer.tunnelConfigId,
+                    defaultSshProfileId = offer.sshProfileId,
+                    preSharedToken = null,
+                    clientName = "Haven (${android.os.Build.MODEL ?: "Android"})",
+                )
+            }
+            result.fold(
+                onSuccess = { peer ->
+                    postInfoMessage(appContext.getString(R.string.terminal_mutiny_shared_paired, peer.label))
+                },
+                onFailure = { err ->
+                    userMessageBus.error(err.message ?: "Mutiny pairing failed")
+                },
+            )
+        }
+    }
+
+    fun closeMutinyRemotePane() {
+        _mutinyPaneDriver.value = null
+    }
+
+    fun presentToMutiny(
+        peerIdOrLabel: String,
+        messageOrUrl: String?,
+        remoteMediaPath: String?,
+    ) {
+        val client = mutinyPeerClient ?: return
+        viewModelScope.launch {
+            val res = runCatching {
+                if (!remoteMediaPath.isNullOrBlank()) {
+                    client.presentMedia(peerIdOrLabel, remoteMediaPath.trim())
+                } else {
+                    client.presentNotice(peerIdOrLabel, messageOrUrl?.trim())
+                }
+            }
+            res.fold(
+                onSuccess = { postInfoMessage("Presented on Mutiny") },
+                onFailure = { err -> userMessageBus.error(err.message ?: "Mutiny present failed") },
+            )
         }
     }
 }

@@ -186,4 +186,21 @@
     <string name="terminal_split_with_named">Partager avec %1$s</string>
     <string name="terminal_unsplit">Quitter la vue partagée</string>
     <string name="terminal_resize_split_panes">Redimensionner les volets partagés</string>
+    <string name="terminal_mutiny_open_in">Ouvrir dans Mutiny</string>
+    <string name="terminal_mutiny_present_menu">Présenter sur Mutiny…</string>
+    <string name="terminal_mutiny_sessions_menu">Sessions Mutiny…</string>
+    <string name="terminal_mutiny_sessions_title">Sessions du bureau Mutiny</string>
+    <string name="terminal_mutiny_loading">Interrogation de Mutiny…</string>
+    <string name="terminal_mutiny_mux_heading">Sessions multiplexeur (touchez pour attacher un onglet SSH)</string>
+    <string name="terminal_mutiny_panes_heading">Panneaux Mutiny actifs (touchez pour voir et piloter)</string>
+    <string name="terminal_mutiny_input_hint">Saisissez une commande ou du texte pour le panneau distant…</string>
+    <string name="terminal_mutiny_present_title">Présenter sur Mutiny</string>
+    <string name="terminal_mutiny_present_notice_label">Message d\'avis ou URL</string>
+    <string name="terminal_mutiny_present_media_label">Ou chemin d\'image sur le poste distant (Kitty)</string>
+    <string name="terminal_mutiny_present_send">Envoyer</string>
+    <string name="terminal_mutiny_shared_offer">Mutiny (%1$s) partage la session tmux « %2$s »</string>
+    <string name="terminal_mutiny_shared_pair">Associer</string>
+    <string name="terminal_mutiny_shared_dismiss">Ignorer</string>
+    <string name="terminal_mutiny_shared_pairing">Association avec Mutiny (%1$s)…</string>
+    <string name="terminal_mutiny_shared_paired">Associé à Mutiny (%1$s)</string>
 </resources>

@@ -37,6 +37,7 @@ object SaveConnectionFromSession {
      * works over SSH exec and as `mosh-server -- <cmd>` (see #436).
      */
     fun pinRemoteCommand(manager: SessionManager, sessionName: String): String? {
+        if (sessionName.isEmpty()) return null
         val name = SessionManager.sanitizeSessionName(sessionName)
         if (name.isBlank()) return null
         return when (manager) {
@@ -64,6 +65,7 @@ object SaveConnectionFromSession {
         newId: () -> String = { UUID.randomUUID().toString() },
     ): Draft? {
         if (!source.isSsh) return null
+        if (sessionName.isEmpty()) return null
         val sanitized = SessionManager.sanitizeSessionName(sessionName)
         if (sanitized.isBlank()) return null
         if (manager == SessionManager.NONE) return null
@@ -94,6 +96,7 @@ object SaveConnectionFromSession {
         preferredId: String,
     ): Result? {
         if (!source.isSsh) return null
+        if (sessionName.isEmpty()) return null
         val sanitized = SessionManager.sanitizeSessionName(sessionName)
         val standardRemote = pinRemoteCommand(manager, sanitized) ?: return null
         val label = displayName.trim().ifBlank { sanitized }

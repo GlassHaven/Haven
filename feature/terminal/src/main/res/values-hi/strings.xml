@@ -186,4 +186,21 @@
     <string name="terminal_split_with_named">%1$s के साथ विभाजित करें</string>
     <string name="terminal_unsplit">विभाजन बंद करें</string>
     <string name="terminal_resize_split_panes">विभाजित फलकों का आकार बदलें</string>
+    <string name="terminal_mutiny_open_in">Mutiny में खोलें</string>
+    <string name="terminal_mutiny_present_menu">Mutiny पर दिखाएं…</string>
+    <string name="terminal_mutiny_sessions_menu">Mutiny सेशन…</string>
+    <string name="terminal_mutiny_sessions_title">Mutiny डेस्कटॉप सेशन</string>
+    <string name="terminal_mutiny_loading">Mutiny से जानकारी ली जा रही है…</string>
+    <string name="terminal_mutiny_mux_heading">मल्टीप्लेक्सर सेशन (SSH टैब जोड़ने के लिए टैप करें)</string>
+    <string name="terminal_mutiny_panes_heading">लाइव Mutiny पेन (देखने और चलाने के लिए टैप करें)</string>
+    <string name="terminal_mutiny_input_hint">रिमोट पेन के लिए कमांड या टेक्स्ट लिखें…</string>
+    <string name="terminal_mutiny_present_title">Mutiny पर दिखाएं</string>
+    <string name="terminal_mutiny_present_notice_label">नोटिस संदेश या URL</string>
+    <string name="terminal_mutiny_present_media_label">या वर्कस्टेशन पर इमेज पाथ (Kitty ग्राफ़िक्स)</string>
+    <string name="terminal_mutiny_present_send">भेजें</string>
+    <string name="terminal_mutiny_shared_offer">Mutiny (%1$s) tmux सत्र “%2$s” साझा कर रहा है</string>
+    <string name="terminal_mutiny_shared_pair">पेयर करें</string>
+    <string name="terminal_mutiny_shared_dismiss">खारिज करें</string>
+    <string name="terminal_mutiny_shared_pairing">Mutiny (%1$s) के साथ पेयर किया जा रहा है…</string>
+    <string name="terminal_mutiny_shared_paired">Mutiny (%1$s) के साथ पेयर हो गया</string>
 </resources>

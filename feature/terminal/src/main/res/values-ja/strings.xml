@@ -186,4 +186,21 @@
     <string name="terminal_split_with_named">%1$s と画面分割</string>
     <string name="terminal_unsplit">分割を解除</string>
     <string name="terminal_resize_split_panes">分割ペインのサイズ変更</string>
+    <string name="terminal_mutiny_open_in">Mutiny で開く</string>
+    <string name="terminal_mutiny_present_menu">Mutiny に表示…</string>
+    <string name="terminal_mutiny_sessions_menu">Mutiny セッション…</string>
+    <string name="terminal_mutiny_sessions_title">Mutiny デスクトップセッション</string>
+    <string name="terminal_mutiny_loading">Mutiny に照会中…</string>
+    <string name="terminal_mutiny_mux_heading">マルチプレクサセッション（タップで SSH タブ接続）</string>
+    <string name="terminal_mutiny_panes_heading">ライブ Mutiny ペイン（タップで表示・操作）</string>
+    <string name="terminal_mutiny_input_hint">リモートペインへ送るコマンドまたはテキスト…</string>
+    <string name="terminal_mutiny_present_title">Mutiny に表示</string>
+    <string name="terminal_mutiny_present_notice_label">通知メッセージまたは URL</string>
+    <string name="terminal_mutiny_present_media_label">またはワークステーション上の画像パス（Kitty 画像表示）</string>
+    <string name="terminal_mutiny_present_send">送信</string>
+    <string name="terminal_mutiny_shared_offer">Mutiny (%1$s) が tmux セッション「%2$s」を共有中</string>
+    <string name="terminal_mutiny_shared_pair">ペアリング</string>
+    <string name="terminal_mutiny_shared_dismiss">閉じる</string>
+    <string name="terminal_mutiny_shared_pairing">Mutiny (%1$s) とペアリング中…</string>
+    <string name="terminal_mutiny_shared_paired">Mutiny (%1$s) とペアリングしました</string>
 </resources>

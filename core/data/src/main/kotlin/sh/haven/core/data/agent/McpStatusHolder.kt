@@ -45,6 +45,7 @@ data class NearCarrierStatus(
     val active: Boolean = false,
     val profileId: String? = null,
     val profileLabel: String? = null,
+    val remotePort: Int = 8730,
 )
 
 /**
@@ -81,6 +82,13 @@ class McpStatusHolder @Inject constructor() {
 
     fun setHttpsEndpointUrl(url: String?) {
         _httpsEndpointUrl.value = url
+    }
+
+    private val _tunnelEndpointUrl = MutableStateFlow<String?>(null)
+    val tunnelEndpointUrl: StateFlow<String?> = _tunnelEndpointUrl.asStateFlow()
+
+    fun setTunnelEndpointUrl(url: String?) {
+        _tunnelEndpointUrl.value = url
     }
 
     private val _activity = MutableStateFlow(McpActivity())

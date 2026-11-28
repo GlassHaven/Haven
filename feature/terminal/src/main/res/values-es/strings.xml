@@ -186,4 +186,21 @@
     <string name="terminal_split_with_named">Dividir con %1$s</string>
     <string name="terminal_unsplit">Cerrar vista dividida</string>
     <string name="terminal_resize_split_panes">Redimensionar paneles divididos</string>
+    <string name="terminal_mutiny_open_in">Abrir en Mutiny</string>
+    <string name="terminal_mutiny_present_menu">Enviar a Mutiny…</string>
+    <string name="terminal_mutiny_sessions_menu">Sesiones de Mutiny…</string>
+    <string name="terminal_mutiny_sessions_title">Sesiones del escritorio Mutiny</string>
+    <string name="terminal_mutiny_loading">Consultando Mutiny…</string>
+    <string name="terminal_mutiny_mux_heading">Sesiones multiplexor (toque para adjuntar pestaña SSH)</string>
+    <string name="terminal_mutiny_panes_heading">Paneles activos de Mutiny (toque para ver y controlar)</string>
+    <string name="terminal_mutiny_input_hint">Escriba comando o texto para el panel remoto…</string>
+    <string name="terminal_mutiny_present_title">Presentar en Mutiny</string>
+    <string name="terminal_mutiny_present_notice_label">Mensaje de aviso o URL</string>
+    <string name="terminal_mutiny_present_media_label">O ruta de imagen en la estación de trabajo (Kitty)</string>
+    <string name="terminal_mutiny_present_send">Enviar</string>
+    <string name="terminal_mutiny_shared_offer">Mutiny (%1$s) comparte la sesión tmux «%2$s»</string>
+    <string name="terminal_mutiny_shared_pair">Emparejar</string>
+    <string name="terminal_mutiny_shared_dismiss">Descartar</string>
+    <string name="terminal_mutiny_shared_pairing">Emparejando con Mutiny (%1$s)…</string>
+    <string name="terminal_mutiny_shared_paired">Emparejado con Mutiny (%1$s)</string>
 </resources>

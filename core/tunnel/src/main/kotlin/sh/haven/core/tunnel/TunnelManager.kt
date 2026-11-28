@@ -379,11 +379,60 @@ class TunnelManager @Inject constructor(
         val entry = liveTunnels.entries.firstOrNull { it.value is WireguardTunnel }
             ?: return@withLock null
         val configId = entry.key
-        // A synthetic MCP profileId only ever holds this one tunnel, so the
-        // acquiredBy bookkeeping mirrors the normal acquire path.
+        val prev = acquiredBy[profileId]
+        if (prev != null && prev != configId) {
+            internalRelease(prev, profileId)
+        }
         dependents.getOrPut(configId) { mutableSetOf() }.add(profileId)
         acquiredBy[profileId] = configId
+        publish()
         entry.value
+    }
+
+    /**
+     * Acquire an already-live inbound-capable tunnel (`listenTcp` + `localAddress`)
+     * for MCP hosting, preferring [preferredConfigId] when specified and live,
+     * and otherwise selecting the first live inbound-capable tunnel (`WIREGUARD`,
+     * `TAILSCALE`, `NETBIRD`, `YGGDRASIL`, `OPENVPN`, `ANYCONNECT`, or test fake).
+     */
+    suspend fun acquireInboundTunnel(
+        profileId: String,
+        preferredConfigId: String? = null,
+    ): AcquiredInboundTunnel? {
+        val staleToClose = mutableListOf<Tunnel>()
+        val result = mutex.withLock {
+            val chosen: Pair<String, Tunnel> = preferredConfigId
+                ?.takeIf { it.isNotBlank() }
+                ?.let { id -> liveTunnels[id]?.takeIf { isInboundCapableTunnel(it) }?.let { id to it } }
+                ?: liveTunnels.entries
+                    .firstOrNull { (_, t) -> isInboundCapableTunnel(t) }
+                    ?.let { it.key to it.value }
+                ?: return@withLock null
+
+            val (configId, tunnel) = chosen
+            val prev = acquiredBy[profileId]
+            if (prev != null && prev != configId) {
+                staleToClose.addAll(internalRelease(prev, profileId))
+            }
+            dependents.getOrPut(configId) { mutableSetOf() }.add(profileId)
+            acquiredBy[profileId] = configId
+            publish()
+            val cfgType = runCatching { tunnelConfigRepository.getById(configId)?.typeEnum }.getOrNull()
+            AcquiredInboundTunnel(configId = configId, configType = cfgType, tunnel = tunnel)
+        }
+        staleToClose.forEach { runCatching { it.close() } }
+        return result
+    }
+
+    private fun isInboundCapableTunnel(t: Tunnel): Boolean {
+        if (t.isDead) return false
+        return t.localAddress() != null ||
+            t is WireguardTunnel ||
+            t is TailscaleTunnel ||
+            t is NetbirdTunnel ||
+            t is YggdrasilTunnel ||
+            t is OpenVpnTunnel ||
+            t is AnyConnectTunnel
     }
 
     /** Test / introspection — number of live dependents on the given config. */
@@ -392,13 +441,15 @@ class TunnelManager @Inject constructor(
     }
 
     /**
-     * True iff at least one WireGuard tunnel is currently live. The MCP
-     * reverse-tunnel manager gates on this to stand its (redundant, fragile)
-     * SSH `-R` down while WireGuard is exposing the MCP endpoint directly, and
-     * to revive the `-R` fallback if the WG tunnel later drops.
+     * True iff at least one WireGuard tunnel is currently live.
      */
     suspend fun hasLiveWireguard(): Boolean = mutex.withLock {
         liveTunnels.values.any { it is WireguardTunnel }
+    }
+
+    /** True iff at least one inbound-capable tunnel is currently live. */
+    suspend fun hasLiveInboundTunnel(): Boolean = mutex.withLock {
+        liveTunnels.values.any { isInboundCapableTunnel(it) }
     }
 
     /**
@@ -418,6 +469,13 @@ class TunnelManager @Inject constructor(
 data class LiveTunnelEntry(
     val configId: String,
     val dependentProfileIds: Set<String>,
+)
+
+/** Live inbound-capable tunnel acquired for MCP hosting, carrying its resolved [TunnelConfigType]. */
+data class AcquiredInboundTunnel(
+    val configId: String,
+    val configType: TunnelConfigType?,
+    val tunnel: Tunnel,
 )
 
 /**

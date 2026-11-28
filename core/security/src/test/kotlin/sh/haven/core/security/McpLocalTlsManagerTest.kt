@@ -144,20 +144,68 @@ class McpLocalTlsManagerTest {
     }
 
     @Test
+    fun `reloading persisted local leaf after ensureLeafCoversIp preserves leaf-first chain and IPv6 SAN`() {
+        val now = 1_790_000_000_000L
+        val dir = tempFolder.newFolder("tls-reload-v6")
+        val mgr1 = McpLocalTlsManager(dir, xorProtector) { now }
+        mgr1.ensureLeafCoversIp("201:8dd8:c2b4:e887:a40b:e66e:779b:8e4b")
+        val summary1 = mgr1.currentSummary()
+
+        // Cold reload from disk into a fresh manager instance (simulating app restart / wrapServerSocket).
+        val mgr2 = McpLocalTlsManager(dir, xorProtector) { now }
+        val summary2 = mgr2.currentSummary()
+        assertEquals(summary1.caSha256Fingerprint, summary2.caSha256Fingerprint)
+        assertEquals(summary1.leafSha256Fingerprint, summary2.leafSha256Fingerprint)
+
+        // Verify TLS handshake works from the reloaded manager AND presents [leaf, ca] with IPv6 SAN!
+        val cf = CertificateFactory.getInstance("X.509")
+        val caCert = cf.generateCertificate(ByteArrayInputStream(mgr2.exportLocalCaPem())) as X509Certificate
+        val trustStore = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+            load(null, null)
+            setCertificateEntry("haven-ca", caCert)
+        }
+        val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply { init(trustStore) }
+        val clientCtx = SSLContext.getInstance("TLS").apply { init(null, tmf.trustManagers, null) }
+
+        val serverSocket = mgr2.buildServerSocketFactory()
+            .createServerSocket(0, 4, InetAddress.getByName("127.0.0.1")) as SSLServerSocket
+        val acceptor = thread {
+            serverSocket.use { ss ->
+                (ss.accept() as SSLSocket).use { c ->
+                    c.startHandshake()
+                }
+            }
+        }
+        var chain: List<X509Certificate> = emptyList()
+        (clientCtx.socketFactory.createSocket("127.0.0.1", serverSocket.localPort) as SSLSocket).use { sock ->
+            sock.startHandshake()
+            chain = sock.session.peerCertificates.map { it as X509Certificate }
+        }
+        acceptor.join(5_000)
+        assertEquals(2, chain.size)
+        assertEquals("chain[0] must be end-entity leaf, not CA", -1, chain[0].basicConstraints)
+        assertTrue("chain[0] must have digitalSignature KeyUsage", chain[0].keyUsage[0])
+        assertTrue("chain[1] must be root CA", chain[1].basicConstraints >= 0)
+        val ipSans = chain[0].subjectAlternativeNames
+            .filter { (it[0] as? Int) == 7 }
+            .mapNotNull { it[1]?.toString() }
+        assertTrue("Expected Yggdrasil IPv6 SAN in $ipSans", ipSans.any { it.startsWith("201:8dd8:") })
+    }
+
+    @Test
     fun `custom PKCS12 import overrides local CA and clearCustomPkcs12 restores it`() {
         val now = 1_790_000_000_000L
-        // Mint a separate PKCS#12 bundle using a second manager directory to simulate an external CA's .p12.
+        // Mint a separate key+chain using a second manager directory and pack it as a standard user PKCS#12.
         val externalDir = tempFolder.newFolder("external")
         val externalMgr = McpLocalTlsManager(externalDir, xorProtector) { now }
         externalMgr.buildServerSocketFactory()
-        val externalLeafEnc = java.io.File(externalDir, "local_leaf.p12.enc").readBytes()
-        val externalRawP12 = xorProtector.decrypt(externalLeafEnc)
-        // Re-save with a user-chosen password.
-        val externalKs = KeyStore.getInstance("PKCS12").apply {
-            load(ByteArrayInputStream(externalRawP12), "haven-mcp-internal".toCharArray())
-        }
-        val key = externalKs.getKey("mcp-tls", "haven-mcp-internal".toCharArray())
-        val chain = externalKs.getCertificateChain("mcp-tls")
+        val externalRaw = String(xorProtector.decrypt(java.io.File(externalDir, "local_leaf.p12.enc").readBytes()), Charsets.US_ASCII)
+            .lines().filter { it.isNotEmpty() }
+        val dec = java.util.Base64.getDecoder()
+        val key = java.security.KeyFactory.getInstance(externalRaw[1])
+            .generatePrivate(java.security.spec.PKCS8EncodedKeySpec(dec.decode(externalRaw[2])))
+        val cf = CertificateFactory.getInstance("X.509")
+        val chain = externalRaw.drop(3).map { cf.generateCertificate(ByteArrayInputStream(dec.decode(it))) }.toTypedArray()
         val userP12 = ByteArrayOutputStream().also { out ->
             KeyStore.getInstance("PKCS12").apply {
                 load(null, null)
@@ -166,7 +214,8 @@ class McpLocalTlsManagerTest {
             }
         }.toByteArray()
 
-        val targetMgr = McpLocalTlsManager(tempFolder.newFolder("target"), xorProtector) { now }
+        val targetDir = tempFolder.newFolder("target")
+        val targetMgr = McpLocalTlsManager(targetDir, xorProtector) { now }
         val localSummary = targetMgr.currentSummary()
         assertFalse(targetMgr.hasCustomPkcs12())
 
@@ -175,9 +224,43 @@ class McpLocalTlsManagerTest {
         assertEquals(McpLocalTlsManager.Mode.CUSTOM_PKCS12, imported.mode)
         assertNotEquals(localSummary.leafSha256Fingerprint, imported.leafSha256Fingerprint)
 
+        // Verify custom bundle survives cold reload from disk too!
+        val reloadedTarget = McpLocalTlsManager(targetDir, xorProtector) { now }
+        assertEquals(imported.leafSha256Fingerprint, reloadedTarget.currentSummary().leafSha256Fingerprint)
+
         val restored = targetMgr.clearCustomPkcs12()
         assertFalse(targetMgr.hasCustomPkcs12())
         assertEquals(McpLocalTlsManager.Mode.LOCAL_CA, restored.mode)
         assertEquals(localSummary.caSha256Fingerprint, restored.caSha256Fingerprint)
+    }
+
+    @Test
+    fun `corrupt custom bundle fails closed and leaf never outlives CA`() {
+        var now = 1_790_000_000_000L
+        val dir = tempFolder.newFolder("tls-hardening")
+        val mgr = McpLocalTlsManager(dir, xorProtector) { now }
+        // Advance to 2 days before the 10-year CA expiry -> newly minted leaf must clamp to CA notAfter!
+        val caNotAfter = mgr.exportLocalCaPem().let { pem ->
+            (CertificateFactory.getInstance("X.509").generateCertificate(ByteArrayInputStream(pem)) as X509Certificate).notAfter.time
+        }
+        now = caNotAfter - 2L * 24L * 60L * 60L * 1000L
+        java.io.File(dir, "local_leaf.p12.enc").delete()
+        val summary = mgr.currentSummary()
+        assertTrue(
+            "Leaf notAfter (${summary.leafNotAfterMillis}) must not exceed CA notAfter ($caNotAfter)",
+            summary.leafNotAfterMillis <= caNotAfter,
+        )
+
+        // Verify buildServerSocketFactory enforces TLS 1.2/1.3 floor.
+        val ss = mgr.buildServerSocketFactory().createServerSocket(0, 1, InetAddress.getByName("127.0.0.1")) as SSLServerSocket
+        ss.use {
+            assertTrue(it.enabledProtocols.all { p -> p == "TLSv1.2" || p == "TLSv1.3" })
+        }
+
+        // Write corrupt custom bundle -> must throw IOException rather than silently falling back to local CA!
+        java.io.File(dir, "custom_server.p12.enc").writeBytes(byteArrayOf(1, 2, 3, 4))
+        org.junit.Assert.assertThrows(java.io.IOException::class.java) {
+            mgr.buildServerSocketFactory()
+        }
     }
 }

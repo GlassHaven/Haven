@@ -1436,9 +1436,10 @@ fun SettingsScreen(
             // laptop" has an answer without checking logs.
             val nearCarrierStatus by viewModel.mcpNearCarrierStatus.collectAsState()
             nearCarrierStatus.profileLabel?.let { label ->
+                val nearUrl = "http://127.0.0.1:${nearCarrierStatus.remotePort}/mcp"
                 Text(
                     text = if (nearCarrierStatus.active) {
-                        stringResource(R.string.settings_reverse_tunnel_status_active, label)
+                        "${stringResource(R.string.settings_reverse_tunnel_status_active, label)} ($nearUrl)"
                     } else {
                         stringResource(R.string.settings_reverse_tunnel_status_inactive, label)
                     },
@@ -1448,7 +1449,25 @@ fun SettingsScreen(
                     } else {
                         MaterialTheme.colorScheme.onSurfaceVariant
                     },
-                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, bottom = 8.dp),
+                    modifier = Modifier
+                        .padding(start = 24.dp, end = 24.dp, bottom = 8.dp)
+                        .let { mod ->
+                            if (nearCarrierStatus.active) {
+                                mod.clickable {
+                                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
+                                        as? android.content.ClipboardManager
+                                    clipboard?.setPrimaryClip(
+                                        android.content.ClipData.newPlainText(
+                                            "Haven Near MCP URL",
+                                            nearUrl,
+                                        ),
+                                    )
+                                    Toast.makeText(context, mcpUrlCopiedMsg, Toast.LENGTH_SHORT).show()
+                                }
+                            } else {
+                                mod
+                            }
+                        },
                 )
             }
 
@@ -1467,6 +1486,9 @@ fun SettingsScreen(
                 checked = mcpWireguardEnabled,
                 onCheckedChange = viewModel::setMcpWireguardEnabled,
             )
+            if (mcpWireguardEnabled) {
+                McpTunnelCarrierDetailsSection(viewModel = viewModel)
+            }
 
             // Warn when another app's system VPN holds the same address Haven's
             // userspace WireGuard netstack binds — the kernel VPN shadows our
@@ -1603,6 +1625,7 @@ fun SettingsScreen(
                 checked = trustLoopbackMcpClients,
                 onCheckedChange = viewModel::setTrustLoopbackMcpClients,
             )
+            McpPairingLockAndMutinyPeersSection(viewModel = viewModel)
 
             // Endpoint URL is always the canonical port range start —
             // the server binds to the first free port in 8730..8739
@@ -3883,7 +3906,7 @@ private fun CollapsibleSettingsSection(
 }
 
 @Composable
-private fun SettingsToggleItem(
+internal fun SettingsToggleItem(
     icon: ImageVector,
     title: String,
     subtitle: String,
@@ -3908,7 +3931,7 @@ private fun SettingsToggleItem(
 @OptIn(ExperimentalMaterial3Api::class)
 
 @Composable
-private fun SettingsItem(
+internal fun SettingsItem(
     icon: ImageVector,
     title: String,
     subtitle: String,

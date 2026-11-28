@@ -32,6 +32,9 @@ class TunneledSocket(
     @Volatile
     private var closed: Boolean = false
 
+    @Volatile
+    private var soTimeoutMs: Int = 0
+
     override fun getInputStream(): InputStream {
         if (closed) throw IOException("Socket is closed")
         return connection.inputStream
@@ -104,7 +107,11 @@ class TunneledSocket(
 
     override fun setTcpNoDelay(on: Boolean) { /* no-op */ }
     override fun setKeepAlive(on: Boolean) { /* no-op */ }
-    override fun setSoTimeout(timeout: Int) { /* no-op */ }
+    override fun setSoTimeout(timeout: Int) {
+        val clamped = timeout.coerceAtLeast(0)
+        soTimeoutMs = clamped
+        connection.setSoTimeoutMs(clamped)
+    }
     override fun setSoLinger(on: Boolean, linger: Int) { /* no-op */ }
     override fun setReuseAddress(on: Boolean) { /* no-op */ }
     override fun setOOBInline(on: Boolean) { /* no-op */ }
@@ -114,7 +121,7 @@ class TunneledSocket(
 
     override fun getTcpNoDelay(): Boolean = false
     override fun getKeepAlive(): Boolean = false
-    override fun getSoTimeout(): Int = 0
+    override fun getSoTimeout(): Int = soTimeoutMs
     override fun getSoLinger(): Int = -1
     override fun getReuseAddress(): Boolean = false
     override fun getOOBInline(): Boolean = false
@@ -157,6 +164,9 @@ class DeferredTunneledSocket(
     @Volatile
     private var closed: Boolean = false
 
+    @Volatile
+    private var soTimeoutMs: Int = 0
+
     override fun connect(endpoint: SocketAddress?) = connect(endpoint, 0)
 
     override fun connect(endpoint: SocketAddress?, timeout: Int) {
@@ -166,7 +176,11 @@ class DeferredTunneledSocket(
         host = addr.hostString ?: addr.address?.hostAddress
             ?: throw IOException("Unresolved endpoint host")
         port = addr.port
-        connection = tunnel.dial(host, port, if (timeout > 0) timeout else dialTimeoutMs)
+        val dialled = tunnel.dial(host, port, if (timeout > 0) timeout else dialTimeoutMs)
+        if (soTimeoutMs > 0) {
+            dialled.setSoTimeoutMs(soTimeoutMs)
+        }
+        connection = dialled
     }
 
     private fun conn(): TunneledConnection {
@@ -217,7 +231,11 @@ class DeferredTunneledSocket(
     // Socket options — same accept-and-ignore contract as [TunneledSocket].
     override fun setTcpNoDelay(on: Boolean) {}
     override fun setKeepAlive(on: Boolean) {}
-    override fun setSoTimeout(timeout: Int) {}
+    override fun setSoTimeout(timeout: Int) {
+        val clamped = timeout.coerceAtLeast(0)
+        soTimeoutMs = clamped
+        connection?.setSoTimeoutMs(clamped)
+    }
     override fun setSoLinger(on: Boolean, linger: Int) {}
     override fun setReuseAddress(on: Boolean) {}
     override fun setOOBInline(on: Boolean) {}
@@ -227,7 +245,7 @@ class DeferredTunneledSocket(
 
     override fun getTcpNoDelay(): Boolean = false
     override fun getKeepAlive(): Boolean = false
-    override fun getSoTimeout(): Int = 0
+    override fun getSoTimeout(): Int = soTimeoutMs
     override fun getSoLinger(): Int = -1
     override fun getReuseAddress(): Boolean = false
     override fun getOOBInline(): Boolean = false

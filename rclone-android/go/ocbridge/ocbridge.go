@@ -414,6 +414,15 @@ func (c *Conn) Write(data []byte) error {
 // Close closes the connection.
 func (c *Conn) Close() error { return c.c.Close() }
 
+// SetDeadlineMs sets (timeoutMs > 0) or clears (timeoutMs <= 0) the read/write
+// deadline on the underlying connection.
+func (c *Conn) SetDeadlineMs(timeoutMs int64) error {
+	if timeoutMs > 0 {
+		return c.c.SetDeadline(time.Now().Add(time.Duration(timeoutMs) * time.Millisecond))
+	}
+	return c.c.SetDeadline(time.Time{})
+}
+
 // ReadFrom blocks for a datagram; timeoutMs > 0 sets a one-shot deadline
 // and a timeout surfaces as an "i/o timeout" error.
 func (u *UDPConn) ReadFrom(size int, timeoutMs int) (*UDPRead, error) {

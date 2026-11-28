@@ -27,6 +27,15 @@ const val MAX_BODY_BYTES: Int = 8 * 1024 * 1024
  */
 const val MAX_HEADER_BYTES: Int = 64 * 1024
 
+/** Framing & security headers that MUST NOT appear more than once in an HTTP/1.1 request. */
+private val SINGLETON_SECURITY_HEADERS = setOf(
+    "content-length",
+    "host",
+    "origin",
+    "authorization",
+    "mcp-session-id",
+)
+
 /** Outcome of [parseHttpRequest]. */
 sealed interface HttpParseResult {
     data class Ok(val request: ParsedHttpRequest) : HttpParseResult
@@ -95,12 +104,29 @@ fun parseHttpRequest(input: InputStream): HttpParseResult {
         val line = lines[i]
         if (line.isEmpty()) break
         val colon = line.indexOf(':')
-        if (colon > 0) {
-            headers[line.substring(0, colon).trim().lowercase()] = line.substring(colon + 1).trim()
+        if (colon <= 0) return HttpParseResult.Fail(400, "Bad Request")
+        val key = line.substring(0, colon).trim().lowercase()
+        val value = line.substring(colon + 1).trim()
+        if (key == "transfer-encoding") {
+            return HttpParseResult.Fail(501, "Not Implemented")
+        }
+        if (key in SINGLETON_SECURITY_HEADERS && headers.containsKey(key)) {
+            return HttpParseResult.Fail(400, "Bad Request")
+        }
+        headers[key] = value
+    }
+    val rawContentLength = headers["content-length"]
+    val contentLength: Int = if (rawContentLength == null) {
+        0
+    } else {
+        val parsed = rawContentLength.toLongOrNull()
+        when {
+            parsed == null -> return HttpParseResult.Fail(400, "Bad Request")
+            rawContentLength.startsWith("+") -> return HttpParseResult.Fail(400, "Bad Request")
+            parsed < 0 || parsed > MAX_BODY_BYTES -> return HttpParseResult.Fail(413, "Payload Too Large")
+            else -> parsed.toInt()
         }
     }
-    val contentLength = headers["content-length"]?.toIntOrNull() ?: 0
-    if (contentLength !in 0..MAX_BODY_BYTES) return HttpParseResult.Fail(413, "Payload Too Large")
     val body = if (contentLength > 0) {
         val buf = ByteArray(contentLength)
         var read = 0

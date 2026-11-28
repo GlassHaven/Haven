@@ -92,6 +92,23 @@ enum class TunnelConfigType {
     YGGDRASIL,
     ;
 
+    /** True when the userspace tunnel backend supports inbound `listenTcp(port)` for MCP hosting. */
+    val supportsInboundListenTcp: Boolean
+        get() = when (this) {
+            WIREGUARD, TAILSCALE, NETBIRD, YGGDRASIL, OPENVPN, ANYCONNECT -> true
+            CLOUDFLARE_ACCESS -> false
+        }
+
+    /**
+     * True when tunnel frames are end-to-end peer-encrypted inside the overlay
+     * (no VPN concentrator decrypting plaintext payloads mid-path).
+     */
+    val isEndToEndEncryptedOverlay: Boolean
+        get() = when (this) {
+            WIREGUARD, TAILSCALE, NETBIRD, YGGDRASIL -> true
+            OPENVPN, ANYCONNECT, CLOUDFLARE_ACCESS -> false
+        }
+
     companion object {
         fun fromStorage(value: String): TunnelConfigType =
             entries.firstOrNull { it.name == value }

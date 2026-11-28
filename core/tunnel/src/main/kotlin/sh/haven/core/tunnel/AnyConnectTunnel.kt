@@ -11,6 +11,7 @@ import java.io.InputStream
 import java.io.InterruptedIOException
 import java.io.OutputStream
 import java.net.InetSocketAddress
+import java.net.SocketTimeoutException
 
 /**
  * [Tunnel] implementation for Cisco AnyConnect and ocserv gateways, backed
@@ -181,6 +182,10 @@ private class AnyConnectConnection(
     override val remoteAddress: String?
         get() = runCatching { conn.remoteAddrHost() }.getOrNull()?.takeIf { it.isNotBlank() }
 
+    override fun setSoTimeoutMs(timeoutMs: Int) {
+        runCatching { conn.setDeadlineMs(timeoutMs.toLong()) }
+    }
+
     override val inputStream: InputStream = object : InputStream() {
         private var eof = false
 
@@ -195,7 +200,10 @@ private class AnyConnectConnection(
             if (len == 0) return 0
             val bytes = try {
                 conn.read(len.toLong())
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                if (isTunnelTimeoutException(e)) {
+                    throw SocketTimeoutException(e.message ?: "AnyConnect read timed out")
+                }
                 eof = true
                 return -1
             }

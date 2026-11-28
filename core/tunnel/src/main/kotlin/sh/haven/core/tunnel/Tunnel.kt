@@ -1,6 +1,7 @@
 package sh.haven.core.tunnel
 
 import java.io.InputStream
+import java.io.InterruptedIOException
 import java.io.OutputStream
 import java.net.InetSocketAddress
 
@@ -125,6 +126,26 @@ interface TunneledConnection {
      */
     val remoteAddress: String? get() = null
 
+    /**
+     * Set a read/write deadline timeout in milliseconds on this connection
+     * (`<= 0` clears the deadline). When a deadline expires during a read on
+     * [inputStream], implementations throw [java.net.SocketTimeoutException]
+     * rather than reporting EOF. Default is a no-op for test fakes.
+     */
+    fun setSoTimeoutMs(timeoutMs: Int) {}
+
     /** Close the connection. Idempotent. */
     fun close()
+}
+
+/**
+ * Shared predicate recognizing Go/gVisor deadline expiration across gomobile JNI
+ * boundaries (`os.ErrDeadlineExceeded` surfaces as an `Exception` whose message
+ * contains `"i/o timeout"` or `"deadline exceeded"`).
+ */
+internal fun isTunnelTimeoutException(e: Throwable): Boolean {
+    if (e is InterruptedIOException) return true
+    val msg = e.message ?: return false
+    return msg.contains("i/o timeout", ignoreCase = true) ||
+        msg.contains("deadline exceeded", ignoreCase = true)
 }

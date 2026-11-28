@@ -23,8 +23,11 @@
 
 <p align="center">
   <a href="https://github.com/GlassHaven/Haven/releases/latest">GitHub Releases</a> &bull;
-  <a href="https://f-droid.org/en/packages/sh.haven.app">F-Droid</a>
+  <a href="https://f-droid.org/en/packages/sh.haven.app">F-Droid</a> &bull;
+  <a href="https://github.com/GlassOnTin/mutiny">Mutiny Desktop Companion</a>
 </p>
+
+> **New in Haven 6.0.0 + [Mutiny 1.0.0](https://github.com/GlassOnTin/mutiny):** pair Haven directly with Mutiny on your Linux desktop over any Haven userspace tunnel (WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN, AnyConnect, with no Android `VpnService` required) or SSH forward. Tap to pair in either direction, browse and attach live desktop `tmux`/`zellij` sessions, inspect and drive remote Mutiny panes from your phone, hand off sessions between phone and desktop, co-sign desktop agent consent prompts with HMAC-SHA256, and throw images, URLs, or clipboard text across devices.
 
 <p align="center">
   <a href="https://github.com/GlassHaven/Haven/releases/download/v5.60.4/haven-transparency.mp4">
@@ -56,10 +59,11 @@
 
 ## At a glance
 
+- **[Desktop companion (Mutiny)](https://github.com/GlassOnTin/mutiny)** — bidirectional pairing between Haven 6.0.0 and [Mutiny 1.0.0](https://github.com/GlassOnTin/mutiny) (pure Rust + GTK4 Linux desktop terminal) over userspace tunnels or SSH forwards: tap-to-pair, live `tmux`/`zellij` session tree and handoff, remote pane inspection and input, HMAC-signed cross-limb consent, focus-aware notification mirroring, and media/web/clipboard throw.
 - **[Terminal](docs/features/terminal.md)** — Mosh / Eternal Terminal / SSH, USB / Bluetooth / BLE serial consoles with a serial↔TCP bridge, tmux-aware session restore, configurable keyboard toolbar, OSC 7/8/9/52/133/777 integration.
 - **[Desktops](docs/features/desktops.md)** — VNC (RFB 3.8 / VeNCrypt), RDP (IronRDP + EGFX), SPICE (QEMU/KVM, GLZ/QUIC), GLKVM / PiKVM out-of-band HDMI+HID, a GPU-accelerated native Wayland compositor, and a multi-distro local-desktop manager.
 - **[Files & cloud](docs/features/files-and-cloud.md)** — unified browser for SFTP/SCP, SMB, and 60+ cloud providers; cross-filesystem copy/move, editor and image tools; plus on-device FFmpeg transcode, HLS streaming, and DLNA.
-- **[Connections](docs/features/connections.md)** — port forwarding (-L/-R/-D/-J), SOCKS/HTTP/Tor proxies, per-app WireGuard, Tailscale, NetBird & Cisco AnyConnect tunnels, port knocking and fwknop SPA, and SSH keys (incl. FIDO2/SK).
+- **[Connections](docs/features/connections.md)** — port forwarding (-L/-R/-D/-J), SOCKS/HTTP/Tor proxies, per-app WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN & Cisco AnyConnect userspace tunnels (outbound and inbound), port knocking and fwknop SPA, and SSH keys (incl. FIDO2/SK).
 - **[Email](docs/features/email.md)** — ProtonMail (bridge protocol) and any IMAP/SMTP mailbox; compose / reply / forward, multi-account, attachments; plus **Mail Rules** inbound automation.
 - **[AI chat](docs/features/chat.md)** — chat with self-hosted or API models (OpenAI-compatible, Ollama, Anthropic, Gemini) over per-profile tunnel routing; image attach for vision models, clipboard copy/paste both ways, opt-in encrypted saved transcripts.
 - **[Local Linux](docs/features/local-linux.md)** — a Linux userland via PRoot (no root, any Android 8+ device): Alpine, Debian, Ubuntu, Arch, or Void, side-by-side.
@@ -77,6 +81,7 @@ See [docs/FEATURES.md](docs/FEATURES.md) for the full feature index.
 The list above is the parts; the point is how they compose. Each of these is one
 flow inside Haven — no second app, no `curl | ssh` incantation:
 
+- Walk away from your Linux workstation running [Mutiny](https://github.com/GlassOnTin/mutiny), open Haven on your phone over WireGuard or Yggdrasil, pick up the exact `tmux` session in a native SSH tab or inspect the live pane directly, and approve desktop agent actions from your pocket.
 - Tap a 4K MKV in Google Drive → FFmpeg transcodes it over HTTP and the result
   lands back in the same Drive folder, never touching local disk.
 - SSH to a box, forward its port, tap the VNC profile that targets `localhost` —

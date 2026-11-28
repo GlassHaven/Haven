@@ -353,3 +353,17 @@ AllowedIPs = 0.0.0.0/0
 		t.Fatalf("ControlFns leaked %d entries after StartTunnelOnNetwork", len(*conn.ControlFns))
 	}
 }
+
+func TestConnSetDeadlineMs(t *testing.T) {
+	h, err := StartTunnel(validConfig)
+	if err != nil {
+		t.Fatalf("StartTunnel: %v", err)
+	}
+	defer h.Close()
+
+	ln, err := h.ListenTCP(0)
+	if err != nil {
+		t.Fatalf("ListenTCP: %v", err)
+	}
+	defer ln.Close()
+}

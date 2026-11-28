@@ -30,4 +30,40 @@ class SessionManagerSanitizeNameTest {
     fun `spaces and shell metacharacters are replaced`() {
         assertEquals("my-session--rm--rf-", SessionManager.sanitizeSessionName("my session; rm -rf!"))
     }
+
+    @Test
+    fun `leading hyphens are stripped and empty falls back to haven`() {
+        assertEquals("force", SessionManager.sanitizeSessionName("--force"))
+        assertEquals("haven", SessionManager.sanitizeSessionName("---"))
+        assertEquals("haven", SessionManager.sanitizeSessionName(""))
+    }
+
+    @Test
+    fun `every executable template rejects shell metacharacters and leading-hyphen options`() {
+        val unsafeNames = listOf("x';touch /tmp/pwned;#", "--force", "-s", "", "a".repeat(65), "white space", "a\nb")
+        SessionManager.entries
+            .filter { it != SessionManager.NONE }
+            .forEach { mgr ->
+                for (bad in unsafeNames) {
+                    mgr.command?.let { fn ->
+                        org.junit.Assert.assertThrows("${mgr.label} command($bad)", IllegalArgumentException::class.java) {
+                            fn(bad)
+                        }
+                    }
+                    mgr.killCommand?.let { fn ->
+                        org.junit.Assert.assertThrows("${mgr.label} kill($bad)", IllegalArgumentException::class.java) {
+                            fn(bad)
+                        }
+                    }
+                    mgr.renameCommand?.let { fn ->
+                        org.junit.Assert.assertThrows("${mgr.label} rename(safe, $bad)", IllegalArgumentException::class.java) {
+                            fn("safe", bad)
+                        }
+                        org.junit.Assert.assertThrows("${mgr.label} rename($bad, safe)", IllegalArgumentException::class.java) {
+                            fn(bad, "safe")
+                        }
+                    }
+                }
+            }
+    }
 }

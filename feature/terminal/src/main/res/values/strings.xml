@@ -202,4 +202,21 @@
     <string name="terminal_split_with_named">Split with %1$s</string>
     <string name="terminal_unsplit">Unsplit</string>
     <string name="terminal_resize_split_panes">Resize split panes</string>
+    <string name="terminal_mutiny_open_in">Open in Mutiny</string>
+    <string name="terminal_mutiny_present_menu">Present to Mutiny…</string>
+    <string name="terminal_mutiny_sessions_menu">Mutiny sessions…</string>
+    <string name="terminal_mutiny_sessions_title">Mutiny Desktop Sessions</string>
+    <string name="terminal_mutiny_loading">Querying Mutiny…</string>
+    <string name="terminal_mutiny_mux_heading">Multiplexer sessions (tap to attach SSH tab)</string>
+    <string name="terminal_mutiny_panes_heading">Live Mutiny panes (tap to inspect &amp; drive)</string>
+    <string name="terminal_mutiny_input_hint">Type command or text for remote pane…</string>
+    <string name="terminal_mutiny_present_title">Present to Mutiny</string>
+    <string name="terminal_mutiny_present_notice_label">Notice message or URL</string>
+    <string name="terminal_mutiny_present_media_label">Or remote image path on workstation (Kitty graphics)</string>
+    <string name="terminal_mutiny_present_send">Send</string>
+    <string name="terminal_mutiny_shared_offer">Mutiny (%1$s) shares tmux session “%2$s”</string>
+    <string name="terminal_mutiny_shared_pair">Pair</string>
+    <string name="terminal_mutiny_shared_dismiss">Dismiss</string>
+    <string name="terminal_mutiny_shared_pairing">Pairing with Mutiny (%1$s)…</string>
+    <string name="terminal_mutiny_shared_paired">Paired with Mutiny (%1$s)</string>
 </resources>

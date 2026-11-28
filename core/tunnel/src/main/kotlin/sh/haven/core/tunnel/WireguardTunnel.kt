@@ -12,6 +12,7 @@ import java.io.InputStream
 import java.io.InterruptedIOException
 import java.io.OutputStream
 import java.net.InetSocketAddress
+import java.net.SocketTimeoutException
 
 /**
  * Kotlin-side view of the gomobile tunnel handle. The binding's classes are
@@ -35,6 +36,7 @@ internal interface WgNativeConn : AutoCloseable {
     fun read(size: Int): ByteArray?
     fun write(data: ByteArray)
     fun remoteAddrHost(): String
+    fun setDeadlineMs(timeoutMs: Long) {}
     override fun close()
 }
 
@@ -93,6 +95,9 @@ private class ConnBinding(private val conn: NativeConn) : WgNativeConn {
         conn.write(data)
     }
     override fun remoteAddrHost(): String = conn.remoteAddrHost()
+    override fun setDeadlineMs(timeoutMs: Long) {
+        conn.setDeadlineMs(timeoutMs)
+    }
     override fun close() {
         conn.close()
     }
@@ -502,6 +507,10 @@ private class NativeTunneledConnection(
     override val remoteAddress: String?
         get() = runCatching { conn.remoteAddrHost() }.getOrNull()?.takeIf { it.isNotBlank() }
 
+    override fun setSoTimeoutMs(timeoutMs: Int) {
+        runCatching { conn.setDeadlineMs(timeoutMs.toLong()) }
+    }
+
     override val inputStream: InputStream = object : InputStream() {
         private var eof = false
 
@@ -516,7 +525,10 @@ private class NativeTunneledConnection(
             if (len == 0) return 0
             val bytes = try {
                 conn.read(len)
-            } catch (_: Exception) {
+            } catch (e: Exception) {
+                if (isTunnelTimeoutException(e)) {
+                    throw SocketTimeoutException(e.message ?: "WireGuard read timed out")
+                }
                 eof = true
                 return -1
             }

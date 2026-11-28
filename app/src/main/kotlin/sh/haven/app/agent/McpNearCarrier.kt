@@ -147,7 +147,12 @@ class McpNearCarrier @Inject constructor(
                 if (ok) {
                     Log.i(TAG, "MCP now riding the interactive session for ${LogRedact.of(session.label)} (-R $mcpPort)")
                     mcpStatusHolder.setNearCarrier(
-                        NearCarrierStatus(active = true, profileId = session.profileId, profileLabel = session.label),
+                        NearCarrierStatus(
+                            active = true,
+                            profileId = session.profileId,
+                            profileLabel = session.label,
+                            remotePort = mcpPort,
+                        ),
                     )
                 } else {
                     appliedSessionId = null

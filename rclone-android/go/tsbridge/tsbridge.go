@@ -556,6 +556,80 @@ func parseAllA(resp []byte) ([]string, bool) {
 // Returns an error if the tunnel is closed or if Tailscale hasn't been
 // assigned a usable IP yet (shouldn't happen post-[StartTunnel], which
 // blocks on peer-map sync).
+func pickTailscaleAddr(ip4, ip6 netip.Addr) string {
+	switch {
+	case ip4.IsValid():
+		return ip4.String()
+	case ip6.IsValid():
+		return ip6.String()
+	default:
+		return ""
+	}
+}
+
+// LocalAddress returns this node's Tailscale IPv4 (preferred) or IPv6 address,
+// or empty string if the tailnet has not assigned an address yet.
+func (t *TunnelHandle) LocalAddress() string {
+	t.mu.Lock()
+	if t.closed || t.srv == nil {
+		t.mu.Unlock()
+		return ""
+	}
+	srv := t.srv
+	t.mu.Unlock()
+
+	ip4, ip6 := srv.TailscaleIPs()
+	return pickTailscaleAddr(ip4, ip6)
+}
+
+// Listener accepts inbound TCP connections on the node's Tailscale address.
+type Listener struct {
+	ln net.Listener
+}
+
+// ListenTCP binds a TCP listener on the node's Tailscale address so tailnet
+// peers (such as Mutiny) can reach Haven's MCP server across roams and NAT.
+func (t *TunnelHandle) ListenTCP(port int) (*Listener, error) {
+	t.mu.Lock()
+	if t.closed || t.srv == nil {
+		t.mu.Unlock()
+		return nil, errors.New("tunnel closed")
+	}
+	srv := t.srv
+	t.mu.Unlock()
+
+	ip4, ip6 := srv.TailscaleIPs()
+	host := pickTailscaleAddr(ip4, ip6)
+	if host == "" {
+		return nil, errors.New("tailnet has not assigned a usable IP yet")
+	}
+	bind := net.JoinHostPort(host, strconv.Itoa(port))
+	ln, err := srv.Listen("tcp", bind)
+	if err != nil {
+		return nil, fmt.Errorf("tsnet Listen tcp %s: %w", bind, err)
+	}
+	return &Listener{ln: ln}, nil
+}
+
+// Accept blocks until a tailnet peer connects.
+func (l *Listener) Accept() (*Conn, error) {
+	c, err := l.ln.Accept()
+	if err != nil {
+		return nil, err
+	}
+	return &Conn{c: c}, nil
+}
+
+// Addr returns the bound "ip:port" string for diagnostics.
+func (l *Listener) Addr() string {
+	return l.ln.Addr().String()
+}
+
+// Close stops accepting connections. Idempotent.
+func (l *Listener) Close() error {
+	return l.ln.Close()
+}
+
 func (t *TunnelHandle) ListenUDP() (*UDPConn, error) {
 	t.mu.Lock()
 	if t.closed {
@@ -662,6 +736,15 @@ func (c *Conn) Write(data []byte) error {
 // Close closes the connection. Idempotent.
 func (c *Conn) Close() error {
 	return c.c.Close()
+}
+
+// SetDeadlineMs sets (timeoutMs > 0) or clears (timeoutMs <= 0) the read/write
+// deadline on the underlying connection.
+func (c *Conn) SetDeadlineMs(timeoutMs int64) error {
+	if timeoutMs > 0 {
+		return c.c.SetDeadline(time.Now().Add(time.Duration(timeoutMs) * time.Millisecond))
+	}
+	return c.c.SetDeadline(time.Time{})
 }
 
 // ReadFrom matches wgbridge.UDPConn.ReadFrom — same timeout semantics

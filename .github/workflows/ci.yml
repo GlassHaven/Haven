@@ -258,6 +258,103 @@ jobs:
           path: '**/build/reports/tests/'
           retention-days: 14
 
+  # The live cross-repository test needs GTK 4.22+ for the real Mutiny binary.
+  # Ubuntu runners carry an older GTK, so use the same Arch environment as
+  # Mutiny's own CI. The Mutiny checkout is pinned: moving the coordinated
+  # release requires reviewing and updating this SHA, never silently following
+  # a branch. MUTINY_LIVE_REQUIRED turns a missing prerequisite into a failure
+  # instead of the local development skip.
+  mutiny-live:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    container:
+      image: archlinux:base-devel
+    steps:
+      - name: Install GTK, Rust, Xvfb, and host build tools
+        run: |
+          set -eu
+          pacman -Sy --noconfirm archlinux-keyring
+          pacman -Syu --noconfirm --needed git glib-networking gtk4 python rustup xorg-server-xvfb zstd go curl wget unzip sudo ca-certificates noto-fonts
+          rustup default 1.94.1
+          rustup target add aarch64-linux-android x86_64-linux-android armv7-linux-androideabi
+          gtk_version=$(pkg-config --modversion gtk4)
+          echo "gtk4 $gtk_version"
+          if [ "$(printf '%s\n' 4.22 "$gtk_version" | sort -V | head -1)" != "4.22" ]; then
+            echo "::error::Mutiny requires GTK 4.22 or newer"
+            exit 1
+          fi
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          submodules: false
+
+      - name: Init Haven submodules
+        run: git submodule update --init --jobs 4
+
+      - name: Checkout pinned Mutiny
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          repository: GlassOnTin/mutiny
+          ref: 898fa20436a70accc6513c0ca8252403a3b5732d
+          path: mutiny
+
+      - name: Build the pinned Mutiny binary
+        working-directory: mutiny
+        run: cargo build --locked
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@be666c2fcd27ec809703dec50e508c2fdc7f6654  # v5.2.0
+        with:
+          java-version: '21'
+          distribution: 'temurin'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@40fd30fb8d7440372e1316f5d1809ec01dcd3699  # v4.0.1
+        with:
+          packages: platform-tools
+
+      - name: Install Android platforms, CMake, and NDK
+        run: sdkmanager "platforms;android-36" "platforms;android-37.0" "cmake;3.31.6" "ndk;29.0.14206865"
+
+      - name: Install Android Rust and Go binding tools
+        run: |
+          set -eu
+          cargo install cargo-ndk --locked --version 3.5.4
+          go install golang.org/x/mobile/cmd/gomobile@v0.0.0-20251021151156-188f512ec823
+          go install golang.org/x/mobile/cmd/gobind@v0.0.0-20251021151156-188f512ec823
+          echo "$HOME/go/bin" >> "$GITHUB_PATH"
+          echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
+
+      - name: Cache Gradle packages
+        uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae  # v5.0.5
+        with:
+          path: |
+            ~/.gradle/caches
+            ~/.gradle/wrapper
+          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/libs.versions.toml') }}
+          restore-keys: gradle-${{ runner.os }}-
+
+      - name: Run required Haven-Mutiny live integration
+        env:
+          MUTINY_BIN: ${{ github.workspace }}/mutiny/target/debug/mutiny
+          MUTINY_LIVE_REQUIRED: '1'
+        run: >-
+          ./gradlew :app:testArm64FullDebugUnitTest
+          --tests "sh.haven.app.agent.MutinyLiveIntegrationTest"
+          -PskipWaylandNatives=true
+          -PskipFfmpegNatives=true
+          -PskipUml=true
+          -Pkotlin.compiler.execution.strategy=in-process
+
+      - name: Upload live integration results
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: mutiny-live-test-results
+          path: app/build/reports/tests/
+          retention-days: 14
+          if-no-files-found: error
+
   # Fast source-level gates — no Android toolchain, no submodules, ~30s. Split
   # out of the lint job so they keep running on EVERY push (a version bump
   # without CHANGELOG notes, a hardcoded string, or stale i18n export must fail

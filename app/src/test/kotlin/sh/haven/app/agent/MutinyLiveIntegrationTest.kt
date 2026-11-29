@@ -52,8 +52,9 @@ import kotlin.concurrent.thread
  *   registration, `session-tree`, and `present-to-peer` (`present_web` + `write_clipboard`).
  * - Haven `MutinyPeerClient` PTY input, snapshot readback, tab spawn, and notice banner.
  *
- * Skips cleanly via [assumeTrue] when `/home/ian/Code/mutiny/target/debug/mutiny`
- * or `xvfb-run` is absent.
+ * Skips cleanly via [assumeTrue] during local unit-test runs when the Mutiny
+ * binary or `xvfb-run` is absent. CI sets `MUTINY_LIVE_REQUIRED=1` and
+ * `MUTINY_BIN` to a pinned checkout, making missing prerequisites a failure.
  */
 class MutinyLiveIntegrationTest {
 
@@ -69,10 +70,12 @@ class MutinyLiveIntegrationTest {
     }
 
     private fun findMutinyBinary(): File? {
-        val candidates = listOfNotNull(
-            System.getenv("MUTINY_BIN")?.let(::File),
-            File("/home/ian/Code/mutiny/target/debug/mutiny"),
-        )
+        val configured = System.getenv("MUTINY_BIN")?.takeIf { it.isNotBlank() }
+        val candidates = if (configured != null) {
+            listOf(File(configured))
+        } else {
+            listOf(File("/home/ian/Code/mutiny/target/debug/mutiny"))
+        }
         return candidates.firstOrNull { it.isFile && it.canExecute() }
     }
 
@@ -122,10 +125,18 @@ class MutinyLiveIntegrationTest {
     @Test
     fun liveMutinyAllowlistPairingGuardsHttpsCaVerificationAndBidirectionalSessionDriving() {
         val mutinyBin = findMutinyBinary()
-        assumeTrue(
-            "Skipping live cross-repo test: mutiny binary or xvfb-run not present",
-            mutinyBin != null && hasXvfbRun(),
-        )
+        val prerequisitesPresent = mutinyBin != null && hasXvfbRun()
+        if (System.getenv("MUTINY_LIVE_REQUIRED") == "1") {
+            assertTrue(
+                "Required live cross-repo test: MUTINY_BIN or xvfb-run is missing",
+                prerequisitesPresent,
+            )
+        } else {
+            assumeTrue(
+                "Skipping live cross-repo test: mutiny binary or xvfb-run not present",
+                prerequisitesPresent,
+            )
+        }
         val binPath = mutinyBin!!.absolutePath
 
         val peerStorage = File(tempFolder.root, "haven-mutiny-peers.json")

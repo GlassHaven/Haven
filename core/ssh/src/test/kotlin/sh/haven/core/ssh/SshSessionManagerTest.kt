@@ -557,6 +557,36 @@ class SshSessionManagerTest {
         verify(timeout = 1000, exactly = 1) { shared.disconnect() }
     }
 
+    @Test
+    fun `execCommandOnSession applies a total deadline`() = runBlocking {
+        val client = mockk<SshClient>(relaxed = true)
+        val sessionId = manager.registerSession("p1", "Server", client)
+        coEvery { client.execCommand(any(), any()) } returns ExecResult(
+            exitStatus = 0,
+            stdout = "beacon",
+            stderr = "",
+        )
+
+        val stdout = manager.execCommandOnSession(sessionId, "tmux probe")
+
+        assertEquals("beacon", stdout)
+        coVerify(exactly = 1) { client.execCommand("tmux probe", 10_000) }
+    }
+
+    @Test
+    fun `execCommandOnSession discards output from a timed out command`() = runBlocking {
+        val client = mockk<SshClient>(relaxed = true)
+        val sessionId = manager.registerSession("p1", "Server", client)
+        coEvery { client.execCommand(any(), any()) } returns ExecResult(
+            exitStatus = 0,
+            stdout = "partial beacon",
+            stderr = "",
+            timedOut = true,
+        )
+
+        assertNull(manager.execCommandOnSession(sessionId, "tmux probe"))
+    }
+
     // --- #150 reconnect policy gating -----------------------------------
 
     @Test

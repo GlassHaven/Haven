@@ -1785,14 +1785,19 @@ class SshSessionManager @Inject constructor(
 
     /**
      * Run a lightweight non-interactive one-shot command on a live SSH session's
-     * existing connection. Returns stdout on exit 0, or null on any error.
+     * existing connection. Returns stdout on a non-timed-out exit 0, or null on
+     * any error. [timeoutMs] bounds the whole exec, including stream draining.
      */
-    suspend fun execCommandOnSession(sessionId: String, command: String): String? {
+    suspend fun execCommandOnSession(
+        sessionId: String,
+        command: String,
+        timeoutMs: Long = 10_000,
+    ): String? {
         val client = _sessions.value[sessionId]?.client ?: return null
         return kotlinx.coroutines.withContext(Dispatchers.IO) {
             runCatching {
-                val res = client.execCommand(command)
-                if (res.exitStatus == 0) res.stdout else null
+                val res = client.execCommand(command, timeoutMs)
+                if (res.exitStatus == 0 && !res.timedOut) res.stdout else null
             }.getOrNull()
         }
     }

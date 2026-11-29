@@ -7,7 +7,7 @@ compare link is appended automatically — don't add it here.
 
 ## v5.94.92
 
-- Stop typing the session-manager start command (`exec sh -c 'if ! command -v herdr …'`, likewise for tmux, zellij, screen and byobu) into a program that is already running: when the login shell goes straight into a full-screen program — an rc file that attaches tmux, a forced command — there is no prompt, but a line ending in `%` or `>` or a quiet screen was taken for one and the command landed in whatever had focus, such as an editor or an agent's input box. Haven now notices the alternate screen and drops the queued command instead, on SSH, Mosh and Eternal Terminal.
+- Stop typing the session-manager start command (`exec sh -c 'if ! command -v herdr …'`, likewise for tmux, zellij, screen and byobu) into a program that is already running: when the login shell goes straight into a full-screen program — an rc file that attaches tmux, a forced command — there is no prompt, but a line ending in `%` or `>` or a quiet screen was taken for one and the command landed in whatever had focus, such as an editor or an agent's input box. Haven now notices the alternate screen and drops the queued command instead, on SSH, Mosh and Eternal Terminal (#908, thanks boyce-ywr).
 - Sync status and navigation bar icon contrast with the active theme (`Light`, `Dark`, and `System Default`) inside `HavenTheme`, track opaque terminal background luminance across color schemes in `HavenNavHost`, unwrap `ContextWrapper` chains when looking up the host `Window` in `TerminalScreen`, `RdpScreen`, and `VncScreen`, and enable edge-to-edge system bar contrast in `TaskerEditActivity` (#898, thanks iptsh).
 
 ## v5.94.91

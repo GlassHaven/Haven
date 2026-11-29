@@ -90,21 +90,35 @@ class MutinyPeerClientTest {
     }
 
     @Test
-    fun urlValidationAllowsLoopbackAndOverlaysAndRejectsPublicPlaintext() {
-        val ygg = MutinyPeerClient.parseMutinyUrl("http://[201:abcd::9]:8730/mcp", viaTunnel = false)
-        assertEquals("201:abcd::9", ygg.host)
-        assertEquals(8730, ygg.port)
-        assertEquals("[201:abcd::9]:8730", ygg.hostHeader)
+    fun urlValidationAllowsOnlyLoopbackPlaintextAndRequiresTunnelForEveryOtherIp() {
+        for (allowed in listOf(
+            "http://127.0.0.1:8730/mcp",
+            "http://localhost:8730/mcp",
+            "http://[::1]:8730/mcp",
+        )) {
+            val parsed = MutinyPeerClient.parseMutinyUrl(allowed, viaTunnel = false)
+            assertEquals("/mcp", parsed.path)
+        }
 
-        val ts = MutinyPeerClient.parseMutinyUrl("http://100.64.0.10:8730", viaTunnel = false)
-        assertEquals("100.64.0.10", ts.host)
-        assertEquals("/mcp", ts.path)
+        for (remote in listOf(
+            "http://100.64.0.10:8730/mcp",
+            "http://192.168.1.50:8730/mcp",
+            "http://10.8.0.2:8730/mcp",
+            "http://[fd12:3456::1]:8730/mcp",
+            "http://[201:abcd::9]:8730/mcp",
+            "http://8.8.8.8:8730/mcp",
+        )) {
+            try {
+                MutinyPeerClient.parseMutinyUrl(remote, viaTunnel = false)
+                fail("Expected non-loopback plaintext HTTP without a tunnel to be rejected: $remote")
+            } catch (e: IllegalArgumentException) {
+                assertTrue(e.message.orEmpty().contains("plaintext"))
+            }
 
-        try {
-            MutinyPeerClient.parseMutinyUrl("http://8.8.8.8:8730/mcp", viaTunnel = false)
-            fail("Expected public IP over plaintext HTTP without a tunnel to be rejected")
-        } catch (e: IllegalArgumentException) {
-            assertTrue(e.message.orEmpty().contains("public"))
+            // An explicitly selected Haven tunnel is the positive control: the same
+            // destination remains usable without any direct-socket fallback.
+            val viaTunnel = MutinyPeerClient.parseMutinyUrl(remote, viaTunnel = true)
+            assertEquals(8730, viaTunnel.port)
         }
     }
 

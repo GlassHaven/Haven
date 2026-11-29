@@ -256,6 +256,7 @@ internal fun PresentToMutinyDialog(
 ) {
     val peers by viewModel.pairedMutinyPeers.collectAsState()
     var selectedPeerId by remember(peers) { mutableStateOf(peers.firstOrNull()?.id.orEmpty()) }
+    var peerMenuOpen by remember { mutableStateOf(false) }
     var textOrUrl by remember { mutableStateOf(initialText) }
     var remoteImagePath by remember { mutableStateOf("") }
 
@@ -264,6 +265,25 @@ internal fun PresentToMutinyDialog(
         title = { Text(stringResource(R.string.terminal_mutiny_present_title)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                if (peers.size > 1) {
+                    Box {
+                        val activeLabel = peers.firstOrNull { it.id == selectedPeerId }?.label.orEmpty()
+                        OutlinedButton(onClick = { peerMenuOpen = true }, modifier = Modifier.fillMaxWidth()) {
+                            Text(activeLabel)
+                        }
+                        DropdownMenu(expanded = peerMenuOpen, onDismissRequest = { peerMenuOpen = false }) {
+                            peers.forEach { p ->
+                                DropdownMenuItem(
+                                    text = { Text(p.label) },
+                                    onClick = {
+                                        selectedPeerId = p.id
+                                        peerMenuOpen = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
                 OutlinedTextField(
                     value = textOrUrl,
                     onValueChange = { textOrUrl = it },

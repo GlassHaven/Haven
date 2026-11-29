@@ -66,6 +66,7 @@ internal class EgressToolProvider(
                 "canonical message format. Haven never writes host root files itself.",
             inputSchema = emptyObjectSchema(),
             consentLevel = sh.haven.core.data.agent.ConsentLevel.EVERY_CALL,
+            nonBypassable = true,
             summarise = { "Reveal the egress signing secret to provision the host?" },
         ) { egressSigningSecret() },
     )
@@ -114,15 +115,36 @@ internal class EgressToolProvider(
         }
     }
 
-    private fun egressSigningSecret(): JSONObject = JSONObject().apply {
-        put("algorithm", EgressGrantSigner.ALGORITHM)
-        put("secret_base64", EgressSigningKeyStore.secretBase64(context))
-        put("key_id", EgressSigningKeyStore.keyId(context))
-        put(
-            "canonical_format",
-            "request_id\\nsandbox_id\\nhost\\nport\\ndecision\\nexpiry_ms(empty if null)\\ngrant_id\\nnonce",
+    private suspend fun egressSigningSecret(): JSONObject {
+        val target = EgressTarget(
+            requestId = "reveal-signing-secret-${UUID.randomUUID()}",
+            sandboxId = "provision-host",
+            host = "signing-key.local",
+            port = 1,
+            scheme = "https",
+            reason = "Reveal the egress decision signing secret to provision the host",
         )
+        val decision = consentManager.requestEgressConsent(target, clientHintProvider(), timeoutMs = 60_000)
+        if (decision != EgressDecision.ONCE) {
+            throw McpError(-32001, "Egress signing secret reveal denied")
+        }
+        val secret = secretProvider()
+        return JSONObject().apply {
+            put("algorithm", EgressGrantSigner.ALGORITHM)
+            put("secret_base64", java.util.Base64.getEncoder().encodeToString(secret))
+            put("key_id", signingKeyId(secret))
+            put(
+                "canonical_format",
+                "request_id\\nsandbox_id\\nhost\\nport\\ndecision\\nexpiry_ms(empty if null)\\ngrant_id\\nnonce",
+            )
+        }
     }
+
+    private fun signingKeyId(secret: ByteArray): String =
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest(secret)
+            .take(8)
+            .joinToString("") { "%02x".format(it) }
 
     companion object {
         const val REQUEST_EGRESS_GRANT = "request_egress_grant"

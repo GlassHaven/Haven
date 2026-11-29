@@ -4,6 +4,7 @@ import android.content.Context
 import io.mockk.mockk
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.supervisorScope
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -127,6 +128,46 @@ class EgressToolProviderTest {
         assertFalse(call.isCompleted)
         mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.DENY)
         assertEquals("deny", (call.await() as ToolResult.Structured).structured.getString("decision"))
+    }
+
+    @Test
+    fun `signing secret reveal prompts despite persistent bypass`() = runTest(UnconfinedTestDispatcher()) {
+        val mgr = AgentConsentManager()
+        mgr.setForegroundActive(true)
+        mgr.setPersistentBypassClients(setOf("claude-egress-proxy"))
+        val handler = provider(mgr).tools()["get_egress_signing_secret"]!!
+        val call = async { handler.handle(JSONObject()) }
+        assertEquals("secret reveal must prompt even with a persistent bypass", 1, mgr.pending.value.size)
+        assertFalse(call.isCompleted)
+        mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.ONCE)
+        val result = (call.await() as ToolResult.Structured).structured
+        assertEquals(EgressGrantSigner.ALGORITHM, result.getString("algorithm"))
+        assertTrue(result.getString("secret_base64").isNotBlank())
+    }
+
+    @Test
+    fun `signing secret reveal denial returns an error not the key`() = runTest(UnconfinedTestDispatcher()) {
+        supervisorScope {
+            val mgr = AgentConsentManager()
+            mgr.setForegroundActive(true)
+            val handler = provider(mgr).tools()["get_egress_signing_secret"]!!
+            val call = async { handler.handle(JSONObject()) }
+            assertEquals(1, mgr.pending.value.size)
+            runCatching {
+                mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.DENY)
+            }
+            val err = runCatching { call.await() }.exceptionOrNull()
+            assertTrue("handler must fail with McpError, not return the secret", err is McpError)
+            assertEquals(-32001, (err as McpError).code)
+        }
+    }
+
+    @Test
+    fun `signing secret tool is non bypassable`() {
+        val mgr = AgentConsentManager()
+        val handler = provider(mgr).tools()["get_egress_signing_secret"]!!
+        assertTrue(handler.nonBypassable)
+        assertEquals(sh.haven.core.data.agent.ConsentLevel.EVERY_CALL, handler.consentLevel)
     }
 
     @Test

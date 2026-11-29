@@ -223,6 +223,27 @@ class EgressProxyHeaderFuzzTest(unittest.IsolatedAsyncioTestCase):
         self.assertEqual(len(self.captured_requests), 1)
 
 
+    async def test_once_consent_only_allows_one_concurrent_waiter(self):
+        self.mod.MODE = "phase2"
+        calls = 0
+
+        async def fake_grant(host, port, scheme, request_id):
+            nonlocal calls
+            calls += 1
+            await asyncio.sleep(0.05)
+            return {"decision": "once", "expiry_ms": None, "grant_id": request_id, "nonce": "n"}
+
+        self.mod._grant_once = fake_grant
+        self.mod.PENDING.clear()
+        results = await asyncio.gather(
+            self.mod.resolve_consent("allowed.example", 443, "https"),
+            self.mod.resolve_consent("allowed.example", 443, "https"),
+        )
+        self.assertEqual(results.count((True, "consent")), 1, results)
+        self.assertEqual(results.count((False, "consent-deny")), 1, results)
+        self.assertEqual(calls, 1, "duplicate request should coalesce to one Haven prompt")
+
+
 class PolicyHmacAndHelperSecurityTest(unittest.TestCase):
     def test_policy_order_deny_precedes_dns_and_ssrf_blocks_rebinding(self):
         mod = load_proxy_module()

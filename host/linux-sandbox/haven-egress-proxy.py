@@ -420,9 +420,11 @@ async def resolve_consent(host, port, scheme):
         del SESSION_GRANTS[key]
     if key not in PENDING and len(PENDING) >= MAX_PENDING:
         return False, "rate-limit"
+    created = False
     if key in PENDING:
         task = PENDING[key]
     else:
+        created = True
         task = asyncio.ensure_future(_grant_once(host, port, scheme, uuid.uuid4().hex))
         PENDING[key] = task
     try:
@@ -438,7 +440,9 @@ async def resolve_consent(host, port, scheme):
         SESSION_GRANTS[key] = res.get("expiry_ms")
         return True, "consent"
     if decision == "once":
-        return True, "consent"
+        # One-shot consent authorizes one operation, not every waiter that
+        # happened to coalesce behind the same host/port prompt.
+        return (True, "consent") if created else (False, "consent-deny")
     return False, "consent-deny"
 
 

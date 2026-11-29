@@ -2,6 +2,7 @@ package sh.haven.app.agent
 
 import io.mockk.mockk
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -34,6 +35,29 @@ class McpNearCarrierTest {
         client = mockk<SshClient>(relaxed = true),
         headless = headless,
     )
+
+    @Test
+    fun `active near carrier requires an actual reverse forward not just an apply true`() {
+        val noForward = session()
+        assertFalse(nearForwardIsActive(true, noForward, "mcp-reverse-tunnel"))
+
+        val withForward = noForward.copy(
+            activeForwards = listOf(
+                SshSessionManager.PortForwardInfo(
+                    ruleId = "mcp-reverse-tunnel",
+                    type = SshSessionManager.PortForwardType.REMOTE,
+                    bindAddress = "127.0.0.1",
+                    bindPort = 8730,
+                    targetHost = "127.0.0.1",
+                    targetPort = 8740,
+                    critical = true,
+                    selfHealOnBindFailure = true,
+                ),
+            ),
+        )
+        assertTrue(nearForwardIsActive(true, withForward, "mcp-reverse-tunnel"))
+        assertFalse(nearForwardIsActive(false, withForward, "mcp-reverse-tunnel"))
+    }
 
     @Test
     fun `no profile configured means nothing to do`() {

@@ -12,8 +12,6 @@ import java.io.Closeable
 import java.io.IOException
 import java.io.InputStream
 import java.io.OutputStream
-import java.net.Inet4Address
-import java.net.Inet6Address
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -752,7 +750,7 @@ class MutinyPeerClient @Inject constructor(
                     val parsedIp = runCatching { InetAddress.getByName(v6) }.getOrNull()
                         ?: throw IllegalArgumentException("Invalid IPv6 literal [$v6]")
                     require(isAllowedDirectPlaintextIp(parsedIp)) {
-                        "Refusing plaintext HTTP to public or unspecified IP [$v6]; select a Haven tunnel or use loopback/overlay IP"
+                        "Refusing plaintext HTTP to non-loopback IP [$v6]; select a Haven tunnel or use an SSH loopback forward"
                     }
                 }
                 Triple(v6, port, true)
@@ -769,7 +767,7 @@ class MutinyPeerClient @Inject constructor(
                         val parsedIp = runCatching { InetAddress.getByName(h) }.getOrNull()
                             ?: throw IllegalArgumentException("Invalid IP literal $h")
                         require(isAllowedDirectPlaintextIp(parsedIp)) {
-                            "Refusing plaintext HTTP to public or unspecified IP $h; select a Haven tunnel or use loopback/overlay IP"
+                            "Refusing plaintext HTTP to non-loopback IP $h; select a Haven tunnel or use an SSH loopback forward"
                         }
                     } else if (!h.equals("localhost", ignoreCase = true)) {
                         throw IllegalArgumentException(
@@ -800,24 +798,10 @@ class MutinyPeerClient @Inject constructor(
         private fun isIpLiteralCandidate(host: String): Boolean =
             host.all { it.isDigit() || it == '.' } || ':' in host
 
-        internal fun isAllowedDirectPlaintextIp(addr: InetAddress): Boolean {
-            if (addr.isAnyLocalAddress || addr.isMulticastAddress) return false
-            if (addr.isLoopbackAddress || addr.isSiteLocalAddress) return true
-            if (addr is Inet4Address) {
-                val b = addr.address
-                val o0 = b[0].toInt() and 0xFF
-                val o1 = b[1].toInt() and 0xFF
-                // 100.64.0.0/10 (Tailscale / NetBird / WireGuard CGNAT)
-                if (o0 == 100 && (o1 and 0xC0) == 64) return true
-                return false
-            }
-            if (addr is Inet6Address) {
-                val b = addr.address
-                val seg0 = ((b[0].toInt() and 0xFF) shl 8) or (b[1].toInt() and 0xFF)
-                // fc00::/7 (RFC 4193 ULA) or 0200::/7 (Yggdrasil mesh)
-                if ((seg0 and 0xFE00) == 0xFC00 || (seg0 and 0xFE00) == 0x0200) return true
-            }
-            return false
-        }
+        internal fun isAllowedDirectPlaintextIp(addr: InetAddress): Boolean =
+            // Only loopback is safe without an explicitly selected tunnel. RFC1918,
+            // CGNAT, ULA, and even an overlay-looking address say nothing about the
+            // actual interface or encryption carried by the route.
+            addr.isLoopbackAddress
     }
 }

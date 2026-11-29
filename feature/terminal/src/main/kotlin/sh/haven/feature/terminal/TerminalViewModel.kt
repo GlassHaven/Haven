@@ -3425,13 +3425,14 @@ class TerminalViewModel @Inject constructor(
 
     /** Open a new tab attached to a named remote session (tmux/zellij/screen).
      *  Creates a new SSH connection to the same profile and attaches to the named session. */
-    fun openRemoteSession(profileId: String, sessionName: String) {
+    fun openRemoteSession(profileId: String, sessionName: String, sessionManagerOverride: SessionManager? = null) {
         val configPair = sessionManager.getConnectionConfigForProfile(profileId)
         if (configPair == null) {
             _newTabMessage.value = appContext.getString(R.string.terminal_new_tab_no_config)
             return
         }
-        val (config, sshSessionMgr) = configPair
+        val (config, configuredSessionMgr) = configPair
+        val sshSessionMgr = sessionManagerOverride ?: configuredSessionMgr
         val existingTab = _tabs.value.firstOrNull { it.profileId == profileId }
         val label = existingTab?.label ?: config.host
 
@@ -4220,6 +4221,7 @@ class TerminalViewModel @Inject constructor(
 
     private val _mutinyPaneDriver = MutableStateFlow<MutinyPaneDriverState?>(null)
     val mutinyPaneDriver: StateFlow<MutinyPaneDriverState?> = _mutinyPaneDriver.asStateFlow()
+    private val mutinyPaneRequestGate = MutinyPaneRequestGate()
 
     private fun postInfoMessage(text: String) {
         userMessageBus.emit(
@@ -4277,12 +4279,19 @@ class TerminalViewModel @Inject constructor(
         mux: sh.haven.core.tunnel.mutiny.MutinyMuxSession,
         fallbackProfileId: String?,
     ) {
-        val targetProfile = peer.defaultSshProfileId ?: fallbackProfileId
-        if (targetProfile.isNullOrBlank()) {
-            userMessageBus.error("Set a default SSH profile on '${peer.label}' or open from an active SSH tab")
-            return
+        viewModelScope.launch {
+            val target = resolveMutinyAttachTarget(connectionRepository, peer, mux, fallbackProfileId)
+            if (target == null) {
+                val host = mux.host?.trim().orEmpty()
+                if (host.isNotEmpty()) {
+                    userMessageBus.error("No SSH profile matches '${mux.host}' for ${mux.muxKind} session '${mux.name}'")
+                } else {
+                    userMessageBus.error("Set a default SSH profile on '${peer.label}' or open from an active SSH tab")
+                }
+                return@launch
+            }
+            openRemoteSession(target.profileId, mux.name, target.sessionManager)
         }
-        openRemoteSession(targetProfile, mux.name)
     }
 
     fun openMutinyRemotePane(
@@ -4291,6 +4300,7 @@ class TerminalViewModel @Inject constructor(
         title: String,
     ) {
         val client = mutinyPeerClient ?: return
+        val request = mutinyPaneRequestGate.next()
         _mutinyPaneDriver.value = MutinyPaneDriverState(
             peer = peer,
             paneId = paneId,
@@ -4301,19 +4311,23 @@ class TerminalViewModel @Inject constructor(
         viewModelScope.launch {
             runCatching { client.readPaneSnapshot(peer.id, paneId, maxLines = 80) }
                 .onSuccess { snap ->
-                    _mutinyPaneDriver.value = MutinyPaneDriverState(
-                        peer = peer,
-                        paneId = paneId,
-                        title = snap.title.ifBlank { title },
-                        screenText = snap.screenText,
-                        loading = false,
-                    )
+                    if (mutinyPaneRequestGate.isCurrent(request)) {
+                        _mutinyPaneDriver.value = MutinyPaneDriverState(
+                            peer = peer,
+                            paneId = paneId,
+                            title = snap.title.ifBlank { title },
+                            screenText = snap.screenText,
+                            loading = false,
+                        )
+                    }
                 }
                 .onFailure { err ->
-                    _mutinyPaneDriver.value = _mutinyPaneDriver.value?.copy(
-                        screenText = "Error: ${err.message}",
-                        loading = false,
-                    )
+                    if (mutinyPaneRequestGate.isCurrent(request)) {
+                        _mutinyPaneDriver.value = _mutinyPaneDriver.value?.copy(
+                            screenText = "Error: ${err.message}",
+                            loading = false,
+                        )
+                    }
                 }
         }
     }
@@ -4326,6 +4340,7 @@ class TerminalViewModel @Inject constructor(
     fun sendMutinyRemotePaneInput(text: String?, keys: List<String> = emptyList()) {
         val client = mutinyPeerClient ?: return
         val current = _mutinyPaneDriver.value ?: return
+        val request = mutinyPaneRequestGate.next()
         viewModelScope.launch {
             runCatching {
                 client.sendTerminalInput(
@@ -4336,11 +4351,13 @@ class TerminalViewModel @Inject constructor(
                     returnSnapshot = true,
                 ) ?: client.readPaneSnapshot(current.peer.id, current.paneId, maxLines = 80)
             }.onSuccess { snap ->
-                _mutinyPaneDriver.value = current.copy(
-                    title = snap.title.ifBlank { current.title },
-                    screenText = snap.screenText,
-                    loading = false,
-                )
+                if (mutinyPaneRequestGate.isCurrent(request)) {
+                    _mutinyPaneDriver.value = current.copy(
+                        title = snap.title.ifBlank { current.title },
+                        screenText = snap.screenText,
+                        loading = false,
+                    )
+                }
             }.onFailure { err ->
                 userMessageBus.error(err.message ?: "Mutiny input failed")
             }
@@ -4423,22 +4440,10 @@ class TerminalViewModel @Inject constructor(
         viewModelScope.launch {
             postInfoMessage(appContext.getString(R.string.terminal_mutiny_shared_pairing, offer.label))
             val result = runCatching {
-                if (offer.isRemoteLoopback) {
-                    val fwd = SshSessionManager.PortForwardInfo(
-                        ruleId = "mutiny-shared-${offer.port}",
-                        type = SshSessionManager.PortForwardType.LOCAL,
-                        bindAddress = "127.0.0.1",
-                        bindPort = offer.port,
-                        targetHost = "127.0.0.1",
-                        targetPort = offer.port,
-                        critical = false,
-                        selfHealOnBindFailure = true,
-                    )
-                    sessionManager.applyPortForwards(offer.sessionId, listOf(fwd))
-                }
+                val pairUrl = establishSharedMutinyForward(sessionManager, offer)
                 client.pairPeer(
                     label = offer.label,
-                    url = offer.url,
+                    url = pairUrl,
                     tunnelConfigId = offer.tunnelConfigId,
                     defaultSshProfileId = offer.sshProfileId,
                     preSharedToken = null,
@@ -4457,6 +4462,7 @@ class TerminalViewModel @Inject constructor(
     }
 
     fun closeMutinyRemotePane() {
+        mutinyPaneRequestGate.next()
         _mutinyPaneDriver.value = null
     }
 
@@ -4480,4 +4486,67 @@ class TerminalViewModel @Inject constructor(
             )
         }
     }
+}
+
+internal fun establishSharedMutinyForward(
+    sessionManager: SshSessionManager,
+    offer: TerminalViewModel.SharedMutinyOffer,
+): String {
+    if (!offer.isRemoteLoopback) return offer.url
+    val fwd = SshSessionManager.PortForwardInfo(
+        ruleId = "mutiny-shared-${offer.port}",
+        type = SshSessionManager.PortForwardType.LOCAL,
+        bindAddress = "127.0.0.1",
+        bindPort = offer.port,
+        targetHost = "127.0.0.1",
+        targetPort = offer.port,
+        critical = true,
+        selfHealOnBindFailure = true,
+    )
+    val applied = sessionManager.applyPortForwards(offer.sessionId, listOf(fwd))
+    val boundPort = sessionManager.getSession(offer.sessionId)
+        ?.activeForwards
+        ?.firstOrNull { it.ruleId == fwd.ruleId }
+        ?.actualBoundPort
+    if (!applied || boundPort == null || boundPort <= 0) {
+        throw IllegalStateException("Mutiny SSH forward did not bind a usable local port")
+    }
+    val uri = java.net.URI(offer.url)
+    return java.net.URI(uri.scheme, uri.userInfo, uri.host, boundPort, uri.path, uri.query, uri.fragment).toString()
+}
+
+internal class MutinyPaneRequestGate {
+    private var generation = 0L
+    fun next(): Long = ++generation
+    fun isCurrent(token: Long): Boolean = token == generation
+}
+
+internal data class MutinyAttachTarget(
+    val profileId: String,
+    val sessionManager: SessionManager,
+)
+
+internal suspend fun resolveMutinyAttachTarget(
+    connectionRepository: sh.haven.core.data.repository.ConnectionRepository,
+    peer: sh.haven.core.data.agent.PairedMutinyPeer,
+    mux: sh.haven.core.tunnel.mutiny.MutinyMuxSession,
+    fallbackProfileId: String?,
+): MutinyAttachTarget? {
+    val manager = when (mux.muxKind.trim().lowercase()) {
+        "tmux" -> SessionManager.TMUX
+        "zellij" -> SessionManager.ZELLIJ
+        else -> return null
+    }
+    val host = mux.host?.trim().orEmpty()
+    if (host.isNotEmpty()) {
+        val candidates = runCatching { connectionRepository.getAll() }.getOrDefault(emptyList())
+            .filter { it.connectionType == "SSH" }
+        val match = candidates.firstOrNull { it.id == host }
+            ?: candidates.firstOrNull { it.label.equals(host, ignoreCase = true) }
+            ?: candidates.firstOrNull { it.host.equals(host, ignoreCase = true) }
+            ?: candidates.firstOrNull { "${it.host}:${it.port}".equals(host, ignoreCase = true) }
+        return match?.let { MutinyAttachTarget(it.id, manager) }
+    }
+    val profileId = peer.defaultSshProfileId ?: fallbackProfileId
+    return profileId?.takeIf { it.isNotBlank() }?.let { MutinyAttachTarget(it, manager) }
 }

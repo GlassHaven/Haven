@@ -35,10 +35,9 @@ private const val TAG = "McpNearCarrier"
  * Pure observer, not a connect-loop: [SshSessionManager] already owns
  * reconnecting the interactive session (with the user's normal auth, FIDO2
  * touch and all); this just reacts to its state and applies the forward. The
- * forward is added **non-critical** ([SshSessionManager.PortForwardInfo.critical]
- * = false) — a bind failure here must never tear down the user's actual
- * terminal session, only leave MCP-over-near down (WireGuard remains the
- * primary, always-on carrier regardless).
+ * forward is marked critical so bind failures are reported, but a failure
+ * still never tears down the user's actual terminal session; it only leaves
+ * MCP-over-near down (WireGuard remains the primary carrier regardless).
  *
  * [McpTunnelManager]'s own headless session is unchanged and keeps carrying
  * adb-forwarding and guest-MCP-service forwarding — this class only takes
@@ -130,7 +129,7 @@ class McpNearCarrier @Inject constructor(
                     // The tunneled-origin listener, NOT the device-trusted
                     // loopback binder (#mcp-backbone Stage 2).
                     targetPort = tunneledPort,
-                    critical = false,
+                    critical = true,
                     selfHealOnBindFailure = true,
                 )
                 // Mark appliedSessionId before applyPortForwards mutates _sessions
@@ -144,7 +143,7 @@ class McpNearCarrier @Inject constructor(
                     appliedSessionId = null
                     throw t
                 }
-                if (ok) {
+                if (nearForwardIsActive(ok, sshSessionManager.getSession(session.sessionId), MCP_REVERSE_TUNNEL_RULE_ID)) {
                     Log.i(TAG, "MCP now riding the interactive session for ${LogRedact.of(session.label)} (-R $mcpPort)")
                     mcpStatusHolder.setNearCarrier(
                         NearCarrierStatus(
@@ -169,6 +168,12 @@ class McpNearCarrier @Inject constructor(
         const val MCP_REVERSE_TUNNEL_RULE_ID = "mcp-reverse-tunnel"
     }
 }
+
+internal fun nearForwardIsActive(
+    appliedOk: Boolean,
+    session: SshSessionManager.SessionState?,
+    ruleId: String,
+): Boolean = appliedOk && session?.activeForwards?.any { it.ruleId == ruleId } == true
 
 /** [McpNearCarrier.reconcile]'s decision, given the current [SshSessionManager] state — pure, so it's unit-testable without a coroutine scope. */
 internal sealed interface NearCarrierDecision {

@@ -291,6 +291,7 @@ class MutinyLiveIntegrationTest {
         val liveSock = File(liveDir, "mutiny.sock")
         val livePort = freeLoopbackPort()
         val preSharedToken = "mty_live_secret_token_6000"
+        val liveLog = File(liveDir, "mutiny.log")
         var liveProc: Process? = null
 
         try {
@@ -307,10 +308,14 @@ class MutinyLiveIntegrationTest {
             val (noCaCode, noCaOut) = runMutinyCtl(
                 binPath, noCaSock,
                 "pair-haven", "--label", "untrusted-tls", "--url", "https://127.0.0.1:$havenHttpsPort/mcp",
+                timeoutSec = 70,
             )
             assertTrue(
-                "HTTPS without --haven-ca-cert must reject Haven's private CA (exit=$noCaCode, out=$noCaOut)",
-                noCaCode != 0 || noCaOut.contains("\"status\": \"error\""),
+                "HTTPS without --haven-ca-cert must reject Haven's private CA during the TLS handshake " +
+                    "(exit=$noCaCode, out=$noCaOut)",
+                noCaCode != 0 && noCaCode != -1 &&
+                    noCaOut.contains("TLS handshake", ignoreCase = true) &&
+                    noCaOut.contains("certificate", ignoreCase = true),
             )
             runMutinyCtl(binPath, noCaSock, "quit", timeoutSec = 3)
             noCaProc.destroyForcibly()
@@ -334,6 +339,7 @@ class MutinyLiveIntegrationTest {
                 environment()["XDG_STATE_HOME"] = File(liveDir, "state").apply { mkdirs() }.absolutePath
                 environment()["XDG_RUNTIME_DIR"] = File(liveDir, "run").apply { mkdirs() }.absolutePath
                 redirectErrorStream(true)
+                redirectOutput(liveLog)
             }.start()
 
             assertTrue("Mutiny live HTTP port must open", waitTcpOpen(livePort))
@@ -345,9 +351,13 @@ class MutinyLiveIntegrationTest {
             val (lockedCode, lockedOut) = runMutinyCtl(
                 binPath, liveSock,
                 "pair-haven", "--label", "locked-phone", "--url", "https://127.0.0.1:$havenHttpsPort/mcp",
+                timeoutSec = 70,
             )
             assertTrue(
-                "Locked Haven pairing must fail with HTTP 401: exit=$lockedCode out=$lockedOut",
+                "Locked Haven pairing must fail with HTTP 401: exit=$lockedCode out=$lockedOut\n" +
+                    "Pending Haven consents: ${consentManager.pending.value.map { it.summary }}\n" +
+                    "Allowed clients: $allowedClients\n" +
+                    "Mutiny log:\n${liveLog.readText().takeLast(4_000)}",
                 lockedCode != 0 && lockedOut.contains("401"),
             )
 

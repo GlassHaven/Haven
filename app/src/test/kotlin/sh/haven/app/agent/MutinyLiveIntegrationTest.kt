@@ -292,6 +292,9 @@ class MutinyLiveIntegrationTest {
         ).apply {
             environment()["WAYLAND_DISPLAY"] = ""
             environment()["GDK_BACKEND"] = "x11"
+            environment()["HOME"] = File(noCaDir, "home").apply { mkdirs() }.absolutePath
+            environment()["TMUX_TMPDIR"] = File(noCaDir, "tmux").apply { mkdirs() }.absolutePath
+            environment().remove("TMUX")
             environment()["XDG_CONFIG_HOME"] = File(noCaDir, "cfg").apply { mkdirs() }.absolutePath
             environment()["XDG_STATE_HOME"] = File(noCaDir, "state").apply { mkdirs() }.absolutePath
             environment()["XDG_RUNTIME_DIR"] = File(noCaDir, "run").apply { mkdirs() }.absolutePath
@@ -346,6 +349,9 @@ class MutinyLiveIntegrationTest {
             ).apply {
                 environment()["WAYLAND_DISPLAY"] = ""
                 environment()["GDK_BACKEND"] = "x11"
+                environment()["HOME"] = File(liveDir, "home").apply { mkdirs() }.absolutePath
+                environment()["TMUX_TMPDIR"] = File(liveDir, "tmux").apply { mkdirs() }.absolutePath
+                environment().remove("TMUX")
                 environment()["XDG_CONFIG_HOME"] = File(liveDir, "cfg").apply { mkdirs() }.absolutePath
                 environment()["XDG_STATE_HOME"] = File(liveDir, "state").apply { mkdirs() }.absolutePath
                 environment()["XDG_RUNTIME_DIR"] = File(liveDir, "run").apply { mkdirs() }.absolutePath
@@ -447,7 +453,11 @@ class MutinyLiveIntegrationTest {
                 assertFalse("list-peers must redact bearer token: $peersJson", peersJson.contains("Bearer "))
 
                 val (treeCode, treeJson) = runMutinyCtl(binPath, liveSock, "session-tree", "--refresh")
-                assertEquals("mutiny ctl session-tree over HTTPS failed: $treeJson", 0, treeCode)
+                assertEquals(
+                    "mutiny ctl session-tree over HTTPS failed: $treeJson\nMutiny log:\n${liveLog.readText().takeLast(4_000)}",
+                    0,
+                    treeCode,
+                )
                 assertTrue("session-tree must include pixel-https: $treeJson", treeJson.contains("pixel-https"))
 
                 val (webCode, webOut) = runMutinyCtl(

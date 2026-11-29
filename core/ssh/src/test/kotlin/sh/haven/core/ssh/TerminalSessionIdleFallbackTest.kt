@@ -153,4 +153,58 @@ class TerminalSessionIdleFallbackTest {
             session.close()
         }
     }
+
+    /**
+     * A host whose login shell goes straight into a multiplexer — an rc file
+     * that attaches tmux — never shows a prompt. Both triggers still fire: the
+     * status line or the program inside ends a line in `%` or `>`, and failing
+     * that the screen goes quiet. Either way the start command used to be typed
+     * into whatever had focus in there, e.g. the input box of an agent.
+     */
+    @Test
+    fun `nothing is typed into a full-screen program that was already running`() {
+        val out = ByteArrayOutputStream()
+        val pipeOut = PipedOutputStream()
+        val pipeIn = PipedInputStream(pipeOut)
+        val session = session(out, pipeIn, listOf("exec herdr --session default"))
+        try {
+            session.start()
+            pipeOut.write("Last login: Sun Nov 29\r\n\u001b[?1049h\u001b[H\u001b[2Jctx:64%\r\n> ".toByteArray())
+            pipeOut.flush()
+            Thread.sleep(1600) // past the prompt path and the idle fallback
+            assertTrue(
+                "the queued start command was typed into a program that was already " +
+                    "full-screen. Got: '${String(out.toByteArray())}'",
+                out.size() == 0,
+            )
+        } finally {
+            session.close()
+        }
+    }
+
+    /**
+     * The guard is only about a program that was there first. Once Haven has
+     * started the session manager itself, the alternate screen is expected and
+     * the rest of the queue (a post-login command) is meant for it.
+     */
+    @Test
+    fun `commands queued behind the session manager still follow it in`() {
+        val out = ByteArrayOutputStream()
+        val pipeOut = PipedOutputStream()
+        val pipeIn = PipedInputStream(pipeOut)
+        val session = session(out, pipeIn, listOf("tmux new-session -A -s work", "cd /srv"))
+        try {
+            session.start()
+            pipeOut.write("user@host:~$ ".toByteArray())
+            pipeOut.flush()
+            Thread.sleep(300)
+            pipeOut.write("\u001b[?1049h\u001b[H\u001b[2Juser@host:~$ ".toByteArray())
+            pipeOut.flush()
+            Thread.sleep(300)
+            val sent = String(out.toByteArray())
+            assertTrue("Got: '$sent'", sent.contains("tmux new-session -A -s work") && sent.contains("cd /srv"))
+        } finally {
+            session.close()
+        }
+    }
 }

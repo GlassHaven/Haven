@@ -78,6 +78,19 @@ class TerminalSession(
     private var pendingIdleCheck: ScheduledFuture<*>? = null
 
     /**
+     * Whether the remote has a full-screen program up, read off the output
+     * stream. Reset with each new channel. See [sendNextPendingCommand].
+     */
+    private val altScreen = AltScreenTracker()
+
+    /**
+     * True once a queued command has been typed into the current channel.
+     * After that a full-screen program is expected — it is the session manager
+     * we just started — and the rest of the queue is meant for it.
+     */
+    @Volatile private var pendingSentOnChannel = false
+
+    /**
      * Last PTY size we asked the remote for. Tracked so [reconnect] can
      * replay it on the freshly-opened channel — without this, the reader
      * comes up with an 80×24 default while the local canvas is at its
@@ -154,6 +167,7 @@ class TerminalSession(
                 if (bytesRead > 0) {
                     onMirror(buffer, 0, bytesRead)
                     onDataReceived(buffer, 0, bytesRead)
+                    altScreen.feed(buffer, 0, bytesRead)
 
                     // After delivering output, check if we have pending commands
                     // to send once a shell prompt appears.
@@ -273,6 +287,10 @@ class TerminalSession(
         // instead of reading the new stream or re-triggering reconnect. (#208 #2)
         val generation = ++readerGeneration
         val oldReader = readerThread
+        // A new channel is a new terminal: nothing typed into it yet, and
+        // whatever was full-screen on the old one went with it.
+        altScreen.reset()
+        pendingSentOnChannel = false
         shell = newShell
         client = newClient
         sshInput = newShell.input
@@ -374,7 +392,28 @@ class TerminalSession(
      */
     private fun sendNextPendingCommand(trigger: String) {
         if (closed) return
+        // A full-screen program is up and we have typed nothing yet, so it is
+        // not ours: the login shell went straight into one (an rc file that
+        // attaches tmux, a forced command, a menu). There is no prompt to type
+        // at. Sending the queue anyway puts the session-manager start command
+        // into whatever has focus in there — an editor, or the input box of an
+        // agent — as if the user had typed it. Drop it; the user is already
+        // inside something, which is what the queue was for.
+        if (altScreen.active && !pendingSentOnChannel) {
+            val dropped = synchronized(_pendingCommands) {
+                _pendingCommands.size.also { _pendingCommands.clear() }
+            }
+            if (dropped == 0) return
+            Log.d(TAG, "Full-screen program already running; dropping $dropped pending command(s)")
+            onBreadcrumb?.invoke("pending dropped on $trigger: full-screen program already running")
+            if (redrawAfterPendingDrain) {
+                redrawAfterPendingDrain = false
+                schedulePostReattachRedraw()
+            }
+            return
+        }
         val cmd = synchronized(_pendingCommands) { _pendingCommands.removeFirstOrNull() } ?: return
+        pendingSentOnChannel = true
         // Submit with CR — the byte a terminal's Enter key sends into a pty.
         // Windows cmd.exe over OpenSSH ignores a bare LF, so a queued post-login
         // command sat unsubmitted until the user pressed Enter themselves (#680);

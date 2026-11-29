@@ -431,6 +431,36 @@ class PolicyHmacAndHelperSecurityTest(unittest.TestCase):
             )
             self.assertEqual(res.returncode, 2, f"Expected exit 2 for bad endpoint {bad!r}")
 
+    def test_helper_model_dns_rejects_private_and_rebinding_ips(self):
+        # Public IPs for a normal model hostname must be accepted.
+        ok = subprocess.run(
+            ["bash", HELPER_PATH, "--self-test-validation", "model-ips", "api.anthropic.com", "93.184.216.34", "2606:2800:220:1:248:1893:25c8:1946"],
+            capture_output=True,
+            text=True,
+        )
+        self.assertEqual(ok.returncode, 0, ok.stderr)
+        self.assertIn("v4 93.184.216.34", ok.stdout.splitlines())
+        self.assertIn("v6 2606:2800:220:1:248:1893:25c8:1946", ok.stdout.splitlines())
+
+        # Any private, loopback, link-local, CGNAT, slirp, ULA, or multi-record rebinding answer must fail closed.
+        for label, ips in [
+            ("rfc1918", ["192.168.1.10"]),
+            ("slirp-gateway", ["10.0.2.2"]),
+            ("loopback", ["127.0.0.1"]),
+            ("metadata-link-local", ["169.254.169.254"]),
+            ("cgnat", ["100.64.0.10"]),
+            ("ipv6-ula", ["fd00::1"]),
+            ("ipv6-mapped-loopback", ["::ffff:127.0.0.1"]),
+            ("dns-rebinding-mixed", ["93.184.216.34", "10.0.2.2"]),
+            ("empty-resolution", []),
+        ]:
+            res = subprocess.run(
+                ["bash", HELPER_PATH, "--self-test-validation", "model-ips", "evil.example", *ips],
+                capture_output=True,
+                text=True,
+            )
+            self.assertEqual(res.returncode, 2, f"Expected exit 2 for {label} ({ips}): {res.stdout} {res.stderr}")
+
     def test_inner_nft_failure_never_executes_target(self):
         # Execute the exact inner setup body with command stubs, not a copied variant.
         with open(HELPER_PATH, encoding="utf-8") as f:

@@ -640,26 +640,78 @@ class UpdateChecker @Inject constructor(
         fun normaliseVersion(tag: String): String = tag.trim().removePrefix("v")
 
         /**
-         * Numeric component-wise comparison. A component that is not a number
-         * compares as -1, so `5.87.50` beats `5.87.50-rc1` and neither beats a
-         * version it cannot be ordered against. Returns false when equal, so a
-         * caller only ever offers a strictly newer build.
+         * Semver-aware numeric comparison. Core components compare numerically
+         * (`5.87.50` > `5.87.9`), a final release beats a same-numbered
+         * prerelease (`6.0.0` > `6.0.0-rc1`), and prereleases compare token-wise
+         * (`6.0.0-rc10` > `6.0.0-rc2`). Unparseable core components return
+         * false so a caller never offers an update against an unorderable tag.
          */
         fun isNewer(candidate: String, installed: String): Boolean {
-            if (candidate.isBlank() || installed.isBlank()) return false
-            val a = components(candidate)
-            val b = components(installed)
-            for (i in 0 until maxOf(a.size, b.size)) {
-                val x = a.getOrElse(i) { 0 }
-                val y = b.getOrElse(i) { 0 }
+            val cand = parseVersion(candidate) ?: return false
+            val inst = parseVersion(installed) ?: return false
+            val maxLen = maxOf(cand.core.size, inst.core.size)
+            for (i in 0 until maxLen) {
+                val x = cand.core.getOrElse(i) { 0 }
+                val y = inst.core.getOrElse(i) { 0 }
                 if (x != y) return x > y
             }
-            return false
+            val cp = cand.prerelease
+            val ip = inst.prerelease
+            return when {
+                cp == null && ip == null -> false
+                cp == null && ip != null -> true
+                cp != null && ip == null -> false
+                else -> comparePrerelease(cp!!, ip!!) > 0
+            }
         }
 
-        private fun components(version: String): List<Int> =
-            normaliseVersion(version).split('.').map { part ->
-                part.takeWhile { it.isDigit() }.toIntOrNull() ?: -1
+        private data class ParsedVersion(
+            val core: List<Int>,
+            val prerelease: String?,
+        )
+
+        private fun parseVersion(raw: String): ParsedVersion? {
+            val norm = normaliseVersion(raw)
+            if (norm.isBlank()) return null
+            val dash = norm.indexOf('-')
+            val coreStr = if (dash >= 0) norm.substring(0, dash) else norm
+            val preStr = if (dash >= 0) norm.substring(dash + 1).takeIf { it.isNotEmpty() } else null
+            if (coreStr.isBlank()) return null
+            val core = coreStr.split('.').map { part ->
+                if (part.isEmpty() || !part.all { it.isDigit() }) return null
+                part.toIntOrNull() ?: return null
             }
+            return ParsedVersion(core, preStr)
+        }
+
+        private fun comparePrerelease(a: String, b: String): Int {
+            val ta = prereleaseTokens(a)
+            val tb = prereleaseTokens(b)
+            for (i in 0 until minOf(ta.size, tb.size)) {
+                val x = ta[i]
+                val y = tb[i]
+                if (x == y) continue
+                val xi = x.toIntOrNull()
+                val yi = y.toIntOrNull()
+                return if (xi != null && yi != null) xi.compareTo(yi) else x.compareTo(y)
+            }
+            return ta.size.compareTo(tb.size)
+        }
+
+        private fun prereleaseTokens(pre: String): List<String> {
+            val out = mutableListOf<String>()
+            for (segment in pre.split('.', '-')) {
+                if (segment.isEmpty()) continue
+                var i = 0
+                while (i < segment.length) {
+                    val isDigit = segment[i].isDigit()
+                    var j = i + 1
+                    while (j < segment.length && segment[j].isDigit() == isDigit) j++
+                    out.add(segment.substring(i, j).lowercase())
+                    i = j
+                }
+            }
+            return out
+        }
     }
 }

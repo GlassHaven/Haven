@@ -70,6 +70,16 @@ class UpdateVersionCompareTest {
     }
 
     @Test
+    fun `final release beats same-numbered prerelease and newer rc beats older rc`() {
+        assertTrue(UpdateChecker.isNewer("v5.87.50", "5.87.50-rc1"))
+        assertTrue(UpdateChecker.isNewer("v6.0.0", "6.0.0-rc1"))
+        assertTrue(UpdateChecker.isNewer("v6.0.0-rc2", "6.0.0-rc1"))
+        assertTrue(UpdateChecker.isNewer("v6.0.0-rc10", "6.0.0-rc2"))
+        assertFalse(UpdateChecker.isNewer("v6.0.0-rc1", "6.0.0-rc2"))
+        assertFalse(UpdateChecker.isNewer("v6.0.0-rc1", "6.0.0-rc1"))
+    }
+
+    @Test
     fun `an unparseable component does not trigger an offer`() {
         assertFalse(UpdateChecker.isNewer("vnightly", "5.87.50"))
         assertFalse(UpdateChecker.isNewer("v5.87.latest", "5.87.50"))

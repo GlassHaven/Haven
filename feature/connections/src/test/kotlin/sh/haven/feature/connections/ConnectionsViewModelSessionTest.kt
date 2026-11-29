@@ -2013,4 +2013,74 @@ class ConnectionsViewModelSessionTest {
         assertNotNull("saved sshPassword must be included in Multi auth chain", pwLeaf)
         assertEquals("server-login-pw", String(pwLeaf!!.password))
     }
+
+    @Test
+    fun `keyboard-interactive remembered password survives initial connect with rememberPassword=false`() = runTest {
+        val profile = ConnectionProfile(
+            id = "p-mfa-initial", label = "mfa-host", host = "10.0.0.6", username = "alice",
+            connectionType = "SSH",
+            authType = ConnectionProfile.AuthType.PASSWORD,
+            authMethods = "PASSWORD\nKEYBOARD_INTERACTIVE",
+            remoteCommand = "true",
+        )
+        val savedProfiles = mutableListOf<ConnectionProfile>()
+        coEvery { repository.save(capture(savedProfiles)) } returns Unit
+        every { sshSessionManager.registerSession("p-mfa-initial", any(), any()) } returns "mfa-sess"
+        every { sshSessionManager.isClientShared(any()) } returns true
+        every { sshSessionManager.getSession(any()) } returns null
+        every { sshSessionManager.getConnectionConfigForProfile(any()) } returns null
+        coEvery { sshSessionManager.openShellAndAwaitReady(any(), any(), any()) } returns
+            sh.haven.core.ssh.ShellOutcome.Ready("mfa-sess")
+
+        viewModel.clientFactory = { _ ->
+            mockk<sh.haven.core.ssh.SshConnection>(relaxed = true).also { conn ->
+                coEvery { conn.connect(any(), any(), any(), any(), any(), any(), any(), any(), any()) } coAnswers {
+                    val prompter = arg<sh.haven.core.ssh.KeyboardInteractivePrompter?>(3)!!
+                    kotlinx.coroutines.coroutineScope {
+                        val pwDeferred = async {
+                            prompter.prompt(
+                                sh.haven.core.ssh.KeyboardInteractiveChallenge(
+                                    destination = "alice@10.0.0.6:22",
+                                    name = "",
+                                    instruction = "",
+                                    prompts = listOf(
+                                        sh.haven.core.ssh.KeyboardInteractiveChallenge.Prompt("Password: ", echo = false),
+                                    ),
+                                ),
+                            )
+                        }
+                        val deadline = System.currentTimeMillis() + 5_000
+                        while (viewModel.keyboardInteractiveAuth.value == null && System.currentTimeMillis() < deadline) {
+                            Thread.sleep(10)
+                        }
+                        viewModel.submitKeyboardInteractiveResponses(listOf("ki-remembered-pw"), rememberPassword = true)
+                        pwDeferred.await()
+                    }
+                    null
+                }
+            }
+        }
+
+        // Initial password dialog had rememberPassword=false, then KI dialog checked rememberPassword=true.
+        viewModel.connectSsh(
+            profile = profile,
+            password = "initial-not-remembered",
+            keyOnly = false,
+            rememberPassword = false,
+        )
+        val deadline = System.currentTimeMillis() + 10_000
+        while (savedProfiles.isEmpty() && System.currentTimeMillis() < deadline) {
+            testDispatcher.scheduler.advanceUntilIdle()
+            Thread.sleep(20)
+        }
+        testDispatcher.scheduler.advanceUntilIdle()
+        Thread.sleep(50)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(
+            "Outer rememberPassword=false must not erase the password just remembered via KeyboardInteractiveDialog",
+            "ki-remembered-pw",
+            savedProfiles.last().sshPassword,
+        )
+    }
 }

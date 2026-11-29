@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
@@ -16,6 +17,8 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 
@@ -229,24 +232,31 @@ fun CloudflareInlineFields(
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
-            OutlinedTextField(
-                value = jwt,
-                onValueChange = { pasted ->
-                    val expiry = sh.haven.core.security.JwtPayload.parse(pasted)
-                        ?.expiresAtSeconds ?: 0L
-                    onJwtPaste(pasted, expiry)
-                },
-                label = { Text(stringResource(R.string.cf_field_jwt)) },
-                singleLine = false,
-                minLines = 3,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .heightIn(min = 80.dp),
-                textStyle = MaterialTheme.typography.bodySmall.copy(
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp,
-                ),
-            )
+            sh.haven.core.ui.PrivateKeyboard {
+                OutlinedTextField(
+                    value = jwt,
+                    onValueChange = { pasted ->
+                        val expiry = sh.haven.core.security.JwtPayload.parse(pasted)
+                            ?.expiresAtSeconds ?: 0L
+                        onJwtPaste(pasted, expiry)
+                    },
+                    label = { Text(stringResource(R.string.cf_field_jwt)) },
+                    singleLine = false,
+                    minLines = 3,
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.None,
+                        autoCorrectEnabled = false,
+                        keyboardType = KeyboardType.Password,
+                    ),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .heightIn(min = 80.dp),
+                    textStyle = MaterialTheme.typography.bodySmall.copy(
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                    ),
+                )
+            }
         }
     }
 }

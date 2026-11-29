@@ -4502,9 +4502,16 @@ class ConnectionsViewModel @Inject constructor(
         password: String,
         rememberPassword: Boolean?,
         multiUserProfile: Boolean,
+        skipHostPassword: Boolean = false,
     ) {
         try {
-            persistRememberedPasswordOrThrow(profile, password, rememberPassword, multiUserProfile)
+            persistRememberedPasswordOrThrow(
+                profile,
+                password,
+                rememberPassword,
+                multiUserProfile,
+                skipHostPassword,
+            )
         } catch (e: Exception) {
             // #582: this runs AFTER the server has authenticated us and the
             // session channel is open. Letting it throw unwound connectSsh,
@@ -4526,6 +4533,7 @@ class ConnectionsViewModel @Inject constructor(
         password: String,
         rememberPassword: Boolean?,
         multiUserProfile: Boolean,
+        skipHostPassword: Boolean = false,
     ) {
         if (multiUserProfile) return
 
@@ -4563,6 +4571,8 @@ class ConnectionsViewModel @Inject constructor(
             }
             return
         }
+
+        if (skipHostPassword) return
 
         if (rememberPassword == true && password.isNotBlank()) {
             repository.save(profile.copy(sshPassword = password))
@@ -4614,6 +4624,7 @@ class ConnectionsViewModel @Inject constructor(
             var autoCreatedJumpSessionId: String? = null
             var isFidoAuth = false
             var effectiveProfile = profile
+            var kiPasswordPersisted = false
             var promptedViaKiInThisConnect = false
             try {
                 // If profile has a jump host, establish that connection first.
@@ -4753,7 +4764,10 @@ class ConnectionsViewModel @Inject constructor(
                                 rememberPasswordProfile = profile,
                                 multiUserProfile = usernameOverride != null,
                                 onKiPrompted = { promptedViaKiInThisConnect = true },
-                                onKiPasswordPersisted = { effectiveProfile = it },
+                                onKiPasswordPersisted = {
+                                    effectiveProfile = it
+                                    kiPasswordPersisted = true
+                                },
                             )
                             _sshAuthBanner.value = null
                             // A server that only offers the SHA-1 ssh-rsa host key
@@ -4832,7 +4846,13 @@ class ConnectionsViewModel @Inject constructor(
                         // return below exits before the post-finishConnect save block. If the
                         // user later cancels the picker, the saved passphrase is still valid
                         // and the "remember" intent was already given, so keeping it is fine.
-                        persistRememberedPassword(effectiveProfile, password, rememberPassword, usernameOverride != null)
+                        persistRememberedPassword(
+                            effectiveProfile,
+                            password,
+                            rememberPassword,
+                            usernameOverride != null,
+                            skipHostPassword = kiPasswordPersisted,
+                        )
                         _sessionSelection.value = SessionSelection(
                             sessionId = sessionId,
                             profileId = profile.id,
@@ -4855,7 +4875,13 @@ class ConnectionsViewModel @Inject constructor(
                 )
 
                 // Save or clear remembered password after successful connect.
-                persistRememberedPassword(effectiveProfile, password, rememberPassword, usernameOverride != null)
+                persistRememberedPassword(
+                    effectiveProfile,
+                    password,
+                    rememberPassword,
+                    usernameOverride != null,
+                    skipHostPassword = kiPasswordPersisted,
+                )
 
                 // Auto-deploy SSH key for VM connections after first password connect
                 if (password.isNotBlank()) {

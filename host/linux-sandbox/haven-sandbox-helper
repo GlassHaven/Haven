@@ -138,6 +138,63 @@ validate_endpoints() {
   done
 }
 
+validate_model_ips() {
+  local host="$1"
+  shift || true
+  /usr/bin/python3 -I -S - "$host" "$@" <<'PY'
+import ipaddress
+import sys
+
+host = sys.argv[1]
+raw_ips = [ip.strip() for ip in sys.argv[2:] if ip.strip()]
+if not raw_ips:
+    sys.stderr.write(f"haven-sandbox-helper: model host '{host}' resolved to no addresses\n")
+    raise SystemExit(2)
+
+slirp_net = ipaddress.ip_network("10.0.2.0/24")
+cgnat_net = ipaddress.ip_network("100.64.0.0/10")
+
+def is_blocked(addr):
+    if isinstance(addr, ipaddress.IPv6Address) and addr.ipv4_mapped is not None:
+        addr = addr.ipv4_mapped
+    if (
+        addr.is_loopback
+        or addr.is_private
+        or addr.is_link_local
+        or addr.is_multicast
+        or addr.is_reserved
+        or addr.is_unspecified
+    ):
+        return True
+    if isinstance(addr, ipaddress.IPv4Address) and (addr in slirp_net or addr in cgnat_net):
+        return True
+    return False
+
+out = []
+seen = set()
+for raw in raw_ips:
+    try:
+        addr = ipaddress.ip_address(raw)
+    except ValueError:
+        sys.stderr.write(f"haven-sandbox-helper: invalid resolved IP '{raw}' for '{host}'\n")
+        raise SystemExit(2)
+    if is_blocked(addr):
+        sys.stderr.write(
+            f"haven-sandbox-helper: refusing model host '{host}' resolving to internal/private IP {addr}\n"
+        )
+        raise SystemExit(2)
+    norm = str(addr)
+    if norm in seen:
+        continue
+    seen.add(norm)
+    family = "v6" if isinstance(addr, ipaddress.IPv6Address) else "v4"
+    out.append(f"{family} {norm}")
+
+for line in out:
+    print(line)
+PY
+}
+
 # Non-root unit-test entry point so CI can exercise the exact bash validation
 # functions without sudo; unconditionally refused when running as root (uid 0).
 if [ "${1:-}" = "--self-test-validation" ]; then
@@ -159,6 +216,12 @@ if [ "${1:-}" = "--self-test-validation" ]; then
       ;;
     endpoints)
       validate_endpoints "${1:-}" || exit $?
+      exit 0
+      ;;
+    model-ips)
+      target_host="${1:-}"
+      shift || true
+      validate_model_ips "$target_host" "$@" || exit $?
       exit 0
       ;;
     *)
@@ -272,16 +335,26 @@ PROXY_PORT="$(cat "$TMP/proxy.port")"
     h="${ep%%:*}"
     p="${ep##*:}"
     [ "$h" = "$p" ] && p=443
-    case "$h" in 127.0.0.1|localhost) h="10.0.2.2" ;; esac
-    if [ "$h" = "10.0.2.2" ]; then
+    if [ "$h" = "127.0.0.1" ] || [ "$h" = "localhost" ]; then
       echo "  ip daddr 10.0.2.2 tcp dport $p accept"
     else
-      while read -r ip; do
-        [[ "$ip" =~ ^[0-9]+\.[0-9]+\.[0-9]+\.[0-9]+$ ]] && echo "  ip daddr $ip tcp dport $p accept"
-      done < <(getent ahostsv4 "$h" | awk '{print $1}' | sort -u)
-      while read -r ip; do
-        [[ "$ip" =~ ^[0-9a-fA-F:]+$ ]] && echo "  ip6 daddr $ip tcp dport $p accept"
-      done < <(getent ahostsv6 "$h" | awk '{print $1}' | sort -u)
+      resolved_ips=()
+      while IFS= read -r ip; do
+        [ -n "$ip" ] && resolved_ips+=("$ip")
+      done < <(
+        {
+          getent ahostsv4 "$h" 2>/dev/null | awk '{print $1}'
+          getent ahostsv6 "$h" 2>/dev/null | awk '{print $1}'
+        } | sort -u
+      )
+      validated_lines="$(validate_model_ips "$h" "${resolved_ips[@]}")" || exit $?
+      while IFS=' ' read -r fam ip; do
+        if [ "$fam" = "v4" ]; then
+          echo "  ip daddr $ip tcp dport $p accept"
+        elif [ "$fam" = "v6" ]; then
+          echo "  ip6 daddr $ip tcp dport $p accept"
+        fi
+      done <<< "$validated_lines"
     fi
   done
   echo "  ip daddr 10.0.2.2 tcp dport $PROXY_PORT accept"

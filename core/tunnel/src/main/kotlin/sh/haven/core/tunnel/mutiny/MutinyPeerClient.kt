@@ -1,6 +1,9 @@
 package sh.haven.core.tunnel.mutiny
 
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.cancelAndJoin
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -15,7 +18,9 @@ import java.io.OutputStream
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.Socket
+import java.net.SocketTimeoutException
 import java.util.UUID
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -496,7 +501,7 @@ class MutinyPeerClient @Inject constructor(
         return rpcResult.optJSONObject("structuredContent") ?: rpcResult
     }
 
-    private suspend fun rpcCallRaw(
+    internal suspend fun rpcCallRaw(
         parsed: ParsedMutinyUrl,
         tunnelConfigId: String?,
         bearerToken: String?,
@@ -512,26 +517,49 @@ class MutinyPeerClient @Inject constructor(
             .toString()
             .toByteArray(Charsets.UTF_8)
 
-        val (status, respText) = openTransport(parsed, tunnelConfigId, readTimeoutMs).use { io ->
-            val authLine = bearerToken
-                ?.trim()
-                ?.takeIf { it.isNotEmpty() }
-                ?.also { tok ->
-                    require('\r' !in tok && '\n' !in tok) { "Invalid newline in bearer token" }
+        val io = openTransport(parsed, tunnelConfigId, readTimeoutMs)
+        val timedOut = AtomicBoolean(false)
+        val watchdog = launch {
+            delay(readTimeoutMs.toLong())
+            timedOut.set(true)
+            // Closing the socket/tunnel is what unblocks a thread stuck in a
+            // blocking read or write. Per-read timeouts alone let a drip-feed
+            // peer extend the RPC forever.
+            io.close()
+        }
+        val (status, respText) = try {
+            io.use {
+                val authLine = bearerToken
+                    ?.trim()
+                    ?.takeIf { it.isNotEmpty() }
+                    ?.also { tok ->
+                        require('\r' !in tok && '\n' !in tok) { "Invalid newline in bearer token" }
+                    }
+                    ?.let { "Authorization: Bearer $it\r\n" }
+                    .orEmpty()
+                val head = "POST ${parsed.path} HTTP/1.1\r\n" +
+                    "Host: ${parsed.hostHeader}\r\n" +
+                    "Content-Type: application/json\r\n" +
+                    "Accept: application/json\r\n" +
+                    authLine +
+                    "Content-Length: ${payload.size}\r\n" +
+                    "Connection: close\r\n\r\n"
+                io.out.write(head.toByteArray(Charsets.US_ASCII))
+                io.out.write(payload)
+                io.out.flush()
+                readHttpResponse(io.inp)
+            }
+        } catch (e: SocketTimeoutException) {
+            throw e
+        } catch (e: IOException) {
+            if (timedOut.get()) {
+                throw SocketTimeoutException("Mutiny RPC timed out after ${readTimeoutMs}ms").apply {
+                    initCause(e)
                 }
-                ?.let { "Authorization: Bearer $it\r\n" }
-                .orEmpty()
-            val head = "POST ${parsed.path} HTTP/1.1\r\n" +
-                "Host: ${parsed.hostHeader}\r\n" +
-                "Content-Type: application/json\r\n" +
-                "Accept: application/json\r\n" +
-                authLine +
-                "Content-Length: ${payload.size}\r\n" +
-                "Connection: close\r\n\r\n"
-            io.out.write(head.toByteArray(Charsets.US_ASCII))
-            io.out.write(payload)
-            io.out.flush()
-            readHttpResponse(io.inp)
+            }
+            throw e
+        } finally {
+            watchdog.cancelAndJoin()
         }
 
         when (status) {

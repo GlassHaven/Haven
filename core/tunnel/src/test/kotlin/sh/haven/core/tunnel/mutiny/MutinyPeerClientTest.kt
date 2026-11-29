@@ -26,6 +26,8 @@ import java.io.IOException
 import java.io.InputStream
 import java.io.InputStreamReader
 import java.io.OutputStream
+import java.net.ServerSocket
+import java.net.SocketTimeoutException
 import java.io.PipedInputStream
 import java.io.PipedOutputStream
 import java.util.concurrent.atomic.AtomicReference
@@ -238,6 +240,63 @@ class MutinyPeerClientTest {
             } catch (_: IOException) {
                 // expected — never NegativeArraySizeException or header desync
             }
+        }
+    }
+
+    @Test
+    fun rpcDeadlineIsTotalAcrossDribbledResponse() = runBlocking {
+        val server = ServerSocket(0)
+        val writer = thread(isDaemon = true) {
+            runCatching {
+                server.accept().use { socket ->
+                    val reader = BufferedReader(InputStreamReader(socket.getInputStream()))
+                    reader.readLine()
+                    var contentLength = 0
+                    while (true) {
+                        val line = reader.readLine() ?: break
+                        if (line.isEmpty()) break
+                        if (line.startsWith("Content-Length:", ignoreCase = true)) {
+                            contentLength = line.substringAfter(':').trim().toInt()
+                        }
+                    }
+                    val requestBody = CharArray(contentLength)
+                    var offset = 0
+                    while (offset < contentLength) {
+                        val count = reader.read(requestBody, offset, contentLength - offset)
+                        if (count < 0) break
+                        offset += count
+                    }
+                    val out = socket.getOutputStream()
+                    for (chunk in listOf(
+                        "HTTP/1.1 200 OK\r\n",
+                        "Content-Type: application/json\r\n",
+                        "Content-Length: 2\r\n",
+                        "\r\n",
+                        "{",
+                        "}",
+                    )) {
+                        out.write(chunk.toByteArray(Charsets.US_ASCII))
+                        out.flush()
+                        Thread.sleep(50)
+                    }
+                }
+            }
+        }
+        val client = MutinyPeerClient(mockk(relaxed = true), mockk(relaxed = true))
+        val parsed = MutinyPeerClient.parseMutinyUrl(
+            "http://127.0.0.1:${server.localPort}/mcp",
+            viaTunnel = false,
+        )
+        val started = System.currentTimeMillis()
+        try {
+            client.rpcCallRaw(parsed, null, null, "ping", JSONObject(), readTimeoutMs = 200)
+            fail("A drip-fed response must exceed the total RPC deadline")
+        } catch (e: SocketTimeoutException) {
+            val elapsed = System.currentTimeMillis() - started
+            assertTrue("total deadline must fire before the response completes: ${elapsed}ms", elapsed < 1_500)
+        } finally {
+            runCatching { server.close() }
+            writer.join(2_000)
         }
     }
 

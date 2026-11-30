@@ -661,4 +661,10 @@
     <string name="connections_helper_local_custom_ps1">mksh 用の任意の PS1 設定です。空欄の場合はデフォルトまたはカラープロンプトを使用し、~/.mkshrc が最後に読み込まれます。</string>
     <string name="connections_field_local_shell_command">シェル実行ファイル</string>
     <string name="connections_helper_local_shell_command">任意のシェルバイナリのパスまたは名前（例: /data/local/tmp/bin/zsh）。見つからない場合は /system/bin/sh にフォールバックします。</string>
+    <string name="connections_hostkey_weak_warning">警告: このサーバーは弱いホスト鍵を提示しました。サーバー側で Ed25519 を推奨します。</string>
+    <string name="connections_hostkey_rsa2048_warning">注意: RSA-2048 ホスト鍵です。このサーバーで Ed25519 ホスト鍵の有効化を検討してください。</string>
+    <string name="connections_toggle_refuse_rsa">RSA アルゴリズムを拒否</string>
+    <string name="connections_helper_refuse_rsa">この接続で RSA ホスト鍵および RSA ユーザー鍵を許可しません（Ed25519 / ECDSA のみ）。</string>
+    <string name="connections_toggle_require_pq_kex">耐量子 KEX を必須にする</string>
+    <string name="connections_helper_require_pq_kex">サーバーが mlkem768x25519 または sntrup761x25519 を使わない場合は接続を中止します。</string>
 </resources>

@@ -22699,6 +22699,126 @@
       "sr": "Опциона путања или име бинарног фајла шкољке (нпр. /data/local/tmp/bin/zsh). Враћа се на /system/bin/sh ако није пронађен.",
       "zh": "可选 shell 二进制路径或名称（例如 /data/local/tmp/bin/zsh）。未找到时回退到 /system/bin/sh。"
      }
+    },
+    {
+     "name": "connections_hostkey_weak_warning",
+     "en": "Warning: this server presented a weak host key. Prefer Ed25519 on the server.",
+     "comment": "#210 i18n sweep: VM-setup copy toasts and code-block copy action.",
+     "args": [],
+     "t": {
+      "ar": "تحذير: قدّم هذا الخادم مفتاح مضيف ضعيفاً. يُفضَّل استخدام Ed25519 على الخادم.",
+      "bn": "সতর্কতা: এই সার্ভারটি দুর্বল হোস্ট কী দিয়েছে। সার্ভারে Ed25519 ব্যবহার করুন।",
+      "de": "Warnung: Dieser Server hat einen schwachen Host-Schlüssel geliefert. Ed25519 wird empfohlen.",
+      "es": "Aviso: este servidor presentó una clave de host débil. Prefiere Ed25519 en el servidor.",
+      "fr": "Avertissement : ce serveur présente une clé d\\'hôte faible. Préférez Ed25519 sur le serveur.",
+      "hi": "चेतावनी: इस सर्वर ने कमज़ोर होस्ट कुंजी दी है। सर्वर पर Ed25519 इस्तेमाल करें।",
+      "ja": "警告: このサーバーは弱いホスト鍵を提示しました。サーバー側で Ed25519 を推奨します。",
+      "ko": "경고: 이 서버가 취약한 호스트 키를 제시했습니다. 서버에 Ed25519를 권장합니다.",
+      "pt": "Aviso: este servidor apresentou uma chave de host fraca. Prefira Ed25519 no servidor.",
+      "ru": "Внимание: сервер предъявил слабый ключ хоста. Рекомендуется Ed25519.",
+      "sr": "Упозорење: овај сервер је понудио слаб кључ хоста. Препоручује се Ed25519.",
+      "zh": "警告：此服务器提供了弱主机密钥。建议在服务器上改用 Ed25519。"
+     }
+    },
+    {
+     "name": "connections_hostkey_rsa2048_warning",
+     "en": "Note: RSA-2048 host key — consider enabling an Ed25519 host key on this server.",
+     "comment": "#210 i18n sweep: VM-setup copy toasts and code-block copy action.",
+     "args": [],
+     "t": {
+      "ar": "ملاحظة: مفتاح مضيف RSA-2048 — يُنصح بتفعيل مفتاح Ed25519 على هذا الخادم.",
+      "bn": "নোট: RSA-2048 হোস্ট কী — এই সার্ভারে Ed25519 হোস্ট কী চালু করার কথা ভাবুন।",
+      "de": "Hinweis: RSA-2048-Host-Schlüssel — erwäge einen Ed25519-Host-Schlüssel auf diesem Server.",
+      "es": "Nota: clave de host RSA-2048 — considera habilitar una clave Ed25519 en este servidor.",
+      "fr": "Note : clé d\\'hôte RSA-2048 — envisagez d\\'activer une clé Ed25519 sur ce serveur.",
+      "hi": "नोट: RSA-2048 होस्ट कुंजी — इस सर्वर पर Ed25519 होस्ट कुंजी चालू करें।",
+      "ja": "注意: RSA-2048 ホスト鍵です。このサーバーで Ed25519 ホスト鍵の有効化を検討してください。",
+      "ko": "참고: RSA-2048 호스트 키입니다. 이 서버에서 Ed25519 호스트 키 사용을 권장합니다.",
+      "pt": "Nota: chave de host RSA-2048 — considere habilitar uma chave Ed25519 neste servidor.",
+      "ru": "Примечание: ключ хоста RSA-2048 — рекомендуется включить Ed25519 на этом сервере.",
+      "sr": "Напомена: RSA-2048 кључ хоста — размотрите укључивање Ed25519 кључа на серверу.",
+      "zh": "提示：RSA-2048 主机密钥 — 建议在此服务器上启用 Ed25519 主机密钥。"
+     }
+    },
+    {
+     "name": "connections_toggle_refuse_rsa",
+     "en": "Refuse RSA algorithms",
+     "comment": "#210 i18n sweep: VM-setup copy toasts and code-block copy action.",
+     "args": [],
+     "t": {
+      "ar": "رفض خوارزميات RSA",
+      "bn": "RSA অ্যালগরিদম প্রত্যাখ্যান করুন",
+      "de": "RSA-Algorithmen ablehnen",
+      "es": "Rechazar algoritmos RSA",
+      "fr": "Refuser les algorithmes RSA",
+      "hi": "RSA एल्गोरिद्म अस्वीकार करें",
+      "ja": "RSA アルゴリズムを拒否",
+      "ko": "RSA 알고리즘 거부",
+      "pt": "Recusar algoritmos RSA",
+      "ru": "Запретить алгоритмы RSA",
+      "sr": "Одбиј RSA алгоритме",
+      "zh": "拒绝 RSA 算法"
+     }
+    },
+    {
+     "name": "connections_helper_refuse_rsa",
+     "en": "Disallow RSA host keys and RSA user keys on this connection (Ed25519 / ECDSA only).",
+     "comment": "#210 i18n sweep: VM-setup copy toasts and code-block copy action.",
+     "args": [],
+     "t": {
+      "ar": "منع مفاتيح RSA للمضيف وللمستخدم في هذا الاتصال (Ed25519 / ECDSA فقط).",
+      "bn": "এই সংযোগে RSA হোস্ট কী ও ইউজার কী নিষিদ্ধ করুন (শুধুমাত্র Ed25519 / ECDSA)।",
+      "de": "Verbietet RSA-Host- und Benutzerschlüssel für diese Verbindung (nur Ed25519 / ECDSA).",
+      "es": "Impide claves de host y de usuario RSA en esta conexión (solo Ed25519 / ECDSA).",
+      "fr": "Interdit les clés d\\'hôte et utilisateur RSA sur cette connexion (Ed25519 / ECDSA uniquement).",
+      "hi": "इस कनेक्शन पर RSA होस्ट और उपयोगकर्ता कुंजियाँ रोकें (केवल Ed25519 / ECDSA)।",
+      "ja": "この接続で RSA ホスト鍵および RSA ユーザー鍵を許可しません（Ed25519 / ECDSA のみ）。",
+      "ko": "이 연결에서 RSA 호스트 키와 사용자 키를 허용하지 않습니다(Ed25519 / ECDSA만 허용).",
+      "pt": "Bloqueia chaves de host e de usuário RSA nesta conexão (apenas Ed25519 / ECDSA).",
+      "ru": "Запрещает RSA-ключи хоста и пользователя для этого подключения (только Ed25519 / ECDSA).",
+      "sr": "Забрањује RSA кључеве хоста и корисника за ову везу (само Ed25519 / ECDSA).",
+      "zh": "此连接禁用 RSA 主机密钥与用户密钥（仅允许 Ed25519 / ECDSA）。"
+     }
+    },
+    {
+     "name": "connections_toggle_require_pq_kex",
+     "en": "Require post-quantum KEX",
+     "comment": "#210 i18n sweep: VM-setup copy toasts and code-block copy action.",
+     "args": [],
+     "t": {
+      "ar": "اشتراط تبادل مفاتيح مقاوم للكم",
+      "bn": "পোস্ট-কোয়ান্টাম KEX বাধ্যতামূলক করুন",
+      "de": "Post-Quanten-KEX erzwingen",
+      "es": "Exigir KEX poscuántico",
+      "fr": "Exiger un KEX post-quantique",
+      "hi": "पोस्ट-क्वांटम KEX आवश्यक करें",
+      "ja": "耐量子 KEX を必須にする",
+      "ko": "양자 내성 KEX 필수",
+      "pt": "Exigir KEX pós-quântico",
+      "ru": "Требовать постквантовый KEX",
+      "sr": "Захтевај постквантни KEX",
+      "zh": "强制要求后量子 KEX"
+     }
+    },
+    {
+     "name": "connections_helper_require_pq_kex",
+     "en": "Fail the handshake unless the server negotiates mlkem768x25519 or sntrup761x25519.",
+     "comment": "#210 i18n sweep: VM-setup copy toasts and code-block copy action.",
+     "args": [],
+     "t": {
+      "ar": "إفشال الاتصال ما لم يتفاوض الخادم على mlkem768x25519 أو sntrup761x25519.",
+      "bn": "সার্ভার mlkem768x25519 বা sntrup761x25519 সমর্থন না করলে হ্যান্ডশেক ব্যর্থ হবে।",
+      "de": "Bricht den Handshake ab, wenn der Server weder mlkem768x25519 noch sntrup761x25519 aushandelt.",
+      "es": "Falla la conexión si el servidor no negocia mlkem768x25519 o sntrup761x25519.",
+      "fr": "Fait échouer la connexion si le serveur ne négocie pas mlkem768x25519 ou sntrup761x25519.",
+      "hi": "जब तक सर्वर mlkem768x25519 या sntrup761x25519 न चुने, हैंडशेक विफल करें।",
+      "ja": "サーバーが mlkem768x25519 または sntrup761x25519 を使わない場合は接続を中止します。",
+      "ko": "서버가 mlkem768x25519 또는 sntrup761x25519를 협상하지 않으면 연결을 중단합니다.",
+      "pt": "Falha o handshake se o servidor não negociar mlkem768x25519 ou sntrup761x25519.",
+      "ru": "Прерывает подключение, если сервер не согласует mlkem768x25519 или sntrup761x25519.",
+      "sr": "Прекида повезивање ако сервер не договори mlkem768x25519 или sntrup761x25519.",
+      "zh": "除非服务器协商 mlkem768x25519 或 sntrup761x25519，否则中止握手。"
+     }
     }
    ]
   },
@@ -27808,6 +27928,294 @@
       "ru": "Используется сохранённым подключением: %1$s. Эти подключения перестанут проходить проверку по ключу.",
       "sr": "Користи га сачувана веза: %1$s. Те везе ће престати да потврђују идентитет кључем.",
       "zh": "正在被已保存的连接使用：%1$s。这些连接将无法再使用密钥认证。"
+     }
+    },
+    {
+     "name": "keys_crypto_weak_warning",
+     "en": "Weak key — rotate to Ed25519 now",
+     "comment": "Selection mode can legitimately hold one key, so this needs a real plural — \"Delete 1 keys?\" was what the first device run showed.",
+     "args": [],
+     "t": {
+      "ar": "مفتاح ضعيف — استبدله بـ Ed25519 الآن",
+      "bn": "দুর্বল কী — এখনই Ed25519-এ পরিবর্তন করুন",
+      "de": "Schwacher Schlüssel — jetzt auf Ed25519 wechseln",
+      "es": "Clave débil — rota a Ed25519 ahora",
+      "fr": "Clé faible — remplacez-la par Ed25519",
+      "hi": "कमज़ोर कुंजी — अभी Ed25519 पर बदलें",
+      "ja": "弱い鍵 — 今すぐ Ed25519 に更新してください",
+      "ko": "취약한 키 — 지금 Ed25519로 교체하세요",
+      "pt": "Chave fraca — migre para Ed25519 agora",
+      "ru": "Слабый ключ — перейдите на Ed25519 сейчас",
+      "sr": "Слаб кључ — пређите на Ed25519 одмах",
+      "zh": "弱密钥 — 请立即轮换为 Ed25519"
+     }
+    },
+    {
+     "name": "keys_crypto_rsa2048_warning",
+     "en": "RSA-2048 — recommended to rotate to Ed25519",
+     "comment": "Selection mode can legitimately hold one key, so this needs a real plural — \"Delete 1 keys?\" was what the first device run showed.",
+     "args": [],
+     "t": {
+      "ar": "RSA-2048 — يُنصح بالانتقال إلى Ed25519",
+      "bn": "RSA-2048 — Ed25519-এ পরিবর্তন করার পরামর্শ দেওয়া হচ্ছে",
+      "de": "RSA-2048 — Wechsel auf Ed25519 empfohlen",
+      "es": "RSA-2048 — se recomienda rotar a Ed25519",
+      "fr": "RSA-2048 — migration vers Ed25519 recommandée",
+      "hi": "RSA-2048 — Ed25519 पर बदलने की सलाह दी जाती है",
+      "ja": "RSA-2048 — Ed25519 への移行を推奨",
+      "ko": "RSA-2048 — Ed25519로 교체 권장",
+      "pt": "RSA-2048 — recomenda-se migrar para Ed25519",
+      "ru": "RSA-2048 — рекомендуется перейти на Ed25519",
+      "sr": "RSA-2048 — препоручује се прелазак на Ed25519",
+      "zh": "RSA-2048 — 建议轮换为 Ed25519"
+     }
+    },
+    {
+     "name": "keys_rotate_to_ed25519",
+     "en": "Rotate to Ed25519…",
+     "comment": "Selection mode can legitimately hold one key, so this needs a real plural — \"Delete 1 keys?\" was what the first device run showed.",
+     "args": [],
+     "t": {
+      "ar": "التحويل إلى Ed25519…",
+      "bn": "Ed25519-এ পরিবর্তন করুন…",
+      "de": "Auf Ed25519 wechseln…",
+      "es": "Rotar a Ed25519…",
+      "fr": "Migrer vers Ed25519…",
+      "hi": "Ed25519 पर बदलें…",
+      "ja": "Ed25519 に移行…",
+      "ko": "Ed25519로 교체…",
+      "pt": "Migrar para Ed25519…",
+      "ru": "Перейти на Ed25519…",
+      "sr": "Пређи на Ed25519…",
+      "zh": "轮换为 Ed25519…"
+     }
+    },
+    {
+     "name": "keys_rotate_dialog_title",
+     "en": "Rotate to Ed25519",
+     "comment": "Selection mode can legitimately hold one key, so this needs a real plural — \"Delete 1 keys?\" was what the first device run showed.",
+     "args": [],
+     "t": {
+      "ar": "التحويل إلى Ed25519",
+      "bn": "Ed25519-এ পরিবর্তন করুন",
+      "de": "Auf Ed25519 wechseln",
+      "es": "Rotar a Ed25519",
+      "fr": "Migrer vers Ed25519",
+      "hi": "Ed25519 पर बदलें",
+      "ja": "Ed25519 に移行",
+      "ko": "Ed25519로 교체",
+      "pt": "Migrar para Ed25519",
+      "ru": "Перейти на Ed25519",
+      "sr": "Прелазак на Ed25519",
+      "zh": "轮换为 Ed25519"
+     }
+    },
+    {
+     "name": "keys_rotate_dialog_body",
+     "en": "Generate a new Ed25519 key alongside %1$s. The old RSA key stays saved until you remove it after updating your servers.",
+     "comment": "Selection mode can legitimately hold one key, so this needs a real plural — \"Delete 1 keys?\" was what the first device run showed.",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "أنشئ مفتاح Ed25519 جديداً بجانب %1$s. سيبقى مفتاح RSA القديم محفوظاً حتى تحذفه بعد تحديث خوادمك.",
+      "bn": "%1$s-এর পাশাপাশি একটি নতুন Ed25519 কী তৈরি করুন। সার্ভার আপডেট করে মুছে না ফেলা পর্যন্ত পুরোনো RSA কী সংরক্ষিত থাকবে।",
+      "de": "Erstellt einen neuen Ed25519-Schlüssel neben %1$s. Der alte RSA-Schlüssel bleibt gespeichert, bis du ihn nach dem Server-Update entfernst.",
+      "es": "Genera una nueva clave Ed25519 junto a %1$s. La clave RSA anterior permanece guardada hasta que la elimines tras actualizar tus servidores.",
+      "fr": "Génère une nouvelle clé Ed25519 à côté de %1$s. L\\'ancienne clé RSA reste enregistrée jusqu\\'à ce que vous la supprimiez après mise à jour des serveurs.",
+      "hi": "%1$s के साथ एक नई Ed25519 कुंजी बनाएँ। सर्वर अपडेट करके हटाने तक पुरानी RSA कुंजी सहेजी रहेगी।",
+      "ja": "%1$s と並べて新しい Ed25519 鍵を作成します。サーバーを更新して削除するまで、古い RSA 鍵はそのまま残ります。",
+      "ko": "%1$s 옆에 새 Ed25519 키를 생성합니다. 서버를 업데이트한 뒤 삭제할 때까지 기존 RSA 키는 유지됩니다.",
+      "pt": "Gera uma nova chave Ed25519 ao lado de %1$s. A chave RSA antiga permanece salva até você removê-la após atualizar seus servidores.",
+      "ru": "Создаст новый ключ Ed25519 рядом с %1$s. Старый ключ RSA останется сохранённым, пока вы не удалите его после обновления серверов.",
+      "sr": "Генерише нови Ed25519 кључ поред %1$s. Стари RSA кључ остаје сачуван док га не уклоните након ажурирања сервера.",
+      "zh": "在 %1$s 旁生成新的 Ed25519 密钥。旧 RSA 密钥将保留，直到你更新服务器后手动删除。"
+     }
+    },
+    {
+     "name": "keys_rotate_new_label",
+     "en": "New key label",
+     "comment": "Selection mode can legitimately hold one key, so this needs a real plural — \"Delete 1 keys?\" was what the first device run showed.",
+     "args": [],
+     "t": {
+      "ar": "اسم المفتاح الجديد",
+      "bn": "নতুন কীর নাম",
+      "de": "Name des neuen Schlüssels",
+      "es": "Nombre de la nueva clave",
+      "fr": "Nom de la nouvelle clé",
+      "hi": "नई कुंजी का नाम",
+      "ja": "新しい鍵のラベル",
+      "ko": "새 키 이름",
+      "pt": "Nome da nova chave",
+      "ru": "Название нового ключа",
+      "sr": "Назив новог кључа",
+      "zh": "新密钥名称"
+     }
+    },
+    {
+     "name": "keys_rotate_affected_profiles",
+     "en": "Referenced by: %1$s",
+     "comment": "Selection mode can legitimately hold one key, so this needs a real plural — \"Delete 1 keys?\" was what the first device run showed.",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "مستخدم في: %1$s",
+      "bn": "ব্যবহৃত হচ্ছে: %1$s",
+      "de": "Verwendet von: %1$s",
+      "es": "Usada por: %1$s",
+      "fr": "Utilisée par : %1$s",
+      "hi": "यहाँ उपयोग किया गया: %1$s",
+      "ja": "参照元: %1$s",
+      "ko": "참조 중: %1$s",
+      "pt": "Usada por: %1$s",
+      "ru": "Используется в: %1$s",
+      "sr": "Користи се у: %1$s",
+      "zh": "引用项：%1$s"
+     }
+    },
+    {
+     "name": "keys_rotate_update_profiles",
+     "en": "Point saved connections to new key",
+     "comment": "Selection mode can legitimately hold one key, so this needs a real plural — \"Delete 1 keys?\" was what the first device run showed.",
+     "args": [],
+     "t": {
+      "ar": "توجيه الاتصالات المحفوظة إلى المفتاح الجديد",
+      "bn": "সংরক্ষিত সংযোগগুলো নতুন কী-তে পরিবর্তন করুন",
+      "de": "Gespeicherte Verbindungen auf neuen Schlüssel umstellen",
+      "es": "Apuntar conexiones guardadas a la nueva clave",
+      "fr": "Associer les connexions enregistrées à la nouvelle clé",
+      "hi": "सहेजे गए कनेक्शन को नई कुंजी पर सेट करें",
+      "ja": "保存済み接続を新しい鍵に切り替え",
+      "ko": "저장된 연결을 새 키로 변경",
+      "pt": "Apontar conexões salvas para a nova chave",
+      "ru": "Переключить сохранённые подключения на новый ключ",
+      "sr": "Преусмери сачуване везе на нови кључ",
+      "zh": "将已保存的连接指向新密钥"
+     }
+    },
+    {
+     "name": "keys_rotate_disable_old",
+     "en": "Disable old RSA key for auto-auth",
+     "comment": "Selection mode can legitimately hold one key, so this needs a real plural — \"Delete 1 keys?\" was what the first device run showed.",
+     "args": [],
+     "t": {
+      "ar": "تعطيل مفتاح RSA القديم للمصادقة التلقائية",
+      "bn": "অটো-অথের জন্য পুরোনো RSA কী নিষ্ক্রিয় করুন",
+      "de": "Alten RSA-Schlüssel für Auto-Auth deaktivieren",
+      "es": "Desactivar la clave RSA anterior para autenticación automática",
+      "fr": "Désactiver l\\'ancienne clé RSA pour l\\'authentification auto",
+      "hi": "ऑटो-ऑथ के लिए पुरानी RSA कुंजी बंद करें",
+      "ja": "自動認証で古い RSA 鍵を無効化",
+      "ko": "자동 인증에서 기존 RSA 키 비활성화",
+      "pt": "Desativar chave RSA antiga na autenticação automática",
+      "ru": "Отключить старый ключ RSA для авто-аутентификации",
+      "sr": "Онемогући стари RSA кључ за аутоматску пријаву",
+      "zh": "禁用旧 RSA 密钥的自动认证"
+     }
+    },
+    {
+     "name": "keys_rotate_confirm",
+     "en": "Generate Ed25519",
+     "comment": "Selection mode can legitimately hold one key, so this needs a real plural — \"Delete 1 keys?\" was what the first device run showed.",
+     "args": [],
+     "t": {
+      "ar": "إنشاء Ed25519",
+      "bn": "Ed25519 তৈরি করুন",
+      "de": "Ed25519 erzeugen",
+      "es": "Generar Ed25519",
+      "fr": "Générer Ed25519",
+      "hi": "Ed25519 बनाएँ",
+      "ja": "Ed25519 を生成",
+      "ko": "Ed25519 생성",
+      "pt": "Gerar Ed25519",
+      "ru": "Создать Ed25519",
+      "sr": "Генериши Ed25519",
+      "zh": "生成 Ed25519"
+     }
+    },
+    {
+     "name": "keys_rotate_done_title",
+     "en": "Ed25519 key created",
+     "comment": "Selection mode can legitimately hold one key, so this needs a real plural — \"Delete 1 keys?\" was what the first device run showed.",
+     "args": [],
+     "t": {
+      "ar": "تم إنشاء مفتاح Ed25519",
+      "bn": "Ed25519 কী তৈরি হয়েছে",
+      "de": "Ed25519-Schlüssel erstellt",
+      "es": "Clave Ed25519 creada",
+      "fr": "Clé Ed25519 créée",
+      "hi": "Ed25519 कुंजी बन गई",
+      "ja": "Ed25519 鍵を作成しました",
+      "ko": "Ed25519 키가 생성되었습니다",
+      "pt": "Chave Ed25519 criada",
+      "ru": "Ключ Ed25519 создан",
+      "sr": "Ed25519 кључ је креиран",
+      "zh": "已创建 Ed25519 密钥"
+     }
+    },
+    {
+     "name": "keys_rotate_done_body",
+     "en": "Saved %1$s.",
+     "comment": "Selection mode can legitimately hold one key, so this needs a real plural — \"Delete 1 keys?\" was what the first device run showed.",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "تم حفظ %1$s.",
+      "bn": "%1$s সংরক্ষিত হয়েছে।",
+      "de": "%1$s wurde gespeichert.",
+      "es": "Se guardó %1$s.",
+      "fr": "%1$s enregistrée.",
+      "hi": "%1$s सहेजा गया।",
+      "ja": "%1$s を保存しました。",
+      "ko": "%1$s 저장됨.",
+      "pt": "%1$s salvo.",
+      "ru": "Сохранено: %1$s.",
+      "sr": "Сачувано: %1$s.",
+      "zh": "已保存 %1$s。"
+     }
+    },
+    {
+     "name": "keys_rotate_done_updated",
+     "en": "Updated %1$d saved connection(s) / identity(s).",
+     "comment": "Selection mode can legitimately hold one key, so this needs a real plural — \"Delete 1 keys?\" was what the first device run showed.",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "تم تحديث %1$d من الاتصالات أو الهويات المحفوظة.",
+      "bn": "%1$dটি সংরক্ষিত সংযোগ / আইডেন্টিটি আপডেট হয়েছে।",
+      "de": "%1$d gespeicherte Verbindung(en) / Identität(en) aktualisiert.",
+      "es": "Se actualizaron %1$d conexión(es) / identidad(es) guardada(s).",
+      "fr": "%1$d connexion(s) ou identité(s) mise(s) à jour.",
+      "hi": "%1$d सहेजे गए कनेक्शन / पहचान अपडेट हुए।",
+      "ja": "%1$d 件の保存済み接続 / ID を更新しました。",
+      "ko": "저장된 연결/신원 %1$d개를 업데이트했습니다.",
+      "pt": "%1$d conexão(ões) / identidade(s) atualizada(s).",
+      "ru": "Обновлено подключений/профилей: %1$d.",
+      "sr": "Ажурирано сачуваних веза / идентитета: %1$d.",
+      "zh": "已更新 %1$d 个已保存的连接/身份。"
+     }
+    },
+    {
+     "name": "keys_rotate_done_next_step",
+     "en": "Add this public key to ~/.ssh/authorized_keys on your servers, verify login, then remove the old RSA key.",
+     "comment": "Selection mode can legitimately hold one key, so this needs a real plural — \"Delete 1 keys?\" was what the first device run showed.",
+     "args": [],
+     "t": {
+      "ar": "أضف هذا المفتاح العام إلى ~/.ssh/authorized_keys على خوادمك، وتحقق من تسجيل الدخول، ثم احذف مفتاح RSA القديم.",
+      "bn": "আপনার সার্ভারের ~/.ssh/authorized_keys-এ এই পাবলিক কী যোগ করুন, লগইন যাচাই করুন, তারপর পুরোনো RSA কী মুছুন।",
+      "de": "Füge diesen öffentlichen Schlüssel zu ~/.ssh/authorized_keys auf deinen Servern hinzu, teste den Login und entferne dann den alten RSA-Schlüssel.",
+      "es": "Añade esta clave pública a ~/.ssh/authorized_keys en tus servidores, verifica el acceso y luego elimina la clave RSA anterior.",
+      "fr": "Ajoutez cette clé publique dans ~/.ssh/authorized_keys sur vos serveurs, testez la connexion, puis supprimez l\\'ancienne clé RSA.",
+      "hi": "इस पब्लिक कुंजी को अपने सर्वर के ~/.ssh/authorized_keys में जोड़ें, लॉगिन जाँचें, फिर पुरानी RSA कुंजी हटाएँ।",
+      "ja": "この公開鍵をサーバーの ~/.ssh/authorized_keys に追加してログインを確認した後、古い RSA 鍵を削除してください。",
+      "ko": "이 공개 키를 서버의 ~/.ssh/authorized_keys에 추가하고 로그인을 확인한 뒤 기존 RSA 키를 삭제하세요.",
+      "pt": "Adicione esta chave pública ao ~/.ssh/authorized_keys nos seus servidores, teste o login e depois remova a chave RSA antiga.",
+      "ru": "Добавьте этот открытый ключ в ~/.ssh/authorized_keys на серверах, проверьте вход и затем удалите старый ключ RSA.",
+      "sr": "Додајте овај јавни кључ у ~/.ssh/authorized_keys на серверима, проверите пријаву, па уклоните стари RSA кључ.",
+      "zh": "将此公钥添加到服务器的 ~/.ssh/authorized_keys，验证登录后再移除旧 RSA 密钥。"
      }
     }
    ]
@@ -43173,6 +43581,86 @@
       "ru": "Сопряжено с Mutiny (%1$s)",
       "zh": "已与 Mutiny (%1$s) 配对"
      }
+    },
+    {
+     "name": "settings_ssh_refuse_rsa_title",
+     "en": "Refuse RSA SSH algorithms by default",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "رفض خوارزميات RSA في SSH افتراضياً",
+      "bn": "ডিফল্টভাবে RSA SSH অ্যালগরিদম প্রত্যাখ্যান করুন",
+      "de": "RSA-SSH-Algorithmen standardmäßig ablehnen",
+      "es": "Rechazar algoritmos SSH RSA por defecto",
+      "fr": "Refuser les algorithmes SSH RSA par défaut",
+      "hi": "डिफ़ॉल्ट रूप से RSA SSH एल्गोरिद्म अस्वीकार करें",
+      "ja": "既定で RSA の SSH アルゴリズムを拒否",
+      "ko": "기본으로 RSA SSH 알고리즘 거부",
+      "pt": "Recusar algoritmos SSH RSA por padrão",
+      "ru": "Запрещать алгоритмы RSA в SSH по умолчанию",
+      "sr": "Подразумевано одбијај RSA SSH алгоритме",
+      "zh": "默认拒绝 RSA SSH 算法"
+     }
+    },
+    {
+     "name": "settings_ssh_refuse_rsa_subtitle",
+     "en": "Disallow RSA host keys and RSA user auth on SSH profiles unless overridden per connection",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "منع مفاتيح RSA للمضيف والمستخدم في ملفات SSH ما لم يُستثنَ ذلك لكل اتصال",
+      "bn": "প্রতিটি সংযোগে আলাদাভাবে নির্ধারণ না করলে SSH প্রোফাইলে RSA নিষিদ্ধ করুন",
+      "de": "Verbietet RSA-Host- und Benutzerschlüssel für SSH-Profile, sofern nicht pro Verbindung überschrieben",
+      "es": "Impide claves de host y autenticación RSA en perfiles SSH salvo que se anule en la conexión",
+      "fr": "Interdit les clés d\\'hôte et l\\'authentification RSA sur les profils SSH sauf exception par connexion",
+      "hi": "जब तक किसी कनेक्शन में अलग से न बदला जाए, SSH प्रोफ़ाइल पर RSA रोकें",
+      "ja": "接続ごとに上書きしない限り、SSH プロファイルで RSA ホスト鍵・認証を許可しません",
+      "ko": "연결별로 재정의하지 않는 한 SSH 프로필에서 RSA 호스트 키 및 인증을 허용하지 않습니다",
+      "pt": "Bloqueia chaves de host e autenticação RSA em perfis SSH, salvo substituição por conexão",
+      "ru": "Запрещает ключи хоста и вход по RSA в профилях SSH, если не переопределено в подключении",
+      "sr": "Забрањује RSA кључеве хоста и пријаву на SSH профилима осим ако није промењено по вези",
+      "zh": "除非在单个连接中覆盖，否则禁止 SSH 配置文件使用 RSA 主机密钥和用户认证"
+     }
+    },
+    {
+     "name": "settings_ssh_require_pq_kex_title",
+     "en": "Require post-quantum SSH KEX by default",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "اشتراط تبادل مفاتيح SSH مقاوم للكم افتراضياً",
+      "bn": "ডিফল্টভাবে পোস্ট-কোয়ান্টাম SSH KEX বাধ্যতামূলক করুন",
+      "de": "Post-Quanten-SSH-KEX standardmäßig erzwingen",
+      "es": "Exigir KEX SSH poscuántico por defecto",
+      "fr": "Exiger un KEX SSH post-quantique par défaut",
+      "hi": "डिफ़ॉल्ट रूप से पोस्ट-क्वांटम SSH KEX आवश्यक करें",
+      "ja": "既定で耐量子 SSH KEX を必須にする",
+      "ko": "기본으로 양자 내성 SSH KEX 필수",
+      "pt": "Exigir KEX SSH pós-quântico por padrão",
+      "ru": "Требовать постквантовый SSH KEX по умолчанию",
+      "sr": "Подразумевано захтевај постквантни SSH KEX",
+      "zh": "默认强制要求后量子 SSH KEX"
+     }
+    },
+    {
+     "name": "settings_ssh_require_pq_kex_subtitle",
+     "en": "Require mlkem768x25519 or sntrup761x25519 on SSH profiles unless overridden per connection",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "اشتراط mlkem768x25519 أو sntrup761x25519 في ملفات SSH ما لم يُستثنَ ذلك لكل اتصال",
+      "bn": "প্রতিটি সংযোগে আলাদাভাবে নির্ধারণ না করলে mlkem768x25519 বা sntrup761x25519 বাধ্যতামূলক করুন",
+      "de": "Erfordert mlkem768x25519 oder sntrup761x25519 für SSH-Profile, sofern nicht pro Verbindung überschrieben",
+      "es": "Exige mlkem768x25519 o sntrup761x25519 en perfiles SSH salvo que se anule en la conexión",
+      "fr": "Exige mlkem768x25519 ou sntrup761x25519 sur les profils SSH sauf exception par connexion",
+      "hi": "जब तक कनेक्शन में न बदला जाए, SSH प्रोफ़ाइल पर mlkem768x25519 या sntrup761x25519 अनिवार्य करें",
+      "ja": "接続ごとに上書きしない限り、SSH プロファイルで mlkem768x25519 または sntrup761x25519 を必須にします",
+      "ko": "연결별로 재정의하지 않는 한 SSH 프로필에서 mlkem768x25519 또는 sntrup761x25519를 필수로 요구합니다",
+      "pt": "Exige mlkem768x25519 ou sntrup761x25519 em perfis SSH, salvo substituição por conexão",
+      "ru": "Требует mlkem768x25519 или sntrup761x25519 в профилях SSH, если не переопределено в подключении",
+      "sr": "Захтева mlkem768x25519 или sntrup761x25519 на SSH профилима осим ако није промењено по вези",
+      "zh": "除非在单个连接中覆盖，否则要求 SSH 配置文件使用 mlkem768x25519 或 sntrup761x25519"
+     }
     }
    ]
   },
@@ -52448,6 +52936,520 @@
       "pt": "Pareado com Mutiny (%1$s)",
       "ru": "Связано с Mutiny (%1$s)",
       "zh": "已与 Mutiny (%1$s) 配对"
+     }
+    },
+    {
+     "name": "terminal_session_security",
+     "en": "Session security…",
+     "comment": "Split panes (#141)",
+     "args": [],
+     "t": {
+      "ar": "أمان الجلسة…",
+      "bn": "সেশন নিরাপত্তা…",
+      "de": "Sitzungssicherheit…",
+      "es": "Seguridad de la sesión…",
+      "fr": "Sécurité de la session…",
+      "hi": "सत्र सुरक्षा…",
+      "ja": "セッションのセキュリティ…",
+      "ko": "세션 보안…",
+      "pt": "Segurança da sessão…",
+      "ru": "Безопасность сессии…",
+      "sr": "Безбедност сесије…",
+      "zh": "会话安全…"
+     }
+    },
+    {
+     "name": "terminal_security_title",
+     "en": "Session security — %1$s",
+     "comment": "Split panes (#141)",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "أمان الجلسة — %1$s",
+      "bn": "সেশন নিরাপত্তা — %1$s",
+      "de": "Sitzungssicherheit — %1$s",
+      "es": "Seguridad de la sesión — %1$s",
+      "fr": "Sécurité de la session — %1$s",
+      "hi": "सत्र सुरक्षा — %1$s",
+      "ja": "セッションのセキュリティ — %1$s",
+      "ko": "세션 보안 — %1$s",
+      "pt": "Segurança da sessão — %1$s",
+      "ru": "Безопасность сессии — %1$s",
+      "sr": "Безбедност сесије — %1$s",
+      "zh": "会话安全 — %1$s"
+     }
+    },
+    {
+     "name": "terminal_security_unavailable",
+     "en": "Negotiated SSH algorithms are not available for this session.",
+     "comment": "Split panes (#141)",
+     "args": [],
+     "t": {
+      "ar": "خوارزميات SSH المتفاوض عليها غير متوفرة لهذه الجلسة.",
+      "bn": "এই সেশনের জন্য নির্ধারিত SSH অ্যালগরিদম পাওয়া যায়নি।",
+      "de": "Die ausgehandelten SSH-Algorithmen sind für diese Sitzung nicht verfügbar.",
+      "es": "Los algoritmos SSH negociados no están disponibles para esta sesión.",
+      "fr": "Les algorithmes SSH négociés ne sont pas disponibles pour cette session.",
+      "hi": "इस सत्र के लिए तय किए गए SSH एल्गोरिद्म उपलब्ध नहीं हैं।",
+      "ja": "このセッションのネゴシエート済み SSH アルゴリズムを取得できません。",
+      "ko": "이 세션의 협상된 SSH 알고리즘을 가져올 수 없습니다.",
+      "pt": "Os algoritmos SSH negociados não estão disponíveis para esta sessão.",
+      "ru": "Согласованные алгоритмы SSH недоступны для этой сессии.",
+      "sr": "Договорени SSH алгоритми нису доступни за ову сесију.",
+      "zh": "此会话无法获取协商的 SSH 算法信息。"
+     }
+    },
+    {
+     "name": "terminal_security_pq_badge",
+     "en": "Post-quantum hybrid key exchange active",
+     "comment": "Split panes (#141)",
+     "args": [],
+     "t": {
+      "ar": "تبادل مفاتيح هجين مقاوم للحوسبة الكمية نشط",
+      "bn": "পোস্ট-কোয়ান্টাম হাইব্রিড কী এক্সচেঞ্জ সক্রিয়",
+      "de": "Post-Quanten-Hybrid-Schlüsseltausch aktiv",
+      "es": "Intercambio de claves híbrido poscuántico activo",
+      "fr": "Échange de clés hybride post-quantique actif",
+      "hi": "पोस्ट-क्वांटम हाइब्रिड कुंजी विनिमय सक्रिय",
+      "ja": "耐量子ハイブリッド鍵交換が有効",
+      "ko": "양자 내성 하이브리드 키 교환 활성",
+      "pt": "Troca de chaves híbrida pós-quântica ativa",
+      "ru": "Постквантовый гибридный обмен ключами активен",
+      "sr": "Постквантна хибридна размена кључева је активна",
+      "zh": "已启用后量子混合密钥交换"
+     }
+    },
+    {
+     "name": "terminal_security_classical_badge",
+     "en": "Classical key exchange (not post-quantum)",
+     "comment": "Split panes (#141)",
+     "args": [],
+     "t": {
+      "ar": "تبادل مفاتيح تقليدي (غير مقاوم للحوسبة الكمية)",
+      "bn": "ক্লাসিক্যাল কী এক্সচেঞ্জ (পোস্ট-কোয়ান্টাম নয়)",
+      "de": "Klassischer Schlüsseltausch (nicht post-quantensicher)",
+      "es": "Intercambio de claves clásico (no poscuántico)",
+      "fr": "Échange de clés classique (non post-quantique)",
+      "hi": "क्लासिकल कुंजी विनिमय (पोस्ट-क्वांटम नहीं)",
+      "ja": "従来型鍵交換（非耐量子）",
+      "ko": "기존 키 교환 (양자 내성 아님)",
+      "pt": "Troca de chaves clássica (não pós-quântica)",
+      "ru": "Классический обмен ключами (не постквантовый)",
+      "sr": "Класична размена кључева (није постквантна)",
+      "zh": "经典密钥交换（非后量子）"
+     }
+    },
+    {
+     "name": "terminal_security_kex",
+     "en": "KEX: %1$s",
+     "comment": "Split panes (#141)",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "KEX: %1$s",
+      "bn": "KEX: %1$s",
+      "de": "KEX: %1$s",
+      "es": "KEX: %1$s",
+      "fr": "KEX : %1$s",
+      "hi": "KEX: %1$s",
+      "ja": "KEX: %1$s",
+      "ko": "KEX: %1$s",
+      "pt": "KEX: %1$s",
+      "ru": "KEX: %1$s",
+      "sr": "KEX: %1$s",
+      "zh": "密钥交换：%1$s"
+     }
+    },
+    {
+     "name": "terminal_security_host_key",
+     "en": "Host key: %1$s",
+     "comment": "Split panes (#141)",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "مفتاح المضيف: %1$s",
+      "bn": "হোস্ট কী: %1$s",
+      "de": "Host-Schlüssel: %1$s",
+      "es": "Clave del host: %1$s",
+      "fr": "Clé d\\'hôte : %1$s",
+      "hi": "होस्ट कुंजी: %1$s",
+      "ja": "ホスト鍵: %1$s",
+      "ko": "호스트 키: %1$s",
+      "pt": "Chave do host: %1$s",
+      "ru": "Ключ хоста: %1$s",
+      "sr": "Кључ хоста: %1$s",
+      "zh": "主机密钥：%1$s"
+     }
+    },
+    {
+     "name": "terminal_security_legacy_rsa_warning",
+     "en": "Warning: legacy SHA-1 RSA host key (ssh-rsa).",
+     "comment": "Split panes (#141)",
+     "args": [],
+     "t": {
+      "ar": "تحذير: مفتاح مضيف RSA بـ SHA-1 قديم (ssh-rsa).",
+      "bn": "সতর্কতা: পুরোনো SHA-1 RSA হোস্ট কী (ssh-rsa)।",
+      "de": "Warnung: Veralteter SHA-1-RSA-Host-Schlüssel (ssh-rsa).",
+      "es": "Aviso: clave de host RSA SHA-1 heredada (ssh-rsa).",
+      "fr": "Avertissement : ancienne clé d\\'hôte RSA SHA-1 (ssh-rsa).",
+      "hi": "चेतावनी: पुरानी SHA-1 RSA होस्ट कुंजी (ssh-rsa)।",
+      "ja": "警告: レガシー SHA-1 RSA ホスト鍵 (ssh-rsa) です。",
+      "ko": "경고: 구형 SHA-1 RSA 호스트 키(ssh-rsa)입니다.",
+      "pt": "Aviso: chave de host RSA SHA-1 legada (ssh-rsa).",
+      "ru": "Внимание: устаревший ключ хоста RSA SHA-1 (ssh-rsa).",
+      "sr": "Упозорење: застарели SHA-1 RSA кључ хоста (ssh-rsa).",
+      "zh": "警告：使用了旧版 SHA-1 RSA 主机密钥 (ssh-rsa)。"
+     }
+    },
+    {
+     "name": "terminal_security_rsa_host_note",
+     "en": "Server negotiated an RSA host key; prefer Ed25519.",
+     "comment": "Split panes (#141)",
+     "args": [],
+     "t": {
+      "ar": "استخدم الخادم مفتاح مضيف RSA؛ يُفضَّل Ed25519.",
+      "bn": "সার্ভার RSA হোস্ট কী ব্যবহার করেছে; Ed25519 অগ্রাধিকার দিন।",
+      "de": "Server hat einen RSA-Host-Schlüssel ausgehandelt; Ed25519 empfohlen.",
+      "es": "El servidor negoció una clave de host RSA; prefiere Ed25519.",
+      "fr": "Le serveur a négocié une clé d\\'hôte RSA ; préférez Ed25519.",
+      "hi": "सर्वर ने RSA होस्ट कुंजी चुनी; Ed25519 बेहतर है।",
+      "ja": "サーバーは RSA ホスト鍵を使用しました。Ed25519 を推奨します。",
+      "ko": "서버가 RSA 호스트 키를 사용했습니다. Ed25519를 권장합니다.",
+      "pt": "O servidor negociou uma chave de host RSA; prefira Ed25519.",
+      "ru": "Сервер использовал ключ хоста RSA; предпочтительнее Ed25519.",
+      "sr": "Сервер је договорио RSA кључ хоста; препоручује се Ed25519.",
+      "zh": "服务器协商了 RSA 主机密钥；建议改用 Ed25519。"
+     }
+    },
+    {
+     "name": "terminal_security_cipher",
+     "en": "Cipher: %1$s",
+     "comment": "Split panes (#141)",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "التشفير: %1$s",
+      "bn": "সাইফার: %1$s",
+      "de": "Chiffre: %1$s",
+      "es": "Cifrado: %1$s",
+      "fr": "Chiffrement : %1$s",
+      "hi": "सिफर: %1$s",
+      "ja": "暗号方式: %1$s",
+      "ko": "암호화: %1$s",
+      "pt": "Cifra: %1$s",
+      "ru": "Шифр: %1$s",
+      "sr": "Шифра: %1$s",
+      "zh": "加密算法：%1$s"
+     }
+    },
+    {
+     "name": "terminal_security_mac",
+     "en": "MAC: %1$s",
+     "comment": "Split panes (#141)",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "MAC: %1$s",
+      "bn": "MAC: %1$s",
+      "de": "MAC: %1$s",
+      "es": "MAC: %1$s",
+      "fr": "MAC : %1$s",
+      "hi": "MAC: %1$s",
+      "ja": "MAC: %1$s",
+      "ko": "MAC: %1$s",
+      "pt": "MAC: %1$s",
+      "ru": "MAC: %1$s",
+      "sr": "MAC: %1$s",
+      "zh": "消息认证码：%1$s"
+     }
+    },
+    {
+     "name": "terminal_security_strict_kex_on",
+     "en": "Strict KEX (Terrapin mitigation): active",
+     "comment": "Split panes (#141)",
+     "args": [],
+     "t": {
+      "ar": "Strict KEX (حماية Terrapin): نشط",
+      "bn": "Strict KEX (Terrapin সুরক্ষা): সক্রিয়",
+      "de": "Strict KEX (Terrapin-Schutz): aktiv",
+      "es": "Strict KEX (protección Terrapin): activo",
+      "fr": "Strict KEX (protection Terrapin) : actif",
+      "hi": "Strict KEX (Terrapin सुरक्षा): सक्रिय",
+      "ja": "Strict KEX（Terrapin 対策）: 有効",
+      "ko": "Strict KEX (Terrapin 방어): 활성",
+      "pt": "Strict KEX (mitigação Terrapin): ativo",
+      "ru": "Strict KEX (защита от Terrapin): активно",
+      "sr": "Strict KEX (заштита од Terrapin): активно",
+      "zh": "Strict KEX（Terrapin 防护）：已启用"
+     }
+    },
+    {
+     "name": "terminal_security_strict_kex_off",
+     "en": "Strict KEX (Terrapin mitigation): not negotiated",
+     "comment": "Split panes (#141)",
+     "args": [],
+     "t": {
+      "ar": "Strict KEX (حماية Terrapin): غير مفعّل",
+      "bn": "Strict KEX (Terrapin সুরক্ষা): ব্যবহৃত হয়নি",
+      "de": "Strict KEX (Terrapin-Schutz): nicht ausgehandelt",
+      "es": "Strict KEX (protección Terrapin): no negociado",
+      "fr": "Strict KEX (protection Terrapin) : non négocié",
+      "hi": "Strict KEX (Terrapin सुरक्षा): लागू नहीं",
+      "ja": "Strict KEX（Terrapin 対策）: 未使用",
+      "ko": "Strict KEX (Terrapin 방어): 미사용",
+      "pt": "Strict KEX (mitigação Terrapin): não negociado",
+      "ru": "Strict KEX (защита от Terrapin): не согласовано",
+      "sr": "Strict KEX (заштита од Terrapin): није договорено",
+      "zh": "Strict KEX（Terrapin 防护）：未协商"
+     }
+    },
+    {
+     "name": "terminal_security_server_banner",
+     "en": "Server: %1$s",
+     "comment": "Split panes (#141)",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "الخادم: %1$s",
+      "bn": "সার্ভার: %1$s",
+      "de": "Server: %1$s",
+      "es": "Servidor: %1$s",
+      "fr": "Serveur : %1$s",
+      "hi": "सर्वर: %1$s",
+      "ja": "サーバー: %1$s",
+      "ko": "서버: %1$s",
+      "pt": "Servidor: %1$s",
+      "ru": "Сервер: %1$s",
+      "sr": "Сервер: %1$s",
+      "zh": "服务器：%1$s"
+     }
+    },
+    {
+     "name": "terminal_security_auditing",
+     "en": "Checking server SSH configuration…",
+     "comment": "Split panes (#141)",
+     "args": [],
+     "t": {
+      "ar": "جارٍ فحص إعدادات SSH للخادم…",
+      "bn": "সার্ভারের SSH কনফিগারেশন পরীক্ষা করা হচ্ছে…",
+      "de": "SSH-Konfiguration des Servers wird geprüft…",
+      "es": "Comprobando configuración SSH del servidor…",
+      "fr": "Vérification de la configuration SSH du serveur…",
+      "hi": "सर्वर की SSH सेटिंग्स जाँची जा रही हैं…",
+      "ja": "サーバーの SSH 設定を確認中…",
+      "ko": "서버 SSH 구성 확인 중…",
+      "pt": "Verificando configuração SSH do servidor…",
+      "ru": "Проверка конфигурации SSH на сервере…",
+      "sr": "Провера SSH конфигурације сервера…",
+      "zh": "正在检查服务器 SSH 配置…"
+     }
+    },
+    {
+     "name": "terminal_security_audit_failed",
+     "en": "Could not query server SSH configuration (exec channel unavailable or timed out).",
+     "comment": "Split panes (#141)",
+     "args": [],
+     "t": {
+      "ar": "تعذر الاستعلام عن إعدادات SSH للخادم (قناة التنفيذ غير متاحة أو انتهت المهلة).",
+      "bn": "সার্ভারের SSH কনফিগারেশন যাচাই করা যায়নি (exec চ্যানেল অনুপলব্ধ বা সময় শেষ)।",
+      "de": "SSH-Konfiguration des Servers konnte nicht abgefragt werden (Exec-Kanal nicht verfügbar oder Zeitüberschreitung).",
+      "es": "No se pudo consultar la configuración SSH del servidor (canal exec no disponible o tiempo agotado).",
+      "fr": "Impossible d\\'interroger la configuration SSH du serveur (canal exec indisponible ou délai dépassé).",
+      "hi": "सर्वर की SSH सेटिंग्स नहीं पढ़ी जा सकीं (exec चैनल उपलब्ध नहीं या समय समाप्त)।",
+      "ja": "サーバーの SSH 設定を取得できませんでした（exec チャネル不可またはタイムアウト）。",
+      "ko": "서버 SSH 구성을 조회할 수 없습니다(exec 채널 불가 또는 시간 초과).",
+      "pt": "Não foi possível consultar a configuração SSH do servidor (canal exec indisponível ou tempo esgotado).",
+      "ru": "Не удалось запросить конфигурацию SSH сервера (канал exec недоступен или истекло время ожидания).",
+      "sr": "Није могуће упитати SSH конфигурацију сервера (exec канал недоступан или истекло време).",
+      "zh": "无法查询服务器 SSH 配置（exec 通道不可用或超时）。"
+     }
+    },
+    {
+     "name": "terminal_security_server_check_header",
+     "en": "Server check",
+     "comment": "Split panes (#141)",
+     "args": [],
+     "t": {
+      "ar": "فحص الخادم",
+      "bn": "সার্ভার যাচাই",
+      "de": "Serverprüfung",
+      "es": "Comprobación del servidor",
+      "fr": "Vérification du serveur",
+      "hi": "सर्वर जाँच",
+      "ja": "サーバー診断",
+      "ko": "서버 점검",
+      "pt": "Verificação do servidor",
+      "ru": "Проверка сервера",
+      "sr": "Провера сервера",
+      "zh": "服务器检查"
+     }
+    },
+    {
+     "name": "terminal_security_server_ed25519_yes",
+     "en": "Ed25519 host key: present",
+     "comment": "Split panes (#141)",
+     "args": [],
+     "t": {
+      "ar": "مفتاح مضيف Ed25519: متوفر",
+      "bn": "Ed25519 হোস্ট কী: উপস্থিত",
+      "de": "Ed25519-Host-Schlüssel: vorhanden",
+      "es": "Clave de host Ed25519: presente",
+      "fr": "Clé d\\'hôte Ed25519 : présente",
+      "hi": "Ed25519 होस्ट कुंजी: मौजूद",
+      "ja": "Ed25519 ホスト鍵: あり",
+      "ko": "Ed25519 호스트 키: 있음",
+      "pt": "Chave de host Ed25519: presente",
+      "ru": "Ключ хоста Ed25519: есть",
+      "sr": "Ed25519 кључ хоста: присутан",
+      "zh": "Ed25519 主机密钥：已配置"
+     }
+    },
+    {
+     "name": "terminal_security_server_ed25519_no",
+     "en": "Ed25519 host key: missing",
+     "comment": "Split panes (#141)",
+     "args": [],
+     "t": {
+      "ar": "مفتاح مضيف Ed25519: غير موجود",
+      "bn": "Ed25519 হোস্ট কী: অনুপস্থিত",
+      "de": "Ed25519-Host-Schlüssel: fehlt",
+      "es": "Clave de host Ed25519: ausente",
+      "fr": "Clé d\\'hôte Ed25519 : absente",
+      "hi": "Ed25519 होस्ट कुंजी: नहीं मिली",
+      "ja": "Ed25519 ホスト鍵: なし",
+      "ko": "Ed25519 호스트 키: 없음",
+      "pt": "Chave de host Ed25519: ausente",
+      "ru": "Ключ хоста Ed25519: отсутствует",
+      "sr": "Ed25519 кључ хоста: недостаје",
+      "zh": "Ed25519 主机密钥：缺失"
+     }
+    },
+    {
+     "name": "terminal_security_server_pq_yes",
+     "en": "Post-quantum hybrid KEX: supported",
+     "comment": "Split panes (#141)",
+     "args": [],
+     "t": {
+      "ar": "تبادل المفاتيح الهجين المقاوم للكم: مدعوم",
+      "bn": "পোস্ট-কোয়ান্টাম হাইব্রিড KEX: সমর্থিত",
+      "de": "Post-Quanten-Hybrid-KEX: unterstützt",
+      "es": "KEX híbrido poscuántico: compatible",
+      "fr": "KEX hybride post-quantique : pris en charge",
+      "hi": "पोस्ट-क्वांटम हाइब्रिड KEX: समर्थित",
+      "ja": "耐量子ハイブリッド KEX: 対応",
+      "ko": "양자 내성 하이브리드 KEX: 지원",
+      "pt": "KEX híbrido pós-quântico: suportado",
+      "ru": "Постквантовый гибридный KEX: поддерживается",
+      "sr": "Постквантни хибридни KEX: подржан",
+      "zh": "后量子混合 KEX：支持"
+     }
+    },
+    {
+     "name": "terminal_security_server_pq_no",
+     "en": "Post-quantum hybrid KEX: not advertised",
+     "comment": "Split panes (#141)",
+     "args": [],
+     "t": {
+      "ar": "تبادل المفاتيح الهجين المقاوم للكم: غير مُعلن",
+      "bn": "পোস্ট-কোয়ান্টাম হাইব্রিড KEX: পাওয়া যায়নি",
+      "de": "Post-Quanten-Hybrid-KEX: nicht angeboten",
+      "es": "KEX híbrido poscuántico: no anunciado",
+      "fr": "KEX hybride post-quantique : non annoncé",
+      "hi": "पोस्ट-क्वांटम हाइब्रिड KEX: उपलब्ध नहीं",
+      "ja": "耐量子ハイブリッド KEX: 未対応",
+      "ko": "양자 내성 하이브리드 KEX: 미지원",
+      "pt": "KEX híbrido pós-quântico: não anunciado",
+      "ru": "Постквантовый гибридный KEX: не объявлен",
+      "sr": "Постквантни хибридни KEX: није подржан",
+      "zh": "后量子混合 KEX：未公布"
+     }
+    },
+    {
+     "name": "terminal_security_server_rsa_bits",
+     "en": "Server still exposes an RSA-%1$d host key.",
+     "comment": "Split panes (#141)",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "لا يزال الخادم يعرض مفتاح مضيف RSA-%1$d.",
+      "bn": "সার্ভারে এখনো একটি RSA-%1$d হোস্ট কী চালু আছে।",
+      "de": "Server bietet weiterhin einen RSA-%1$d-Host-Schlüssel an.",
+      "es": "El servidor todavía expone una clave de host RSA-%1$d.",
+      "fr": "Le serveur expose encore une clé d\\'hôte RSA-%1$d.",
+      "hi": "सर्वर अभी भी RSA-%1$d होस्ट कुंजी दे रहा है।",
+      "ja": "サーバーはまだ RSA-%1$d ホスト鍵を公開しています。",
+      "ko": "서버가 여전히 RSA-%1$d 호스트 키를 제공하고 있습니다.",
+      "pt": "O servidor ainda expõe uma chave de host RSA-%1$d.",
+      "ru": "Сервер всё ещё предоставляет ключ хоста RSA-%1$d.",
+      "sr": "Сервер и даље излаже RSA-%1$d кључ хоста.",
+      "zh": "服务器仍暴露了 RSA-%1$d 主机密钥。"
+     }
+    },
+    {
+     "name": "terminal_security_copy_command",
+     "en": "Copy command",
+     "comment": "Split panes (#141)",
+     "args": [],
+     "t": {
+      "ar": "نسخ الأمر",
+      "bn": "কমান্ড কপি করুন",
+      "de": "Befehl kopieren",
+      "es": "Copiar comando",
+      "fr": "Copier la commande",
+      "hi": "कमांड कॉपी करें",
+      "ja": "コマンドをコピー",
+      "ko": "명령 복사",
+      "pt": "Copiar comando",
+      "ru": "Скопировать команду",
+      "sr": "Копирај команду",
+      "zh": "复制命令"
+     }
+    },
+    {
+     "name": "terminal_security_command_copied",
+     "en": "Command copied",
+     "comment": "Split panes (#141)",
+     "args": [],
+     "t": {
+      "ar": "تم نسخ الأمر",
+      "bn": "কমান্ড কপি হয়েছে",
+      "de": "Befehl kopiert",
+      "es": "Comando copiado",
+      "fr": "Commande copiée",
+      "hi": "कमांड कॉपी हो गया",
+      "ja": "コマンドをコピーしました",
+      "ko": "명령이 복사되었습니다",
+      "pt": "Comando copiado",
+      "ru": "Команда скопирована",
+      "sr": "Команда је копирана",
+      "zh": "已复制命令"
+     }
+    },
+    {
+     "name": "terminal_security_check_server",
+     "en": "Check server crypto",
+     "comment": "Split panes (#141)",
+     "args": [],
+     "t": {
+      "ar": "فحص تشفير الخادم",
+      "bn": "সার্ভার ক্রিপ্টো যাচাই করুন",
+      "de": "Server-Krypto prüfen",
+      "es": "Comprobar cifrado del servidor",
+      "fr": "Vérifier la crypto du serveur",
+      "hi": "सर्वर क्रिप्टो जाँचें",
+      "ja": "サーバー暗号を確認",
+      "ko": "서버 암호화 점검",
+      "pt": "Verificar criptografia do servidor",
+      "ru": "Проверить шифрование сервера",
+      "sr": "Провери криптографију сервера",
+      "zh": "检查服务器加密"
      }
     }
    ]

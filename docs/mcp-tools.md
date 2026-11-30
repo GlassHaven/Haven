@@ -43,7 +43,7 @@ consent level:
 
 - **asks every call** — side-effectful or sensitive; a consent sheet describing the specific action on every call (85 tools).
 - **asks once per session** — reversible actions and screen-reading; prompts the first time each session, then proceeds (73 tools).
-- **no per-call prompt** — read-only queries and tap-equivalent UI actions; still behind the endpoint being enabled and the client paired (98 tools).
+- **no per-call prompt** — read-only queries and tap-equivalent UI actions; still behind the endpoint being enabled and the client paired (99 tools).
 
 ## Sections
 
@@ -58,7 +58,7 @@ consent level:
 - [**Networking — tunnels, port forwarding & egress**](#sec-networking) — 16 tools
 - [**Desktop terminal peering (Mutiny)**](#sec-mutiny) — 6 tools
 - [**USB & host-device brokers**](#sec-usb) — 21 tools
-- [**Security — SSH keys, host keys, TOTP & age**](#sec-security) — 17 tools
+- [**Security — SSH keys, host keys, TOTP & age**](#sec-security) — 18 tools
 - [**Agent ↔ you (attention & self-drive)**](#sec-agent-you) — 13 tools
 - [**Agent endpoint, device & diagnostics**](#sec-agent-endpoint) — 17 tools
 
@@ -543,7 +543,7 @@ Return the current text-selection state for an active terminal session: { active
 <details markdown="1">
 <summary><code>list_sessions</code> · no per-call prompt</summary>
 
-List currently registered sessions across all transports (ssh, mosh, et, reticulum, rdp, smb, local, mail, openai, and Bluetooth/BLE/USB serial) with sessionId, profileId, label, status (connecting, connected, reconnecting, disconnected, error), transport, and isAgentRepl — a screen heuristic (Claude Code TUI chrome in the bottom lines) marking which terminal session is an agent REPL, so a conversation peer can be picked without guessing; null when the session has no attached terminal tab. SSH sessions additionally include sessionManager, chosenSessionName (the stable tmux/zellij identity that survives reconnects), channel state, jump-session linkage, and active port forwards.
+List currently registered sessions across all transports (ssh, mosh, et, reticulum, rdp, smb, local, mail, openai, and Bluetooth/BLE/USB serial) with sessionId, profileId, label, status (connecting, connected, reconnecting, disconnected, error), transport, and isAgentRepl — a screen heuristic (Claude Code TUI chrome in the bottom lines) marking which terminal session is an agent REPL, so a conversation peer can be picked without guessing; null when the session has no attached terminal tab. SSH sessions additionally include sessionManager, chosenSessionName (the stable tmux/zellij identity that survives reconnects), channel state, jump-session linkage, active port forwards, and negotiatedCrypto (kexAlgorithm, isPostQuantumKex, hostKeyAlgorithm, isRsaHostKey, cipherC2s/S2c, strictKex).
 
 </details>
 
@@ -2447,7 +2447,7 @@ Perform a USB endpoint-0 control transfer on an opened device. Args: deviceName,
 
 <a id="sec-security"></a>
 
-## Security — SSH keys, host keys, TOTP & age (17)
+## Security — SSH keys, host keys, TOTP & age (18)
 
 The SSH key store, pinned host keys (TOFU), trusted host CAs, TOTP secrets, and age encryption identities.
 
@@ -2458,6 +2458,15 @@ Trust an SSH host CA (#133): register a CA public key so any server presenting a
 
 - `caPublicKey` (string, required) — The CA's OpenSSH public key line, or bare base64 blob.
 - `name` (string, required) — Label for this trusted CA (shown under Keys → Certificate authorities).
+
+</details>
+
+<details markdown="1">
+<summary><code>audit_ssh_crypto</code> · no per-call prompt</summary>
+
+Audit SSH cryptographic posture across saved SSH keys (bit length and RSA-2048/weak detection), pinned known_hosts, and active SSH sessions (negotiated KEX, PQ-hybrid status, host-key algorithm). Optionally pass `sessionId` of an active SSH session to also run a read-only server check (`sshd -T` and `/etc/ssh/ssh_host_*_key.pub`) reporting Ed25519 host-key and post-quantum KEX support plus remediation commands. Never returns private keys.
+
+- `sessionId` (string) — Optional active SSH session id (from list_sessions) to also inspect the remote server's public host keys and sshd KEX support.
 
 </details>
 
@@ -2570,14 +2579,14 @@ List saved age file-encryption identities (VISION §2). Returns id, label, the p
 <details markdown="1">
 <summary><code>list_known_hosts</code> · no per-call prompt</summary>
 
-List pinned SSH host keys (the TOFU known_hosts store). Returns hostname, port, keyType, fingerprint (SHA-256), and firstSeen (epoch ms). Use forget_known_host to remove one.
+List pinned SSH host keys (the TOFU known_hosts store). Returns hostname, port, keyType, bitLength (RSA/curve bit length when known), cryptoStatus (strong / rsa_3072_plus / rsa_2048 / weak / unknown), fingerprint (SHA-256), and firstSeen (epoch ms). Use forget_known_host to remove one.
 
 </details>
 
 <details markdown="1">
 <summary><code>list_ssh_keys</code> · no per-call prompt</summary>
 
-List saved SSH keys available for SSH / Mosh / SFTP profiles. Returns id, label, keyType (e.g. ed25519, rsa, sk-ssh-ed25519@openssh.com), publicKeyOpenSsh, fingerprintSha256, isEncrypted (passphrase-protected), biometricProtected, hardwareBacked (true when the private half lives in the device's secure chip — such keys can't be exported or backed up, and every sign-in requires a fresh biometric confirmation on the phone), enabledForAuth (whether it's offered in 'any saved key' auto-auth), verifyRequired (FIDO2/SK keys only: requires its PIN at sign-in), and createdAt. Set enabledForAuth / verifyRequired via set_ssh_key_option. Private key bytes are NEVER returned — they stay encrypted at rest.
+List saved SSH keys available for SSH / Mosh / SFTP profiles. Returns id, label, keyType (e.g. ed25519, rsa, sk-ssh-ed25519@openssh.com), bitLength (RSA/curve bit length when known), cryptoStatus (strong / rsa_3072_plus / rsa_2048 / weak / unknown), publicKeyOpenSsh, fingerprintSha256, isEncrypted (passphrase-protected), biometricProtected, hardwareBacked (true when the private half lives in the device's secure chip — such keys can't be exported or backed up, and every sign-in requires a fresh biometric confirmation on the phone), enabledForAuth (whether it's offered in 'any saved key' auto-auth), verifyRequired (FIDO2/SK keys only: requires its PIN at sign-in), and createdAt. Set enabledForAuth / verifyRequired via set_ssh_key_option. Private key bytes are NEVER returned — they stay encrypted at rest.
 
 </details>
 

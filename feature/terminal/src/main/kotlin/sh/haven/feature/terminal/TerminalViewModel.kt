@@ -313,6 +313,16 @@ data class SudoPasswordEntryRequest(
     val profileLabel: String,
 )
 
+/** Negotiated SSH crypto & optional server audit state for the Session security dialog. */
+data class SessionSecurityUi(
+    val sessionId: String,
+    val label: String,
+    val negotiated: sh.haven.core.ssh.SshNegotiatedCrypto?,
+    val auditing: Boolean = false,
+    val serverReport: sh.haven.core.ssh.ServerCryptoReport? = null,
+    val auditError: String? = null,
+)
+
 /** VNC connection info for the active terminal's host. */
 data class VncInfo(
     val host: String,
@@ -3751,6 +3761,58 @@ class TerminalViewModel @Inject constructor(
 
     fun dismissWhereabouts() {
         _whereaboutsUi.value = null
+    }
+
+    private val _sessionSecurityUi = MutableStateFlow<SessionSecurityUi?>(null)
+    val sessionSecurityUi: StateFlow<SessionSecurityUi?> = _sessionSecurityUi.asStateFlow()
+
+    /** Session security is available for live SSH tabs (whose connection exposes negotiated crypto). */
+    fun canShowSessionSecurity(sessionId: String): Boolean =
+        sessionManager.getSession(sessionId) != null
+
+    fun beginShowSessionSecurity(sessionId: String) {
+        val ssh = sessionManager.getSession(sessionId) ?: return
+        _sessionSecurityUi.value = SessionSecurityUi(
+            sessionId = sessionId,
+            label = ssh.label,
+            negotiated = ssh.client.negotiatedCrypto,
+        )
+    }
+
+    fun dismissSessionSecurity() {
+        _sessionSecurityUi.value = null
+    }
+
+    fun runServerCryptoAudit(sessionId: String) {
+        val current = _sessionSecurityUi.value ?: return
+        if (current.sessionId != sessionId || current.auditing) return
+        _sessionSecurityUi.value = current.copy(auditing = true, auditError = null)
+        viewModelScope.launch {
+            val ssh = sessionManager.getSession(sessionId)
+            val negotiated = ssh?.client?.negotiatedCrypto ?: current.negotiated
+            val stdout = sessionManager.execCommandOnSession(
+                sessionId = sessionId,
+                command = sh.haven.core.ssh.SshCryptoAudit.SERVER_AUDIT_COMMAND,
+                timeoutMs = 10_000L,
+            )
+            val latest = _sessionSecurityUi.value
+            if (latest == null || latest.sessionId != sessionId) return@launch
+            if (stdout == null) {
+                _sessionSecurityUi.value = latest.copy(
+                    negotiated = negotiated,
+                    auditing = false,
+                    auditError = appContext.getString(R.string.terminal_security_audit_failed),
+                )
+            } else {
+                val report = sh.haven.core.ssh.SshCryptoAudit.parseServerCryptoAudit(stdout, negotiated)
+                _sessionSecurityUi.value = latest.copy(
+                    negotiated = negotiated,
+                    auditing = false,
+                    serverReport = report,
+                    auditError = null,
+                )
+            }
+        }
     }
 
     /** Details is available for any SSH-family terminal tab. */

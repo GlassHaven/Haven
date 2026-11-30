@@ -647,4 +647,8 @@ Haven में पहले से संग्रहीत प्रत्य�
     <string name="settings_mutiny_field_token">पूर्व-साझा टोकन (वैकल्पिक — टैप-टू-पेयर के लिए खाली छोड़ें)</string>
     <string name="settings_mutiny_pair_action">पेयर करें</string>
     <string name="settings_mutiny_paired_toast">Mutiny (%1$s) के साथ पेयर किया गया</string>
+    <string name="settings_ssh_refuse_rsa_title">डिफ़ॉल्ट रूप से RSA SSH एल्गोरिद्म अस्वीकार करें</string>
+    <string name="settings_ssh_refuse_rsa_subtitle">जब तक किसी कनेक्शन में अलग से न बदला जाए, SSH प्रोफ़ाइल पर RSA रोकें</string>
+    <string name="settings_ssh_require_pq_kex_title">डिफ़ॉल्ट रूप से पोस्ट-क्वांटम SSH KEX आवश्यक करें</string>
+    <string name="settings_ssh_require_pq_kex_subtitle">जब तक कनेक्शन में न बदला जाए, SSH प्रोफ़ाइल पर mlkem768x25519 या sntrup761x25519 अनिवार्य करें</string>
 </resources>

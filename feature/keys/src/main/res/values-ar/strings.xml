@@ -263,4 +263,18 @@
         <item quantity="many">%1$d محددًا</item>
         <item quantity="other">%1$d محدد</item>
     </plurals>
+    <string name="keys_crypto_weak_warning">مفتاح ضعيف — استبدله بـ Ed25519 الآن</string>
+    <string name="keys_crypto_rsa2048_warning">RSA-2048 — يُنصح بالانتقال إلى Ed25519</string>
+    <string name="keys_rotate_to_ed25519">التحويل إلى Ed25519…</string>
+    <string name="keys_rotate_dialog_title">التحويل إلى Ed25519</string>
+    <string name="keys_rotate_dialog_body">أنشئ مفتاح Ed25519 جديداً بجانب %1$s. سيبقى مفتاح RSA القديم محفوظاً حتى تحذفه بعد تحديث خوادمك.</string>
+    <string name="keys_rotate_new_label">اسم المفتاح الجديد</string>
+    <string name="keys_rotate_affected_profiles">مستخدم في: %1$s</string>
+    <string name="keys_rotate_update_profiles">توجيه الاتصالات المحفوظة إلى المفتاح الجديد</string>
+    <string name="keys_rotate_disable_old">تعطيل مفتاح RSA القديم للمصادقة التلقائية</string>
+    <string name="keys_rotate_confirm">إنشاء Ed25519</string>
+    <string name="keys_rotate_done_title">تم إنشاء مفتاح Ed25519</string>
+    <string name="keys_rotate_done_body">تم حفظ %1$s.</string>
+    <string name="keys_rotate_done_updated">تم تحديث %1$d من الاتصالات أو الهويات المحفوظة.</string>
+    <string name="keys_rotate_done_next_step">أضف هذا المفتاح العام إلى ~/.ssh/authorized_keys على خوادمك، وتحقق من تسجيل الدخول، ثم احذف مفتاح RSA القديم.</string>
 </resources>

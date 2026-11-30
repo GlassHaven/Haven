@@ -220,4 +220,18 @@
     <string name="keys_selection_delete">Обриши изабране кључеве</string>
     <string name="keys_bulk_delete_body">Ово не може да се поништи. Материјал приватног кључа се брише из складишта кључева.</string>
     <string name="keys_bulk_delete_in_use">Користи га сачувана веза: %1$s. Те везе ће престати да потврђују идентитет кључем.</string>
+    <string name="keys_crypto_weak_warning">Слаб кључ — пређите на Ed25519 одмах</string>
+    <string name="keys_crypto_rsa2048_warning">RSA-2048 — препоручује се прелазак на Ed25519</string>
+    <string name="keys_rotate_to_ed25519">Пређи на Ed25519…</string>
+    <string name="keys_rotate_dialog_title">Прелазак на Ed25519</string>
+    <string name="keys_rotate_dialog_body">Генерише нови Ed25519 кључ поред %1$s. Стари RSA кључ остаје сачуван док га не уклоните након ажурирања сервера.</string>
+    <string name="keys_rotate_new_label">Назив новог кључа</string>
+    <string name="keys_rotate_affected_profiles">Користи се у: %1$s</string>
+    <string name="keys_rotate_update_profiles">Преусмери сачуване везе на нови кључ</string>
+    <string name="keys_rotate_disable_old">Онемогући стари RSA кључ за аутоматску пријаву</string>
+    <string name="keys_rotate_confirm">Генериши Ed25519</string>
+    <string name="keys_rotate_done_title">Ed25519 кључ је креиран</string>
+    <string name="keys_rotate_done_body">Сачувано: %1$s.</string>
+    <string name="keys_rotate_done_updated">Ажурирано сачуваних веза / идентитета: %1$d.</string>
+    <string name="keys_rotate_done_next_step">Додајте овај јавни кључ у ~/.ssh/authorized_keys на серверима, проверите пријаву, па уклоните стари RSA кључ.</string>
 </resources>

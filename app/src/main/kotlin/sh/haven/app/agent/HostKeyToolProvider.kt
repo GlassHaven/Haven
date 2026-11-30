@@ -6,6 +6,7 @@ import org.json.JSONArray
 import org.json.JSONObject
 import sh.haven.core.data.agent.ConsentLevel
 import sh.haven.core.data.db.KnownHostDao
+import sh.haven.core.ssh.SshCryptoAudit
 
 /**
  * MCP tools over the SSH host-key trust store (`known_hosts`). Haven pins a
@@ -23,6 +24,7 @@ internal class HostKeyToolProvider(
     override fun tools(): Map<String, ToolHandler> = toolMapOf(
         "list_known_hosts" to ToolHandler(
             description = "List pinned SSH host keys (the TOFU known_hosts store). Returns hostname, port, keyType, " +
+                "bitLength (RSA/curve bit length when known), cryptoStatus (strong / rsa_3072_plus / rsa_2048 / weak / unknown), " +
                 "fingerprint (SHA-256), and firstSeen (epoch ms). Use forget_known_host to remove one.",
             inputSchema = emptyObjectSchema(),
         ) { _ -> listKnownHosts() },
@@ -49,11 +51,14 @@ internal class HostKeyToolProvider(
         val hosts = knownHostDao.getAll()
         val arr = JSONArray()
         for (h in hosts) {
+            val crypto = SshCryptoAudit.inspectOpenSshPublicKey("${h.keyType} ${h.publicKeyBase64}")
             arr.put(
                 JSONObject().apply {
                     put("hostname", h.hostname)
                     put("port", h.port)
                     put("keyType", h.keyType)
+                    put("bitLength", crypto.bitLength ?: JSONObject.NULL)
+                    put("cryptoStatus", crypto.status.wireName)
                     put("fingerprint", h.fingerprint)
                     put("firstSeen", h.firstSeen)
                 },

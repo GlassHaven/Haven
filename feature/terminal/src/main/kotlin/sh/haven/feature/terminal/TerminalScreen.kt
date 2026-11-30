@@ -60,6 +60,7 @@ import androidx.compose.material.icons.filled.Key
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowUp
 import androidx.compose.material.icons.filled.Save
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Terminal
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.VerticalSplit
@@ -399,11 +400,12 @@ private fun TabActionsMenu(
                 Icon(Icons.Filled.Close, null, modifier = Modifier.size(18.dp))
             }
         }
-        // Details (door/path/room) + Rename + Save connection
+        // Details (door/path/room) + Session security + Rename + Save connection
         val renameableName = viewModel.renameableSessionName(tab.sessionId)
         val canSaveConnection = viewModel.canSaveConnection(tab.sessionId)
         val canShowDetails = viewModel.canShowDetails(tab.sessionId)
-        if (renameableName != null || canSaveConnection || canShowDetails ||
+        val canShowSessionSecurity = viewModel.canShowSessionSecurity(tab.sessionId)
+        if (renameableName != null || canSaveConnection || canShowDetails || canShowSessionSecurity ||
             viewModel.canOpenPlainShell(tab.sessionId)
         ) {
             HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
@@ -421,6 +423,22 @@ private fun TabActionsMenu(
                 onClick = {
                     onDismiss()
                     viewModel.beginShowDetails(tab.sessionId)
+                },
+            )
+        }
+        if (canShowSessionSecurity) {
+            DropdownMenuItem(
+                text = { Text(stringResource(R.string.terminal_session_security)) },
+                leadingIcon = {
+                    Icon(
+                        Icons.Filled.Shield,
+                        null,
+                        modifier = Modifier.size(16.dp),
+                    )
+                },
+                onClick = {
+                    onDismiss()
+                    viewModel.beginShowSessionSecurity(tab.sessionId)
                 },
             )
         }
@@ -1409,6 +1427,14 @@ fun TerminalScreen(
         WhereaboutsDialog(
             whereabouts = w,
             onDismiss = { viewModel.dismissWhereabouts() },
+        )
+    }
+    val sessionSecurityUi by viewModel.sessionSecurityUi.collectAsState()
+    sessionSecurityUi?.let { sec ->
+        SessionSecurityDialog(
+            ui = sec,
+            onRunServerAudit = { viewModel.runServerCryptoAudit(sec.sessionId) },
+            onDismiss = { viewModel.dismissSessionSecurity() },
         )
     }
 
@@ -4147,6 +4173,212 @@ internal class CameraCaptureGate<M> {
             onCameraUnavailable()
         }
     }
+}
+
+@Composable
+private fun SessionSecurityDialog(
+    ui: SessionSecurityUi,
+    onRunServerAudit: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val context = LocalContext.current
+    val copiedMsg = stringResource(R.string.terminal_security_command_copied)
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.terminal_security_title, ui.label)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                val neg = ui.negotiated
+                if (neg == null) {
+                    Text(
+                        text = stringResource(R.string.terminal_security_unavailable),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    Text(
+                        text = stringResource(
+                            if (neg.isPostQuantumKex) {
+                                R.string.terminal_security_pq_badge
+                            } else {
+                                R.string.terminal_security_classical_badge
+                            },
+                        ),
+                        style = MaterialTheme.typography.labelMedium,
+                        color = if (neg.isPostQuantumKex) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.tertiary
+                        },
+                    )
+                    Text(
+                        text = stringResource(R.string.terminal_security_kex, neg.kexAlgorithm ?: "—"),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    Text(
+                        text = stringResource(R.string.terminal_security_host_key, neg.hostKeyAlgorithm ?: "—"),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    if (neg.isLegacySha1RsaHostKey) {
+                        Text(
+                            text = stringResource(R.string.terminal_security_legacy_rsa_warning),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    } else if (neg.isRsaHostKey) {
+                        Text(
+                            text = stringResource(R.string.terminal_security_rsa_host_note),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                        )
+                    }
+                    val c2s = neg.cipherC2s ?: "—"
+                    val s2c = neg.cipherS2c ?: c2s
+                    val cipherText = if (c2s == s2c) c2s else "$c2s / $s2c"
+                    Text(
+                        text = stringResource(R.string.terminal_security_cipher, cipherText),
+                        style = MaterialTheme.typography.bodySmall,
+                        fontFamily = FontFamily.Monospace,
+                    )
+                    val macC2s = neg.macC2s
+                    if (!macC2s.isNullOrBlank()) {
+                        val macS2c = neg.macS2c?.takeIf { it.isNotBlank() } ?: macC2s
+                        val macText = if (macC2s == macS2c) macC2s else "$macC2s / $macS2c"
+                        Text(
+                            text = stringResource(R.string.terminal_security_mac, macText),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                        )
+                    }
+                    Text(
+                        text = stringResource(
+                            if (neg.strictKex) R.string.terminal_security_strict_kex_on
+                            else R.string.terminal_security_strict_kex_off,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    neg.serverVersion?.let { ver ->
+                        Text(
+                            text = stringResource(R.string.terminal_security_server_banner, ver),
+                            style = MaterialTheme.typography.bodySmall,
+                            fontFamily = FontFamily.Monospace,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                HorizontalDivider(modifier = Modifier.padding(vertical = 4.dp))
+
+                if (ui.auditing) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        CircularProgressIndicator(modifier = Modifier.size(16.dp), strokeWidth = 2.dp)
+                        Text(
+                            text = stringResource(R.string.terminal_security_auditing),
+                            style = MaterialTheme.typography.bodySmall,
+                        )
+                    }
+                }
+                ui.auditError?.let { err ->
+                    Text(
+                        text = err,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.error,
+                    )
+                }
+                ui.serverReport?.let { report ->
+                    Text(
+                        text = stringResource(R.string.terminal_security_server_check_header),
+                        style = MaterialTheme.typography.labelMedium,
+                    )
+                    Text(
+                        text = stringResource(
+                            if (report.hasEd25519HostKey) R.string.terminal_security_server_ed25519_yes
+                            else R.string.terminal_security_server_ed25519_no,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (report.hasEd25519HostKey) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.error
+                        },
+                    )
+                    Text(
+                        text = stringResource(
+                            if (report.supportsPqKex) R.string.terminal_security_server_pq_yes
+                            else R.string.terminal_security_server_pq_no,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (report.supportsPqKex) {
+                            MaterialTheme.colorScheme.primary
+                        } else {
+                            MaterialTheme.colorScheme.tertiary
+                        },
+                    )
+                    if (report.weakestRsaBits != null && report.weakestRsaBits!! <= 2048) {
+                        Text(
+                            text = stringResource(
+                                R.string.terminal_security_server_rsa_bits,
+                                report.weakestRsaBits!!,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.tertiary,
+                        )
+                    }
+                    report.remediationCommands.forEach { cmd ->
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        ) {
+                            Text(
+                                text = cmd,
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                                modifier = Modifier.weight(1f),
+                            )
+                            IconButton(
+                                onClick = {
+                                    val cb = context.getSystemService(android.content.Context.CLIPBOARD_SERVICE)
+                                        as android.content.ClipboardManager
+                                    cb.setPrimaryClip(android.content.ClipData.newPlainText("ssh-remediation", cmd))
+                                    android.widget.Toast.makeText(context, copiedMsg, android.widget.Toast.LENGTH_SHORT).show()
+                                },
+                                modifier = Modifier.size(32.dp),
+                            ) {
+                                Icon(
+                                    Icons.Filled.ContentCopy,
+                                    contentDescription = stringResource(R.string.terminal_security_copy_command),
+                                    modifier = Modifier.size(16.dp),
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = onRunServerAudit,
+                enabled = !ui.auditing,
+            ) {
+                Text(stringResource(R.string.terminal_security_check_server))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_close))
+            }
+        },
+    )
 }
 
 

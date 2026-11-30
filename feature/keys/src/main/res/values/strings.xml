@@ -269,4 +269,18 @@
         <item quantity="one">%1$d selected</item>
         <item quantity="other">%1$d selected</item>
     </plurals>
+    <string name="keys_crypto_weak_warning">Weak key — rotate to Ed25519 now</string>
+    <string name="keys_crypto_rsa2048_warning">RSA-2048 — recommended to rotate to Ed25519</string>
+    <string name="keys_rotate_to_ed25519">Rotate to Ed25519…</string>
+    <string name="keys_rotate_dialog_title">Rotate to Ed25519</string>
+    <string name="keys_rotate_dialog_body">Generate a new Ed25519 key alongside %1$s. The old RSA key stays saved until you remove it after updating your servers.</string>
+    <string name="keys_rotate_new_label">New key label</string>
+    <string name="keys_rotate_affected_profiles">Referenced by: %1$s</string>
+    <string name="keys_rotate_update_profiles">Point saved connections to new key</string>
+    <string name="keys_rotate_disable_old">Disable old RSA key for auto-auth</string>
+    <string name="keys_rotate_confirm">Generate Ed25519</string>
+    <string name="keys_rotate_done_title">Ed25519 key created</string>
+    <string name="keys_rotate_done_body">Saved %1$s.</string>
+    <string name="keys_rotate_done_updated">Updated %1$d saved connection(s) / identity(s).</string>
+    <string name="keys_rotate_done_next_step">Add this public key to ~/.ssh/authorized_keys on your servers, verify login, then remove the old RSA key.</string>
 </resources>

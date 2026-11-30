@@ -13,7 +13,9 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
+import sh.haven.core.ssh.KeyCryptoStatus
 import sh.haven.core.ssh.KnownHostEntry
+import sh.haven.core.ssh.SshCryptoAudit
 
 @Composable
 fun NewHostKeyDialog(
@@ -21,6 +23,7 @@ fun NewHostKeyDialog(
     onTrust: () -> Unit,
     onCancel: () -> Unit,
 ) {
+    val cryptoInfo = SshCryptoAudit.inspectOpenSshPublicKey("${entry.keyType} ${entry.publicKeyBase64}")
     AlertDialog(
         onDismissRequest = onCancel,
         title = { Text(stringResource(R.string.connections_hostkey_title_verify)) },
@@ -30,7 +33,30 @@ fun NewHostKeyDialog(
                     else "${entry.hostname}:${entry.port}"
                 Text(stringResource(R.string.connections_hostkey_first_time, hostDisplay))
                 Spacer(Modifier.height(12.dp))
-                Text(stringResource(R.string.connections_hostkey_key_type, entry.keyType))
+                val keyTypeDisplay = if (cryptoInfo.isRsa && cryptoInfo.bitLength != null) {
+                    "${entry.keyType} (${cryptoInfo.bitLength}-bit)"
+                } else {
+                    entry.keyType
+                }
+                Text(stringResource(R.string.connections_hostkey_key_type, keyTypeDisplay))
+                if (cryptoInfo.needsMigrationAttention) {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = stringResource(
+                            if (cryptoInfo.status == KeyCryptoStatus.WEAK) {
+                                R.string.connections_hostkey_weak_warning
+                            } else {
+                                R.string.connections_hostkey_rsa2048_warning
+                            },
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = if (cryptoInfo.status == KeyCryptoStatus.WEAK) {
+                            MaterialTheme.colorScheme.error
+                        } else {
+                            MaterialTheme.colorScheme.tertiary
+                        },
+                    )
+                }
                 Spacer(Modifier.height(8.dp))
                 Text(stringResource(R.string.connections_hostkey_fingerprint))
                 Spacer(Modifier.height(4.dp))

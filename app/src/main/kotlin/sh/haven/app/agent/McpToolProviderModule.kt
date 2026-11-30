@@ -92,8 +92,12 @@ object McpToolProviderModule {
     @Singleton
     fun provideSshKeyToolProvider(
         sshKeyRepository: SshKeyRepository,
+        knownHostDao: KnownHostDao,
+        sshSessionManager: SshSessionManager,
     ): ToolProvider = SshKeyToolProvider(
         sshKeyRepository = sshKeyRepository,
+        knownHostDao = knownHostDao,
+        sshSessionManager = sshSessionManager,
     )
 
     @Provides

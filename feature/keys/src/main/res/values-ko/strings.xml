@@ -255,4 +255,18 @@
     <plurals name="keys_selected_count">
         <item quantity="other">%1$d개 선택됨</item>
     </plurals>
+    <string name="keys_crypto_weak_warning">취약한 키 — 지금 Ed25519로 교체하세요</string>
+    <string name="keys_crypto_rsa2048_warning">RSA-2048 — Ed25519로 교체 권장</string>
+    <string name="keys_rotate_to_ed25519">Ed25519로 교체…</string>
+    <string name="keys_rotate_dialog_title">Ed25519로 교체</string>
+    <string name="keys_rotate_dialog_body">%1$s 옆에 새 Ed25519 키를 생성합니다. 서버를 업데이트한 뒤 삭제할 때까지 기존 RSA 키는 유지됩니다.</string>
+    <string name="keys_rotate_new_label">새 키 이름</string>
+    <string name="keys_rotate_affected_profiles">참조 중: %1$s</string>
+    <string name="keys_rotate_update_profiles">저장된 연결을 새 키로 변경</string>
+    <string name="keys_rotate_disable_old">자동 인증에서 기존 RSA 키 비활성화</string>
+    <string name="keys_rotate_confirm">Ed25519 생성</string>
+    <string name="keys_rotate_done_title">Ed25519 키가 생성되었습니다</string>
+    <string name="keys_rotate_done_body">%1$s 저장됨.</string>
+    <string name="keys_rotate_done_updated">저장된 연결/신원 %1$d개를 업데이트했습니다.</string>
+    <string name="keys_rotate_done_next_step">이 공개 키를 서버의 ~/.ssh/authorized_keys에 추가하고 로그인을 확인한 뒤 기존 RSA 키를 삭제하세요.</string>
 </resources>

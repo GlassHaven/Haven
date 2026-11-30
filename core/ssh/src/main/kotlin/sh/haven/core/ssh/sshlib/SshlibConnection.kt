@@ -115,6 +115,19 @@ internal class SshlibConnection : SshConnection {
      */
     override val usedLegacyHostKeyFallback: Boolean = false
 
+    override val negotiatedCrypto: sh.haven.core.ssh.SshNegotiatedCrypto?
+        get() = client?.connectionInfo?.let { info ->
+            sh.haven.core.ssh.SshNegotiatedCrypto(
+                kexAlgorithm = info.kexAlgorithm,
+                hostKeyAlgorithm = info.serverHostKeyAlgorithm,
+                cipherC2s = info.encryptionAlgorithmC2S,
+                cipherS2c = info.encryptionAlgorithmS2C,
+                macC2s = info.macAlgorithmC2S,
+                macS2c = info.macAlgorithmS2C,
+                strictKex = true,
+            )
+        }
+
     override suspend fun connect(
         config: ConnectionConfig,
         connectTimeoutMs: Int,

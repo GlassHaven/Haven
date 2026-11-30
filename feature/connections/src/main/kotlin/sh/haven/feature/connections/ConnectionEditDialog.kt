@@ -3559,6 +3559,27 @@ fun ConnectionEditDialog(
                         description = stringResource(R.string.connections_helper_legacy_host_key_fallback),
                     )
 
+                    // Opt-in strict crypto policies (stored in sshOptions, no DB schema bump).
+                    Spacer(Modifier.height(4.dp))
+                    BooleanToggleRow(
+                        label = stringResource(R.string.connections_toggle_refuse_rsa),
+                        checked = sh.haven.core.ssh.SshCryptoPolicy.isRefuseRsaFromText(sshOptions),
+                        onCheckedChange = { enabled ->
+                            sshOptions = sh.haven.core.ssh.SshCryptoPolicy.setRefuseRsaInOptions(sshOptions, enabled)
+                        },
+                        description = stringResource(R.string.connections_helper_refuse_rsa),
+                    )
+
+                    Spacer(Modifier.height(4.dp))
+                    BooleanToggleRow(
+                        label = stringResource(R.string.connections_toggle_require_pq_kex),
+                        checked = sh.haven.core.ssh.SshCryptoPolicy.isRequirePqKexFromText(sshOptions),
+                        onCheckedChange = { enabled ->
+                            sshOptions = sh.haven.core.ssh.SshCryptoPolicy.setRequirePqKexInOptions(sshOptions, enabled)
+                        },
+                        description = stringResource(R.string.connections_helper_require_pq_kex),
+                    )
+
                     // NetBird SSH JWT auth (#875). Off by default: a NetBird SSH
                     // server (disable-ssh-auth off) authenticates a JWT obtained
                     // via OIDC sign-in as the SSH password. Stored as a

@@ -184,6 +184,8 @@ class McpToolsConsentTest {
             // Redacted Mutiny peer listing + read-only session tree discovery.
             "list_mutiny_peers",
             "get_mutiny_session_tree",
+            // Read-only SSH key / known_hosts / server crypto posture audit.
+            "audit_ssh_crypto",
         )) {
             val c = tools.consentFor(name)
                 ?: error("$name not registered")
@@ -687,7 +689,7 @@ class McpToolsConsentTest {
                 listOf("usb", "adb", "list_bridges", "overlay_permission")),
             Section("security", "Security — SSH keys, host keys, TOTP & age", 7,
                 "The SSH key store, pinned host keys (TOFU), trusted host CAs, TOTP secrets, and age encryption identities.",
-                listOf("ssh_key", "known_host", "forget_known_host", "trusted_host_ca", "totp", "age_identit", "deploy_key")),
+                listOf("ssh_key", "ssh_crypto", "known_host", "forget_known_host", "trusted_host_ca", "totp", "age_identit", "deploy_key")),
             Section("agent-you", "Agent ↔ you (attention & self-drive)", 8,
                 "How an agent reaches your attention (present_*, notifications, the agent-to-agent turn tools) and drives Haven's own UI.",
                 listOf("present_", "haven_ui", "raise_notification", "list_notifications", "self_message", "send_to_agent", "await_turn", "read_last_turn")),

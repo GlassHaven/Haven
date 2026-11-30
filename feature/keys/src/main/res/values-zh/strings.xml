@@ -255,4 +255,18 @@
     <plurals name="keys_selected_count">
         <item quantity="other">已选择 %1$d 个</item>
     </plurals>
+    <string name="keys_crypto_weak_warning">弱密钥 — 请立即轮换为 Ed25519</string>
+    <string name="keys_crypto_rsa2048_warning">RSA-2048 — 建议轮换为 Ed25519</string>
+    <string name="keys_rotate_to_ed25519">轮换为 Ed25519…</string>
+    <string name="keys_rotate_dialog_title">轮换为 Ed25519</string>
+    <string name="keys_rotate_dialog_body">在 %1$s 旁生成新的 Ed25519 密钥。旧 RSA 密钥将保留，直到你更新服务器后手动删除。</string>
+    <string name="keys_rotate_new_label">新密钥名称</string>
+    <string name="keys_rotate_affected_profiles">引用项：%1$s</string>
+    <string name="keys_rotate_update_profiles">将已保存的连接指向新密钥</string>
+    <string name="keys_rotate_disable_old">禁用旧 RSA 密钥的自动认证</string>
+    <string name="keys_rotate_confirm">生成 Ed25519</string>
+    <string name="keys_rotate_done_title">已创建 Ed25519 密钥</string>
+    <string name="keys_rotate_done_body">已保存 %1$s。</string>
+    <string name="keys_rotate_done_updated">已更新 %1$d 个已保存的连接/身份。</string>
+    <string name="keys_rotate_done_next_step">将此公钥添加到服务器的 ~/.ssh/authorized_keys，验证登录后再移除旧 RSA 密钥。</string>
 </resources>

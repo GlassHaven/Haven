@@ -255,4 +255,18 @@
         <item quantity="one">%1$d चयनित</item>
         <item quantity="other">%1$d चयनित</item>
     </plurals>
+    <string name="keys_crypto_weak_warning">कमज़ोर कुंजी — अभी Ed25519 पर बदलें</string>
+    <string name="keys_crypto_rsa2048_warning">RSA-2048 — Ed25519 पर बदलने की सलाह दी जाती है</string>
+    <string name="keys_rotate_to_ed25519">Ed25519 पर बदलें…</string>
+    <string name="keys_rotate_dialog_title">Ed25519 पर बदलें</string>
+    <string name="keys_rotate_dialog_body">%1$s के साथ एक नई Ed25519 कुंजी बनाएँ। सर्वर अपडेट करके हटाने तक पुरानी RSA कुंजी सहेजी रहेगी।</string>
+    <string name="keys_rotate_new_label">नई कुंजी का नाम</string>
+    <string name="keys_rotate_affected_profiles">यहाँ उपयोग किया गया: %1$s</string>
+    <string name="keys_rotate_update_profiles">सहेजे गए कनेक्शन को नई कुंजी पर सेट करें</string>
+    <string name="keys_rotate_disable_old">ऑटो-ऑथ के लिए पुरानी RSA कुंजी बंद करें</string>
+    <string name="keys_rotate_confirm">Ed25519 बनाएँ</string>
+    <string name="keys_rotate_done_title">Ed25519 कुंजी बन गई</string>
+    <string name="keys_rotate_done_body">%1$s सहेजा गया।</string>
+    <string name="keys_rotate_done_updated">%1$d सहेजे गए कनेक्शन / पहचान अपडेट हुए।</string>
+    <string name="keys_rotate_done_next_step">इस पब्लिक कुंजी को अपने सर्वर के ~/.ssh/authorized_keys में जोड़ें, लॉगिन जाँचें, फिर पुरानी RSA कुंजी हटाएँ।</string>
 </resources>

@@ -559,5 +559,9 @@
     <string name="settings_update_installed_shizuku">Ажурирање је инсталирано преко Shizuku. Поново покрените Haven да завршите.</string>
     <string name="settings_update_installer_opened">Проверени APK је предат системском инсталеру.</string>
     <string name="settings_update_install_failed">Ажурирање није успело: %1$s</string>
+    <string name="settings_ssh_refuse_rsa_title">Подразумевано одбијај RSA SSH алгоритме</string>
+    <string name="settings_ssh_refuse_rsa_subtitle">Забрањује RSA кључеве хоста и пријаву на SSH профилима осим ако није промењено по вези</string>
+    <string name="settings_ssh_require_pq_kex_title">Подразумевано захтевај постквантни SSH KEX</string>
+    <string name="settings_ssh_require_pq_kex_subtitle">Захтева mlkem768x25519 или sntrup761x25519 на SSH профилима осим ако није промењено по вези</string>
 </resources>
 

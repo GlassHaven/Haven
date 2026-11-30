@@ -646,4 +646,8 @@ Haven에 이미 저장된 모든 개인 키는 다시 가져오거나 생성해�
     <string name="settings_mutiny_field_token">사전 공유 토큰 (선택 사항 — 비워 두면 탭하여 페어링)</string>
     <string name="settings_mutiny_pair_action">페어링</string>
     <string name="settings_mutiny_paired_toast">Mutiny (%1$s)와 페어링됨</string>
+    <string name="settings_ssh_refuse_rsa_title">기본으로 RSA SSH 알고리즘 거부</string>
+    <string name="settings_ssh_refuse_rsa_subtitle">연결별로 재정의하지 않는 한 SSH 프로필에서 RSA 호스트 키 및 인증을 허용하지 않습니다</string>
+    <string name="settings_ssh_require_pq_kex_title">기본으로 양자 내성 SSH KEX 필수</string>
+    <string name="settings_ssh_require_pq_kex_subtitle">연결별로 재정의하지 않는 한 SSH 프로필에서 mlkem768x25519 또는 sntrup761x25519를 필수로 요구합니다</string>
 </resources>

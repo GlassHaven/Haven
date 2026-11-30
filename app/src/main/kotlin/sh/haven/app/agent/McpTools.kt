@@ -291,7 +291,7 @@ class McpTools private constructor(
                 mutinyPeerClient = sh.haven.core.tunnel.mutiny.MutinyPeerClient(mutinyPeerRepository, tunnelManager),
                 sshSessionManager = sshSessionManager,
             ),
-            SshKeyToolProvider(sshKeyRepository = sshKeyRepository),
+            SshKeyToolProvider(sshKeyRepository, knownHostDao, sshSessionManager),
             HostKeyToolProvider(knownHostDao = knownHostDao),
             StepCaToolProvider(stepCaConfigRepository = stepCaConfigRepository),
             RcloneToolProvider(

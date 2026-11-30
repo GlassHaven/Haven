@@ -99,6 +99,10 @@ class SshClient : SshConnection {
     override var usedLegacyHostKeyFallback: Boolean = false
         private set
 
+    @Volatile
+    override var negotiatedCrypto: SshNegotiatedCrypto? = null
+        private set
+
     /**
      * The `server_host_key` proposal the session was using when its last
      * connect attempt failed, so [legacyRetryProposal] can extend exactly the
@@ -690,6 +694,7 @@ class SshClient : SshConnection {
             }
             timing.mark("handshake")
             tunnelPeerAddress = proxy?.tunnelPeerAddress
+            negotiatedCrypto = captureNegotiatedCrypto(sess)
             Log.i(TAG, "connect timing: ${timing.summary()}")
         } catch (e: JSchException) {
             // Logged on the failure path too: a connect that times out is
@@ -1069,6 +1074,7 @@ class SshClient : SshConnection {
             }
             timing.mark("handshake")
             tunnelPeerAddress = proxy?.tunnelPeerAddress
+            negotiatedCrypto = captureNegotiatedCrypto(sess)
             Log.i(TAG, "connect timing: ${timing.summary()}")
         } catch (e: JSchException) {
             timing.mark("handshake")
@@ -1810,6 +1816,18 @@ class SshClient : SshConnection {
             }
             return null
         }
+
+        private fun captureNegotiatedCrypto(sess: Session): SshNegotiatedCrypto =
+            SshNegotiatedCrypto(
+                kexAlgorithm = runCatching { sess.kexAlgorithm }.getOrNull(),
+                hostKeyAlgorithm = runCatching { sess.serverHostKeyAlgorithm }.getOrNull(),
+                cipherC2s = runCatching { sess.cipherAlgorithmC2S }.getOrNull(),
+                cipherS2c = runCatching { sess.cipherAlgorithmS2C }.getOrNull(),
+                macC2s = runCatching { sess.macAlgorithmC2S }.getOrNull(),
+                macS2c = runCatching { sess.macAlgorithmS2C }.getOrNull(),
+                strictKex = runCatching { sess.isStrictKex }.getOrDefault(false),
+                serverVersion = runCatching { sess.serverVersion }.getOrNull(),
+            )
 
         private fun skipDnsName(buf: ByteBuffer) {
             while (buf.hasRemaining()) {

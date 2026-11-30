@@ -645,4 +645,8 @@ Haven 中已存储的每一个私钥都需要重新导入或生成。它们已�
     <string name="settings_mutiny_field_token">预共享令牌（可选，留空则在桌面点击批准）</string>
     <string name="settings_mutiny_pair_action">配对</string>
     <string name="settings_mutiny_paired_toast">已与 Mutiny (%1$s) 配对</string>
+    <string name="settings_ssh_refuse_rsa_title">默认拒绝 RSA SSH 算法</string>
+    <string name="settings_ssh_refuse_rsa_subtitle">除非在单个连接中覆盖，否则禁止 SSH 配置文件使用 RSA 主机密钥和用户认证</string>
+    <string name="settings_ssh_require_pq_kex_title">默认强制要求后量子 SSH KEX</string>
+    <string name="settings_ssh_require_pq_kex_subtitle">除非在单个连接中覆盖，否则要求 SSH 配置文件使用 mlkem768x25519 或 sntrup761x25519</string>
 </resources>

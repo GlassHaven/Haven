@@ -70,7 +70,7 @@ internal class ConnectionsToolProvider(
         ) { _ -> listConnections() },
 
         "list_sessions" to ToolHandler(
-            description = "List currently registered sessions across all transports (ssh, mosh, et, reticulum, rdp, smb, local, mail, openai, and Bluetooth/BLE/USB serial) with sessionId, profileId, label, status (connecting, connected, reconnecting, disconnected, error), transport, and isAgentRepl — a screen heuristic (Claude Code TUI chrome in the bottom lines) marking which terminal session is an agent REPL, so a conversation peer can be picked without guessing; null when the session has no attached terminal tab. SSH sessions additionally include sessionManager, chosenSessionName (the stable tmux/zellij identity that survives reconnects), channel state, jump-session linkage, and active port forwards.",
+            description = "List currently registered sessions across all transports (ssh, mosh, et, reticulum, rdp, smb, local, mail, openai, and Bluetooth/BLE/USB serial) with sessionId, profileId, label, status (connecting, connected, reconnecting, disconnected, error), transport, and isAgentRepl — a screen heuristic (Claude Code TUI chrome in the bottom lines) marking which terminal session is an agent REPL, so a conversation peer can be picked without guessing; null when the session has no attached terminal tab. SSH sessions additionally include sessionManager, chosenSessionName (the stable tmux/zellij identity that survives reconnects), channel state, jump-session linkage, active port forwards, and negotiatedCrypto (kexAlgorithm, isPostQuantumKex, hostKeyAlgorithm, isRsaHostKey, cipherC2s/S2c, strictKex).",
             inputSchema = emptyObjectSchema(),
         ) { _ -> listSessions() },
 
@@ -631,6 +631,7 @@ internal class ConnectionsToolProvider(
                         put("hasSftp", sshState.sftpSession != null)
                         put("connectedViaProxy", sshState.client.connectedViaProxy)
                         put("jumpSessionId", sshState.jumpSessionId ?: JSONObject.NULL)
+                        put("negotiatedCrypto", sshState.client.negotiatedCrypto?.toJson() ?: JSONObject.NULL)
                         put("activeForwards", JSONArray().apply {
                             for (f in sshState.activeForwards) {
                                 put(JSONObject().apply {

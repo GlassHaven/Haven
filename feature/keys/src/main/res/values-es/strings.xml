@@ -255,4 +255,18 @@
         <item quantity="one">%1$d seleccionada</item>
         <item quantity="other">%1$d seleccionadas</item>
     </plurals>
+    <string name="keys_crypto_weak_warning">Clave débil — rota a Ed25519 ahora</string>
+    <string name="keys_crypto_rsa2048_warning">RSA-2048 — se recomienda rotar a Ed25519</string>
+    <string name="keys_rotate_to_ed25519">Rotar a Ed25519…</string>
+    <string name="keys_rotate_dialog_title">Rotar a Ed25519</string>
+    <string name="keys_rotate_dialog_body">Genera una nueva clave Ed25519 junto a %1$s. La clave RSA anterior permanece guardada hasta que la elimines tras actualizar tus servidores.</string>
+    <string name="keys_rotate_new_label">Nombre de la nueva clave</string>
+    <string name="keys_rotate_affected_profiles">Usada por: %1$s</string>
+    <string name="keys_rotate_update_profiles">Apuntar conexiones guardadas a la nueva clave</string>
+    <string name="keys_rotate_disable_old">Desactivar la clave RSA anterior para autenticación automática</string>
+    <string name="keys_rotate_confirm">Generar Ed25519</string>
+    <string name="keys_rotate_done_title">Clave Ed25519 creada</string>
+    <string name="keys_rotate_done_body">Se guardó %1$s.</string>
+    <string name="keys_rotate_done_updated">Se actualizaron %1$d conexión(es) / identidad(es) guardada(s).</string>
+    <string name="keys_rotate_done_next_step">Añade esta clave pública a ~/.ssh/authorized_keys en tus servidores, verifica el acceso y luego elimina la clave RSA anterior.</string>
 </resources>

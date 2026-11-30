@@ -661,4 +661,10 @@
     <string name="connections_helper_local_custom_ps1">PS1 facultatif pour mksh. Laisser vide pour l\'invite par défaut ou colorée ; ~/.mkshrc est chargé en dernier.</string>
     <string name="connections_field_local_shell_command">Exécutable du shell</string>
     <string name="connections_helper_local_shell_command">Chemin ou nom facultatif du binaire shell (par ex. /data/local/tmp/bin/zsh). Revient à /system/bin/sh s\'il est introuvable.</string>
+    <string name="connections_hostkey_weak_warning">Avertissement : ce serveur présente une clé d\'hôte faible. Préférez Ed25519 sur le serveur.</string>
+    <string name="connections_hostkey_rsa2048_warning">Note : clé d\'hôte RSA-2048 — envisagez d\'activer une clé Ed25519 sur ce serveur.</string>
+    <string name="connections_toggle_refuse_rsa">Refuser les algorithmes RSA</string>
+    <string name="connections_helper_refuse_rsa">Interdit les clés d\'hôte et utilisateur RSA sur cette connexion (Ed25519 / ECDSA uniquement).</string>
+    <string name="connections_toggle_require_pq_kex">Exiger un KEX post-quantique</string>
+    <string name="connections_helper_require_pq_kex">Fait échouer la connexion si le serveur ne négocie pas mlkem768x25519 ou sntrup761x25519.</string>
 </resources>

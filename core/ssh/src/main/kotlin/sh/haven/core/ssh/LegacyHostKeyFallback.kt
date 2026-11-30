@@ -58,6 +58,7 @@ object LegacyHostKeyFallback {
      * typo leaves the default (enabled) in place.
      */
     fun isEnabled(sshOptions: Map<String, String>): Boolean {
+        if (SshCryptoPolicy.isRefuseRsa(sshOptions)) return false
         val value = sshOptions.entries
             .lastOrNull { it.key.trim().lowercase() in LEGACY_DIRECTIVES }
             ?.value?.trim()?.lowercase() ?: return true

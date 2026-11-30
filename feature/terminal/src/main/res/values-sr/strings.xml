@@ -171,5 +171,30 @@
     <string name="terminal_sudo_entry_hint">За ову везу још увек није сачувана ниједна лозинка. Унесите је једном да се пошаље овом терминалу директно преко SSH. Ако се сачува, остаје шифрована у Android Keystore на овом уређају, захтева се биометријско откључавање приликом сваког коришћења и никада се не излаже AI/MCP алатима.</string>
     <string name="terminal_sudo_turn_off_detection">Искључи детекцију sudo упита</string>
     <string name="terminal_sudo_send_action">Пошаљи</string>
+    <string name="terminal_session_security">Безбедност сесије…</string>
+    <string name="terminal_security_title">Безбедност сесије — %1$s</string>
+    <string name="terminal_security_unavailable">Договорени SSH алгоритми нису доступни за ову сесију.</string>
+    <string name="terminal_security_pq_badge">Постквантна хибридна размена кључева је активна</string>
+    <string name="terminal_security_classical_badge">Класична размена кључева (није постквантна)</string>
+    <string name="terminal_security_kex">KEX: %1$s</string>
+    <string name="terminal_security_host_key">Кључ хоста: %1$s</string>
+    <string name="terminal_security_legacy_rsa_warning">Упозорење: застарели SHA-1 RSA кључ хоста (ssh-rsa).</string>
+    <string name="terminal_security_rsa_host_note">Сервер је договорио RSA кључ хоста; препоручује се Ed25519.</string>
+    <string name="terminal_security_cipher">Шифра: %1$s</string>
+    <string name="terminal_security_mac">MAC: %1$s</string>
+    <string name="terminal_security_strict_kex_on">Strict KEX (заштита од Terrapin): активно</string>
+    <string name="terminal_security_strict_kex_off">Strict KEX (заштита од Terrapin): није договорено</string>
+    <string name="terminal_security_server_banner">Сервер: %1$s</string>
+    <string name="terminal_security_auditing">Провера SSH конфигурације сервера…</string>
+    <string name="terminal_security_audit_failed">Није могуће упитати SSH конфигурацију сервера (exec канал недоступан или истекло време).</string>
+    <string name="terminal_security_server_check_header">Провера сервера</string>
+    <string name="terminal_security_server_ed25519_yes">Ed25519 кључ хоста: присутан</string>
+    <string name="terminal_security_server_ed25519_no">Ed25519 кључ хоста: недостаје</string>
+    <string name="terminal_security_server_pq_yes">Постквантни хибридни KEX: подржан</string>
+    <string name="terminal_security_server_pq_no">Постквантни хибридни KEX: није подржан</string>
+    <string name="terminal_security_server_rsa_bits">Сервер и даље излаже RSA-%1$d кључ хоста.</string>
+    <string name="terminal_security_copy_command">Копирај команду</string>
+    <string name="terminal_security_command_copied">Команда је копирана</string>
+    <string name="terminal_security_check_server">Провери криптографију сервера</string>
 </resources>
 

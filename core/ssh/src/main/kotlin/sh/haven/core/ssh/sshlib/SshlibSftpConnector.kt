@@ -152,6 +152,18 @@ internal object SshlibSftpConnector {
                 // it, so only one session ever works (connectbot/cbssh#238).
                 // Haven closes the connection explicitly when it is done.
                 this.autoDisconnectOnLastChannelClose = false
+                if (awaitingHostKeyPrompt != null) {
+                    // Allow Haven's 90s interactive TOFU dialog to complete
+                    // without sshlib's 30s default handshake timer firing first.
+                    this.handshakeTimeoutMs = maxOf(connectTimeoutMs, 120_000L)
+                }
+                if (sh.haven.core.ssh.SshCryptoPolicy.isRequirePqKex(config.sshOptions)) {
+                    this.kexAlgorithms = sh.haven.core.ssh.SshCryptoPolicy.PQ_KEX_ALGORITHMS
+                }
+                if (sh.haven.core.ssh.SshCryptoPolicy.isRefuseRsa(config.sshOptions)) {
+                    this.hostKeyAlgorithms = "ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp256-cert-v01@openssh.com,ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521-cert-v01@openssh.com,ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521"
+                    this.pubkeyAlgorithms = "ssh-ed25519-cert-v01@openssh.com,ecdsa-sha2-nistp256-cert-v01@openssh.com,ecdsa-sha2-nistp384-cert-v01@openssh.com,ecdsa-sha2-nistp521-cert-v01@openssh.com,ssh-ed25519,ecdsa-sha2-nistp256,ecdsa-sha2-nistp384,ecdsa-sha2-nistp521"
+                }
             },
         )
         try {

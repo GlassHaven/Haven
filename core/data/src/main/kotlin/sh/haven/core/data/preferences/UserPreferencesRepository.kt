@@ -2727,6 +2727,32 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
+    private val sshRefuseRsaKey = booleanPreferencesKey("ssh_refuse_rsa")
+
+    /** Global default: refuse RSA host keys and RSA user auth algorithms on SSH connections (off by default). */
+    val sshRefuseRsa: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[sshRefuseRsaKey] ?: false
+    }
+
+    suspend fun setSshRefuseRsa(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[sshRefuseRsaKey] = enabled
+        }
+    }
+
+    private val sshRequirePqKexKey = booleanPreferencesKey("ssh_require_pq_kex")
+
+    /** Global default: require post-quantum hybrid KEX (mlkem768x25519 / sntrup761x25519) on SSH connections (off by default). */
+    val sshRequirePqKex: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[sshRequirePqKexKey] ?: false
+    }
+
+    suspend fun setSshRequirePqKex(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[sshRequirePqKexKey] = enabled
+        }
+    }
+
     enum class LockTimeout(val label: String, val seconds: Long) {
         IMMEDIATE("Immediately", 0),
         THIRTY_SECONDS("30 seconds", 30),

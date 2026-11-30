@@ -66,6 +66,14 @@ interface SshConnection : Closeable {
      */
     val usedLegacyHostKeyFallback: Boolean
 
+    /**
+     * Negotiated cryptographic parameters of the active transport (KEX,
+     * server host-key algorithm, ciphers, MACs, strict-KEX), or null before
+     * connect / after disconnect.
+     */
+    val negotiatedCrypto: SshNegotiatedCrypto?
+        get() = null
+
     suspend fun connect(
         config: ConnectionConfig,
         connectTimeoutMs: Int = 10_000,

@@ -96,6 +96,7 @@ object SshOptionsApplier {
                 else -> target.setConfig(key, value)
             }
         }
+        SshCryptoPolicy.applyToTarget(target, options)
     }
 
     private fun targetOf(session: Session): Target = object : Target {

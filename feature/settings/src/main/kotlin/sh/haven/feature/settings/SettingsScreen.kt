@@ -68,6 +68,7 @@ import androidx.compose.material.icons.filled.Image
 import androidx.compose.material.icons.filled.Label
 import androidx.compose.material.icons.filled.LightMode
 import androidx.compose.material.icons.filled.ScreenLockPortrait
+import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.Timer
 import androidx.compose.material.icons.automirrored.filled.MenuBook
 import androidx.compose.material.icons.filled.Info
@@ -235,6 +236,8 @@ fun SettingsScreen(
     val mouseInputEnabled by viewModel.mouseInputEnabled.collectAsState()
     val remoteClipboardToLocal by viewModel.remoteClipboardToLocalEnabled.collectAsState()
     val sudoPromptDetectionEnabled by viewModel.sudoPromptDetectionEnabled.collectAsState()
+    val sshRefuseRsa by viewModel.sshRefuseRsa.collectAsState()
+    val sshRequirePqKex by viewModel.sshRequirePqKex.collectAsState()
     val desktopInputMode by viewModel.desktopInputMode.collectAsState()
     val desktopLongPressAction by viewModel.desktopLongPressAction.collectAsState()
     val desktopTwoFingerTapAction by viewModel.desktopTwoFingerTapAction.collectAsState()
@@ -611,6 +614,20 @@ fun SettingsScreen(
             subtitle = stringResource(R.string.settings_sudo_prompt_detection_subtitle),
             checked = sudoPromptDetectionEnabled,
             onCheckedChange = viewModel::setSudoPromptDetectionEnabled,
+        )
+        SettingsToggleItem(
+            icon = Icons.Filled.Shield,
+            title = stringResource(R.string.settings_ssh_refuse_rsa_title),
+            subtitle = stringResource(R.string.settings_ssh_refuse_rsa_subtitle),
+            checked = sshRefuseRsa,
+            onCheckedChange = viewModel::setSshRefuseRsa,
+        )
+        SettingsToggleItem(
+            icon = Icons.Filled.Shield,
+            title = stringResource(R.string.settings_ssh_require_pq_kex_title),
+            subtitle = stringResource(R.string.settings_ssh_require_pq_kex_subtitle),
+            checked = sshRequirePqKex,
+            onCheckedChange = viewModel::setSshRequirePqKex,
         )
         // #579: only rendered when the Keystore has permanently lost Haven's
         // credential master key. A control that wipes every saved password is

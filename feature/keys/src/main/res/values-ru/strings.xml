@@ -259,4 +259,18 @@
         <item quantity="many">Выбрано %1$d</item>
         <item quantity="other">Выбрано %1$d</item>
     </plurals>
+    <string name="keys_crypto_weak_warning">Слабый ключ — перейдите на Ed25519 сейчас</string>
+    <string name="keys_crypto_rsa2048_warning">RSA-2048 — рекомендуется перейти на Ed25519</string>
+    <string name="keys_rotate_to_ed25519">Перейти на Ed25519…</string>
+    <string name="keys_rotate_dialog_title">Перейти на Ed25519</string>
+    <string name="keys_rotate_dialog_body">Создаст новый ключ Ed25519 рядом с %1$s. Старый ключ RSA останется сохранённым, пока вы не удалите его после обновления серверов.</string>
+    <string name="keys_rotate_new_label">Название нового ключа</string>
+    <string name="keys_rotate_affected_profiles">Используется в: %1$s</string>
+    <string name="keys_rotate_update_profiles">Переключить сохранённые подключения на новый ключ</string>
+    <string name="keys_rotate_disable_old">Отключить старый ключ RSA для авто-аутентификации</string>
+    <string name="keys_rotate_confirm">Создать Ed25519</string>
+    <string name="keys_rotate_done_title">Ключ Ed25519 создан</string>
+    <string name="keys_rotate_done_body">Сохранено: %1$s.</string>
+    <string name="keys_rotate_done_updated">Обновлено подключений/профилей: %1$d.</string>
+    <string name="keys_rotate_done_next_step">Добавьте этот открытый ключ в ~/.ssh/authorized_keys на серверах, проверьте вход и затем удалите старый ключ RSA.</string>
 </resources>

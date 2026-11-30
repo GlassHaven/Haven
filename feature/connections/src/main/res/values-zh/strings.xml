@@ -659,4 +659,10 @@
     <string name="connections_helper_local_custom_ps1">可选 mksh PS1 覆盖值。留空则使用默认或彩色提示符；~/.mkshrc 最后加载。</string>
     <string name="connections_field_local_shell_command">Shell 可执行文件</string>
     <string name="connections_helper_local_shell_command">可选 shell 二进制路径或名称（例如 /data/local/tmp/bin/zsh）。未找到时回退到 /system/bin/sh。</string>
+    <string name="connections_hostkey_weak_warning">警告：此服务器提供了弱主机密钥。建议在服务器上改用 Ed25519。</string>
+    <string name="connections_hostkey_rsa2048_warning">提示：RSA-2048 主机密钥 — 建议在此服务器上启用 Ed25519 主机密钥。</string>
+    <string name="connections_toggle_refuse_rsa">拒绝 RSA 算法</string>
+    <string name="connections_helper_refuse_rsa">此连接禁用 RSA 主机密钥与用户密钥（仅允许 Ed25519 / ECDSA）。</string>
+    <string name="connections_toggle_require_pq_kex">强制要求后量子 KEX</string>
+    <string name="connections_helper_require_pq_kex">除非服务器协商 mlkem768x25519 或 sntrup761x25519，否则中止握手。</string>
 </resources>

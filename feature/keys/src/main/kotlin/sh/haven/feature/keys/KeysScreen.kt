@@ -56,6 +56,7 @@ import androidx.compose.material.icons.filled.Shield
 import androidx.compose.material.icons.filled.TouchApp
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.VpnKey
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.AssistChipDefaults
@@ -94,6 +95,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import sh.haven.core.ssh.KeyCryptoStatus
+import sh.haven.core.ssh.SshCryptoAudit
 import sh.haven.core.ssh.openkeychain.OpenKeychainKeyData
 import sh.haven.core.ssh.openkeychain.OpenKeychainProvider
 import sh.haven.core.ui.PasswordField
@@ -166,6 +169,8 @@ fun KeysScreen(
     val pendingExportKeyId by viewModel.pendingExportKeyId.collectAsState()
     val pendingCertExportKeyId by viewModel.pendingCertExportKeyId.collectAsState()
     val pendingCertKeyId by viewModel.pendingCertKeyId.collectAsState()
+    val rsaRotationPreview by viewModel.rsaRotationPreview.collectAsState()
+    val rsaRotationResult by viewModel.rsaRotationResult.collectAsState()
     var pendingPasswordWipe by remember { mutableStateOf<KeystoreEntry?>(null) }
     var renameTarget by remember { mutableStateOf<SshKey?>(null) }
     var renameTotpTarget by remember { mutableStateOf<TotpSecret?>(null) }
@@ -367,6 +372,7 @@ fun KeysScreen(
                 onRemoveCertificate = { viewModel.removeCertificate(sshKey.id) },
                 onExportCertificate = { viewModel.requestCertExport(sshKey.id) },
                 onRegenerateViaStepCa = { viewModel.regenerateViaStepCa(sshKey.id) },
+                onRotateToEd25519 = { viewModel.prepareRsaRotation(sshKey) },
                 canMoveUp = canMoveUp,
                 canMoveDown = canMoveDown,
                 onMoveUp = { viewModel.moveKey(sshKey.id, up = true) },
@@ -568,6 +574,29 @@ fun KeysScreen(
                 viewModel.setKeyStoredPassphrase(key.id, passphrase)
             },
             onDismiss = { pendingStorePassphrase = null },
+        )
+    }
+
+    rsaRotationPreview?.let { preview ->
+        RsaRotationDialog(
+            preview = preview,
+            onConfirm = { newLabel, updateProfiles, disableOld ->
+                viewModel.executeRsaRotation(
+                    oldKey = preview.sourceKey,
+                    newLabel = newLabel,
+                    updateProfiles = updateProfiles,
+                    disableOldKeyForAuth = disableOld,
+                )
+            },
+            onDismiss = { viewModel.dismissRsaRotationPreview() },
+        )
+    }
+
+    rsaRotationResult?.let { result ->
+        RsaRotationResultDialog(
+            result = result,
+            onCopyPublicKey = { copyPublicKey(context, result.newKey) },
+            onDismiss = { viewModel.dismissRsaRotationResult() },
         )
     }
 
@@ -1792,6 +1821,7 @@ private fun SshKeyAuditRow(
     onRemoveCertificate: () -> Unit,
     onExportCertificate: () -> Unit,
     onRegenerateViaStepCa: () -> Unit,
+    onRotateToEd25519: () -> Unit = {},
     canMoveUp: Boolean,
     canMoveDown: Boolean,
     onMoveUp: () -> Unit,
@@ -1805,6 +1835,9 @@ private fun SshKeyAuditRow(
     // Hardware-resident key (private half in the device secure chip). A
     // single val up top: both the badge row and the ⋮ menu branch on it.
     val isHardwareKey = sshKey.hardwareAlias != null
+    val cryptoInfo = remember(sshKey.publicKeyOpenSsh, sshKey.keyType) {
+        SshCryptoAudit.inspectOpenSshPublicKey(sshKey.publicKeyOpenSsh)
+    }
     Box(
         modifier = Modifier
             .fillMaxWidth()
@@ -1857,11 +1890,33 @@ private fun SshKeyAuditRow(
                         style = MaterialTheme.typography.bodyLarge,
                         color = MaterialTheme.colorScheme.onSurface,
                     )
+                    val keyTypeText = if (cryptoInfo.isRsa && cryptoInfo.bitLength != null) {
+                        "${sshKey.keyType} (${cryptoInfo.bitLength}-bit)"
+                    } else {
+                        sshKey.keyType
+                    }
                     Text(
-                        text = sshKey.keyType,
+                        text = keyTypeText,
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (cryptoInfo.needsMigrationAttention) {
+                        Text(
+                            text = stringResource(
+                                if (cryptoInfo.status == KeyCryptoStatus.WEAK) {
+                                    R.string.keys_crypto_weak_warning
+                                } else {
+                                    R.string.keys_crypto_rsa2048_warning
+                                },
+                            ),
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (cryptoInfo.status == KeyCryptoStatus.WEAK) {
+                                MaterialTheme.colorScheme.error
+                            } else {
+                                MaterialTheme.colorScheme.tertiary
+                            },
+                        )
+                    }
                     // NOT wrapped in a SelectionContainer (#460): making the
                     // fingerprint text selectable put Android's own
                     // mark/copy/paste handling on a row whose long-press already
@@ -1887,9 +1942,27 @@ private fun SshKeyAuditRow(
                     // the old full-width chip row + full-width toggle rows (the
                     // toggles now live in the ⋮ menu). The label rides on each icon's
                     // content description so it's still announced / long-press hinted.
-                    if (flags.isNotEmpty() || hasCertificate || isHardwareKey) {
+                    if (flags.isNotEmpty() || hasCertificate || isHardwareKey || cryptoInfo.needsMigrationAttention) {
                         Spacer(Modifier.height(4.dp))
                         Row(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                            if (cryptoInfo.needsMigrationAttention) {
+                                Icon(
+                                    imageVector = Icons.Filled.Warning,
+                                    contentDescription = stringResource(
+                                        if (cryptoInfo.status == KeyCryptoStatus.WEAK) {
+                                            R.string.keys_crypto_weak_warning
+                                        } else {
+                                            R.string.keys_crypto_rsa2048_warning
+                                        },
+                                    ),
+                                    tint = if (cryptoInfo.status == KeyCryptoStatus.WEAK) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.tertiary
+                                    },
+                                    modifier = Modifier.size(18.dp),
+                                )
+                            }
                             flags.sortedBy { it.ordinal }.forEach { flag -> FlagBadge(flag) }
                             if (isHardwareKey) {
                                 // Secure-chip badge: hardware keys carry no Keystore
@@ -1943,6 +2016,13 @@ private fun SshKeyAuditRow(
                 onClick = { onCopyPublic(); onMenuDismiss() },
                 leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
             )
+            if (cryptoInfo.isRsa) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.keys_rotate_to_ed25519)) },
+                    onClick = { onMenuDismiss(); onRotateToEd25519() },
+                    leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
+                )
+            }
             // Rename applies to every key kind, FIDO2/SK included — the
             // whole point of #231 is disambiguating same-identity hardware
             // keys, which live under sk-* types.
@@ -2235,5 +2315,158 @@ private fun FlagChip(flag: KeystoreFlag) {
         label = { Text(label, style = MaterialTheme.typography.labelSmall) },
         leadingIcon = { Icon(icon, contentDescription = null, modifier = Modifier.padding(2.dp)) },
         colors = AssistChipDefaults.assistChipColors(),
+    )
+}
+
+@Composable
+private fun RsaRotationDialog(
+    preview: RsaRotationPreview,
+    onConfirm: (newLabel: String, updateProfiles: Boolean, disableOldKeyForAuth: Boolean) -> Unit,
+    onDismiss: () -> Unit,
+) {
+    var newLabel by remember(preview.sourceKey.id) { mutableStateOf(preview.suggestedLabel) }
+    val hasRefs = preview.referencingProfileLabels.isNotEmpty() || preview.referencingIdentityNames.isNotEmpty()
+    var updateProfiles by remember(preview.sourceKey.id) { mutableStateOf(hasRefs) }
+    var disableOldKey by remember(preview.sourceKey.id) { mutableStateOf(false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.keys_rotate_dialog_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.keys_rotate_dialog_body, preview.sourceKey.label),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                OutlinedTextField(
+                    value = newLabel,
+                    onValueChange = { newLabel = it },
+                    label = { Text(stringResource(R.string.keys_rotate_new_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                if (hasRefs) {
+                    val refNames = (preview.referencingProfileLabels + preview.referencingIdentityNames)
+                        .joinToString(", ")
+                    Text(
+                        text = stringResource(R.string.keys_rotate_affected_profiles, refNames),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = updateProfiles,
+                                role = Role.Switch,
+                                onValueChange = { updateProfiles = it },
+                            ),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.keys_rotate_update_profiles),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        )
+                        Switch(checked = updateProfiles, onCheckedChange = null)
+                    }
+                }
+                if (preview.sourceKey.enabledForAuth) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .toggleable(
+                                value = disableOldKey,
+                                role = Role.Switch,
+                                onValueChange = { disableOldKey = it },
+                            ),
+                        horizontalArrangement = Arrangement.SpaceBetween,
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(
+                            text = stringResource(R.string.keys_rotate_disable_old),
+                            style = MaterialTheme.typography.bodyMedium,
+                            modifier = Modifier.weight(1f).padding(end = 8.dp),
+                        )
+                        Switch(checked = disableOldKey, onCheckedChange = null)
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onConfirm(newLabel, updateProfiles, disableOldKey) },
+                enabled = newLabel.isNotBlank(),
+            ) {
+                Text(stringResource(R.string.keys_rotate_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_cancel))
+            }
+        },
+    )
+}
+
+@Composable
+private fun RsaRotationResultDialog(
+    result: RsaRotationResult,
+    onCopyPublicKey: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(R.string.keys_rotate_done_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.keys_rotate_done_body, result.newKey.label),
+                    style = MaterialTheme.typography.bodyMedium,
+                )
+                if (result.updatedProfiles > 0 || result.updatedIdentities > 0) {
+                    Text(
+                        text = stringResource(
+                            R.string.keys_rotate_done_updated,
+                            result.updatedProfiles + result.updatedIdentities,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                Text(
+                    text = result.newKey.publicKeyOpenSsh,
+                    style = MaterialTheme.typography.bodySmall,
+                    fontFamily = FontFamily.Monospace,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Text(
+                    text = stringResource(R.string.keys_rotate_done_next_step),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = {
+                onCopyPublicKey()
+                onDismiss()
+            }) {
+                Text(stringResource(R.string.keys_copy_public_key))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.common_done))
+            }
+        },
     )
 }

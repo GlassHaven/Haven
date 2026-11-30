@@ -14,6 +14,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flow
 import kotlinx.coroutines.flow.flowOf
@@ -74,6 +75,20 @@ data class DiscoveredSkCredential(
     val defaultLabel: String
         get() = userName?.takeIf { it.isNotBlank() } ?: "FIDO2: $rpId"
 }
+
+data class RsaRotationPreview(
+    val sourceKey: SshKey,
+    val suggestedLabel: String,
+    val referencingProfileLabels: List<String>,
+    val referencingIdentityNames: List<String>,
+)
+
+data class RsaRotationResult(
+    val newKey: SshKey,
+    val updatedProfiles: Int,
+    val updatedIdentities: Int,
+    val oldKeyDisabled: Boolean,
+)
 
 @OptIn(ExperimentalCoroutinesApi::class)
 @HiltViewModel
@@ -1239,5 +1254,144 @@ class KeysViewModel @Inject constructor(
 
     fun dismissError() {
         _error.value = null
+    }
+
+    // ---------- Guided RSA -> Ed25519 key rotation ----------
+
+    private val _rsaRotationPreview = MutableStateFlow<RsaRotationPreview?>(null)
+    val rsaRotationPreview: StateFlow<RsaRotationPreview?> = _rsaRotationPreview.asStateFlow()
+
+    private val _rsaRotationResult = MutableStateFlow<RsaRotationResult?>(null)
+    val rsaRotationResult: StateFlow<RsaRotationResult?> = _rsaRotationResult.asStateFlow()
+
+    fun prepareRsaRotation(sshKey: SshKey) {
+        viewModelScope.launch {
+            val profiles = connectionRepository.getAll().filter { profile ->
+                profile.keyId == sshKey.id ||
+                    profile.authMethodSpecs.any {
+                        it is sh.haven.core.data.db.entities.ConnectionProfile.AuthMethodSpec.Key &&
+                            it.keyId == sshKey.id
+                    }
+            }
+            val identities = sshIdentityRepository.observeAll().first().filter { it.keyId == sshKey.id }
+            val suggested = if (sshKey.label.endsWith("(Ed25519)", ignoreCase = true)) {
+                sshKey.label
+            } else {
+                "${sshKey.label} (Ed25519)"
+            }
+            _rsaRotationPreview.value = RsaRotationPreview(
+                sourceKey = sshKey,
+                suggestedLabel = suggested,
+                referencingProfileLabels = profiles.map { it.label },
+                referencingIdentityNames = identities.map { it.name },
+            )
+        }
+    }
+
+    fun dismissRsaRotationPreview() {
+        _rsaRotationPreview.value = null
+    }
+
+    fun dismissRsaRotationResult() {
+        _rsaRotationResult.value = null
+    }
+
+    /**
+     * Generates a replacement Ed25519 key without deleting [oldKey] so the user can
+     * install the new public key on remote servers before retiring the RSA key.
+     */
+    fun executeRsaRotation(
+        oldKey: SshKey,
+        newLabel: String,
+        updateProfiles: Boolean,
+        disableOldKeyForAuth: Boolean,
+    ) {
+        _rsaRotationPreview.value = null
+        viewModelScope.launch {
+            _generating.value = true
+            _error.value = null
+            try {
+                val effectiveLabel = newLabel.trim().ifBlank { "${oldKey.label} (Ed25519)" }
+                val generated = withContext(Dispatchers.Default) {
+                    SshKeyGenerator.generate(SshKeyGenerator.KeyType.ED25519, effectiveLabel)
+                }
+                val newEntity = SshKey(
+                    label = effectiveLabel,
+                    keyType = generated.type.sshName,
+                    privateKeyBytes = generated.privateKeyBytes,
+                    publicKeyOpenSsh = generated.publicKeyOpenSsh,
+                    fingerprintSha256 = generated.fingerprintSha256,
+                )
+                repository.save(newEntity)
+
+                var updatedProfiles = 0
+                var updatedIdentities = 0
+                if (updateProfiles) {
+                    val profiles = connectionRepository.getAll()
+                    for (profile in profiles) {
+                        val legacyHit = profile.keyId == oldKey.id
+                        val specs = sh.haven.core.data.db.entities.ConnectionProfile.AuthMethodSpec
+                            .parseList(profile.authMethods)
+                        val specsHit = specs.any {
+                            it is sh.haven.core.data.db.entities.ConnectionProfile.AuthMethodSpec.Key &&
+                                it.keyId == oldKey.id
+                        }
+                        if (legacyHit || specsHit) {
+                            val newSpecs = if (specsHit) {
+                                sh.haven.core.data.db.entities.ConnectionProfile.AuthMethodSpec.serializeList(
+                                    specs.map { spec ->
+                                        if (spec is sh.haven.core.data.db.entities.ConnectionProfile.AuthMethodSpec.Key &&
+                                            spec.keyId == oldKey.id
+                                        ) {
+                                            sh.haven.core.data.db.entities.ConnectionProfile.AuthMethodSpec.Key(newEntity.id)
+                                        } else {
+                                            spec
+                                        }
+                                    },
+                                )
+                            } else {
+                                profile.authMethods
+                            }
+                            connectionRepository.save(
+                                profile.copy(
+                                    keyId = if (legacyHit) newEntity.id else profile.keyId,
+                                    authMethods = newSpecs,
+                                ),
+                            )
+                            updatedProfiles++
+                        }
+                    }
+
+                    val identities = sshIdentityRepository.observeAll().first().filter { it.keyId == oldKey.id }
+                    for (ident in identities) {
+                        sshIdentityRepository.upsertFromEditor(
+                            id = ident.id,
+                            name = ident.name,
+                            username = ident.username,
+                            newPassword = null,
+                            keyId = newEntity.id,
+                        )
+                        updatedIdentities++
+                    }
+                }
+
+                val oldDisabled = disableOldKeyForAuth && oldKey.enabledForAuth
+                if (oldDisabled) {
+                    repository.setEnabledForAuth(oldKey.id, false)
+                }
+
+                _rsaRotationResult.value = RsaRotationResult(
+                    newKey = newEntity,
+                    updatedProfiles = updatedProfiles,
+                    updatedIdentities = updatedIdentities,
+                    oldKeyDisabled = oldDisabled,
+                )
+            } catch (e: Exception) {
+                Log.e("KeysViewModel", "RSA rotation failed", e)
+                _error.value = e.message ?: "Key rotation failed"
+            } finally {
+                _generating.value = false
+            }
+        }
     }
 }

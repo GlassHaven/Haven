@@ -255,4 +255,18 @@
         <item quantity="one">%1$dটি নির্বাচিত</item>
         <item quantity="other">%1$dটি নির্বাচিত</item>
     </plurals>
+    <string name="keys_crypto_weak_warning">দুর্বল কী — এখনই Ed25519-এ পরিবর্তন করুন</string>
+    <string name="keys_crypto_rsa2048_warning">RSA-2048 — Ed25519-এ পরিবর্তন করার পরামর্শ দেওয়া হচ্ছে</string>
+    <string name="keys_rotate_to_ed25519">Ed25519-এ পরিবর্তন করুন…</string>
+    <string name="keys_rotate_dialog_title">Ed25519-এ পরিবর্তন করুন</string>
+    <string name="keys_rotate_dialog_body">%1$s-এর পাশাপাশি একটি নতুন Ed25519 কী তৈরি করুন। সার্ভার আপডেট করে মুছে না ফেলা পর্যন্ত পুরোনো RSA কী সংরক্ষিত থাকবে।</string>
+    <string name="keys_rotate_new_label">নতুন কীর নাম</string>
+    <string name="keys_rotate_affected_profiles">ব্যবহৃত হচ্ছে: %1$s</string>
+    <string name="keys_rotate_update_profiles">সংরক্ষিত সংযোগগুলো নতুন কী-তে পরিবর্তন করুন</string>
+    <string name="keys_rotate_disable_old">অটো-অথের জন্য পুরোনো RSA কী নিষ্ক্রিয় করুন</string>
+    <string name="keys_rotate_confirm">Ed25519 তৈরি করুন</string>
+    <string name="keys_rotate_done_title">Ed25519 কী তৈরি হয়েছে</string>
+    <string name="keys_rotate_done_body">%1$s সংরক্ষিত হয়েছে।</string>
+    <string name="keys_rotate_done_updated">%1$dটি সংরক্ষিত সংযোগ / আইডেন্টিটি আপডেট হয়েছে।</string>
+    <string name="keys_rotate_done_next_step">আপনার সার্ভারের ~/.ssh/authorized_keys-এ এই পাবলিক কী যোগ করুন, লগইন যাচাই করুন, তারপর পুরোনো RSA কী মুছুন।</string>
 </resources>

@@ -1710,6 +1710,24 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    val sshRefuseRsa: StateFlow<Boolean> = preferencesRepository.sshRefuseRsa
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setSshRefuseRsa(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setSshRefuseRsa(enabled)
+        }
+    }
+
+    val sshRequirePqKex: StateFlow<Boolean> = preferencesRepository.sshRequirePqKex
+        .stateIn(viewModelScope, SharingStarted.Eagerly, false)
+
+    fun setSshRequirePqKex(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setSshRequirePqKex(enabled)
+        }
+    }
+
     companion object {
         /** Connection types that can host a backup file (#323). LOCAL is excluded — it's the device itself, not a cross-device destination. */
         private val BACKUP_SYNC_TYPES = setOf("SSH", "SMB", "RCLONE")

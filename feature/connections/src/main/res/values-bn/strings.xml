@@ -661,4 +661,10 @@
     <string name="connections_helper_local_custom_ps1">mksh-এর জন্য ঐচ্ছিক PS1 মান। ডিফল্ট বা রঙিন প্রম্পটের জন্য খালি রাখুন; ~/.mkshrc শেষে লোড হয়।</string>
     <string name="connections_field_local_shell_command">শেল এক্সিকিউটেবল</string>
     <string name="connections_helper_local_shell_command">ঐচ্ছিক শেল বাইনারি পাথ বা নাম (যেমন /data/local/tmp/bin/zsh)। না পাওয়া গেলে /system/bin/sh ব্যবহার করে।</string>
+    <string name="connections_hostkey_weak_warning">সতর্কতা: এই সার্ভারটি দুর্বল হোস্ট কী দিয়েছে। সার্ভারে Ed25519 ব্যবহার করুন।</string>
+    <string name="connections_hostkey_rsa2048_warning">নোট: RSA-2048 হোস্ট কী — এই সার্ভারে Ed25519 হোস্ট কী চালু করার কথা ভাবুন।</string>
+    <string name="connections_toggle_refuse_rsa">RSA অ্যালগরিদম প্রত্যাখ্যান করুন</string>
+    <string name="connections_helper_refuse_rsa">এই সংযোগে RSA হোস্ট কী ও ইউজার কী নিষিদ্ধ করুন (শুধুমাত্র Ed25519 / ECDSA)।</string>
+    <string name="connections_toggle_require_pq_kex">পোস্ট-কোয়ান্টাম KEX বাধ্যতামূলক করুন</string>
+    <string name="connections_helper_require_pq_kex">সার্ভার mlkem768x25519 বা sntrup761x25519 সমর্থন না করলে হ্যান্ডশেক ব্যর্থ হবে।</string>
 </resources>

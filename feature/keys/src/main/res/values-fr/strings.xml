@@ -255,4 +255,18 @@
         <item quantity="one">%1$d sélectionnée</item>
         <item quantity="other">%1$d sélectionnées</item>
     </plurals>
+    <string name="keys_crypto_weak_warning">Clé faible — remplacez-la par Ed25519</string>
+    <string name="keys_crypto_rsa2048_warning">RSA-2048 — migration vers Ed25519 recommandée</string>
+    <string name="keys_rotate_to_ed25519">Migrer vers Ed25519…</string>
+    <string name="keys_rotate_dialog_title">Migrer vers Ed25519</string>
+    <string name="keys_rotate_dialog_body">Génère une nouvelle clé Ed25519 à côté de %1$s. L\'ancienne clé RSA reste enregistrée jusqu\'à ce que vous la supprimiez après mise à jour des serveurs.</string>
+    <string name="keys_rotate_new_label">Nom de la nouvelle clé</string>
+    <string name="keys_rotate_affected_profiles">Utilisée par : %1$s</string>
+    <string name="keys_rotate_update_profiles">Associer les connexions enregistrées à la nouvelle clé</string>
+    <string name="keys_rotate_disable_old">Désactiver l\'ancienne clé RSA pour l\'authentification auto</string>
+    <string name="keys_rotate_confirm">Générer Ed25519</string>
+    <string name="keys_rotate_done_title">Clé Ed25519 créée</string>
+    <string name="keys_rotate_done_body">%1$s enregistrée.</string>
+    <string name="keys_rotate_done_updated">%1$d connexion(s) ou identité(s) mise(s) à jour.</string>
+    <string name="keys_rotate_done_next_step">Ajoutez cette clé publique dans ~/.ssh/authorized_keys sur vos serveurs, testez la connexion, puis supprimez l\'ancienne clé RSA.</string>
 </resources>

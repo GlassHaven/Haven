@@ -647,4 +647,8 @@ Jeder bereits in Haven gespeicherte private Schlüssel muss erneut importiert od
     <string name="settings_mutiny_field_token">Vorab geteiltes Token (optional — leer für Tap-to-Pair)</string>
     <string name="settings_mutiny_pair_action">Koppeln</string>
     <string name="settings_mutiny_paired_toast">Mit Mutiny (%1$s) gekoppelt</string>
+    <string name="settings_ssh_refuse_rsa_title">RSA-SSH-Algorithmen standardmäßig ablehnen</string>
+    <string name="settings_ssh_refuse_rsa_subtitle">Verbietet RSA-Host- und Benutzerschlüssel für SSH-Profile, sofern nicht pro Verbindung überschrieben</string>
+    <string name="settings_ssh_require_pq_kex_title">Post-Quanten-SSH-KEX standardmäßig erzwingen</string>
+    <string name="settings_ssh_require_pq_kex_subtitle">Erfordert mlkem768x25519 oder sntrup761x25519 für SSH-Profile, sofern nicht pro Verbindung überschrieben</string>
 </resources>

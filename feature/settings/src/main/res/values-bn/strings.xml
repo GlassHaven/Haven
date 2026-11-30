@@ -647,4 +647,8 @@ Haven-এ ইম্মদ্য সংরক্ষিত প্রত্যে�
     <string name="settings_mutiny_field_token">প্রি-শেয়ার্ড টোকেন (ঐচ্ছিক — ট্যাপ-টু-পেয়ারের জন্য খালি রাখুন)</string>
     <string name="settings_mutiny_pair_action">পেয়ার</string>
     <string name="settings_mutiny_paired_toast">Mutiny (%1$s)-এর সাথে পেয়ার হয়েছে</string>
+    <string name="settings_ssh_refuse_rsa_title">ডিফল্টভাবে RSA SSH অ্যালগরিদম প্রত্যাখ্যান করুন</string>
+    <string name="settings_ssh_refuse_rsa_subtitle">প্রতিটি সংযোগে আলাদাভাবে নির্ধারণ না করলে SSH প্রোফাইলে RSA নিষিদ্ধ করুন</string>
+    <string name="settings_ssh_require_pq_kex_title">ডিফল্টভাবে পোস্ট-কোয়ান্টাম SSH KEX বাধ্যতামূলক করুন</string>
+    <string name="settings_ssh_require_pq_kex_subtitle">প্রতিটি সংযোগে আলাদাভাবে নির্ধারণ না করলে mlkem768x25519 বা sntrup761x25519 বাধ্যতামূলক করুন</string>
 </resources>

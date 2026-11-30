@@ -255,4 +255,18 @@
         <item quantity="one">%1$d ausgewählt</item>
         <item quantity="other">%1$d ausgewählt</item>
     </plurals>
+    <string name="keys_crypto_weak_warning">Schwacher Schlüssel — jetzt auf Ed25519 wechseln</string>
+    <string name="keys_crypto_rsa2048_warning">RSA-2048 — Wechsel auf Ed25519 empfohlen</string>
+    <string name="keys_rotate_to_ed25519">Auf Ed25519 wechseln…</string>
+    <string name="keys_rotate_dialog_title">Auf Ed25519 wechseln</string>
+    <string name="keys_rotate_dialog_body">Erstellt einen neuen Ed25519-Schlüssel neben %1$s. Der alte RSA-Schlüssel bleibt gespeichert, bis du ihn nach dem Server-Update entfernst.</string>
+    <string name="keys_rotate_new_label">Name des neuen Schlüssels</string>
+    <string name="keys_rotate_affected_profiles">Verwendet von: %1$s</string>
+    <string name="keys_rotate_update_profiles">Gespeicherte Verbindungen auf neuen Schlüssel umstellen</string>
+    <string name="keys_rotate_disable_old">Alten RSA-Schlüssel für Auto-Auth deaktivieren</string>
+    <string name="keys_rotate_confirm">Ed25519 erzeugen</string>
+    <string name="keys_rotate_done_title">Ed25519-Schlüssel erstellt</string>
+    <string name="keys_rotate_done_body">%1$s wurde gespeichert.</string>
+    <string name="keys_rotate_done_updated">%1$d gespeicherte Verbindung(en) / Identität(en) aktualisiert.</string>
+    <string name="keys_rotate_done_next_step">Füge diesen öffentlichen Schlüssel zu ~/.ssh/authorized_keys auf deinen Servern hinzu, teste den Login und entferne dann den alten RSA-Schlüssel.</string>
 </resources>

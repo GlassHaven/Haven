@@ -661,4 +661,10 @@
     <string name="connections_helper_local_custom_ps1">تجاوز اختياري لمتغير PS1 في mksh. اتركه فارغًا لاستخدام الموجه الافتراضي أو الملون؛ يتم تنفيذ ~/.mkshrc أخيرًا.</string>
     <string name="connections_field_local_shell_command">ملف الصدفة التنفيذي</string>
     <string name="connections_helper_local_shell_command">مسار أو اسم صدفة اختياري (مثل /data/local/tmp/bin/zsh). يعود تلقائيًا إلى /system/bin/sh إذا لم يُعثر عليه.</string>
+    <string name="connections_hostkey_weak_warning">تحذير: قدّم هذا الخادم مفتاح مضيف ضعيفاً. يُفضَّل استخدام Ed25519 على الخادم.</string>
+    <string name="connections_hostkey_rsa2048_warning">ملاحظة: مفتاح مضيف RSA-2048 — يُنصح بتفعيل مفتاح Ed25519 على هذا الخادم.</string>
+    <string name="connections_toggle_refuse_rsa">رفض خوارزميات RSA</string>
+    <string name="connections_helper_refuse_rsa">منع مفاتيح RSA للمضيف وللمستخدم في هذا الاتصال (Ed25519 / ECDSA فقط).</string>
+    <string name="connections_toggle_require_pq_kex">اشتراط تبادل مفاتيح مقاوم للكم</string>
+    <string name="connections_helper_require_pq_kex">إفشال الاتصال ما لم يتفاوض الخادم على mlkem768x25519 أو sntrup761x25519.</string>
 </resources>

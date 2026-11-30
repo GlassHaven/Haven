@@ -1,2 +1,3 @@
-- Serve Haven MCP over WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN, and AnyConnect tunnels with IP/CIDR allowlist, pairing lock, connection caps, and automatic TLS on concentrator VPNs
-- Add bidirectional desktop terminal peering with Mutiny (v1.0.0) over userspace tunnels or SSH forwards: tap-to-pair, session-tree attach, Open in Mutiny, Present to Mutiny, Remote Pane Viewer, and 6 MCP tools
+- Serve Haven MCP over WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN, and AnyConnect tunnels with IP/CIDR allowlist, pairing lock, and automatic TLS
+- Add bidirectional desktop terminal peering with Mutiny (v1.0.0) over userspace tunnels or SSH forwards
+- Add SSH RSA-2048 audit & guided Rotate to Ed25519 flow, Terminal Session security sheet with PQ-hybrid status & server check, and opt-in Refuse RSA / Require PQ KEX toggles

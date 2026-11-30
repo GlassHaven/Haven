@@ -649,4 +649,8 @@
     <string name="settings_mutiny_field_token">Токен (необязательно — оставьте пустым для подтверждения в окне)</string>
     <string name="settings_mutiny_pair_action">Сопрячь</string>
     <string name="settings_mutiny_paired_toast">Сопряжено с Mutiny (%1$s)</string>
+    <string name="settings_ssh_refuse_rsa_title">Запрещать алгоритмы RSA в SSH по умолчанию</string>
+    <string name="settings_ssh_refuse_rsa_subtitle">Запрещает ключи хоста и вход по RSA в профилях SSH, если не переопределено в подключении</string>
+    <string name="settings_ssh_require_pq_kex_title">Требовать постквантовый SSH KEX по умолчанию</string>
+    <string name="settings_ssh_require_pq_kex_subtitle">Требует mlkem768x25519 или sntrup761x25519 в профилях SSH, если не переопределено в подключении</string>
 </resources>

@@ -95,7 +95,7 @@ enum class McpToolCategory {
                 "usb_bulk_transfer", "usb_control_transfer",
             ),
             KEYS to listOf(
-                "add_trusted_host_ca", "create_age_identity", "create_totp_secret",
+                "add_trusted_host_ca", "audit_ssh_crypto", "create_age_identity", "create_totp_secret",
                 "decrypt_file", "delete_ssh_key", "delete_totp_secret",
                 "delete_trusted_host_ca",
                 "deploy_key", "encrypt_file", "forget_known_host", "generate_ssh_key",

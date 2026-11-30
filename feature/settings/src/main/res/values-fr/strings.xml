@@ -647,4 +647,8 @@ Chaque clé privée déjà stockée dans Haven devra être importée ou génér�
     <string name="settings_mutiny_field_token">Jeton pré-partagé (optionnel — vide pour appairer en direct)</string>
     <string name="settings_mutiny_pair_action">Appairer</string>
     <string name="settings_mutiny_paired_toast">Appairé avec Mutiny (%1$s)</string>
+    <string name="settings_ssh_refuse_rsa_title">Refuser les algorithmes SSH RSA par défaut</string>
+    <string name="settings_ssh_refuse_rsa_subtitle">Interdit les clés d\'hôte et l\'authentification RSA sur les profils SSH sauf exception par connexion</string>
+    <string name="settings_ssh_require_pq_kex_title">Exiger un KEX SSH post-quantique par défaut</string>
+    <string name="settings_ssh_require_pq_kex_subtitle">Exige mlkem768x25519 ou sntrup761x25519 sur les profils SSH sauf exception par connexion</string>
 </resources>

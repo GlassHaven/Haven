@@ -534,6 +534,17 @@ class ConnectionsViewModel @Inject constructor(
     val defaultAddressFamily: StateFlow<String> = preferencesRepository.defaultAddressFamily
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "AUTO")
 
+    internal suspend fun effectiveSshOptions(rawOptions: String?): Map<String, String> {
+        val parsed = ConnectionConfig.parseSshOptions(rawOptions)
+        val globalRefuseRsa = runCatching { preferencesRepository.sshRefuseRsa.first() }.getOrDefault(false)
+        val globalRequirePq = runCatching { preferencesRepository.sshRequirePqKex.first() }.getOrDefault(false)
+        return sh.haven.core.ssh.SshCryptoPolicy.withGlobalDefaults(
+            options = parsed,
+            globalRefuseRsa = globalRefuseRsa,
+            globalRequirePqKex = globalRequirePq,
+        )
+    }
+
     val batteryPromptDismissed: StateFlow<Boolean> = preferencesRepository.batteryPromptDismissed
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true) // default true to avoid flash
 
@@ -4716,7 +4727,7 @@ class ConnectionsViewModel @Inject constructor(
                             port = profile.port,
                             username = effectiveUsername,
                             authMethod = ConnectionConfig.AuthMethod.Password(""),
-                            sshOptions = ConnectionConfig.parseSshOptions(profile.sshOptions),
+                            sshOptions = effectiveSshOptions(profile.sshOptions),
                             remoteCommand = profile.remoteCommand,
                             requestPty = profile.requestPty,
                             reconnectPolicy = ConnectionConfig.ReconnectPolicy(autoReconnect = false),
@@ -4730,7 +4741,7 @@ class ConnectionsViewModel @Inject constructor(
                             port = profile.port,
                             username = effectiveUsername,
                             authMethod = authMethod,
-                            sshOptions = ConnectionConfig.parseSshOptions(profile.sshOptions),
+                            sshOptions = effectiveSshOptions(profile.sshOptions),
                             forwardAgent = profile.forwardAgent,
                             remoteCommand = profile.remoteCommand,
                             requestPty = profile.requestPty,
@@ -5836,7 +5847,7 @@ class ConnectionsViewModel @Inject constructor(
                     port = jumpProfile.port,
                     username = jumpProfile.username,
                     authMethod = authMethod,
-                    sshOptions = ConnectionConfig.parseSshOptions(jumpProfile.sshOptions),
+                    sshOptions = effectiveSshOptions(jumpProfile.sshOptions),
                     addressFamily = jumpProfile.addressFamilyForSsh,
                     reconnectPolicy = jumpProfile.reconnectPolicy,
                 )
@@ -7533,7 +7544,7 @@ class ConnectionsViewModel @Inject constructor(
                     port = profile.port,
                     username = profile.username,
                     authMethod = authMethod,
-                    sshOptions = ConnectionConfig.parseSshOptions(profile.sshOptions),
+                    sshOptions = effectiveSshOptions(profile.sshOptions),
                     forwardAgent = profile.forwardAgent,
                     remoteCommand = profile.remoteCommand,
                     requestPty = profile.requestPty,

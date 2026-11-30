@@ -579,6 +579,8 @@ Haven에 이미 저장된 모든 개인 키는 다시 가져오거나 생성해�
     <string name="settings_sudo_prompt_detection_subtitle">[sudo] 및 doas 프롬프트에서 생체인증 자동 입력을 제안합니다. 비밀번호는 이 기기의 Android Keystore에 암호화되어 보관되며, 사용할 때마다 생체인증 잠금 해제가 필요하고 AI/MCP 도구에 절대 노출되지 않습니다.</string>
     <string name="settings_root_files_title">Root (/) 파일 브라우저</string>
     <string name="settings_root_files_subtitle">파일 화면에 열었을 때만 su를 요청하는 Root (/) 탭을 표시합니다. 기본적으로 꺼져 있으며 MCP 도구와 격리됩니다.</string>
+    <string name="settings_root_shell_init_mnt_ns_title">루트 셸: init 마운트 네임스페이스 사용</string>
+    <string name="settings_root_shell_init_mnt_ns_subtitle">루트 Android Shell 세션에서 nsenter -t 1 -m으로 Android init(PID 1) 마운트 네임스페이스에 진입합니다. 기본적으로 꺼져 있으며 사용할 수 없거나 거부되면 현재 네임스페이스로 계속합니다.</string>
 
     <!-- Offline user guide (#833) -->
     <string name="settings_user_guide_title">사용 설명서</string>

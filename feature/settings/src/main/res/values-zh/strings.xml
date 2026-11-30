@@ -578,6 +578,8 @@ Haven 中已存储的每一个私钥都需要重新导入或生成。它们已�
     <string name="settings_sudo_prompt_detection_subtitle">在出现 [sudo] 和 doas 提示时提供生物识别自动填充。密码在本机 Android Keystore 中加密保存，每次使用均需生物识别解锁，且绝不会暴露给 AI/MCP 工具。</string>
     <string name="settings_root_files_title">Root (/) 文件浏览器</string>
     <string name="settings_root_files_subtitle">在“文件”中显示 Root (/) 标签页，仅在打开该标签页时请求 su 权限。默认关闭，并与 MCP 工具隔离。</string>
+    <string name="settings_root_shell_init_mnt_ns_title">Root Shell：使用 init 挂载命名空间</string>
+    <string name="settings_root_shell_init_mnt_ns_subtitle">在以 root 启动的 Android Shell 会话中通过 nsenter -t 1 -m 进入 Android init (PID 1) 的挂载命名空间。默认关闭；不可用或被拒绝时自动回退。</string>
 
     <!-- Offline user guide (#833) -->
     <string name="settings_user_guide_title">使用指南</string>

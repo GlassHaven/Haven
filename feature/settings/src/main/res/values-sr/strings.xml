@@ -493,6 +493,8 @@
     <string name="settings_ambiwidth_mode_auto_wide_desc">Профилиши активни фонт; резерва на 2 ћелије (CJK)</string>
     <string name="settings_root_files_title">Root (/) прегледач датотека</string>
     <string name="settings_root_files_subtitle">Прикажи картицу Root (/) у Датотекама која захтева su тек када се отвори. Подразумевано искључено и изоловано од MCP алата.</string>
+    <string name="settings_root_shell_init_mnt_ns_title">Root шкољка: користи init простор монтирања</string>
+    <string name="settings_root_shell_init_mnt_ns_subtitle">Уђи у простор имена монтирања Android init-а (PID 1) преко nsenter -t 1 -m за root Android Shell сесије. Подразумевано искључено; враћа се на тренутни простор ако није доступно или је одбијено.</string>
 
     <!-- Offline user guide (#833) -->
     <string name="settings_user_guide_title">Корисничко упутство</string>

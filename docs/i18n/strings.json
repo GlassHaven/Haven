@@ -42597,6 +42597,46 @@
      }
     },
     {
+     "name": "settings_root_shell_init_mnt_ns_title",
+     "en": "Root shell: use init mount namespace",
+     "comment": "Opt-in Root (/) filesystem tab (#799)",
+     "args": [],
+     "t": {
+      "ar": "طرفية الجذر: استخدام مساحة أسماء التثبيت لـ init",
+      "bn": "রুট শেল: init মাউন্ট নেমস্পেস ব্যবহার করুন",
+      "de": "Root-Shell: init-Mount-Namespace verwenden",
+      "es": "Shell root: usar espacio de nombres de montaje de init",
+      "fr": "Shell root : utiliser l\\'espace de montage d\\'init",
+      "hi": "रूट शेल: init माउंट नेमस्पेस उपयोग करें",
+      "ja": "Root シェル: init のマウント名前空間を使用",
+      "ko": "루트 셸: init 마운트 네임스페이스 사용",
+      "pt": "Shell root: usar namespace de montagem do init",
+      "ru": "Root-оболочка: пространство монтирования init",
+      "sr": "Root шкољка: користи init простор монтирања",
+      "zh": "Root Shell：使用 init 挂载命名空间"
+     }
+    },
+    {
+     "name": "settings_root_shell_init_mnt_ns_subtitle",
+     "en": "Enter Android init (PID 1)\\'s mount namespace via nsenter -t 1 -m for rooted Android Shell sessions. Off by default; falls back if unavailable or denied.",
+     "comment": "Opt-in Root (/) filesystem tab (#799)",
+     "args": [],
+     "t": {
+      "ar": "الدخول إلى مساحة أسماء التثبيت لـ Android init (PID 1) عبر nsenter -t 1 -m لجلسات Android Shell بصلاحية الجذر. معطل افتراضياً ويعود للوضع العادي إذا تعذّر.",
+      "bn": "রুট করা Android Shell সেশনের জন্য nsenter -t 1 -m দিয়ে Android init (PID 1)-এর মাউন্ট নেমস্পেসে প্রবেশ করুন। ডিফল্টভাবে বন্ধ; উপলব্ধ না হলে বা বাধা পেলে সাধারণ অবস্থায় ফিরে আসে।",
+      "de": "Wechselt für Root-Android-Shell-Sitzungen per nsenter -t 1 -m in den Mount-Namespace von Android init (PID 1). Standardmäßig deaktiviert; weicht bei Fehler aus.",
+      "es": "Entra en el espacio de nombres de montaje de Android init (PID 1) con nsenter -t 1 -m en sesiones root de Android Shell. Desactivado por defecto; vuelve al normal si falla.",
+      "fr": "Entrer dans l\\'espace de noms de montage d\\'Android init (PID 1) via nsenter -t 1 -m pour les sessions Android Shell root. Désactivé par défaut ; bascule en mode normal si refusé.",
+      "hi": "रूट Android Shell सत्रों के लिए nsenter -t 1 -m द्वारा Android init (PID 1) के माउंट नेमस्पेस में प्रवेश करें। डिफ़ॉल्ट रूप से बंद; अनुपलब्ध या अस्वीकृत होने पर सामान्य रूप से चलता है।",
+      "ja": "root 権限の Android Shell セッションで nsenter -t 1 -m を使い Android init (PID 1) のマウント名前空間に入ります。既定ではオフで、利用不可・拒否時は現在の名前空間にフォールバックします。",
+      "ko": "루트 Android Shell 세션에서 nsenter -t 1 -m으로 Android init(PID 1) 마운트 네임스페이스에 진입합니다. 기본적으로 꺼져 있으며 사용할 수 없거나 거부되면 현재 네임스페이스로 계속합니다.",
+      "pt": "Entra no namespace de montagem do Android init (PID 1) via nsenter -t 1 -m nas sessões root do Android Shell. Desativado por padrão; faz fallback se indisponível ou negado.",
+      "ru": "Входить в пространство имён монтирования Android init (PID 1) через nsenter -t 1 -m в root-сеансах Android Shell. Выключено по умолчанию; при отказе продолжает в текущем пространстве.",
+      "sr": "Уђи у простор имена монтирања Android init-а (PID 1) преко nsenter -t 1 -m за root Android Shell сесије. Подразумевано искључено; враћа се на тренутни простор ако није доступно или је одбијено.",
+      "zh": "在以 root 启动的 Android Shell 会话中通过 nsenter -t 1 -m 进入 Android init (PID 1) 的挂载命名空间。默认关闭；不可用或被拒绝时自动回退。"
+     }
+    },
+    {
      "name": "settings_user_guide_title",
      "en": "User guide",
      "comment": "Offline user guide (#833)",

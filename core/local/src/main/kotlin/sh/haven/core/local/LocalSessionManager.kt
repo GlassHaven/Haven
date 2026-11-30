@@ -154,6 +154,26 @@ internal fun buildAndroidMkshrcContent(
  *   `bash`) so their own startup files/history/completions run natively, and falls
  *   back to [shellBinary] with a stderr notice if the binary is unavailable.
  */
+/**
+ * Wrap a root shell launch script so it enters Android init (PID 1)'s mount
+ * namespace via `nsenter -t 1 -m --` when available and permitted (#909).
+ * Probes with a no-op shell before `exec` so missing `nsenter` or SELinux
+ * denial prints a notice and continues cleanly in the current mount namespace.
+ */
+private fun wrapRootLaunchInInitMountNamespace(
+    launchStep: String,
+    shellBinary: String,
+): String {
+    val escapedShell = shellBinary.replace("'", "'\\''")
+    val nsPayload = shSingleQuote(launchStep)
+    val nsNotice = shSingleQuote(
+        "[haven] nsenter -t 1 -m unavailable or denied; continuing in current mount namespace"
+    )
+    return "if command -v nsenter >/dev/null 2>&1 && nsenter -t 1 -m -- '$escapedShell' -c : 2>/dev/null; then " +
+        "exec nsenter -t 1 -m -- '$escapedShell' -c $nsPayload; " +
+        "else echo $nsNotice >&2; $launchStep; fi"
+}
+
 internal fun buildAndroidShellInvocation(
     defaultHomeDir: String,
     startAsRoot: Boolean = false,
@@ -163,6 +183,7 @@ internal fun buildAndroidShellInvocation(
     customShell: String? = null,
     customPs1: String? = null,
     colorPrompt: Boolean = false,
+    useInitMountNamespace: Boolean = false,
 ): Pair<String, Array<String>> {
     val targetDir = workingDir?.trim()?.takeIf { it.isNotEmpty() } ?: defaultHomeDir
     val escapedDir = targetDir.replace("'", "'\\''")
@@ -175,7 +196,12 @@ internal fun buildAndroidShellInvocation(
             shellBinary to arrayOf(shellBinary, "-c", plainCmd)
         } else {
             val escapedShell = shellBinary.replace("'", "'\\''")
-            val innerCmd = "cd '$escapedDir' 2>/dev/null; exec '$escapedShell' -l"
+            val baseInnerCmd = "cd '$escapedDir' 2>/dev/null; exec '$escapedShell' -l"
+            val innerCmd = if (useInitMountNamespace) {
+                wrapRootLaunchInInitMountNamespace(baseInnerCmd, shellBinary)
+            } else {
+                baseInnerCmd
+            }
             val suPayload = innerCmd.replace("'", "'\\''")
             val rootScript = "if command -v su >/dev/null 2>&1; then exec su -c '$suPayload'; " +
                 "else echo '[haven] su not found on PATH; falling back to unprivileged shell' >&2; " +
@@ -214,7 +240,12 @@ internal fun buildAndroidShellInvocation(
     return if (!startAsRoot) {
         shellBinary to arrayOf(shellBinary, "-c", launchStep)
     } else {
-        val suPayload = launchStep.replace("'", "'\\''")
+        val rootInner = if (useInitMountNamespace) {
+            wrapRootLaunchInInitMountNamespace(launchStep, shellBinary)
+        } else {
+            launchStep
+        }
+        val suPayload = rootInner.replace("'", "'\\''")
         val rootScript = "if command -v su >/dev/null 2>&1; then exec su -c '$suPayload'; " +
             "else echo '[haven] su not found on PATH; falling back to unprivileged shell' >&2; " +
             "$launchStep; fi"
@@ -310,6 +341,10 @@ class LocalSessionManager @Inject constructor(
     @Volatile
     private var terminalLocale: String = UserPreferencesRepository.DEFAULT_TERMINAL_LOCALE
 
+    /** Opt-in: enter PID 1's mount namespace inside rooted Android Shell sessions (#909). */
+    @Volatile
+    private var rootShellInitMountNamespace: Boolean = false
+
     private val prefScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     init {
@@ -318,6 +353,9 @@ class LocalSessionManager @Inject constructor(
         }
         prefScope.launch {
             preferences.terminalLocale.collect { terminalLocale = it }
+        }
+        prefScope.launch {
+            preferences.rootShellInitMountNamespace.collect { rootShellInitMountNamespace = it }
         }
     }
 
@@ -729,6 +767,7 @@ class LocalSessionManager @Inject constructor(
                 customShell = effectiveCustomShell,
                 customPs1 = effectiveCustomPs1,
                 colorPrompt = effectiveColorPrompt,
+                useInitMountNamespace = useAndroidShell && startAsRoot && rootShellInitMountNamespace,
             )
             val env = buildList {
                 add("HOME=$home")

@@ -582,6 +582,8 @@
     <string name="settings_sudo_prompt_detection_subtitle">Предлагать биометрическое автозаполнение при запросах [sudo] и doas. Пароли хранятся в зашифрованном виде в Android Keystore на этом устройстве, требуют биометрической разблокировки при каждом использовании и никогда не передаются инструментам ИИ/MCP.</string>
     <string name="settings_root_files_title">Файловый менеджер Root (/)</string>
     <string name="settings_root_files_subtitle">Показывать вкладку Root (/) в «Файлах», запрашивающую su только при открытии. Выключено по умолчанию и изолировано от инструментов MCP.</string>
+    <string name="settings_root_shell_init_mnt_ns_title">Root-оболочка: пространство монтирования init</string>
+    <string name="settings_root_shell_init_mnt_ns_subtitle">Входить в пространство имён монтирования Android init (PID 1) через nsenter -t 1 -m в root-сеансах Android Shell. Выключено по умолчанию; при отказе продолжает в текущем пространстве.</string>
 
     <!-- Offline user guide (#833) -->
     <string name="settings_user_guide_title">Руководство пользователя</string>

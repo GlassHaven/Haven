@@ -623,6 +623,9 @@ class SettingsViewModel @Inject constructor(
     val rootFilesEnabled: StateFlow<Boolean> = preferencesRepository.rootFilesEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    val rootShellInitMountNamespace: StateFlow<Boolean> = preferencesRepository.rootShellInitMountNamespace
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
+
     val tabVisibility: StateFlow<Map<String, TabVisibility>> = preferencesRepository.tabVisibility
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyMap())
 
@@ -1299,6 +1302,12 @@ class SettingsViewModel @Inject constructor(
     fun setRootFilesEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setRootFilesEnabled(enabled)
+        }
+    }
+
+    fun setRootShellInitMountNamespace(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setRootShellInitMountNamespace(enabled)
         }
     }
 

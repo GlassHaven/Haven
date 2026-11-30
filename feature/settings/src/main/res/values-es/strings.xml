@@ -580,6 +580,8 @@ Cada clave privada ya almacenada en Haven deberá importarse o generarse de nuev
     <string name="settings_sudo_prompt_detection_subtitle">Ofrecer autocompletado biométrico en solicitudes de [sudo] y doas. Las contraseñas permanecen cifradas en Android Keystore en este dispositivo, requieren desbloqueo biométrico en cada uso y nunca se exponen a herramientas de IA/MCP.</string>
     <string name="settings_root_files_title">Explorador de archivos Root (/)</string>
     <string name="settings_root_files_subtitle">Muestra una pestaña Root (/) en Archivos que solicita su solo al abrirse. Desactivado por defecto y aislado de las herramientas MCP.</string>
+    <string name="settings_root_shell_init_mnt_ns_title">Shell root: usar espacio de nombres de montaje de init</string>
+    <string name="settings_root_shell_init_mnt_ns_subtitle">Entra en el espacio de nombres de montaje de Android init (PID 1) con nsenter -t 1 -m en sesiones root de Android Shell. Desactivado por defecto; vuelve al normal si falla.</string>
 
     <!-- Offline user guide (#833) -->
     <string name="settings_user_guide_title">Guía de usuario</string>

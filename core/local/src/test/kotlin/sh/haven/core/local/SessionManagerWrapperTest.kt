@@ -1,6 +1,7 @@
 package sh.haven.core.local
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -299,6 +300,112 @@ class SessionManagerWrapperTest {
             }
             assertTrue(stageOut.contains("SHIZUKU_ENV=${stagedShizukuRc.absolutePath}"))
             assertTrue(stagedShizukuRc.readText().contains("bind '^L=clear-screen'"))
+        } finally {
+            forceDeleteRecursively(tmp)
+        }
+    }
+
+    @Test
+    fun `buildAndroidShellInvocation enters PID 1 mount namespace via nsenter when opted in and falls back cleanly on denial (#909)`() {
+        val tmp = java.nio.file.Files.createTempDirectory("haven-shell-909").toFile()
+        try {
+            val mkshrc = java.io.File(tmp, "cache/.haven-mkshrc").apply {
+                parentFile?.mkdirs()
+                writeText(buildAndroidMkshrcContent(colorPrompt = false))
+            }
+            val fakeBinOk = java.io.File(tmp, "bin-ok").apply { mkdirs() }
+            java.io.File(fakeBinOk, "su").apply {
+                writeText("#!/bin/sh\nif [ \"\$1\" = \"-c\" ]; then shift; exec /bin/sh -c \"\$1\"; fi\nexit 2\n")
+                setExecutable(true)
+            }
+            // Fake nsenter verifying `-t 1 -m --` flags and passing through the inner command.
+            java.io.File(fakeBinOk, "nsenter").apply {
+                writeText(
+                    "#!/bin/sh\n" +
+                        "if [ \"\$1\" = \"-t\" ] && [ \"\$2\" = \"1\" ] && [ \"\$3\" = \"-m\" ] && [ \"\$4\" = \"--\" ]; then\n" +
+                        "  shift 4\n" +
+                        "  if [ \"\$2\" = \"-c\" ] && [ \"\$3\" = \":\" ]; then exit 0; fi\n" +
+                        "  export HAVEN_TEST_NSENTER=entered_pid1\n" +
+                        "  exec \"\$@\"\n" +
+                        "fi\n" +
+                        "exit 99\n"
+                )
+                setExecutable(true)
+            }
+
+            // 1. Default (useInitMountNamespace = false) never mentions nsenter.
+            val (_, defaultArgs) = buildAndroidShellInvocation(
+                defaultHomeDir = tmp.absolutePath,
+                startAsRoot = true,
+                workingDir = tmp.absolutePath,
+                shellBinary = "/bin/sh",
+                mkshrcPath = mkshrc.absolutePath,
+                useInitMountNamespace = false,
+            )
+            assertFalse("default root shell must not invoke nsenter", defaultArgs[2].contains("nsenter"))
+
+            // 2. Non-root shell ignores useInitMountNamespace = true.
+            val (_, unprivArgs) = buildAndroidShellInvocation(
+                defaultHomeDir = tmp.absolutePath,
+                startAsRoot = false,
+                workingDir = tmp.absolutePath,
+                shellBinary = "/bin/sh",
+                mkshrcPath = mkshrc.absolutePath,
+                useInitMountNamespace = true,
+            )
+            assertFalse("unprivileged shell must not invoke nsenter", unprivArgs[2].contains("nsenter"))
+
+            // 3. Opt-in root shell with working nsenter enters PID 1 namespace and runs shell cleanly.
+            val (_, nsOkArgs) = buildAndroidShellInvocation(
+                defaultHomeDir = tmp.absolutePath,
+                startAsRoot = true,
+                workingDir = tmp.absolutePath,
+                shellBinary = "/bin/sh",
+                mkshrcPath = mkshrc.absolutePath,
+                useInitMountNamespace = true,
+            )
+            assertEquals(0, ProcessBuilder("sh", "-n", "-c", nsOkArgs[2]).redirectErrorStream(true).start().waitFor())
+            val pbOk = ProcessBuilder("/bin/sh", "-c", nsOkArgs[2])
+            pbOk.environment()["PATH"] = "${fakeBinOk.absolutePath}:${System.getenv("PATH").orEmpty()}"
+            val procOk = pbOk.redirectErrorStream(true).start()
+            procOk.outputStream.write("printf 'NS=%s ENV=%s\\n' \"\${HAVEN_TEST_NSENTER:-none}\" \"\${ENV:-}\"; exit 0\n".toByteArray())
+            procOk.outputStream.close()
+            val outOk = procOk.inputStream.bufferedReader().readText()
+            assertEquals(0, procOk.waitFor())
+            assertTrue("expected nsenter path, got: $outOk", outOk.contains("NS=entered_pid1 ENV=${mkshrc.absolutePath}"))
+
+            // 4. Opt-in root shell when nsenter is denied by SELinux (non-zero exit) falls back cleanly.
+            val fakeBinDenied = java.io.File(tmp, "bin-denied").apply { mkdirs() }
+            java.io.File(fakeBinDenied, "su").apply {
+                writeText("#!/bin/sh\nif [ \"\$1\" = \"-c\" ]; then shift; exec /bin/sh -c \"\$1\"; fi\nexit 2\n")
+                setExecutable(true)
+            }
+            java.io.File(fakeBinDenied, "nsenter").apply {
+                writeText("#!/bin/sh\necho 'nsenter: setns failed: Permission denied' >&2\nexit 1\n")
+                setExecutable(true)
+            }
+            val pbDenied = ProcessBuilder("/bin/sh", "-c", nsOkArgs[2])
+            pbDenied.environment()["PATH"] = "${fakeBinDenied.absolutePath}:${System.getenv("PATH").orEmpty()}"
+            val procDenied = pbDenied.redirectErrorStream(true).start()
+            procDenied.outputStream.write("printf 'FALLBACK_OK=%s\\n' \"\${HAVEN_TEST_NSENTER:-isolated}\"; exit 0\n".toByteArray())
+            procDenied.outputStream.close()
+            val outDenied = procDenied.inputStream.bufferedReader().readText()
+            assertEquals(0, procDenied.waitFor())
+            assertTrue("expected fallback notice, got: $outDenied", outDenied.contains("continuing in current mount namespace"))
+            assertTrue("expected root shell fallback to run, got: $outDenied", outDenied.contains("FALLBACK_OK=isolated"))
+
+            // 5. Fast path (no mkshrc, no custom shell) with useInitMountNamespace = true is valid POSIX sh.
+            val (_, fastPathArgs) = buildAndroidShellInvocation(
+                defaultHomeDir = tmp.absolutePath,
+                startAsRoot = true,
+                workingDir = tmp.absolutePath,
+                shellBinary = "/bin/sh",
+                mkshrcPath = null,
+                customShell = null,
+                useInitMountNamespace = true,
+            )
+            assertEquals(0, ProcessBuilder("sh", "-n", "-c", fastPathArgs[2]).redirectErrorStream(true).start().waitFor())
+            assertTrue(fastPathArgs[2].contains("nsenter -t 1 -m --"))
         } finally {
             forceDeleteRecursively(tmp)
         }

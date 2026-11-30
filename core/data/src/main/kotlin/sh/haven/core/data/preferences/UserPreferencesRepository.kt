@@ -100,6 +100,7 @@ class UserPreferencesRepository @Inject constructor(
     private val connectionLoggingEnabledKey = booleanPreferencesKey("connection_logging_enabled")
     private val excludeFromRecentsKey = booleanPreferencesKey("exclude_from_recents")
     private val rootFilesEnabledKey = booleanPreferencesKey("root_files_enabled")
+    private val rootShellInitMountNamespaceKey = booleanPreferencesKey("root_shell_init_mount_namespace")
     private val backupSyncProfileIdKey = stringPreferencesKey("backup_sync_profile_id")
     private val backupSyncPathKey = stringPreferencesKey("backup_sync_path")
     private val backupAutoSyncEnabledKey = booleanPreferencesKey("backup_auto_sync_enabled")
@@ -444,6 +445,24 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setRootFilesEnabled(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[rootFilesEnabledKey] = enabled
+        }
+    }
+
+    /**
+     * Opt-in setting (#909) for rooted `Android Shell` profiles (`Start as root (su)`):
+     * enter Android `init` (PID 1)'s mount namespace via `nsenter -t 1 -m --` inside
+     * the root shell process only, so app-private mounts visible to PID 1 are reachable
+     * under KernelSU/Magisk. Off by default; falls back gracefully to the current mount
+     * namespace if `nsenter` is missing or denied by SELinux. Deliberately omitted from
+     * MCP `get_preference` / `set_preference`.
+     */
+    val rootShellInitMountNamespace: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[rootShellInitMountNamespaceKey] ?: false
+    }
+
+    suspend fun setRootShellInitMountNamespace(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[rootShellInitMountNamespaceKey] = enabled
         }
     }
 

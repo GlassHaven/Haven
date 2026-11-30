@@ -227,6 +227,7 @@ fun SettingsScreen(
     val connectionLoggingEnabled by viewModel.connectionLoggingEnabled.collectAsState()
     val excludeFromRecents by viewModel.excludeFromRecents.collectAsState()
     val rootFilesEnabled by viewModel.rootFilesEnabled.collectAsState()
+    val rootShellInitMountNamespace by viewModel.rootShellInitMountNamespace.collectAsState()
     val verboseLoggingEnabled by viewModel.verboseLoggingEnabled.collectAsState()
     val rdpProgressiveUpgrade by viewModel.rdpProgressiveUpgrade.collectAsState()
     val rdpAvcEnabled by viewModel.rdpAvcEnabled.collectAsState()
@@ -1338,6 +1339,14 @@ fun SettingsScreen(
             subtitle = stringResource(R.string.settings_root_files_subtitle),
             checked = rootFilesEnabled,
             onCheckedChange = viewModel::setRootFilesEnabled,
+        )
+
+        SettingsToggleItem(
+            icon = Icons.Filled.Terminal,
+            title = stringResource(R.string.settings_root_shell_init_mnt_ns_title),
+            subtitle = stringResource(R.string.settings_root_shell_init_mnt_ns_subtitle),
+            checked = rootShellInitMountNamespace,
+            onCheckedChange = viewModel::setRootShellInitMountNamespace,
         )
 
         // Media extensions stays in Advanced (moved up from below the MCP

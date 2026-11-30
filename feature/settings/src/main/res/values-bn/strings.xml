@@ -580,6 +580,8 @@ Haven-এ ইম্মদ্য সংরক্ষিত প্রত্যে�
     <string name="settings_sudo_prompt_detection_subtitle">[sudo] এবং doas প্রম্পটে বায়োমেট্রিক অটোফিল অফার করে। পাসওয়ার্ড এই ডিভাইসের Android Keystore-এ এনক্রিপ্ট করা থাকে, প্রতিবার ব্যবহারে বায়োমেট্রিক আনলক প্রয়োজন হয় এবং কখনোই AI/MCP টুলে প্রকাশ করা হয় না।</string>
     <string name="settings_root_files_title">Root (/) ফাইল ব্রাউজার</string>
     <string name="settings_root_files_subtitle">Files-এ একটি Root (/) ট্যাব দেখায় যা কেবল খোলা হলেই su অনুরোধ করে। ডিফল্টভাবে বন্ধ এবং MCP টুল থেকে বিচ্ছিন্ন।</string>
+    <string name="settings_root_shell_init_mnt_ns_title">রুট শেল: init মাউন্ট নেমস্পেস ব্যবহার করুন</string>
+    <string name="settings_root_shell_init_mnt_ns_subtitle">রুট করা Android Shell সেশনের জন্য nsenter -t 1 -m দিয়ে Android init (PID 1)-এর মাউন্ট নেমস্পেসে প্রবেশ করুন। ডিফল্টভাবে বন্ধ; উপলব্ধ না হলে বা বাধা পেলে সাধারণ অবস্থায় ফিরে আসে।</string>
 
     <!-- Offline user guide (#833) -->
     <string name="settings_user_guide_title">ব্যবহারকারী নির্দেশিকা</string>

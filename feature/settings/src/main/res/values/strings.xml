@@ -640,6 +640,8 @@ Every private key already stored in Haven will need to be imported or generated 
     <!-- Opt-in Root (/) filesystem tab (#799) -->
     <string name="settings_root_files_title">Root (/) file browser</string>
     <string name="settings_root_files_subtitle">Show a Root (/) tab in Files that requests su only when opened. Off by default and isolated from MCP tools.</string>
+    <string name="settings_root_shell_init_mnt_ns_title">Root shell: use init mount namespace</string>
+    <string name="settings_root_shell_init_mnt_ns_subtitle">Enter Android init (PID 1)\'s mount namespace via nsenter -t 1 -m for rooted Android Shell sessions. Off by default; falls back if unavailable or denied.</string>
 
     <!-- Offline user guide (#833) -->
     <string name="settings_user_guide_title">User guide</string>

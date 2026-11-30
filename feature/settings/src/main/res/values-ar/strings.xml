@@ -584,6 +584,8 @@
     <string name="settings_sudo_prompt_detection_subtitle">عرض الملء التلقائي بالبصمة عند مطالبات [sudo] و doas. تبقى كلمات المرور مشفرة في Android Keystore على هذا الجهاز، وتتطلب فتح القفل بالبصمة في كل مرة، ولا تُكشف أبداً لأدوات AI/MCP.</string>
     <string name="settings_root_files_title">متصفح ملفات الجذر Root (/)</string>
     <string name="settings_root_files_subtitle">إظهار علامة تبويب Root (/) في الملفات تطلب صلاحية su فقط عند فتحها. معطل افتراضياً ومعزول عن أدوات MCP.</string>
+    <string name="settings_root_shell_init_mnt_ns_title">طرفية الجذر: استخدام مساحة أسماء التثبيت لـ init</string>
+    <string name="settings_root_shell_init_mnt_ns_subtitle">الدخول إلى مساحة أسماء التثبيت لـ Android init (PID 1) عبر nsenter -t 1 -m لجلسات Android Shell بصلاحية الجذر. معطل افتراضياً ويعود للوضع العادي إذا تعذّر.</string>
 
     <!-- Offline user guide (#833) -->
     <string name="settings_user_guide_title">دليل المستخدم</string>

@@ -580,6 +580,8 @@ Jeder bereits in Haven gespeicherte private Schlüssel muss erneut importiert od
     <string name="settings_sudo_prompt_detection_subtitle">Biometrisches Ausfüllen bei [sudo]- und doas-Abfragen anbieten. Passwörter bleiben auf diesem Gerät im Android Keystore verschlüsselt, erfordern bei jeder Nutzung eine biometrische Freigabe und sind für KI-/MCP-Werkzeuge niemals sichtbar.</string>
     <string name="settings_root_files_title">Root-(/)-Dateibrowser</string>
     <string name="settings_root_files_subtitle">Zeigt in Dateien einen Tab „Root (/)“ an, der erst beim Öffnen su anfordert. Standardmäßig deaktiviert und von MCP-Werkzeugen isoliert.</string>
+    <string name="settings_root_shell_init_mnt_ns_title">Root-Shell: init-Mount-Namespace verwenden</string>
+    <string name="settings_root_shell_init_mnt_ns_subtitle">Wechselt für Root-Android-Shell-Sitzungen per nsenter -t 1 -m in den Mount-Namespace von Android init (PID 1). Standardmäßig deaktiviert; weicht bei Fehler aus.</string>
 
     <!-- Offline user guide (#833) -->
     <string name="settings_user_guide_title">Benutzerhandbuch</string>

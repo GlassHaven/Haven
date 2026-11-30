@@ -351,8 +351,6 @@ jobs:
           -x :core:local:buildWayvncShim
           -x :core:local:buildHavenUsb
           -x :core:local:fetchQemuLoaders
-          -x :rdp-kotlin:buildRdpNative
-          -x :spice-kotlin:buildSpiceNative
           -Pkotlin.compiler.execution.strategy=in-process
 
       - name: Upload live integration results

@@ -295,7 +295,7 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           repository: GlassOnTin/mutiny
-          ref: 245505c81da6a1e75e7c19621f54fc00c9a60e0e
+          ref: 0d48cbf951a25fdbded674c974a77f51fb537ce1
           path: mutiny
 
       - name: Build the pinned Mutiny binary

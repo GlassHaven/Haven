@@ -60,7 +60,8 @@ type Session struct {
 	callbacks       interface{}
 	tunnelSetup     TunnelSetup
 	finished        sync.WaitGroup
-	stop            sync.WaitGroup
+	stopOnce        sync.Once
+	stopCh          chan struct{}
 	reconnectChan   chan int
 
 	// runtime variables
@@ -75,6 +76,7 @@ func NewSession(config Config, userCredentials UserCredentials, callbacks interf
 		callbacks:       callbacks,
 		tunnelSetup:     &NoOpTunnelSetup{},
 		resError:        nil,
+		stopCh:          make(chan struct{}),
 		reconnectChan:   make(chan int, 1),
 	}
 }
@@ -94,6 +96,7 @@ func NewMobileSession(config Config, userCredentials UserCredentials, callbacks 
 		callbacks:       callbacks,
 		tunnelSetup:     tunSetup,
 		resError:        nil,
+		stopCh:          make(chan struct{}),
 		reconnectChan:   make(chan int, 1),
 	}
 }
@@ -104,10 +107,71 @@ var ErrInitFailed = errors.New("openvpn3 init failed")
 // ErrConnectFailed is the error we return when openvpn3 fails to connect
 var ErrConnectFailed = errors.New("openvpn3 connect failed")
 
+// runSessionLifecycle serializes stop/reconnect callbacks against cleanup so
+// C.stop_session / C.reconnect_session can never touch a freed C++ OpenVPNClient
+// after C.start_session returns and C.cleanup_session destroys its mutexes.
+func runSessionLifecycle(
+	stopCh <-chan struct{},
+	reconnectCh <-chan int,
+	startFn func() error,
+	stopFn func(),
+	reconnectFn func(int),
+	cleanupFn func(),
+) error {
+	var ptrMu sync.Mutex
+	ptrAlive := true
+	doneCh := make(chan struct{})
+	var helpers sync.WaitGroup
+
+	helpers.Add(1)
+	go func() {
+		defer helpers.Done()
+		select {
+		case <-stopCh:
+			ptrMu.Lock()
+			if ptrAlive {
+				stopFn()
+			}
+			ptrMu.Unlock()
+		case <-doneCh:
+		}
+	}()
+
+	helpers.Add(1)
+	go func() {
+		defer helpers.Done()
+		for {
+			select {
+			case seconds, ok := <-reconnectCh:
+				if !ok {
+					return
+				}
+				ptrMu.Lock()
+				if ptrAlive {
+					reconnectFn(seconds)
+				}
+				ptrMu.Unlock()
+			case <-doneCh:
+				return
+			}
+		}
+	}()
+
+	err := startFn()
+
+	ptrMu.Lock()
+	ptrAlive = false
+	ptrMu.Unlock()
+	close(doneCh)
+	helpers.Wait()
+
+	cleanupFn()
+	return err
+}
+
 // Start starts the session
 func (session *Session) Start() {
 	session.finished.Add(1)
-	session.stop.Add(1)
 	go func() {
 		defer session.finished.Done()
 		cConfig, cConfigUnregister := session.config.toPtr()
@@ -134,23 +198,20 @@ func (session *Session) Start() {
 			return
 		}
 
-		go func() {
-			session.stop.Wait()
-			C.stop_session(sessionPtr)
-		}()
-
-		go func() {
-			for seconds := range session.reconnectChan {
-				C.reconnect_session(sessionPtr, C.int(seconds))
-			}
-		}()
-
-		res, _ := C.start_session(sessionPtr)
-		if res != 0 {
-			session.resError = ErrConnectFailed
-		}
-
-		C.cleanup_session(sessionPtr)
+		session.resError = runSessionLifecycle(
+			session.stopCh,
+			session.reconnectChan,
+			func() error {
+				res, _ := C.start_session(sessionPtr)
+				if res != 0 {
+					return ErrConnectFailed
+				}
+				return nil
+			},
+			func() { C.stop_session(sessionPtr) },
+			func(seconds int) { C.reconnect_session(sessionPtr, C.int(seconds)) },
+			func() { C.cleanup_session(sessionPtr) },
+		)
 	}()
 }
 
@@ -160,14 +221,19 @@ func (session *Session) Wait() error {
 	return session.resError
 }
 
-// Stop stops the session
+// Stop stops the session. Idempotent and safe to call after the session has
+// already exited.
 func (session *Session) Stop() {
-	session.stop.Done()
-	close(session.reconnectChan)
+	session.stopOnce.Do(func() {
+		close(session.stopCh)
+	})
 }
 
 // Reconnect session without propagating DISCONNECT event after `seconds` time
 func (session *Session) Reconnect(seconds int) error {
-	session.reconnectChan <- seconds
+	select {
+	case session.reconnectChan <- seconds:
+	case <-session.stopCh:
+	}
 	return nil
 }

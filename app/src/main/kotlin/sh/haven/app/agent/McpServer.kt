@@ -1741,7 +1741,7 @@ class McpServer @Inject constructor(
         val clientInfo = params.optJSONObject("clientInfo")
         val clientName = clientInfo?.optString("name")?.takeIf { it.isNotBlank() }
         val clientVersion = clientInfo?.optString("version")?.takeIf { it.isNotBlank() }?.take(64)
-        Log.i(TAG, "MCP initialize from name=${clientName?.take(64) ?: "<anonymous>"} v=${clientVersion ?: "?"} protocolVersion=$clientProtoVersion trusted=$trusted tokenAuth=${authClient != null}")
+        Log.i(TAG, "MCP initialize from name=${sh.haven.core.redact.LogRedact.of(clientName)} v=${clientVersion ?: "?"} protocolVersion=$clientProtoVersion trusted=$trusted tokenAuth=${authClient != null}")
 
         if (clientName.isNullOrBlank()) {
             throw McpError(

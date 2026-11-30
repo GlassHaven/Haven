@@ -289,7 +289,9 @@ jobs:
           submodules: false
 
       - name: Init Haven submodules
-        run: git submodule update --init --jobs 4
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          git submodule update --init --jobs 4
 
       - name: Checkout pinned Mutiny
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1

@@ -39,10 +39,11 @@ versionName = "<x.y.z>"
 
 ★ **Reserved major version:**
 
-- **`6.0.0` is reserved for the SSH engine default flip (#58)** — JSch →
-  sshlib. That version was promised in the issue thread and is the one change
-  that alters the default behaviour of every SSH connection, so don't spend it
-  on anything else. It is blocked on connectbot/sshlib#238.
+- **`7.0.0` is reserved for the SSH engine default flip (#58)** — JSch →
+  sshlib (moved from `6.0.0`, which ships Tunnel MCP + Mutiny `1.0.0`
+  peering). That flip alters the default behaviour of every SSH connection,
+  so don't spend `7.0.0` on anything else. It is blocked on
+  connectbot/sshlib#238.
 
 Also update the static release badge in `README.md` to match — the
 `shields.io/badge/release-v<x.y.z>-blue` URL hard-codes the version

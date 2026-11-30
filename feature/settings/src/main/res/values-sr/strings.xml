@@ -231,6 +231,8 @@
     <string name="settings_toolbar_key_scale">Размера тастера: %1$d%%</string>
     <string name="settings_toolbar_uniform_grid">Уједначена мрежа тастера</string>
     <string name="settings_toolbar_uniform_grid_desc">Сваки тастер заузима ћелију једнаке ширине, у Termux стилу; дугачке ознаке се обавијају. Нема скроловања у страну.</string>
+    <string name="settings_toolbar_haptic_feedback">Хаптички одзив</string>
+    <string name="settings_toolbar_haptic_feedback_desc">Блага вибрација при додиру тастера траке са алаткама. Поштује системску поставку хаптичког одзива.</string>
     <string name="settings_toolbar_function_keys">Функцијски тастери</string>
     <string name="settings_toolbar_symbols">Симболи</string>
     <string name="settings_toolbar_custom_keys">Произвољни тастери</string>

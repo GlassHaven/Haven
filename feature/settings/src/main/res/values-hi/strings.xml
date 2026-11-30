@@ -281,6 +281,8 @@
     <string name="settings_toolbar_key_scale">key स्केल: %1$d%%</string>
     <string name="settings_toolbar_uniform_grid">एकसमान कुंजी ग्रिड</string>
     <string name="settings_toolbar_uniform_grid_desc">हर कुंजी Termux की तरह बराबर चौड़ाई की सेल लेती है; लंबे लेबल लिपट जाते हैं। साइड स्क्रॉल नहीं।</string>
+    <string name="settings_toolbar_haptic_feedback">हैप्टिक फीडबैक</string>
+    <string name="settings_toolbar_haptic_feedback_desc">टूलबार कुंजियों पर टैप करते समय हल्का कंपन। सिस्टम की हैप्टिक सेटिंग का पालन करता है।</string>
     <string name="settings_terminal_font_title">Terminal font</string>
     <string name="settings_terminal_font_default_label">Hack Nerd Font Mono (डिफ़ॉल्ट)</string>
     <string name="settings_terminal_font_custom_fmt">Custom: %1$s</string>

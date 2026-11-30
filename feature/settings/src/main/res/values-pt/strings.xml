@@ -281,6 +281,8 @@
     <string name="settings_toolbar_key_scale">Escala de teclas: %1$d%%</string>
     <string name="settings_toolbar_uniform_grid">Grade uniforme de teclas</string>
     <string name="settings_toolbar_uniform_grid_desc">Cada tecla ocupa uma célula de largura igual, no estilo Termux; rótulos longos quebram linha. Sem rolagem lateral.</string>
+    <string name="settings_toolbar_haptic_feedback">Resposta tátil</string>
+    <string name="settings_toolbar_haptic_feedback_desc">Vibração sutil ao tocar nas teclas da barra de ferramentas. Respeita a configuração tátil do sistema.</string>
     <string name="settings_terminal_font_title">Fonte do terminal</string>
     <string name="settings_terminal_font_default_label">Hack Nerd Font Mono (padrão)</string>
     <string name="settings_terminal_font_custom_fmt">Personalizada: %1$s</string>

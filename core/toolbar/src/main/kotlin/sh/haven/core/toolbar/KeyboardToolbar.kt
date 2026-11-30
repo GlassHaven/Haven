@@ -268,6 +268,20 @@ private val LocalToolbarMinKeyWidth = compositionLocalOf { DEFAULT_MIN_KEY_WIDTH
  */
 private val LocalToolbarFillCell = compositionLocalOf { false }
 
+/**
+ * Whether tapping a keyboard toolbar button emits subtle `KEYBOARD_TAP`
+ * haptic feedback (#900). Defaults to true; the view call omits
+ * `FLAG_IGNORE_GLOBAL_SETTING` so Android's system haptic setting still rules.
+ */
+private val LocalToolbarHapticFeedback = compositionLocalOf { true }
+
+/**
+ * Constant passed to [android.view.View.performHapticFeedback] when a toolbar
+ * key is activated (#900), or null when toolbar haptics are turned off.
+ */
+internal fun toolbarTapHapticConstant(enabled: Boolean): Int? =
+    if (enabled) HapticFeedbackConstants.KEYBOARD_TAP else null
+
 /** Which modifiers are locked on rather than armed for one keystroke (#522). */
 internal data class LockedModifiers(val ctrl: Boolean = false, val alt: Boolean = false)
 
@@ -299,6 +313,7 @@ fun KeyboardToolbar(
     layout: ToolbarLayout = ToolbarLayout.DEFAULT,
     navBlockMode: sh.haven.core.data.preferences.NavBlockMode = sh.haven.core.data.preferences.NavBlockMode.ALIGNED,
     uniformGrid: Boolean = false,
+    hapticFeedback: Boolean = true,
     editModeControlsPlacement: sh.haven.core.data.preferences.EditModeControlsPlacement = sh.haven.core.data.preferences.EditModeControlsPlacement.LEFT,
     desktopKeyPlacement: sh.haven.core.data.preferences.DesktopKeyPlacement = sh.haven.core.data.preferences.DesktopKeyPlacement.LEFT,
     minKeyWidth: Dp = DEFAULT_MIN_KEY_WIDTH,
@@ -524,6 +539,7 @@ fun KeyboardToolbar(
         LocalToolbarCallbacks provides callbacks,
         LocalToolbarMinKeyWidth provides minKeyWidth,
         LocalToolbarLockedModifiers provides LockedModifiers(ctrlLocked, altLocked),
+        LocalToolbarHapticFeedback provides hapticFeedback,
         // #641: the scale applies by resolving the toolbar's dp and sp against
         // a multiplied density, so every hard-coded height, icon and spacing
         // inside scales together with the glyph text.
@@ -1293,6 +1309,7 @@ private fun BuiltInKey(
             // Bespoke (not the shared primitive) because it needs combinedClickable
             // for the long-press → reorder gesture, but styled to match the
             // primitive so it sits flush with the other keys.
+            val hapticEnabled = LocalToolbarHapticFeedback.current
             Surface(
                 modifier = Modifier
                     .padding(horizontal = 1.dp)
@@ -1306,6 +1323,7 @@ private fun BuiltInKey(
                     )
                     .combinedClickable(
                         onClick = {
+                            toolbarTapHapticConstant(hapticEnabled)?.let { view.performHapticFeedback(it) }
                             if (cb.onToggleKeyboard != null) {
                                 cb.onToggleKeyboard.invoke()
                             } else {
@@ -1606,6 +1624,11 @@ private fun ToolbarKeyButton(
     locked: Boolean = false,
     content: @Composable () -> Unit,
 ) {
+    val view = LocalView.current
+    val currentHapticEnabled by rememberUpdatedState(LocalToolbarHapticFeedback.current)
+    val triggerTapHaptic: () -> Unit = {
+        toolbarTapHapticConstant(currentHapticEnabled)?.let { view.performHapticFeedback(it) }
+    }
     var isPressed by remember { mutableStateOf(false) }
     // True only between the repeat loop starting and the touch ending, so the
     // release handler can tell a tap from the tail of a hold. That handler is
@@ -1623,6 +1646,7 @@ private fun ToolbarKeyButton(
         if (isPressed && repeating) {
             delay(REPEAT_DELAY_MS)
             didRepeat = true
+            triggerTapHaptic()
             // Guarded on isPressed as well as on the effect's own cancellation,
             // so a release that recomposition has not yet delivered still stops
             // the loop rather than typing into the session.
@@ -1652,7 +1676,11 @@ private fun ToolbarKeyButton(
             // without adding a competing gesture detector.
             .semantics(mergeDescendants = true) {
                 role = Role.Button
-                onClick { onClickAction(); true }
+                onClick {
+                    triggerTapHaptic()
+                    onClickAction()
+                    true
+                }
             }
             // #515 — two ways this used to latch, both leaving a key that
             // highlights on touch and sends nothing:
@@ -1678,7 +1706,10 @@ private fun ToolbarKeyButton(
             // dependency those modules do not have yet.
             .pointerInteropFilter { motionEvent ->
                 val result = keyTouch(motionEvent.action, isPressed, didRepeat)
-                if (result.emitClick) onClick()
+                if (result.emitClick) {
+                    triggerTapHaptic()
+                    onClick()
+                }
                 isPressed = result.pressed
                 didRepeat = result.didRepeat
                 result.consumed

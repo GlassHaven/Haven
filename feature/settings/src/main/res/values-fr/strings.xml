@@ -281,6 +281,8 @@
     <string name="settings_toolbar_key_scale">Échelle des touches : %1$d%%</string>
     <string name="settings_toolbar_uniform_grid">Grille de touches uniforme</string>
     <string name="settings_toolbar_uniform_grid_desc">Chaque touche occupe une cellule de largeur égale, comme Termux ; les libellés longs passent à la ligne. Pas de défilement latéral.</string>
+    <string name="settings_toolbar_haptic_feedback">Retour haptique</string>
+    <string name="settings_toolbar_haptic_feedback_desc">Vibration discrète lors de l\'appui sur les touches de la barre d\'outils. Respecte le réglage haptique du système.</string>
     <string name="settings_terminal_font_title">Police du terminal</string>
     <string name="settings_terminal_font_default_label">Hack Nerd Font Mono (par défaut)</string>
     <string name="settings_terminal_font_custom_fmt">Personnalisée : %1$s</string>

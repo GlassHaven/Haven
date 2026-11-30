@@ -281,6 +281,8 @@
     <string name="settings_toolbar_key_scale">Масштаб клавиш: %1$d%%</string>
     <string name="settings_toolbar_uniform_grid">Единая сетка клавиш</string>
     <string name="settings_toolbar_uniform_grid_desc">Каждая клавиша занимает ячейку одинаковой ширины, как в Termux; длинные подписи переносятся. Без бокового скролла.</string>
+    <string name="settings_toolbar_haptic_feedback">Тактильный отклик</string>
+    <string name="settings_toolbar_haptic_feedback_desc">Лёгкая вибрация при нажатии клавиш панели инструментов. Учитывает системную настройку вибрации.</string>
     <string name="settings_terminal_font_title">Шрифт терминала</string>
     <string name="settings_terminal_font_default_label">Hack Nerd Font Mono (по умолчанию)</string>
     <string name="settings_terminal_font_custom_fmt">Пользовательский: %1$s</string>

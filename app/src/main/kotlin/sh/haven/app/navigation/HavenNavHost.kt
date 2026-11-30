@@ -473,6 +473,8 @@ fun HavenNavHost(
         .collectAsState(initial = sh.haven.core.data.preferences.NavBlockMode.ALIGNED)
     val toolbarUniformGrid by preferencesRepository.toolbarUniformGrid
         .collectAsState(initial = false)
+    val toolbarHapticFeedback by preferencesRepository.toolbarHapticFeedback
+        .collectAsState(initial = true)
     val toolbarKeyScale by preferencesRepository.toolbarKeyScale
         .collectAsState(initial = 1f)
     val editModeControlsPlacement by preferencesRepository.editModeControlsPlacement
@@ -779,6 +781,7 @@ fun HavenNavHost(
                         shortcutToolbarMode = terminalShortcutToolbar,
                         navBlockMode = navBlockMode,
                         toolbarUniformGrid = toolbarUniformGrid,
+                        toolbarHapticFeedback = toolbarHapticFeedback,
                         editModeControlsPlacement = editModeControlsPlacement,
                         desktopKeyPlacement = desktopKeyPlacement,
                         fullscreenButtonCorner = fullscreenButtonCorner,
@@ -895,6 +898,7 @@ fun HavenNavHost(
                         toolbarLayout = toolbarLayout,
                         navBlockMode = navBlockMode,
                         toolbarUniformGrid = toolbarUniformGrid,
+                        toolbarHapticFeedback = toolbarHapticFeedback,
                         toolbarMinKeyWidth = toolbarMinKeyWidth,
                         toolbarKeyScale = toolbarKeyScale,
                         editModeControlsPlacement = editModeControlsPlacement,

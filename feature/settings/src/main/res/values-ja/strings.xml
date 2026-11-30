@@ -281,6 +281,8 @@
     <string name="settings_toolbar_key_scale">キースケール: %1$d%%</string>
     <string name="settings_toolbar_uniform_grid">キーを均等グリッドに</string>
     <string name="settings_toolbar_uniform_grid_desc">Termux のように各キーが同じ幅のセルを占めます。長いラベルは折り返し。横スクロールなし。</string>
+    <string name="settings_toolbar_haptic_feedback">触覚フィードバック</string>
+    <string name="settings_toolbar_haptic_feedback_desc">ツールバーのキーをタップしたときに軽く振動します。システムの触覚設定に従います。</string>
     <string name="settings_terminal_font_title">ターミナルフォント</string>
     <string name="settings_terminal_font_default_label">Hack Nerd Font Mono（デフォルト）</string>
     <string name="settings_terminal_font_custom_fmt">カスタム: %1$s</string>

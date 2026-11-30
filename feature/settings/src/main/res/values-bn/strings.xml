@@ -281,6 +281,8 @@
     <string name="settings_toolbar_key_scale">কী স্কেল: %1$d%%</string>
     <string name="settings_toolbar_uniform_grid">অভিন্ন কী গ্রিড</string>
     <string name="settings_toolbar_uniform_grid_desc">প্রতিটি কী Termux-এর মতো সমান প্রস্থের ঘরে বসে; লম্বা লেবেল ভাঁজ হয়ে যায়। পাশে স্ক্রল নেই।</string>
+    <string name="settings_toolbar_haptic_feedback">হ্যাপটিক ফিডব্যাক</string>
+    <string name="settings_toolbar_haptic_feedback_desc">টুলবার কী ট্যাপ করলে হালকা কম্পন। সিস্টেমের হ্যাপটিক সেটিং মেনে চলে।</string>
     <string name="settings_terminal_font_title">টার্মিনাল ফন্ট</string>
     <string name="settings_terminal_font_default_label">Hack Nerd Font Mono (ডিফল্ট)</string>
     <string name="settings_terminal_font_custom_fmt">কাস্টম: %1$s</string>

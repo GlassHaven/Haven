@@ -82,6 +82,7 @@ class UserPreferencesRepository @Inject constructor(
     private val appWindowDefaultScaleKey = floatPreferencesKey("app_window_default_scale")
     private val navBlockModeKey = stringPreferencesKey("nav_block_mode")
     private val toolbarUniformGridKey = booleanPreferencesKey("toolbar_uniform_grid")
+    private val toolbarHapticFeedbackKey = booleanPreferencesKey("toolbar_haptic_feedback")
     private val editModeControlsPlacementKey = stringPreferencesKey("edit_mode_controls_placement")
     private val desktopKeyPlacementKey = stringPreferencesKey("desktop_key_placement")
     private val fullscreenButtonCornerKey = stringPreferencesKey("fullscreen_button_corner")
@@ -2257,6 +2258,19 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setToolbarUniformGrid(enabled: Boolean) {
         dataStore.edit { it[toolbarUniformGridKey] = enabled }
+    }
+
+    /**
+     * Subtle tactile feedback (`HapticFeedbackConstants.KEYBOARD_TAP`) when
+     * tapping keyboard toolbar keys (#900). Enabled by default and always
+     * respects Android's system haptic feedback setting.
+     */
+    val toolbarHapticFeedback: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[toolbarHapticFeedbackKey] ?: true
+    }
+
+    suspend fun setToolbarHapticFeedback(enabled: Boolean) {
+        dataStore.edit { it[toolbarHapticFeedbackKey] = enabled }
     }
 
     /** Where the fixed (non-draggable) controls sit in toolbar edit mode. (#224) */

@@ -281,6 +281,8 @@
     <string name="settings_toolbar_key_scale">مقياس حجم المفتاح: %1$d%%</string>
     <string name="settings_toolbar_uniform_grid">شبكة مفاتيح موحّدة</string>
     <string name="settings_toolbar_uniform_grid_desc">كل مفتاح يشغل خلية متساوية العرض على طريقة Termux؛ التسميات الطويلة تلتف. بدون تمرير جانبي.</string>
+    <string name="settings_toolbar_haptic_feedback">الاهتزاز اللمسي</string>
+    <string name="settings_toolbar_haptic_feedback_desc">اهتزاز خفيف عند النقر على مفاتيح شريط الأدوات. يحترم إعداد الاهتزاز في النظام.</string>
     <string name="settings_terminal_font_title">خط الطرفية</string>
     <string name="settings_terminal_font_default_label">Hack Nerd Font Mono (الافتراضي)</string>
     <string name="settings_terminal_font_custom_fmt">مخصص: %1$s</string>

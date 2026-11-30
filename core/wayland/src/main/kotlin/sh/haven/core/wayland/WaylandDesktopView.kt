@@ -84,6 +84,7 @@ fun WaylandDesktopView(
     toolbarLayout: ToolbarLayout = ToolbarLayout.DEFAULT,
     navBlockMode: NavBlockMode = NavBlockMode.ALIGNED,
     uniformGrid: Boolean = false,
+    hapticFeedback: Boolean = true,
     /** Key scale from the shared toolbar_key_scale pref (#641). */
     keyScale: Float = 1f,
     onFullscreenChanged: (Boolean) -> Unit = {},
@@ -492,6 +493,7 @@ fun WaylandDesktopView(
                 layout = toolbarLayout,
                 navBlockMode = navBlockMode,
                 uniformGrid = uniformGrid,
+                hapticFeedback = hapticFeedback,
                 keyScale = keyScale,
                 modifier = Modifier.weight(1f),
             )

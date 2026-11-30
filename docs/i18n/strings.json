@@ -36874,6 +36874,46 @@
      }
     },
     {
+     "name": "settings_toolbar_haptic_feedback",
+     "en": "Haptic feedback",
+     "comment": "Toolbar config dialog",
+     "args": [],
+     "t": {
+      "ar": "الاهتزاز اللمسي",
+      "bn": "হ্যাপটিক ফিডব্যাক",
+      "de": "Haptisches Feedback",
+      "es": "Respuesta háptica",
+      "fr": "Retour haptique",
+      "hi": "हैप्टिक फीडबैक",
+      "ja": "触覚フィードバック",
+      "ko": "햅틱 피드백",
+      "pt": "Resposta tátil",
+      "ru": "Тактильный отклик",
+      "sr": "Хаптички одзив",
+      "zh": "触觉反馈"
+     }
+    },
+    {
+     "name": "settings_toolbar_haptic_feedback_desc",
+     "en": "Subtle vibration when tapping toolbar keys. Respects the system haptic setting.",
+     "comment": "Toolbar config dialog",
+     "args": [],
+     "t": {
+      "ar": "اهتزاز خفيف عند النقر على مفاتيح شريط الأدوات. يحترم إعداد الاهتزاز في النظام.",
+      "bn": "টুলবার কী ট্যাপ করলে হালকা কম্পন। সিস্টেমের হ্যাপটিক সেটিং মেনে চলে।",
+      "de": "Dezente Vibration beim Tippen auf Tasten der Werkzeugleiste. Berücksichtigt die Systemeinstellung für Haptik.",
+      "es": "Vibración sutil al pulsar teclas de la barra de herramientas. Respeta la configuración háptica del sistema.",
+      "fr": "Vibration discrète lors de l\\'appui sur les touches de la barre d\\'outils. Respecte le réglage haptique du système.",
+      "hi": "टूलबार कुंजियों पर टैप करते समय हल्का कंपन। सिस्टम की हैप्टिक सेटिंग का पालन करता है।",
+      "ja": "ツールバーのキーをタップしたときに軽く振動します。システムの触覚設定に従います。",
+      "ko": "도구 모음 키를 탭할 때 미세하게 진동합니다. 시스템 햅틱 설정을 따릅니다.",
+      "pt": "Vibração sutil ao tocar nas teclas da barra de ferramentas. Respeita a configuração tátil do sistema.",
+      "ru": "Лёгкая вибрация при нажатии клавиш панели инструментов. Учитывает системную настройку вибрации.",
+      "sr": "Блага вибрација при додиру тастера траке са алаткама. Поштује системску поставку хаптичког одзива.",
+      "zh": "点击工具栏按键时提供轻微震动反馈，遵循系统触觉反馈设置。"
+     }
+    },
+    {
      "name": "settings_toolbar_function_keys",
      "en": "Function keys",
      "comment": "Toolbar config dialog",

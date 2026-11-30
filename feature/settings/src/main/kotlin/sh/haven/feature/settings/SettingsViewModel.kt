@@ -1154,6 +1154,13 @@ class SettingsViewModel @Inject constructor(
             false,
         )
 
+    val toolbarHapticFeedback: StateFlow<Boolean> = preferencesRepository.toolbarHapticFeedback
+        .stateIn(
+            viewModelScope,
+            SharingStarted.WhileSubscribed(5000),
+            true,
+        )
+
     val editModeControlsPlacement: StateFlow<EditModeControlsPlacement> =
         preferencesRepository.editModeControlsPlacement
             .stateIn(
@@ -1619,6 +1626,12 @@ class SettingsViewModel @Inject constructor(
     fun setToolbarUniformGrid(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setToolbarUniformGrid(enabled)
+        }
+    }
+
+    fun setToolbarHapticFeedback(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setToolbarHapticFeedback(enabled)
         }
     }
 

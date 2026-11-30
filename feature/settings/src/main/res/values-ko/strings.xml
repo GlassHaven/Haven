@@ -281,6 +281,8 @@
     <string name="settings_toolbar_key_scale">키 크기 배율: %1$d%%</string>
     <string name="settings_toolbar_uniform_grid">균일한 키 그리드</string>
     <string name="settings_toolbar_uniform_grid_desc">Termux처럼 모든 키가 같은 너비의 칸을 차지하며 긴 라벨은 줄바꿈됩니다. 가로 스크롤 없음.</string>
+    <string name="settings_toolbar_haptic_feedback">햅틱 피드백</string>
+    <string name="settings_toolbar_haptic_feedback_desc">도구 모음 키를 탭할 때 미세하게 진동합니다. 시스템 햅틱 설정을 따릅니다.</string>
     <string name="settings_terminal_font_title">터미널 글꼴</string>
     <string name="settings_terminal_font_default_label">Hack Nerd Font Mono (기본값)</string>
     <string name="settings_terminal_font_custom_fmt">사용자 지정: %1$s</string>

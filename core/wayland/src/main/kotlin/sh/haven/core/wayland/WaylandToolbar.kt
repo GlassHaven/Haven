@@ -52,6 +52,7 @@ fun WaylandToolbar(
     layout: ToolbarLayout = ToolbarLayout.DEFAULT,
     navBlockMode: NavBlockMode = NavBlockMode.ALIGNED,
     uniformGrid: Boolean = false,
+    hapticFeedback: Boolean = true,
     /** Key scale from the shared toolbar_key_scale pref (#641). */
     keyScale: Float = 1f,
     modifier: Modifier = Modifier,
@@ -84,6 +85,7 @@ fun WaylandToolbar(
         layout = layout,
         navBlockMode = navBlockMode,
         uniformGrid = uniformGrid,
+        hapticFeedback = hapticFeedback,
         keyScale = keyScale,
         onToggleCtrl = {
             ctrlActive = !ctrlActive

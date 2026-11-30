@@ -280,6 +280,8 @@
     <string name="settings_toolbar_key_scale">按键缩放：%1$d%%</string>
     <string name="settings_toolbar_uniform_grid">统一按键网格</string>
     <string name="settings_toolbar_uniform_grid_desc">每个按键占用等宽格子（类似 Termux），过长的标签在格内换行，无需左右滑动。</string>
+    <string name="settings_toolbar_haptic_feedback">触觉反馈</string>
+    <string name="settings_toolbar_haptic_feedback_desc">点击工具栏按键时提供轻微震动反馈，遵循系统触觉反馈设置。</string>
     <string name="settings_terminal_font_title">终端字体</string>
     <string name="settings_terminal_font_default_label">Hack Nerd Font Mono（默认）</string>
     <string name="settings_terminal_font_custom_fmt">自定义：%1$s</string>

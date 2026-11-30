@@ -281,6 +281,8 @@
     <string name="settings_toolbar_key_scale">Tastenskalierung: %1$d%%</string>
     <string name="settings_toolbar_uniform_grid">Einheitliches Tastenraster</string>
     <string name="settings_toolbar_uniform_grid_desc">Jede Taste belegt eine gleich breite Zelle wie in Termux; lange Beschriftungen umbrechen. Kein seitliches Scrollen.</string>
+    <string name="settings_toolbar_haptic_feedback">Haptisches Feedback</string>
+    <string name="settings_toolbar_haptic_feedback_desc">Dezente Vibration beim Tippen auf Tasten der Werkzeugleiste. Berücksichtigt die Systemeinstellung für Haptik.</string>
     <string name="settings_terminal_font_title">Terminal-Schriftart</string>
     <string name="settings_terminal_font_default_label">Hack Nerd Font Mono (Standard)</string>
     <string name="settings_terminal_font_custom_fmt">Benutzerdefiniert: %1$s</string>

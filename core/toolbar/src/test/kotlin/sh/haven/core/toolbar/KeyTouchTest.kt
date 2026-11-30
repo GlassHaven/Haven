@@ -1,7 +1,10 @@
 package sh.haven.core.toolbar
 
+import android.view.HapticFeedbackConstants
 import android.view.MotionEvent
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -137,5 +140,11 @@ class KeyTouchTest {
         assertFalse("a move must not steal the event from the scrolling parent", result.consumed)
         assertTrue("a move must not disturb the press state", result.pressed)
         assertTrue(result.didRepeat)
+    }
+
+    @Test
+    fun `toolbar tap haptic uses KEYBOARD_TAP when enabled and null when disabled`() {
+        assertEquals(HapticFeedbackConstants.KEYBOARD_TAP, toolbarTapHapticConstant(true))
+        assertNull(toolbarTapHapticConstant(false))
     }
 }

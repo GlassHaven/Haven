@@ -288,6 +288,8 @@
     <string name="settings_toolbar_key_scale">Toolbar key scale: %1$d%%</string>
     <string name="settings_toolbar_uniform_grid">Uniform key grid</string>
     <string name="settings_toolbar_uniform_grid_desc">Every key takes an equal-width cell, Termux-style; long labels wrap. No side-scrolling.</string>
+    <string name="settings_toolbar_haptic_feedback">Haptic feedback</string>
+    <string name="settings_toolbar_haptic_feedback_desc">Subtle vibration when tapping toolbar keys. Respects the system haptic setting.</string>
     <string name="settings_toolbar_function_keys">Function keys</string>
     <string name="settings_toolbar_symbols">Symbols</string>
     <string name="settings_toolbar_custom_keys">Custom keys</string>

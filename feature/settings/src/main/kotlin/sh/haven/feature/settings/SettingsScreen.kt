@@ -213,6 +213,7 @@ fun SettingsScreen(
     val snippetLibrary by viewModel.snippetLibrary.collectAsState()
     val navBlockMode by viewModel.navBlockMode.collectAsState()
     val toolbarUniformGrid by viewModel.toolbarUniformGrid.collectAsState()
+    val toolbarHapticFeedback by viewModel.toolbarHapticFeedback.collectAsState()
     val editModeControlsPlacement by viewModel.editModeControlsPlacement.collectAsState()
     val desktopKeyPlacement by viewModel.desktopKeyPlacement.collectAsState()
     val toolbarMinButtonWidth by viewModel.toolbarMinButtonWidth.collectAsState()
@@ -2438,6 +2439,7 @@ fun SettingsScreen(
             snippetLibrary = snippetLibrary,
             navBlockMode = navBlockMode,
             uniformGrid = toolbarUniformGrid,
+            hapticFeedback = toolbarHapticFeedback,
             editModeControlsPlacement = editModeControlsPlacement,
             desktopKeyPlacement = desktopKeyPlacement,
             minButtonWidth = toolbarMinButtonWidth,
@@ -2456,6 +2458,7 @@ fun SettingsScreen(
             },
             onNavBlockModeChange = { viewModel.setNavBlockMode(it) },
             onUniformGridChange = { viewModel.setToolbarUniformGrid(it) },
+            onHapticFeedbackChange = { viewModel.setToolbarHapticFeedback(it) },
             onEditControlsPlacementChange = { viewModel.setEditModeControlsPlacement(it) },
             onDesktopKeyPlacementChange = { viewModel.setDesktopKeyPlacement(it) },
         )
@@ -4074,6 +4077,7 @@ private fun ToolbarConfigDialog(
     snippetLibrary: List<ToolbarItem.Custom>,
     navBlockMode: NavBlockMode,
     uniformGrid: Boolean,
+    hapticFeedback: Boolean,
     editModeControlsPlacement: EditModeControlsPlacement,
     desktopKeyPlacement: DesktopKeyPlacement,
     minButtonWidth: Int,
@@ -4086,6 +4090,7 @@ private fun ToolbarConfigDialog(
     onSaveJson: (String) -> Unit,
     onNavBlockModeChange: (NavBlockMode) -> Unit,
     onUniformGridChange: (Boolean) -> Unit,
+    onHapticFeedbackChange: (Boolean) -> Unit,
     onEditControlsPlacementChange: (EditModeControlsPlacement) -> Unit,
     onDesktopKeyPlacementChange: (DesktopKeyPlacement) -> Unit,
 ) {
@@ -4104,6 +4109,7 @@ private fun ToolbarConfigDialog(
             snippetLibrary = snippetLibrary,
             navBlockMode = navBlockMode,
             uniformGrid = uniformGrid,
+            hapticFeedback = hapticFeedback,
             editModeControlsPlacement = editModeControlsPlacement,
             desktopKeyPlacement = desktopKeyPlacement,
             minButtonWidth = minButtonWidth,
@@ -4118,6 +4124,7 @@ private fun ToolbarConfigDialog(
             onAdvancedMode = { advancedMode = true },
             onNavBlockModeChange = onNavBlockModeChange,
             onUniformGridChange = onUniformGridChange,
+            onHapticFeedbackChange = onHapticFeedbackChange,
             onEditControlsPlacementChange = onEditControlsPlacementChange,
             onDesktopKeyPlacementChange = onDesktopKeyPlacementChange,
         )
@@ -4135,6 +4142,7 @@ private fun ToolbarSimpleEditor(
     snippetLibrary: List<ToolbarItem.Custom>,
     navBlockMode: NavBlockMode,
     uniformGrid: Boolean,
+    hapticFeedback: Boolean,
     editModeControlsPlacement: EditModeControlsPlacement,
     desktopKeyPlacement: DesktopKeyPlacement,
     minButtonWidth: Int,
@@ -4146,6 +4154,7 @@ private fun ToolbarSimpleEditor(
     onAdvancedMode: () -> Unit,
     onNavBlockModeChange: (NavBlockMode) -> Unit,
     onUniformGridChange: (Boolean) -> Unit,
+    onHapticFeedbackChange: (Boolean) -> Unit,
     onEditControlsPlacementChange: (EditModeControlsPlacement) -> Unit,
     onDesktopKeyPlacementChange: (DesktopKeyPlacement) -> Unit,
 ) {
@@ -4256,6 +4265,28 @@ private fun ToolbarSimpleEditor(
                     Switch(
                         checked = uniformGrid,
                         onCheckedChange = onUniformGridChange,
+                    )
+                }
+
+                // Subtle KEYBOARD_TAP haptic feedback on toolbar key taps (#900).
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 4.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            stringResource(R.string.settings_toolbar_haptic_feedback),
+                            style = MaterialTheme.typography.bodyMedium,
+                        )
+                        Text(
+                            stringResource(R.string.settings_toolbar_haptic_feedback_desc),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    Switch(
+                        checked = hapticFeedback,
+                        onCheckedChange = onHapticFeedbackChange,
                     )
                 }
 

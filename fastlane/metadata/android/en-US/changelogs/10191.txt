@@ -1,0 +1,2 @@
+- Stop failed file paste queue entries from retrying indefinitely and keep paste progress and completion counts accurate (#903)
+- Route queued SSH file copies through TransportSelector so SCP-only and auto-fallback profiles use their configured transport instead of forcing raw SFTP (#904)

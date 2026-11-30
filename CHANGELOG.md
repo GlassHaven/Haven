@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.1
+
+- Stop failed file paste queue entries from retrying in an infinite loop by tracking attempted rows per pass, keeping progress counters aligned on retries, and reporting completed rows from the paste queue instead of attempt counts (#903, thanks tdakkota).
+- Route queued SSH file copies, listings, uploads, downloads, and move cleanups through `TransportSelector` so profiles configured for SCP or automatic SFTP/SCP fallback use the configured transport instead of forcing raw SFTP (#904, thanks tdakkota).
+
 ## v6.0.0
 
 - Serve Haven's MCP endpoint over any inbound-capable userspace tunnel (`WireGuard`, `Tailscale`, `NetBird`, `Yggdrasil` with bracketed IPv6 URLs, `OpenVPN`, and `Cisco AnyConnect` / `ocserv`), adding `ListenTCP` and `LocalAddress` to `tsbridge` (`tsnet`), per-connection deadlines (`SetDeadlineMs`) across the 6 Go tunnel bridges, and `tunnelEndpointUrl` / `httpsEndpointUrl` reporting in `get_app_info`. Fresh installs keep tunnel MCP exposure off until enabled in Settings.

@@ -333,8 +333,10 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/libs.versions.toml') }}
-          restore-keys: gradle-${{ runner.os }}-
+          key: gradle-mutiny-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', 'gradle/wrapper/gradle-wrapper.properties', 'settings.gradle.kts', 'build.gradle.kts', 'app/build.gradle.kts') }}
+          restore-keys: |
+            gradle-mutiny-${{ runner.os }}-
+            gradle-${{ runner.os }}-
 
       - name: Run required Haven-Mutiny live integration
         env:

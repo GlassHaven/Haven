@@ -1545,8 +1545,17 @@ class TerminalViewModel @Inject constructor(
                         val last = stripped.last()
                         if (last == '$' || last == '#' || last == '%' || last == '>') {
                             if (pendingSent.compareAndSet(false, true)) {
-                                Log.d(TAG, "${source.transportType}: shell prompt detected ('$last'), sending session manager command")
-                                handleRef[0]?.sendInput((initialCmd + "\n").toByteArray())
+                                // A full-screen program is already up, so the login
+                                // shell went straight into one and this is not a
+                                // prompt: typing the start command would put it into
+                                // whatever has focus in there. Same guard as the SSH
+                                // path (TerminalSession.sendNextPendingCommand).
+                                if (mouseTracker.altScreen.value) {
+                                    Log.d(TAG, "${source.transportType}: full-screen program already running, not sending session manager command")
+                                } else {
+                                    Log.d(TAG, "${source.transportType}: shell prompt detected ('$last'), sending session manager command")
+                                    handleRef[0]?.sendInput((initialCmd + "\n").toByteArray())
+                                }
                             }
                         }
                     }

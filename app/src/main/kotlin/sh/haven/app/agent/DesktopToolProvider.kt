@@ -1118,37 +1118,48 @@ internal class DesktopToolProvider(
         val settleMs = args.optInt("settleMs", 250).coerceIn(0, 5000)
         if (settleMs > 0) kotlinx.coroutines.delay(settleMs.toLong())
 
-        if (wantInspect && textRecognizer != null && desktopSessionRegistry.frameHandle(pid) != null) {
-            val inspectArgs = JSONObject().apply {
-                put("profileId", pid)
-                put("mode", inspectAfter)
-                put("forceRefresh", true)
-                for (k in listOf("regionX", "regionY", "regionWidth", "regionHeight", "x", "y")) {
-                    if (args.has(k) && !args.isNull(k)) put(k, args.getInt(k))
+        return try {
+            if (wantInspect && textRecognizer != null && desktopSessionRegistry.frameHandle(pid) != null) {
+                val inspectArgs = JSONObject().apply {
+                    put("profileId", pid)
+                    put("mode", inspectAfter)
+                    put("forceRefresh", true)
+                    for (k in listOf("regionX", "regionY", "regionWidth", "regionHeight", "x", "y")) {
+                        if (args.has(k) && !args.isNull(k)) put(k, args.getInt(k))
+                    }
                 }
+                val insp = inspectDesktopTab(inspectArgs)
+                structured.put("inspection", insp)
             }
-            val insp = inspectDesktopTab(inspectArgs)
-            structured.put("inspection", insp)
-        }
 
-        if (!wantScreenshot) return structured
-
-        val captureArgs = JSONObject().apply {
-            put("profileId", pid)
-            put("forceRefresh", !wantInspect)
-            if (args.has("maxWidth")) put("maxWidth", args.optInt("maxWidth", 1280))
-            if (args.has("format")) put("format", args.optString("format", "jpeg"))
-            for (k in listOf("regionX", "regionY", "regionWidth", "regionHeight")) {
-                if (args.has(k) && !args.isNull(k)) put(k, args.getInt(k))
+            if (!wantScreenshot) {
+                structured
+            } else {
+                val captureArgs = JSONObject().apply {
+                    put("profileId", pid)
+                    put("forceRefresh", !wantInspect)
+                    if (args.has("maxWidth")) put("maxWidth", args.optInt("maxWidth", 1280))
+                    if (args.has("format")) put("format", args.optString("format", "jpeg"))
+                    for (k in listOf("regionX", "regionY", "regionWidth", "regionHeight")) {
+                        if (args.has(k) && !args.isNull(k)) put(k, args.getInt(k))
+                    }
+                }
+                val cap = captureDesktopTab(captureArgs)
+                structured.put("screenshot", cap.structured)
+                ToolResult.Image(
+                    base64 = cap.base64,
+                    mimeType = cap.mimeType,
+                    structured = structured,
+                )
             }
+        } catch (ce: kotlinx.coroutines.CancellationException) {
+            throw ce
+        } catch (e: Exception) {
+            // The HID action itself already completed; preserve the result so
+            // callers do not blindly replay input when only observation failed.
+            structured.put("postActionError", e.message ?: e.javaClass.simpleName)
+            structured
         }
-        val cap = captureDesktopTab(captureArgs)
-        structured.put("screenshot", cap.structured)
-        return ToolResult.Image(
-            base64 = cap.base64,
-            mimeType = cap.mimeType,
-            structured = structured,
-        )
     }
 
     private fun filterMatchesByBounds(
@@ -1816,14 +1827,18 @@ internal class DesktopToolProvider(
                     )
                 }
             if (chordKeys.isNotEmpty() && sendKey != null) {
-                for (k in chordKeys) {
-                    sendKey(k, true)
-                    kotlinx.coroutines.delay(15)
-                }
-                kotlinx.coroutines.delay(25)
-                for (k in chordKeys.asReversed()) {
-                    sendKey(k, false)
-                    kotlinx.coroutines.delay(15)
+                val pressed = mutableListOf<String>()
+                try {
+                    for (k in chordKeys) {
+                        pressed.add(k)
+                        sendKey(k, true)
+                        kotlinx.coroutines.delay(15)
+                    }
+                    kotlinx.coroutines.delay(25)
+                } finally {
+                    for (k in pressed.asReversed()) {
+                        runCatching { sendKey(k, false) }
+                    }
                 }
             }
             if (rawKey.isNotEmpty() && sendKey != null) {
@@ -1834,20 +1849,44 @@ internal class DesktopToolProvider(
                     if (shift) add("ShiftLeft")
                     if (meta) add("MetaLeft")
                 }
-                for (m in mods) sendKey(m, true)
-                repeat(repeatCount) { i ->
-                    if (i > 0) kotlinx.coroutines.delay(15)
-                    sendKey(code, true)
-                    kotlinx.coroutines.delay(15)
-                    sendKey(code, false)
+                val pressedMods = mutableListOf<String>()
+                var keyDown = false
+                try {
+                    for (m in mods) {
+                        pressedMods.add(m)
+                        sendKey(m, true)
+                    }
+                    repeat(repeatCount) { i ->
+                        if (i > 0) kotlinx.coroutines.delay(15)
+                        keyDown = true
+                        sendKey(code, true)
+                        kotlinx.coroutines.delay(15)
+                        sendKey(code, false)
+                        keyDown = false
+                    }
+                } finally {
+                    if (keyDown) {
+                        runCatching { sendKey(code, false) }
+                    }
+                    for (m in pressedMods.asReversed()) {
+                        runCatching { sendKey(m, false) }
+                    }
                 }
-                for (m in mods.asReversed()) sendKey(m, false)
             }
             if (pressEnter) {
                 if (sendKey != null) {
-                    sendKey("Enter", true)
-                    kotlinx.coroutines.delay(15)
-                    sendKey("Enter", false)
+                    var enterDown = false
+                    try {
+                        enterDown = true
+                        sendKey("Enter", true)
+                        kotlinx.coroutines.delay(15)
+                        sendKey("Enter", false)
+                        enterDown = false
+                    } finally {
+                        if (enterDown) {
+                            runCatching { sendKey("Enter", false) }
+                        }
+                    }
                 } else {
                     h.typeText?.invoke("\n")
                 }

@@ -26,6 +26,10 @@ class GlkvmTypeTextTest {
     private lateinit var client: GlkvmClient
 
     private val sent = mutableListOf<Triple<String, String?, String?>>() // (kind, key, char)
+    private val printQueries = mutableListOf<Map<String, String>>()
+    private var advertisedKeymaps = listOf("en-us", "en-gb", "de")
+    private var keyboardOnline = true
+    private var capsLockOn = false
 
     @Before
     fun setUp() {
@@ -46,8 +50,19 @@ class GlkvmTypeTextTest {
                         MockResponse().setBody("""{"ok":true}""")
                     }
                     path == "/api/hid/print" -> {
+                        val query = url.queryParameterNames.associateWith { url.queryParameter(it) ?: "" }
+                        synchronized(printQueries) { printQueries.add(query) }
                         synchronized(sent) { sent.add(Triple("print", null, request.body.readUtf8())) }
                         MockResponse().setBody("""{"ok":true}""")
+                    }
+                    path == "/api/hid/keymaps" -> {
+                        val listJson = advertisedKeymaps.joinToString(",") { "\"$it\"" }
+                        MockResponse().setBody("""{"ok":true,"result":{"keymaps":{"available":[$listJson]}}}""")
+                    }
+                    path == "/api/hid" -> {
+                        MockResponse().setBody(
+                            """{"ok":true,"result":{"keyboard":{"online":$keyboardOnline,"leds":{"caps":$capsLockOn}}}}""",
+                        )
                     }
                     else -> MockResponse().setResponseCode(404)
                 }
@@ -165,5 +180,43 @@ class GlkvmTypeTextTest {
             ),
             synchronized(sent) { sent.toList() },
         )
+    }
+
+    @Test
+    fun `unmapped print fallback enables slow mode and delay floor`() {
+        client.typeText("£", delay = 4)
+        val queries = synchronized(printQueries) { printQueries.toList() }
+        assertEquals(1, queries.size)
+        assertEquals("1", queries[0]["slow"])
+        assertTrue(
+            "expected delay >= 0.03s, got ${queries[0]["delay"]}",
+            (queries[0]["delay"]?.toDoubleOrNull() ?: 0.0) >= 0.03,
+        )
+        assertEquals(null, queries[0]["keymap"])
+    }
+
+    @Test
+    fun `native keymap validates advertised list and sends keymap with slow print`() {
+        client.typeText("Hallo äöü", targetLayout = "de", delay = 4)
+        val prints = synchronized(sent) { sent.filter { it.first == "print" } }
+        val queries = synchronized(printQueries) { printQueries.toList() }
+        assertEquals(1, prints.size)
+        assertEquals("Hallo äöü", prints[0].third)
+        assertEquals("de", queries[0]["keymap"])
+        assertEquals("1", queries[0]["slow"])
+        assertTrue((queries[0]["delay"]?.toDoubleOrNull() ?: 0.0) >= 0.03)
+    }
+
+    @Test
+    fun `native keymap rejects CapsLock on and unknown keymap without printing`() {
+        capsLockOn = true
+        val capsErr = runCatching { client.typeText("abc", nativeKeymap = "en-gb") }.exceptionOrNull()
+        assertTrue("expected GlkvmException for CapsLock on", capsErr is GlkvmException)
+
+        capsLockOn = false
+        val kmErr = runCatching { client.typeText("abc", nativeKeymap = "fr") }.exceptionOrNull()
+        assertTrue("expected GlkvmException for unknown keymap", kmErr is GlkvmException)
+
+        assertTrue(synchronized(printQueries) { printQueries.isEmpty() })
     }
 }

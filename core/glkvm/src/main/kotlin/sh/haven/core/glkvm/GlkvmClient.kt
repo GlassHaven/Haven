@@ -28,7 +28,11 @@ import javax.net.ssl.X509TrustManager
 import kotlin.math.sign
 
 /** Thrown on API failures after token retry has been exhausted. */
-open class GlkvmException(message: String, cause: Throwable? = null) : RuntimeException(message, cause)
+open class GlkvmException(
+    message: String,
+    cause: Throwable? = null,
+    val statusCode: Int? = null,
+) : RuntimeException(message, cause)
 
 /** Raised when the pinned TLS certificate does not match the server's. */
 class GlkvmCertMismatch(message: String) : GlkvmException(message)
@@ -110,6 +114,9 @@ class GlkvmClient private constructor(
 
     @Volatile
     private var glAdaptiveCleared: Boolean = false
+
+    @Volatile
+    private var inactivitySupported: Boolean? = null
 
     @Volatile
     private var closedClient: Boolean = false
@@ -234,6 +241,7 @@ class GlkvmClient private constructor(
         if (force) {
             closeStreamSession()
             glAdaptiveCleared = false
+            inactivitySupported = null
         }
         val form = FormBody.Builder().add("user", user).add("passwd", password).build()
         val req = Request.Builder()
@@ -338,7 +346,10 @@ class GlkvmClient private constructor(
                     login(force = true)
                     return callText(method, path, query, body, contentType, retry = false)
                 }
-                resp.code >= 400 -> throw GlkvmException("$method $path -> HTTP ${resp.code}: ${text.take(200)}")
+                resp.code >= 400 -> throw GlkvmException(
+                    "$method $path -> HTTP ${resp.code}: ${text.take(200)}",
+                    statusCode = resp.code,
+                )
             }
             return text
         }
@@ -393,15 +404,58 @@ class GlkvmClient private constructor(
      * Seconds since the last HID input on the target (any source: this client, a
      * human at the KVM console, or another kvmd client). Null when the firmware
      * does not expose the endpoint — the GL fork 404s `/api/hid/inactivity`, so
-     * this is an upstream-PiKVM signal that degrades gracefully on GLKVM.
+     * a structured 404 is cached for the authenticated session and reset on
+     * forced relogin.
      */
-    fun hidInactivitySeconds(): Double? = try {
-        val j = callJson("/api/hid/inactivity")
-        val r = j.optJSONObject("result")
-        val v = r?.optDouble("inactivity", -1.0) ?: j.optDouble("inactivity", -1.0)
-        v.takeIf { it >= 0.0 }
-    } catch (e: GlkvmException) {
-        if (e.message?.contains("404") == true) null else throw e
+    fun hidInactivitySeconds(): Double? {
+        if (inactivitySupported == false) return null
+        return try {
+            val j = callJson("/api/hid/inactivity")
+            inactivitySupported = true
+            val r = j.optJSONObject("result")
+            val v = r?.optDouble("inactivity", -1.0) ?: j.optDouble("inactivity", -1.0)
+            v.takeIf { it >= 0.0 }
+        } catch (e: GlkvmException) {
+            if (e.statusCode == 404) {
+                inactivitySupported = false
+                null
+            } else {
+                throw e
+            }
+        }
+    }
+
+    /**
+     * Advertised native kvmd keymap names from `GET /api/hid/keymaps`
+     * (`result.keymaps.available`).
+     */
+    fun keymaps(): List<String> {
+        val j = callJson("/api/hid/keymaps")
+        if (!j.optBoolean("ok", false)) {
+            throw GlkvmException("keyboard keymap list unavailable")
+        }
+        val available = j.optJSONObject("result")
+            ?.optJSONObject("keymaps")
+            ?.optJSONArray("available")
+            ?: throw GlkvmException("keyboard keymap list malformed")
+        return buildList(available.length()) {
+            for (i in 0 until available.length()) {
+                val name = available.optString(i, "")
+                if (name.isNotEmpty()) add(name)
+            }
+        }
+    }
+
+    private fun requireKeyboardReady() {
+        val j = callJson("/api/hid")
+        val keyboard = j.optJSONObject("result")?.optJSONObject("keyboard")
+        val leds = keyboard?.optJSONObject("leds")
+        val online = keyboard?.optBoolean("online", false) == true
+        val hasCaps = leds != null && leds.has("caps") && !leds.isNull("caps")
+        val caps = if (hasCaps) leds.optBoolean("caps", true) else true
+        if (!j.optBoolean("ok", false) || !online || caps) {
+            throw GlkvmException("keyboard must be online with CapsLock off for native keymap typing")
+        }
     }
 
     // -- HID -----------------------------------------------------------------
@@ -412,6 +466,9 @@ class GlkvmClient private constructor(
      * maps through its own layout.
      */
     fun sendKey(code: String, pressed: Boolean) {
+        require(code.isNotEmpty() && code.none { it.isWhitespace() }) {
+            "invalid key code: '$code'"
+        }
         postOk("/api/hid/events/send_key", mapOf("key" to code, "state" to if (pressed) "1" else "0"))
     }
 
@@ -444,22 +501,77 @@ class GlkvmClient private constructor(
     }
 
     /**
-     * Type [text] as real keystrokes. Mapped characters go through the
-     * layout table ([GlkvmLayout.keySequenceFor]) as position codes + Shift
-     * — the target OS then applies its own layout — paced at [delay] ms per
-     * stroke. Characters outside the table fall back to kvmd's
-     * `/api/hid/print` keysym printer, which bakes in a US layout and may
-     * mangle those on other targets (accents land wrong; documented GL
-     * behaviour).
+     * Send UTF-8 text to kvmd's `/api/hid/print` with GLKVM's `slow=1` pacing
+     * toggle and a >= 30 ms per-event delay floor so GL firmware 4.82 does not
+     * drop HID characters on its fast path. Splits long strings into bounded
+     * chunks so each call stays within the HTTP read timeout.
+     */
+    private fun printPaced(
+        text: String,
+        delayMs: Long,
+        keymap: String? = null,
+        isCancelled: () -> Boolean = { false },
+    ): Boolean {
+        if (text.isEmpty()) return true
+        val effectiveDelayS = maxOf(delayMs, PRINT_EVENT_DELAY_FLOOR_MS) / 1000.0
+        val delayParam = String.format(java.util.Locale.US, "%.3f", effectiveDelayS)
+            .trimEnd('0').trimEnd('.')
+        var offset = 0
+        while (offset < text.length) {
+            if (isCancelled()) return false
+            val end = minOf(offset + MAX_PRINT_CHUNK_CHARS, text.length)
+            val chunk = text.substring(offset, end)
+            val query = buildMap {
+                put("delay", delayParam)
+                put("slow", "1")
+                if (!keymap.isNullOrBlank()) put("keymap", keymap)
+            }
+            callText(
+                "POST",
+                "/api/hid/print",
+                query,
+                body = chunk,
+            )
+            offset = end
+        }
+        return !isCancelled()
+    }
+
+    /**
+     * Type [text] as real keystrokes.
+     *
+     * When [nativeKeymap] is specified (or [targetLayout] is a non-`"uk"`/`"us"`
+     * native kvmd keymap name such as `"de"` or `"en-gb"`), validates the name
+     * against `GET /api/hid/keymaps`, requires the keyboard to be online with
+     * CapsLock off, and forwards UTF-8 to `/api/hid/print` with `slow=1`.
+     *
+     * Otherwise, mapped characters go through the UK/US layout table
+     * ([GlkvmLayout.tableFor]) as position codes + Shift — the target OS then
+     * applies its own layout — paced at [delay] ms per stroke, and unmapped
+     * characters fall back to paced `/api/hid/print` (`slow=1`, `delay >= 0.03`).
      */
     fun typeText(
         text: String,
         targetLayout: String? = null,
         delay: Long = 4,
         isCancelled: () -> Boolean = { false },
+        nativeKeymap: String? = null,
     ) {
         if (text.isEmpty()) return
-        val table = GlkvmLayout.tableFor(targetLayout)
+        val trimmedTarget = targetLayout?.trim()?.takeIf { it.isNotEmpty() }
+        val resolvedKeymap = nativeKeymap?.trim()?.takeIf { it.isNotEmpty() }
+            ?: trimmedTarget?.takeUnless { it.equals("uk", ignoreCase = true) || it.equals("us", ignoreCase = true) }
+        if (resolvedKeymap != null) {
+            val available = keymaps()
+            if (resolvedKeymap !in available) {
+                throw GlkvmException("configured keyboard keymap '$resolvedKeymap' is unavailable")
+            }
+            requireKeyboardReady()
+            printPaced(text, delayMs = delay, keymap = resolvedKeymap, isCancelled = isCancelled)
+            return
+        }
+
+        val table = GlkvmLayout.tableFor(trimmedTarget)
         val unmappedRun = StringBuilder()
         var shiftHeld = false
         fun setShift(want: Boolean) {
@@ -472,14 +584,9 @@ class GlkvmClient private constructor(
             if (unmappedRun.isEmpty()) return true
             if (isCancelled()) return false
             setShift(false)
-            callText(
-                "POST",
-                "/api/hid/print",
-                mapOf("delay" to (delay / 10).toString()),
-                body = unmappedRun.toString(),
-            )
+            val chunk = unmappedRun.toString()
             unmappedRun.setLength(0)
-            return !isCancelled()
+            return printPaced(chunk, delayMs = delay, keymap = null, isCancelled = isCancelled)
         }
         try {
             for (ch in text) {
@@ -512,12 +619,13 @@ class GlkvmClient private constructor(
      */
     fun sendWheel(notches: Int) {
         val dir = sign(notches.toFloat()).toInt()
-        for (i in 0 until kotlin.math.abs(notches)) {
+        val count = kotlin.math.abs(notches)
+        for (i in 0 until count) {
             postOk(
                 "/api/hid/events/send_mouse_wheel",
                 mapOf("delta_x" to "0", "delta_y" to (-GlkvmGeometry.WHEEL_STEP * dir).toString()),
             )
-            if (i < notches - 1) Thread.sleep(30)
+            if (i < count - 1) Thread.sleep(30)
         }
     }
 
@@ -847,6 +955,8 @@ class GlkvmClient private constructor(
     companion object {
         private const val STREAM_WS_HEARTBEAT_MS = 15_000L
         private const val STREAM_WS_PING_EVENT = """{"event_type":"ping","event":{}}"""
+        private const val PRINT_EVENT_DELAY_FLOOR_MS = 30L
+        private const val MAX_PRINT_CHUNK_CHARS = 50
 
         /** SHA-256 of a cert chain's leaf, lowercase hex — the TOFU pin format. */
         fun leafSha256(cert: Certificate): String =

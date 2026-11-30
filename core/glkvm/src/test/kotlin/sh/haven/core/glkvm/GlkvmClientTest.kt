@@ -818,4 +818,57 @@ class GlkvmClientTest {
             pikvm.shutdown()
         }
     }
+
+    @Test
+    fun `hidInactivitySeconds caches structured 404 and ignores non-404 with 404 text`() {
+        val inactServer = MockWebServer()
+        val inactHits = java.util.concurrent.atomic.AtomicInteger(0)
+        val return500First = java.util.concurrent.atomic.AtomicBoolean(true)
+        inactServer.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.requestUrl?.encodedPath ?: return MockResponse().setResponseCode(400)
+                return when (path) {
+                    "/api/auth/login" -> MockResponse().setBody("""{"ok":true,"result":{"token":"tok-inact"}}""")
+                    "/api/hid/inactivity" -> {
+                        inactHits.incrementAndGet()
+                        if (return500First.getAndSet(false)) {
+                            MockResponse().setResponseCode(500).setBody("upstream error 404 inside body")
+                        } else {
+                            MockResponse().setResponseCode(404).setBody("Not Found")
+                        }
+                    }
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+        }
+        inactServer.start()
+        val ic = GlkvmClient.Builder().apply {
+            baseUrlOverride = "http://127.0.0.1:${inactServer.port}"
+            user = "admin"
+            password = "secret"
+        }.build()
+        try {
+            val err = runCatching { ic.hidInactivitySeconds() }.exceptionOrNull()
+            assertTrue("expected GlkvmException on 500, got $err", err is GlkvmException)
+            assertEquals(500, (err as GlkvmException).statusCode)
+
+            // Next call receives a real 404 and caches unsupported.
+            assertEquals(null, ic.hidInactivitySeconds())
+            assertEquals(null, ic.hidInactivitySeconds())
+            assertEquals(2, inactHits.get())
+        } finally {
+            ic.close()
+            inactServer.shutdown()
+        }
+    }
+
+    @Test
+    fun `sendKey rejects empty or whitespace key codes before HTTP dispatch`() {
+        clearRecordings()
+        val blankErr = runCatching { client.sendKey("", true) }.exceptionOrNull()
+        val spaceErr = runCatching { client.sendKey("Key A", true) }.exceptionOrNull()
+        assertTrue(blankErr is IllegalArgumentException)
+        assertTrue(spaceErr is IllegalArgumentException)
+        assertTrue(paths().isEmpty())
+    }
 }

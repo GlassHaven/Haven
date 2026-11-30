@@ -8,19 +8,32 @@
 
 use std::borrow::Cow;
 use std::io::{self, Read, Write};
-use std::sync::{Arc, OnceLock, RwLock};
+use std::sync::{Arc, Mutex, OnceLock, PoisonError, RwLock};
 use std::time::{Duration, Instant};
 
-use ironrdp_core::{decode, encode_vec};
+use ironrdp_core::{decode, encode_vec, impl_as_any, Encode as _, ReadCursor};
+use ironrdp_dvc::{DvcClientProcessor, DvcMessage, DvcProcessor};
+use ironrdp_pdu::gcc::ChannelName;
 use ironrdp_pdu::mcs;
 use ironrdp_pdu::rdp::client_info::ClientInfoFlags;
 use ironrdp_pdu::rdp::headers::BasicSecurityHeaderFlags;
 use ironrdp_pdu::rdp::ClientInfoPdu;
 use ironrdp_pdu::x224::X224;
-use ironrdp_rdpsnd::client::{Clock, Rdpsnd, RdpsndClientHandler, RdpsndDvcState};
+use ironrdp_pdu::{pdu_other_err, PduResult};
+use ironrdp_rdpsnd::client::{Clock, Rdpsnd, RdpsndClientHandler};
 use ironrdp_rdpsnd::codec::AudioDecoder;
-use ironrdp_rdpsnd::pdu::{AudioFormat, AudioFormatFlags, QualityMode, VolumePdu, WaveFormat};
+use ironrdp_rdpsnd::pdu::{
+    self, AudioFormat, AudioFormatFlags, ClientAudioFormatPdu, ClientAudioOutputPdu, QualityMode,
+    QualityModePdu, ServerAudioFormatPdu, ServerAudioOutputPdu, TrainingConfirmPdu, TrainingPdu,
+    Version, VolumePdu, WaveConfirmPdu, WaveFormat,
+};
+use ironrdp_svc::{CompressionCondition, SvcClientProcessor, SvcMessage, SvcProcessor};
 use log::{debug, info, warn};
+
+const DVC_CHANNEL_NAME: &str = "AUDIO_PLAYBACK_DVC";
+const LOSSY_DVC_CHANNEL_NAME: &str = "AUDIO_PLAYBACK_LOSSY_DVC";
+/// SNDPROLOG (4 bytes) + TrainingPdu fixed fields (wTimeStamp 2B + wPackSize 2B).
+const TRAINING_HEADER_BYTES: usize = 8;
 
 /// Nominal Android `AudioTrack` ring-buffer latency added to `WaveConfirmPdu`
 /// timestamps per MS-RDPEA 3.2.5.2.1.6 so the server paces audio emission.
@@ -223,10 +236,480 @@ fn monotonic_clock() -> Clock {
     Box::new(move || epoch.elapsed())
 }
 
-pub(crate) fn new_static_client(state: Arc<RwLock<crate::SessionState>>) -> Rdpsnd {
-    Rdpsnd::new(Box::new(HavenRdpsndHandler::new(state)))
-        .with_quality_mode(QualityMode::High)
-        .with_clock(monotonic_clock())
+#[derive(Debug, Copy, Clone, PartialEq, Eq)]
+enum AudioState {
+    Start,
+    Ready,
+    ExpectingWave,
+}
+
+#[derive(Debug, Clone)]
+struct PendingWave {
+    timestamp: u16,
+    format_no: u16,
+    block_no: u8,
+    data_prefix: [u8; 4],
+    audio_length: u16,
+}
+
+struct ReceivedWave {
+    format_no: u16,
+    timestamp: u16,
+    block_no: u8,
+    audio_timestamp: u32,
+}
+
+/// MS-RDPEA audio output state machine used for static `rdpsnd`,
+/// `AUDIO_PLAYBACK_DVC`, and `AUDIO_PLAYBACK_LOSSY_DVC` (#910).
+///
+/// Works around two `ironrdp-rdpsnd 0.11.0` bugs that cause silence on Windows
+/// 10/11 and GNOME Remote Desktop:
+/// 1. `AudioOutputClient::process` entered `WaitingForTraining` after
+///    `SNDC_FORMATS` and moved permanently to `Stop` if any non-`SNDC_TRAINING`
+///    PDU arrived first (e.g. `SNDC_SETVOLUME` or `SNDC_WAVE2`), and ignored
+///    lossy DVC waves until training completed. Here we enter `Ready` as soon
+///    as formats are negotiated and still reply to `SNDC_TRAINING` whenever it
+///    arrives.
+/// 2. `AudioOutputClient::training_confirm` echoed `pdu.data.len()` instead of
+///    the full `wPackSize` (`8 + data.len()` when non-empty; MS-RDPEA §2.2.3.2,
+///    fixed upstream in `Devolutions/IronRDP#2294`).
+///
+/// Also logs protocol transitions via `log::` (wired to `android_logger`)
+/// rather than `tracing::` so diagnostics reach `logcat`.
+struct HavenAudioOutputClient {
+    handler: Box<dyn RdpsndClientHandler>,
+    quality_mode: QualityMode,
+    state: AudioState,
+    version: Option<Version>,
+    client_formats: Vec<AudioFormat>,
+    pending_wave: Option<PendingWave>,
+    clock: Clock,
+    channel_name: &'static str,
+    waves_received: u64,
+}
+
+impl core::fmt::Debug for HavenAudioOutputClient {
+    fn fmt(&self, f: &mut core::fmt::Formatter<'_>) -> core::fmt::Result {
+        f.debug_struct("HavenAudioOutputClient")
+            .field("channel_name", &self.channel_name)
+            .field("state", &self.state)
+            .field("version", &self.version)
+            .field("n_formats", &self.client_formats.len())
+            .field("waves_received", &self.waves_received)
+            .finish_non_exhaustive()
+    }
+}
+
+impl HavenAudioOutputClient {
+    fn new(handler: Box<dyn RdpsndClientHandler>, channel_name: &'static str) -> Self {
+        Self {
+            handler,
+            quality_mode: QualityMode::High,
+            state: AudioState::Start,
+            version: None,
+            client_formats: Vec::new(),
+            pending_wave: None,
+            clock: monotonic_clock(),
+            channel_name,
+            waves_received: 0,
+        }
+    }
+
+    fn reset(&mut self) {
+        self.handler.close();
+        self.state = AudioState::Start;
+        self.version = None;
+        self.client_formats.clear();
+        self.pending_wave = None;
+        self.waves_received = 0;
+    }
+
+    fn training_confirm(&self, pdu: &TrainingPdu) -> PduResult<ClientAudioOutputPdu> {
+        let raw_pack_size = if pdu.data.is_empty() {
+            0usize
+        } else {
+            pdu.data
+                .len()
+                .checked_add(TRAINING_HEADER_BYTES)
+                .ok_or_else(|| pdu_other_err!("TrainingPdu wPackSize overflow"))?
+        };
+        let pack_size = u16::try_from(raw_pack_size)
+            .map_err(|_| pdu_other_err!("TrainingPdu wPackSize exceeds u16"))?;
+        info!(
+            "RDPSND [{}] Training ts={} data={}B -> confirm wPackSize={}",
+            self.channel_name,
+            pdu.timestamp,
+            pdu.data.len(),
+            pack_size
+        );
+        Ok(ClientAudioOutputPdu::TrainingConfirm(TrainingConfirmPdu {
+            timestamp: pdu.timestamp,
+            pack_size,
+        }))
+    }
+
+    fn begin_format_negotiation(
+        &mut self,
+        af: ServerAudioFormatPdu,
+    ) -> PduResult<Vec<ClientAudioOutputPdu>> {
+        self.handler.close();
+        self.pending_wave = None;
+        self.waves_received = 0;
+        self.version = Some(af.version);
+
+        let chosen = self.handler.choose_formats(&af.formats);
+        let formats = pdu::retain_offered(chosen, &af.formats);
+        info!(
+            "RDPSND [{}] negotiated version={:?}: advertising {} of {} server format(s)",
+            self.channel_name,
+            af.version,
+            formats.len(),
+            af.formats.len()
+        );
+        self.client_formats = formats.clone();
+        self.state = AudioState::Ready;
+
+        let mut replies = vec![ClientAudioOutputPdu::AudioFormat(ClientAudioFormatPdu {
+            version: af.version,
+            flags: self.handler.get_flags() | AudioFormatFlags::ALIVE,
+            formats,
+            volume_left: 0xFFFF,
+            volume_right: 0xFFFF,
+            pitch: 0x0001_0000,
+            dgram_port: 0,
+        })];
+        if af.version >= Version::V6 {
+            replies.push(ClientAudioOutputPdu::QualityMode(QualityModePdu {
+                quality_mode: self.quality_mode,
+            }));
+        }
+        Ok(replies)
+    }
+
+    fn play(&mut self, format_no: u16, audio_timestamp: u32, data: Cow<'_, [u8]>) {
+        match self.client_formats.get(usize::from(format_no)) {
+            Some(format) => {
+                if self.waves_received == 0 {
+                    info!(
+                        "RDPSND [{}] first wave block: format={} {}Hz {}ch ({}B)",
+                        self.channel_name,
+                        format.format,
+                        format.n_samples_per_sec,
+                        format.n_channels,
+                        data.len()
+                    );
+                }
+                self.waves_received = self.waves_received.saturating_add(1);
+                self.handler.wave(format, audio_timestamp, data);
+            }
+            None => warn!(
+                "RDPSND [{}] ignoring wave with out-of-range format_no={} (negotiated {})",
+                self.channel_name,
+                format_no,
+                self.client_formats.len()
+            ),
+        }
+    }
+
+    fn play_and_confirm(
+        &mut self,
+        arrival: Duration,
+        wave: ReceivedWave,
+        data: Option<Cow<'_, [u8]>>,
+    ) -> Vec<ClientAudioOutputPdu> {
+        if let Some(data) = data {
+            self.play(wave.format_no, wave.audio_timestamp, data);
+        }
+        let held = (self.clock)().saturating_sub(arrival);
+        let delay = held.saturating_add(self.handler.playback_latency());
+        let delay_ms = u16::try_from(delay.as_millis() % 0x1_0000).unwrap_or(u16::MAX);
+        vec![ClientAudioOutputPdu::WaveConfirm(WaveConfirmPdu {
+            timestamp: wave.timestamp.wrapping_add(delay_ms),
+            block_no: wave.block_no,
+        })]
+    }
+
+    fn finish_pending_wave(
+        &mut self,
+        arrival: Duration,
+        wave_payload: &[u8],
+    ) -> PduResult<Vec<ClientAudioOutputPdu>> {
+        let Some(pending) = self.pending_wave.take() else {
+            warn!(
+                "RDPSND [{}] received Wave payload without pending WaveInfo",
+                self.channel_name
+            );
+            self.state = AudioState::Ready;
+            return Ok(Vec::new());
+        };
+        self.state = AudioState::Ready;
+
+        let expected_len = usize::from(pending.audio_length);
+        let data = if expected_len <= wave_payload.len() && expected_len >= 4 {
+            let remaining = &wave_payload[4..expected_len];
+            let mut combined = Vec::with_capacity(expected_len);
+            combined.extend_from_slice(&pending.data_prefix);
+            combined.extend_from_slice(remaining);
+            Some(Cow::Owned(combined))
+        } else {
+            warn!(
+                "RDPSND [{}] Wave payload {}B shorter than expected {}B; confirming without playback",
+                self.channel_name,
+                wave_payload.len(),
+                expected_len
+            );
+            None
+        };
+
+        Ok(self.play_and_confirm(
+            arrival,
+            ReceivedWave {
+                format_no: pending.format_no,
+                timestamp: pending.timestamp,
+                block_no: pending.block_no,
+                audio_timestamp: u32::from(pending.timestamp),
+            },
+            data,
+        ))
+    }
+
+    fn process(&mut self, payload: &[u8]) -> PduResult<Vec<ClientAudioOutputPdu>> {
+        let arrival = (self.clock)();
+
+        if self.state == AudioState::ExpectingWave {
+            return self.finish_pending_wave(arrival, payload);
+        }
+
+        let pdu = match ironrdp_core::Decode::decode(&mut ReadCursor::new(payload)) {
+            Ok(pdu) => pdu,
+            Err(err) => {
+                warn!(
+                    "RDPSND [{}] ignoring malformed PDU ({}B, msg_type={:?}): {}",
+                    self.channel_name,
+                    payload.len(),
+                    payload.first(),
+                    err
+                );
+                return Ok(Vec::new());
+            }
+        };
+
+        if let ServerAudioOutputPdu::AudioFormat(af) = pdu {
+            return self.begin_format_negotiation(af);
+        }
+
+        if self.state != AudioState::Ready {
+            warn!(
+                "RDPSND [{}] ignoring {:?} before initial format negotiation",
+                self.channel_name, pdu
+            );
+            return Ok(Vec::new());
+        }
+
+        match pdu {
+            ServerAudioOutputPdu::AudioFormat(_) => unreachable!("handled above"),
+            ServerAudioOutputPdu::Training(training) => Ok(vec![self.training_confirm(&training)?]),
+            ServerAudioOutputPdu::Wave(wave) => {
+                self.pending_wave = Some(PendingWave {
+                    timestamp: wave.timestamp,
+                    format_no: wave.format_no,
+                    block_no: wave.block_no,
+                    data_prefix: wave.data_prefix,
+                    audio_length: wave.audio_length,
+                });
+                self.state = AudioState::ExpectingWave;
+
+                let header_and_info = 4usize.saturating_add(wave.size());
+                if payload.len() > header_and_info {
+                    return self.finish_pending_wave(arrival, &payload[header_and_info..]);
+                }
+                Ok(Vec::new())
+            }
+            ServerAudioOutputPdu::Wave2(wave2) => Ok(self.play_and_confirm(
+                arrival,
+                ReceivedWave {
+                    format_no: wave2.format_no,
+                    timestamp: wave2.timestamp,
+                    block_no: wave2.block_no,
+                    audio_timestamp: wave2.audio_timestamp,
+                },
+                Some(wave2.data),
+            )),
+            ServerAudioOutputPdu::Volume(vol) => {
+                debug!(
+                    "RDPSND [{}] SetVolume left={} right={}",
+                    self.channel_name, vol.volume_left, vol.volume_right
+                );
+                self.handler.set_volume(vol);
+                Ok(Vec::new())
+            }
+            ServerAudioOutputPdu::Pitch(pitch) => {
+                self.handler.set_pitch(pitch);
+                Ok(Vec::new())
+            }
+            ServerAudioOutputPdu::Close => {
+                debug!("RDPSND [{}] Close", self.channel_name);
+                self.handler.close();
+                Ok(Vec::new())
+            }
+            ServerAudioOutputPdu::CryptKey(_) => Ok(Vec::new()),
+            ServerAudioOutputPdu::WaveEncrypt(_) => {
+                warn!("RDPSND [{}] ignoring unsupported WaveEncrypt PDU", self.channel_name);
+                Ok(Vec::new())
+            }
+        }
+    }
+
+    fn process_lossy(&mut self, payload: &[u8]) -> PduResult<Vec<ClientAudioOutputPdu>> {
+        if self.state != AudioState::Ready {
+            debug!(
+                "RDPSND [{}] ignoring lossy wave before format negotiation",
+                LOSSY_DVC_CHANNEL_NAME
+            );
+            return Ok(Vec::new());
+        }
+        match ironrdp_core::Decode::decode(&mut ReadCursor::new(payload)) {
+            Ok(ServerAudioOutputPdu::Wave2(wave2)) => {
+                self.play(wave2.format_no, wave2.audio_timestamp, wave2.data);
+                Ok(Vec::new())
+            }
+            Ok(other) => {
+                debug!(
+                    "RDPSND [{}] ignoring non-Wave2 PDU {:?} on lossy channel",
+                    LOSSY_DVC_CHANNEL_NAME, other
+                );
+                Ok(Vec::new())
+            }
+            Err(err) => {
+                warn!(
+                    "RDPSND [{}] ignoring malformed lossy PDU ({}B): {}",
+                    LOSSY_DVC_CHANNEL_NAME,
+                    payload.len(),
+                    err
+                );
+                Ok(Vec::new())
+            }
+        }
+    }
+}
+
+impl Drop for HavenAudioOutputClient {
+    fn drop(&mut self) {
+        self.handler.close();
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct HavenRdpsndSvc {
+    inner: HavenAudioOutputClient,
+}
+
+impl_as_any!(HavenRdpsndSvc);
+
+impl SvcProcessor for HavenRdpsndSvc {
+    fn channel_name(&self) -> ChannelName {
+        Rdpsnd::NAME
+    }
+
+    fn compression_condition(&self) -> CompressionCondition {
+        CompressionCondition::Never
+    }
+
+    fn process(&mut self, payload: &[u8]) -> PduResult<Vec<SvcMessage>> {
+        Ok(self
+            .inner
+            .process(payload)?
+            .into_iter()
+            .map(SvcMessage::from)
+            .collect())
+    }
+}
+
+impl SvcClientProcessor for HavenRdpsndSvc {}
+
+#[derive(Debug, Clone)]
+pub(crate) struct HavenRdpsndDvcState {
+    inner: Arc<Mutex<HavenAudioOutputClient>>,
+}
+
+impl HavenRdpsndDvcState {
+    pub(crate) fn channel(&self) -> HavenRdpsndDvc {
+        HavenRdpsndDvc {
+            state: self.clone(),
+            lossy: false,
+        }
+    }
+
+    pub(crate) fn lossy_channel(&self) -> HavenRdpsndDvc {
+        HavenRdpsndDvc {
+            state: self.clone(),
+            lossy: true,
+        }
+    }
+
+    fn lock(&self) -> std::sync::MutexGuard<'_, HavenAudioOutputClient> {
+        self.inner.lock().unwrap_or_else(PoisonError::into_inner)
+    }
+}
+
+#[derive(Debug)]
+pub(crate) struct HavenRdpsndDvc {
+    state: HavenRdpsndDvcState,
+    lossy: bool,
+}
+
+impl HavenRdpsndDvc {
+    fn name(&self) -> &'static str {
+        if self.lossy {
+            LOSSY_DVC_CHANNEL_NAME
+        } else {
+            DVC_CHANNEL_NAME
+        }
+    }
+}
+
+impl_as_any!(HavenRdpsndDvc);
+
+impl DvcProcessor for HavenRdpsndDvc {
+    fn channel_name(&self) -> &str {
+        self.name()
+    }
+
+    fn start(&mut self, channel_id: u32) -> PduResult<Vec<DvcMessage>> {
+        info!("RDPSND DVC started: {} (channel_id={})", self.name(), channel_id);
+        if !self.lossy {
+            self.state.lock().reset();
+        }
+        Ok(Vec::new())
+    }
+
+    fn process(&mut self, _channel_id: u32, payload: &[u8]) -> PduResult<Vec<DvcMessage>> {
+        let mut state = self.state.lock();
+        let replies = if self.lossy {
+            state.process_lossy(payload)?
+        } else {
+            state.process(payload)?
+        };
+        Ok(replies
+            .into_iter()
+            .map(|pdu| -> DvcMessage { Box::new(pdu) })
+            .collect())
+    }
+
+    fn close(&mut self, channel_id: u32) {
+        debug!("RDPSND DVC closed: {} (channel_id={})", self.name(), channel_id);
+        if !self.lossy {
+            self.state.lock().reset();
+        }
+    }
+}
+
+impl DvcClientProcessor for HavenRdpsndDvc {}
+
+pub(crate) fn new_static_client(state: Arc<RwLock<crate::SessionState>>) -> HavenRdpsndSvc {
+    HavenRdpsndSvc {
+        inner: HavenAudioOutputClient::new(Box::new(HavenRdpsndHandler::new(state)), "RDPSND"),
+    }
 }
 
 /// No-op static `rdpsnd` channel required alongside `rdpdr` when audio playback
@@ -235,10 +718,13 @@ pub(crate) fn new_noop_static_client() -> Rdpsnd {
     Rdpsnd::new(Box::new(ironrdp_rdpsnd::client::NoopRdpsndBackend))
 }
 
-pub(crate) fn new_dvc_state(state: Arc<RwLock<crate::SessionState>>) -> RdpsndDvcState {
-    RdpsndDvcState::new(Box::new(HavenRdpsndHandler::new(state)))
-        .with_quality_mode(QualityMode::High)
-        .with_clock(monotonic_clock())
+pub(crate) fn new_dvc_state(state: Arc<RwLock<crate::SessionState>>) -> HavenRdpsndDvcState {
+    HavenRdpsndDvcState {
+        inner: Arc::new(Mutex::new(HavenAudioOutputClient::new(
+            Box::new(HavenRdpsndHandler::new(state)),
+            DVC_CHANNEL_NAME,
+        ))),
+    }
 }
 
 /// If `frame` is an X.224 `SendDataRequest` carrying an RDP `ClientInfoPdu`
@@ -527,6 +1013,200 @@ mod tests {
 
         let rec = cb.0.lock().unwrap();
         assert_eq!(rec.pcm_chunks, vec![(raw, 44_100, 2)]);
+    }
+
+    #[test]
+    fn training_confirm_echoes_full_wire_wpacksize_for_windows_and_freerdp() {
+        let cb = Arc::new(MockAudioCb(Mutex::new(RecordedAudio::default())));
+        let mut rdpsnd = new_static_client(state_with_cb(Arc::clone(&cb)));
+
+        let srv_fmt = ServerAudioOutputPdu::AudioFormat(ServerAudioFormatPdu {
+            version: Version::V8,
+            formats: vec![FALLBACK_FORMATS[0].clone()],
+        });
+        rdpsnd.process(&encode_vec(&srv_fmt).unwrap()).unwrap();
+
+        // Both Windows (BodySize=4+1016, wPackSize=1024) and FreeRDP (BodySize=4+1024, wPackSize=1024)
+        // must receive TrainingConfirm with wPackSize=1024 (MS-RDPEA §2.2.3.2 / IronRDP#2294).
+        for data_len in [1016u16, 1024u16] {
+            let mut training = vec![0x06, 0x00]; // SNDC_TRAINING, bPad
+            training.extend_from_slice(&(4u16 + data_len).to_le_bytes()); // BodySize
+            training.extend_from_slice(&0x1234u16.to_le_bytes()); // wTimeStamp
+            training.extend_from_slice(&1024u16.to_le_bytes()); // wPackSize
+            training.extend(std::iter::repeat_n(0u8, usize::from(data_len)));
+
+            let replies = rdpsnd.process(&training).unwrap();
+            assert_eq!(replies.len(), 1);
+            let confirm = decode::<ClientAudioOutputPdu>(
+                &replies[0].encode_unframed_pdu().unwrap(),
+            )
+            .unwrap();
+            assert_eq!(
+                confirm,
+                ClientAudioOutputPdu::TrainingConfirm(TrainingConfirmPdu {
+                    timestamp: 0x1234,
+                    pack_size: 1024,
+                })
+            );
+        }
+
+        // Empty training packet (wPackSize=0) must still echo 0.
+        let empty_training = ServerAudioOutputPdu::Training(TrainingPdu {
+            timestamp: 0x5678,
+            data: Vec::new(),
+        });
+        let empty_replies = rdpsnd.process(&encode_vec(&empty_training).unwrap()).unwrap();
+        let empty_confirm = decode::<ClientAudioOutputPdu>(
+            &empty_replies[0].encode_unframed_pdu().unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            empty_confirm,
+            ClientAudioOutputPdu::TrainingConfirm(TrainingConfirmPdu {
+                timestamp: 0x5678,
+                pack_size: 0,
+            })
+        );
+    }
+
+    #[test]
+    fn dvc_plays_wave2_and_volume_without_training_pdu() {
+        let cb = Arc::new(MockAudioCb(Mutex::new(RecordedAudio::default())));
+        let dvc_state = new_dvc_state(state_with_cb(Arc::clone(&cb)));
+        let mut reliable = dvc_state.channel();
+        let mut lossy = dvc_state.lossy_channel();
+
+        reliable.start(1).unwrap();
+        lossy.start(2).unwrap();
+
+        // Negotiate formats only — NO SNDC_TRAINING sent (#910 Windows 10 DVC path).
+        let srv_fmt = ServerAudioOutputPdu::AudioFormat(ServerAudioFormatPdu {
+            version: Version::V8,
+            formats: vec![FALLBACK_FORMATS[0].clone()],
+        });
+        let replies = reliable.process(1, &encode_vec(&srv_fmt).unwrap()).unwrap();
+        assert_eq!(replies.len(), 2);
+
+        let vol = ServerAudioOutputPdu::Volume(VolumePdu {
+            volume_left: 0xF5C2,
+            volume_right: 0xF5C2,
+        });
+        reliable.process(1, &encode_vec(&vol).unwrap()).unwrap();
+
+        let raw1: Vec<u8> = [256i16, -256i16].iter().flat_map(|s| s.to_le_bytes()).collect();
+        let wave_rel = ServerAudioOutputPdu::Wave2(Wave2Pdu {
+            timestamp: 30,
+            format_no: 0,
+            block_no: 1,
+            audio_timestamp: 1000,
+            data: Cow::Borrowed(&raw1),
+        });
+        let rel_replies = reliable.process(1, &encode_vec(&wave_rel).unwrap()).unwrap();
+        assert_eq!(rel_replies.len(), 1, "reliable DVC confirms Wave2");
+
+        let raw2: Vec<u8> = [768i16, -768i16].iter().flat_map(|s| s.to_le_bytes()).collect();
+        let wave_lossy = ServerAudioOutputPdu::Wave2(Wave2Pdu {
+            timestamp: 40,
+            format_no: 0,
+            block_no: 2,
+            audio_timestamp: 2000,
+            data: Cow::Borrowed(&raw2),
+        });
+        let lossy_replies = lossy.process(2, &encode_vec(&wave_lossy).unwrap()).unwrap();
+        assert!(lossy_replies.is_empty(), "lossy DVC does not confirm Wave2");
+
+        let rec = cb.0.lock().unwrap();
+        assert_eq!(rec.volumes.len(), 1);
+        assert_eq!(
+            rec.pcm_chunks,
+            vec![(raw1, 48_000, 2), (raw2, 48_000, 2)]
+        );
+    }
+
+    #[test]
+    fn static_rdpsnd_survives_volume_before_training_and_still_plays_wave2() {
+        let cb = Arc::new(MockAudioCb(Mutex::new(RecordedAudio::default())));
+        let mut rdpsnd = new_static_client(state_with_cb(Arc::clone(&cb)));
+
+        let srv_fmt = ServerAudioOutputPdu::AudioFormat(ServerAudioFormatPdu {
+            version: Version::V8,
+            formats: vec![FALLBACK_FORMATS[0].clone()],
+        });
+        rdpsnd.process(&encode_vec(&srv_fmt).unwrap()).unwrap();
+
+        // Volume arrives BEFORE Training — ironrdp-rdpsnd 0.11.0 transitioned to Stop here.
+        let vol = ServerAudioOutputPdu::Volume(VolumePdu {
+            volume_left: 0xFFFF,
+            volume_right: 0xFFFF,
+        });
+        rdpsnd.process(&encode_vec(&vol).unwrap()).unwrap();
+
+        let training = ServerAudioOutputPdu::Training(TrainingPdu {
+            timestamp: 77,
+            data: vec![0u8; 16],
+        });
+        let train_replies = rdpsnd.process(&encode_vec(&training).unwrap()).unwrap();
+        let confirm = decode::<ClientAudioOutputPdu>(
+            &train_replies[0].encode_unframed_pdu().unwrap(),
+        )
+        .unwrap();
+        assert_eq!(
+            confirm,
+            ClientAudioOutputPdu::TrainingConfirm(TrainingConfirmPdu {
+                timestamp: 77,
+                pack_size: 24, // 8-byte header + 16-byte data
+            })
+        );
+
+        let raw: Vec<u8> = [1200i16, -1200i16].iter().flat_map(|s| s.to_le_bytes()).collect();
+        let wave2 = ServerAudioOutputPdu::Wave2(Wave2Pdu {
+            timestamp: 90,
+            format_no: 0,
+            block_no: 3,
+            audio_timestamp: 4000,
+            data: Cow::Borrowed(&raw),
+        });
+        let wave_replies = rdpsnd.process(&encode_vec(&wave2).unwrap()).unwrap();
+        assert_eq!(wave_replies.len(), 1);
+
+        let rec = cb.0.lock().unwrap();
+        assert_eq!(rec.volumes.len(), 1);
+        assert_eq!(rec.pcm_chunks, vec![(raw, 48_000, 2)]);
+    }
+
+    #[test]
+    fn pre_v8_split_wave_info_and_bare_wave_payload_delivers_pcm() {
+        let cb = Arc::new(MockAudioCb(Mutex::new(RecordedAudio::default())));
+        let mut rdpsnd = new_static_client(state_with_cb(Arc::clone(&cb)));
+
+        let srv_fmt = ServerAudioOutputPdu::AudioFormat(ServerAudioFormatPdu {
+            version: Version::V6,
+            formats: vec![FALLBACK_FORMATS[0].clone()],
+        });
+        rdpsnd.process(&encode_vec(&srv_fmt).unwrap()).unwrap();
+
+        let raw: Vec<u8> = [100i16, -100i16, 200i16, -200i16]
+            .iter()
+            .flat_map(|s| s.to_le_bytes())
+            .collect();
+        let wave_info = ServerAudioOutputPdu::Wave(pdu::WavePdu {
+            timestamp: 150,
+            format_no: 0,
+            block_no: 5,
+            data_prefix: raw[..4].try_into().unwrap(),
+            audio_length: raw.len() as u16,
+        });
+        let info_replies = rdpsnd.process(&encode_vec(&wave_info).unwrap()).unwrap();
+        assert!(info_replies.is_empty());
+
+        let wave_data = pdu::WaveDataPdu {
+            data: raw[4..].to_vec(),
+        };
+        let data_replies = rdpsnd.process(&encode_vec(&wave_data).unwrap()).unwrap();
+        assert_eq!(data_replies.len(), 1);
+
+        let rec = cb.0.lock().unwrap();
+        assert_eq!(rec.pcm_chunks, vec![(raw, 48_000, 2)]);
     }
 
     #[test]

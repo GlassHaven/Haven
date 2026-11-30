@@ -700,4 +700,10 @@ Every private key already stored in Haven will need to be imported or generated 
     <string name="settings_ssh_refuse_rsa_subtitle">Disallow RSA host keys and RSA user auth on SSH profiles unless overridden per connection</string>
     <string name="settings_ssh_require_pq_kex_title">Require post-quantum SSH KEX by default</string>
     <string name="settings_ssh_require_pq_kex_subtitle">Require mlkem768x25519 or sntrup761x25519 on SSH profiles unless overridden per connection</string>
+    <string name="settings_desktop_scroll_speed_title">Desktop two-finger scroll speed</string>
+    <string name="settings_desktop_scroll_speed_subtitle">%1$.2f× — how far a two-finger scroll moves the remote page</string>
+    <string name="settings_desktop_scroll_speed_value">%1$.2f×</string>
+    <string name="settings_desktop_scroll_speed_hint">Higher scrolls further per swipe. Applies when the desktop toolbar\'s two-finger mode is set to scroll.</string>
+    <string name="settings_desktop_scroll_inertia_title">Desktop scroll momentum</string>
+    <string name="settings_desktop_scroll_inertia_subtitle">A two-finger flick keeps the remote scrolling and eases to a stop, like a laptop trackpad</string>
 </resources>

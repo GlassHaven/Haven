@@ -655,4 +655,10 @@ Haven-এ ইম্মদ্য সংরক্ষিত প্রত্যে�
     <string name="settings_ssh_refuse_rsa_subtitle">প্রতিটি সংযোগে আলাদাভাবে নির্ধারণ না করলে SSH প্রোফাইলে RSA নিষিদ্ধ করুন</string>
     <string name="settings_ssh_require_pq_kex_title">ডিফল্টভাবে পোস্ট-কোয়ান্টাম SSH KEX বাধ্যতামূলক করুন</string>
     <string name="settings_ssh_require_pq_kex_subtitle">প্রতিটি সংযোগে আলাদাভাবে নির্ধারণ না করলে mlkem768x25519 বা sntrup761x25519 বাধ্যতামূলক করুন</string>
+    <string name="settings_desktop_scroll_speed_title">ডেস্কটপে দুই আঙুলে স্ক্রলের গতি</string>
+    <string name="settings_desktop_scroll_speed_subtitle">%1$.2f× — দুই আঙুলে স্ক্রল দূরবর্তী পৃষ্ঠাকে কতটা সরায়</string>
+    <string name="settings_desktop_scroll_speed_value">%1$.2f×</string>
+    <string name="settings_desktop_scroll_speed_hint">বেশি মান প্রতি সোয়াইপে বেশি দূর স্ক্রল করে। ডেস্কটপ টুলবারের দুই আঙুল মোড স্ক্রলে সেট থাকলে প্রযোজ্য।</string>
+    <string name="settings_desktop_scroll_inertia_title">ডেস্কটপ স্ক্রল মোমেন্টাম</string>
+    <string name="settings_desktop_scroll_inertia_subtitle">দুই আঙুলে দ্রুত সোয়াইপ করলে দূরবর্তী স্ক্রল চলতে থাকে এবং ধীরে থামে, ল্যাপটপ ট্র্যাকপ্যাডের মতো</string>
 </resources>

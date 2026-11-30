@@ -654,4 +654,10 @@ Haven にすでに保存されているすべての秘密鍶は、再びイン�
     <string name="settings_ssh_refuse_rsa_subtitle">接続ごとに上書きしない限り、SSH プロファイルで RSA ホスト鍵・認証を許可しません</string>
     <string name="settings_ssh_require_pq_kex_title">既定で耐量子 SSH KEX を必須にする</string>
     <string name="settings_ssh_require_pq_kex_subtitle">接続ごとに上書きしない限り、SSH プロファイルで mlkem768x25519 または sntrup761x25519 を必須にします</string>
+    <string name="settings_desktop_scroll_speed_title">デスクトップの2本指スクロール速度</string>
+    <string name="settings_desktop_scroll_speed_subtitle">%1$.2f× — 2本指スクロールでリモートのページが動く量</string>
+    <string name="settings_desktop_scroll_speed_value">%1$.2f×</string>
+    <string name="settings_desktop_scroll_speed_hint">値が大きいほど1回のスワイプで遠くまでスクロールします。デスクトップツールバーの2本指モードがスクロールのときに適用されます。</string>
+    <string name="settings_desktop_scroll_inertia_title">デスクトップの慣性スクロール</string>
+    <string name="settings_desktop_scroll_inertia_subtitle">2本指ではじくとリモートのスクロールが続き、ノートPCのトラックパッドのように徐々に止まります</string>
 </resources>

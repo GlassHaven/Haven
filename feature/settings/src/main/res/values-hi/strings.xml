@@ -655,4 +655,10 @@ Haven में पहले से संग्रहीत प्रत्य�
     <string name="settings_ssh_refuse_rsa_subtitle">जब तक किसी कनेक्शन में अलग से न बदला जाए, SSH प्रोफ़ाइल पर RSA रोकें</string>
     <string name="settings_ssh_require_pq_kex_title">डिफ़ॉल्ट रूप से पोस्ट-क्वांटम SSH KEX आवश्यक करें</string>
     <string name="settings_ssh_require_pq_kex_subtitle">जब तक कनेक्शन में न बदला जाए, SSH प्रोफ़ाइल पर mlkem768x25519 या sntrup761x25519 अनिवार्य करें</string>
+    <string name="settings_desktop_scroll_speed_title">डेस्कटॉप पर दो उंगलियों से स्क्रॉल की गति</string>
+    <string name="settings_desktop_scroll_speed_subtitle">%1$.2f× — दो उंगलियों से स्क्रॉल रिमोट पेज को कितना खिसकाता है</string>
+    <string name="settings_desktop_scroll_speed_value">%1$.2f×</string>
+    <string name="settings_desktop_scroll_speed_hint">अधिक मान हर स्वाइप में अधिक दूर स्क्रॉल करता है। तब लागू होता है जब डेस्कटॉप टूलबार का दो-उंगली मोड स्क्रॉल पर हो।</string>
+    <string name="settings_desktop_scroll_inertia_title">डेस्कटॉप स्क्रॉल मोमेंटम</string>
+    <string name="settings_desktop_scroll_inertia_subtitle">दो उंगलियों से तेज़ स्वाइप करने पर रिमोट स्क्रॉल चलता रहता है और धीरे-धीरे रुकता है, लैपटॉप ट्रैकपैड की तरह</string>
 </resources>

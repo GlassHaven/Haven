@@ -659,4 +659,10 @@
     <string name="settings_ssh_refuse_rsa_subtitle">منع مفاتيح RSA للمضيف والمستخدم في ملفات SSH ما لم يُستثنَ ذلك لكل اتصال</string>
     <string name="settings_ssh_require_pq_kex_title">اشتراط تبادل مفاتيح SSH مقاوم للكم افتراضياً</string>
     <string name="settings_ssh_require_pq_kex_subtitle">اشتراط mlkem768x25519 أو sntrup761x25519 في ملفات SSH ما لم يُستثنَ ذلك لكل اتصال</string>
+    <string name="settings_desktop_scroll_speed_title">سرعة التمرير بإصبعين في سطح المكتب</string>
+    <string name="settings_desktop_scroll_speed_subtitle">%1$.2f× — مدى تحريك التمرير بإصبعين للصفحة البعيدة</string>
+    <string name="settings_desktop_scroll_speed_value">%1$.2f×</string>
+    <string name="settings_desktop_scroll_speed_hint">القيمة الأعلى تمرّر مسافة أكبر في كل سحبة. تنطبق عندما يكون وضع الإصبعين في شريط أدوات سطح المكتب مضبوطًا على التمرير.</string>
+    <string name="settings_desktop_scroll_inertia_title">زخم التمرير في سطح المكتب</string>
+    <string name="settings_desktop_scroll_inertia_subtitle">النقر السريع بإصبعين يواصل التمرير البعيد ثم يتباطأ حتى يتوقف، مثل لوحة لمس الحاسوب المحمول</string>
 </resources>

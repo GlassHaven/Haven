@@ -657,4 +657,10 @@
     <string name="settings_ssh_refuse_rsa_subtitle">Запрещает ключи хоста и вход по RSA в профилях SSH, если не переопределено в подключении</string>
     <string name="settings_ssh_require_pq_kex_title">Требовать постквантовый SSH KEX по умолчанию</string>
     <string name="settings_ssh_require_pq_kex_subtitle">Требует mlkem768x25519 или sntrup761x25519 в профилях SSH, если не переопределено в подключении</string>
+    <string name="settings_desktop_scroll_speed_title">Скорость прокрутки двумя пальцами на рабочем столе</string>
+    <string name="settings_desktop_scroll_speed_subtitle">%1$.2f× — насколько прокрутка двумя пальцами сдвигает удалённую страницу</string>
+    <string name="settings_desktop_scroll_speed_value">%1$.2f×</string>
+    <string name="settings_desktop_scroll_speed_hint">Чем больше значение, тем дальше прокрутка за один жест. Действует, когда режим двух пальцев на панели рабочего стола — прокрутка.</string>
+    <string name="settings_desktop_scroll_inertia_title">Инерционная прокрутка рабочего стола</string>
+    <string name="settings_desktop_scroll_inertia_subtitle">Быстрый жест двумя пальцами продолжает прокрутку удалённой страницы и плавно останавливает её, как тачпад ноутбука</string>
 </resources>

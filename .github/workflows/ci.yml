@@ -274,7 +274,7 @@ jobs:
         run: |
           set -eu
           pacman -Sy --noconfirm archlinux-keyring
-          pacman -Syu --noconfirm --needed git glib-networking gtk4 python rustup xorg-server-xvfb zstd go curl wget unzip sudo ca-certificates noto-fonts
+          pacman -Syu --noconfirm --needed git glib-networking gtk4 python rustup xorg-server-xvfb xorg-xauth tmux zstd go curl wget unzip sudo ca-certificates noto-fonts
           rustup default 1.94.1
           rustup target add aarch64-linux-android x86_64-linux-android armv7-linux-androideabi
           gtk_version=$(pkg-config --modversion gtk4)
@@ -343,9 +343,16 @@ jobs:
         run: >-
           ./gradlew :app:testArm64FullDebugUnitTest
           --tests "sh.haven.app.agent.MutinyLiveIntegrationTest"
+          -PtargetAbi=arm64
           -PskipWaylandNatives=true
           -PskipFfmpegNatives=true
           -PskipUml=true
+          -x :core:local:buildProot
+          -x :core:local:buildWayvncShim
+          -x :core:local:buildHavenUsb
+          -x :core:local:fetchQemuLoaders
+          -x :rdp-kotlin:buildRdpNative
+          -x :spice-kotlin:buildSpiceNative
           -Pkotlin.compiler.execution.strategy=in-process
 
       - name: Upload live integration results

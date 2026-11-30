@@ -1,0 +1,5 @@
+- Fix silent RDP audio from TrainingConfirm wPackSize and pre-training Volume/Wave2 packets (#910)
+- Add two-finger trackpad scrolling with momentum for remote desktops (#899)
+- Compact Connections list, unified Filter/user@host bar, and jump-host nested reordering (#905, #906)
+- Fix Windows/alt-screen session-manager probing, attach banner dismiss, and VNC auth hints (#901, #902, #907, #908)
+- Add toolbar haptics (#900), root init mount namespace (#909), and GLKVM HID hardening

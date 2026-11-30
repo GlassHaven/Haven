@@ -5,6 +5,15 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.2
+
+- Fix silent RDP audio on Windows 10/11 and GNOME Remote Desktop by echoing the full wire `wPackSize` in `TrainingConfirm` per MS-RDPEA 2.2.3.2, entering `Ready` immediately after format negotiation so `SetVolume` or `Wave2` packets (including `AUDIO_PLAYBACK_LOSSY_DVC`) arriving before or without `SNDC_TRAINING` do not mute the session, and routing RDPSND diagnostics to `android_logger` (#910, thanks CXwudi).
+- Add trackpad-style two-finger scrolling with configurable sensitivity, inversion, and momentum across VNC, RDP, SPICE, and Wayland remote desktops (#899, thanks boyce-ywr).
+- Compact the Connections list with right-aligned drag handles, merge quick-connect and filter into a single `Filter, or user@host` bar, tighten the Workspaces header, and support drag-reordering for connections nested under a jump host (#905, #906, thanks boyce-ywr).
+- Fix SSH session-manager probing on Windows cmd/PowerShell hosts (#902), skip injecting session-manager commands while an alternate-screen program is active (#908), make the session-manager attach banner dismissible and tighten the Keys Switch row (#907), and match VNC auth-failure hints to the scheme that actually ran (#901, thanks boyce-ywr).
+- Add subtle `KEYBOARD_TAP` haptic feedback on keyboard toolbar taps and hold-repeat starts with a Settings toggle across all 12 locales (#900, thanks iptsh), and an opt-in `Run root shell in init mount namespace` (`nsenter -t 1 -m`) setting under Settings -> Advanced for rooted Android shells (#909, thanks iptsh).
+- Harden GLKVM HID typing and desktop MCP input: enable `slow=1` and a 30 ms delay floor on `/api/hid/print`, add native kvmd keymap lookup (`GET /api/hid/keymaps`) with keyboard-online and CapsLock-off preflight, cache structured `/api/hid/inactivity` 404s per session, fix negative wheel-notch pacing, release held keys and modifiers in `finally` blocks during interrupted desktop chords, and preserve completed HID action results when follow-up observation fails.
+
 ## v6.0.1
 
 - Stop failed file paste queue entries from retrying in an infinite loop by tracking attempted rows per pass, keeping progress counters aligned on retries, and reporting completed rows from the paste queue instead of attempt counts (#903, thanks tdakkota).

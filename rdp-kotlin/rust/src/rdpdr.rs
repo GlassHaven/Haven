@@ -10,15 +10,17 @@
 use std::collections::HashMap;
 use std::sync::{Arc, RwLock};
 
-use ironrdp_core::impl_as_any;
+use ironrdp_core::{impl_as_any, ReadCursor};
+use ironrdp_pdu::gcc::ChannelName;
 use ironrdp_pdu::{encode_err, PduResult};
 use ironrdp_rdpdr::pdu::efs::{
-    Boolean, ClientDriveLockControlResponse, ClientDriveQueryDirectoryResponse,
-    ClientDriveQueryInformationResponse, ClientDriveQuerySecurityResponse,
-    ClientDriveQueryVolumeInformationResponse, ClientDriveSetInformationResponse,
-    ClientDriveSetSecurityResponse, CreateDisposition, CreateOptions, DesiredAccess,
-    DeviceCloseResponse, DeviceControlRequest, DeviceControlResponse, DeviceCreateRequest,
-    DeviceCreateResponse, DeviceFlushBuffersResponse, DeviceIoRequest, DeviceIoResponse, DeviceReadRequest, DeviceReadResponse, DeviceWriteRequest,
+    Boolean, ClientDeviceListAnnounce, ClientDriveLockControlResponse,
+    ClientDriveQueryDirectoryResponse, ClientDriveQueryInformationResponse,
+    ClientDriveQuerySecurityResponse, ClientDriveQueryVolumeInformationResponse,
+    ClientDriveSetInformationResponse, ClientDriveSetSecurityResponse, CreateDisposition,
+    CreateOptions, DesiredAccess, DeviceCloseResponse, DeviceControlRequest, DeviceControlResponse,
+    DeviceCreateRequest, DeviceCreateResponse, DeviceFlushBuffersResponse, DeviceIoRequest,
+    DeviceIoResponse, DeviceReadRequest, DeviceReadResponse, DeviceWriteRequest,
     DeviceWriteResponse, FileAttributeTagInformation, FileAttributes, FileBasicInformation,
     FileBothDirectoryInformation, FileDirectoryInformation, FileFsAttributeInformation,
     FileFsFullSizeInformation, FileFsSizeInformation, FileFsVolumeInformation,
@@ -31,9 +33,9 @@ use ironrdp_rdpdr::pdu::efs::{
     ServerDriveSetInformationRequest,
 };
 use ironrdp_rdpdr::pdu::esc::{ScardCall, ScardIoCtlCode};
-use ironrdp_rdpdr::pdu::RdpdrPdu;
-use ironrdp_rdpdr::{Rdpdr, RdpdrBackend};
-use ironrdp_svc::SvcMessage;
+use ironrdp_rdpdr::pdu::{Component, PacketId, RdpdrPdu, SharedHeader};
+use ironrdp_rdpdr::{NoopRdpdrBackend, Rdpdr, RdpdrBackend};
+use ironrdp_svc::{CompressionCondition, SvcClientProcessor, SvcMessage, SvcProcessor};
 use log::{debug, info, warn};
 
 use crate::{DriveCallback, RdpDriveEntry, RdpDriveStatus};
@@ -113,13 +115,69 @@ pub(crate) fn sanitize_share_name(raw: &str) -> String {
     }
 }
 
-pub(crate) fn new_static_client(state: Arc<RwLock<crate::SessionState>>, share_name: &str) -> Rdpdr {
+/// Wrapper around [`Rdpdr`] that satisfies `[MS-RDPEFS] 3.1.3` by emitting an
+/// empty `ClientDeviceListAnnounce` on `ServerClientIdConfirm` whenever
+/// `ironrdp-rdpdr 0.9.0` omits it because no pre-logon devices are configured
+/// (fixed upstream in `Devolutions/IronRDP#2480`).
+#[derive(Debug)]
+pub(crate) struct HavenRdpdrSvc {
+    inner: Rdpdr,
+}
+
+impl_as_any!(HavenRdpdrSvc);
+
+impl SvcProcessor for HavenRdpdrSvc {
+    fn channel_name(&self) -> ChannelName {
+        Rdpdr::NAME
+    }
+
+    fn compression_condition(&self) -> CompressionCondition {
+        self.inner.compression_condition()
+    }
+
+    fn process(&mut self, payload: &[u8]) -> PduResult<Vec<SvcMessage>> {
+        let is_client_id_confirm = SharedHeader::decode(&mut ReadCursor::new(payload))
+            .is_ok_and(|header| {
+                matches!(header.component, Component::RdpdrCtypCore)
+                    && matches!(header.packet_id, PacketId::CoreClientidConfirm)
+            });
+        let mut responses = self.inner.process(payload)?;
+        if is_client_id_confirm && responses.is_empty() {
+            responses.push(SvcMessage::from(RdpdrPdu::ClientDeviceListAnnounce(
+                ClientDeviceListAnnounce {
+                    device_list: Vec::new(),
+                },
+            )));
+        }
+        Ok(responses)
+    }
+}
+
+impl SvcClientProcessor for HavenRdpdrSvc {}
+
+pub(crate) fn new_static_client(
+    state: Arc<RwLock<crate::SessionState>>,
+    share_name: &str,
+) -> HavenRdpdrSvc {
     let name = sanitize_share_name(share_name);
-    Rdpdr::new(
-        Box::new(HavenRdpdrBackend::new(state)),
-        CLIENT_COMPUTER_NAME.to_owned(),
-    )
-    .with_drives(Some(vec![(SAF_DRIVE_DEVICE_ID, name)]))
+    HavenRdpdrSvc {
+        inner: Rdpdr::new(
+            Box::new(HavenRdpdrBackend::new(state)),
+            CLIENT_COMPUTER_NAME.to_owned(),
+        )
+        .with_drives(Some(vec![(SAF_DRIVE_DEVICE_ID, name)])),
+    }
+}
+
+/// Device-less `rdpdr` static channel required alongside `rdpsnd` on Windows
+/// Vista and later (`[MS-RDPEA] Appendix A<1>`) when no shared folder is active.
+pub(crate) fn new_noop_static_client() -> HavenRdpdrSvc {
+    HavenRdpdrSvc {
+        inner: Rdpdr::new(
+            Box::new(NoopRdpdrBackend),
+            CLIENT_COMPUTER_NAME.to_owned(),
+        ),
+    }
 }
 
 /// Convert Unix epoch milliseconds to 100-ns Windows FILETIME ticks.
@@ -1864,5 +1922,85 @@ mod tests {
             count += 1;
         }
         assert_eq!(count, 4, "expected '.', '..', 'a.txt', 'b.log'");
+    }
+
+    #[test]
+    fn noop_rdpdr_sends_empty_device_list_announce_on_client_id_confirm() {
+        use ironrdp_core::encode_vec;
+        use ironrdp_rdpdr::pdu::efs::{VersionAndIdPdu, VersionAndIdPduKind};
+
+        let mut svc = new_noop_static_client();
+        let announce = RdpdrPdu::VersionAndIdPdu(VersionAndIdPdu {
+            version_major: 1,
+            version_minor: 13,
+            client_id: 0x1234,
+            kind: VersionAndIdPduKind::ServerAnnounceRequest,
+        });
+        assert!(!svc.process(&encode_vec(&announce).unwrap()).unwrap().is_empty());
+
+        let confirm = RdpdrPdu::VersionAndIdPdu(VersionAndIdPdu {
+            version_major: 1,
+            version_minor: 13,
+            client_id: 0x1234,
+            kind: VersionAndIdPduKind::ServerClientIdConfirm,
+        });
+        let replies = svc.process(&encode_vec(&confirm).unwrap()).unwrap();
+        assert_eq!(replies.len(), 1);
+        assert_eq!(
+            replies[0].encode_unframed_pdu().unwrap(),
+            [0x72, 0x44, 0x41, 0x44, 0, 0, 0, 0]
+        );
+    }
+
+    #[test]
+    fn drive_rdpdr_sends_empty_pre_logon_announce_then_drive_on_logon() {
+        use ironrdp_core::encode_vec;
+        use ironrdp_rdpdr::pdu::efs::{VersionAndIdPdu, VersionAndIdPduKind};
+
+        let cb = MockDriveCb::new();
+        let state = Arc::new(RwLock::new(crate::SessionState {
+            connected: false,
+            framebuffer: None,
+            dirty_rects: Vec::new(),
+            frame_callback: None,
+            clipboard_callback: None,
+            audio_callback: None,
+            drive_callback: Some(cb),
+            camera_callback: None,
+            mic_callback: None,
+            session_callback: None,
+            pointer_callback: None,
+            avc_decoder: None,
+            shutdown: false,
+            perf_log: Vec::new(),
+        }));
+        let mut svc = new_static_client(state, "Shared");
+
+        let announce = RdpdrPdu::VersionAndIdPdu(VersionAndIdPdu {
+            version_major: 1,
+            version_minor: 13,
+            client_id: 0x5678,
+            kind: VersionAndIdPduKind::ServerAnnounceRequest,
+        });
+        assert!(!svc.process(&encode_vec(&announce).unwrap()).unwrap().is_empty());
+
+        let confirm = RdpdrPdu::VersionAndIdPdu(VersionAndIdPdu {
+            version_major: 1,
+            version_minor: 13,
+            client_id: 0x5678,
+            kind: VersionAndIdPduKind::ServerClientIdConfirm,
+        });
+        let pre_logon = svc.process(&encode_vec(&confirm).unwrap()).unwrap();
+        assert_eq!(pre_logon.len(), 1);
+        assert_eq!(
+            pre_logon[0].encode_unframed_pdu().unwrap(),
+            [0x72, 0x44, 0x41, 0x44, 0, 0, 0, 0]
+        );
+
+        let logon = svc.process(&encode_vec(&RdpdrPdu::UserLoggedon).unwrap()).unwrap();
+        assert_eq!(logon.len(), 1);
+        let wire = logon[0].encode_unframed_pdu().unwrap();
+        assert_eq!(&wire[..4], &[0x72, 0x44, 0x41, 0x44]);
+        assert_eq!(u32::from_le_bytes(wire[4..8].try_into().unwrap()), 1);
     }
 }

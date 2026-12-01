@@ -2129,10 +2129,7 @@ fn run_rdp_session(
         .with_dynamic_channel(display_control)
         .with_dynamic_channel(crate::rdpei::RdpeiClient::new(Arc::clone(rdpei_active)));
     if config.audio_mode == RdpAudioMode::PlayOnDevice {
-        let audio_dvc = crate::rdpsnd::new_dvc_state(Arc::clone(state));
-        drdynvc = drdynvc
-            .with_dynamic_channel(audio_dvc.channel())
-            .with_dynamic_channel(audio_dvc.lossy_channel());
+        drdynvc = crate::rdpsnd::attach_to_drdynvc(drdynvc, Arc::clone(state));
     }
     if config.enable_location {
         drdynvc = drdynvc.with_dynamic_channel(crate::rdpel::new_dvc_client());
@@ -2175,6 +2172,10 @@ fn run_rdp_session(
             Arc::clone(state),
             drive_name,
         ));
+    } else if config.audio_mode == RdpAudioMode::PlayOnDevice {
+        // [MS-RDPEA] Appendix A<1>: Windows Vista and later require `rdpdr`
+        // to be joined before the server sends `rdpsnd` audio playback traffic.
+        connector = connector.with_static_channel(crate::rdpdr::new_noop_static_client());
     }
 
     // Keep a clone of the underlying TCP stream so we can adjust the read

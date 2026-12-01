@@ -30,8 +30,8 @@ use ironrdp_rdpsnd::pdu::{
 use ironrdp_svc::{CompressionCondition, SvcClientProcessor, SvcMessage, SvcProcessor};
 use log::{debug, info, warn};
 
-const DVC_CHANNEL_NAME: &str = "AUDIO_PLAYBACK_DVC";
-const LOSSY_DVC_CHANNEL_NAME: &str = "AUDIO_PLAYBACK_LOSSY_DVC";
+pub(crate) const DVC_CHANNEL_NAME: &str = "AUDIO_PLAYBACK_DVC";
+pub(crate) const LOSSY_DVC_CHANNEL_NAME: &str = "AUDIO_PLAYBACK_LOSSY_DVC";
 /// SNDPROLOG (4 bytes) + TrainingPdu fixed fields (wTimeStamp 2B + wPackSize 2B).
 const TRAINING_HEADER_BYTES: usize = 8;
 
@@ -727,6 +727,23 @@ pub(crate) fn new_dvc_state(state: Arc<RwLock<crate::SessionState>>) -> HavenRdp
     }
 }
 
+/// Register `AUDIO_PLAYBACK_DVC` and `AUDIO_PLAYBACK_LOSSY_DVC` through DVC
+/// factories so Windows can close and reopen the audio channels across logon,
+/// unlock, or audio service restarts without hitting `OnceListener` `NO_LISTENER`
+/// rejections in `ironrdp-dvc 0.10`.
+pub(crate) fn attach_to_drdynvc(
+    drdynvc: ironrdp_dvc::DrdynvcClient,
+    state: Arc<RwLock<crate::SessionState>>,
+) -> ironrdp_dvc::DrdynvcClient {
+    let audio_dvc = new_dvc_state(state);
+    let audio_dvc_lossy = audio_dvc.clone();
+    drdynvc
+        .with_dynamic_channel_factory(DVC_CHANNEL_NAME, move || audio_dvc.channel())
+        .with_dynamic_channel_factory(LOSSY_DVC_CHANNEL_NAME, move || {
+            audio_dvc_lossy.lossy_channel()
+        })
+}
+
 /// If `frame` is an X.224 `SendDataRequest` carrying an RDP `ClientInfoPdu`
 /// (`BasicSecurityHeaderFlags::INFO_PKT`), set `INFO_REMOTECONSOLEAUDIO`
 /// (`0x00002000`) and clear `INFO_NOAUDIOPLAYBACK`, returning the re-encoded
@@ -1264,5 +1281,38 @@ mod tests {
             .flags
             .contains(ClientInfoFlags::NO_AUDIO_PLAYBACK));
         assert_eq!(decoded_info.client_info.credentials.username, "alice");
+    }
+
+    #[test]
+    fn dvc_factory_reopens_audio_playback_channel_after_server_close() {
+        use ironrdp_dvc::pdu::{
+            ClosePdu, CreateRequestPdu, CreationStatus, DrdynvcClientPdu, DrdynvcServerPdu,
+        };
+        use ironrdp_dvc::DrdynvcClient;
+
+        let cb = Arc::new(MockAudioCb(Mutex::new(RecordedAudio::default())));
+        let mut drdynvc = attach_to_drdynvc(DrdynvcClient::new(), state_with_cb(Arc::clone(&cb)));
+
+        for channel_id in [3u32, 4u32] {
+            let create = DrdynvcServerPdu::Create(CreateRequestPdu::new(
+                channel_id,
+                DVC_CHANNEL_NAME.to_owned(),
+            ));
+            let replies = drdynvc.process(&encode_vec(&create).unwrap()).unwrap();
+            let create_resp = replies
+                .iter()
+                .map(|msg| decode::<DrdynvcClientPdu>(&msg.encode_unframed_pdu().unwrap()).unwrap())
+                .find_map(|pdu| match pdu {
+                    DrdynvcClientPdu::Create(resp) => Some(resp),
+                    _ => None,
+                })
+                .expect("CreateResponsePdu");
+            assert_eq!(create_resp.channel_id(), channel_id);
+            assert_eq!(create_resp.creation_status(), CreationStatus::OK);
+
+            let close = DrdynvcServerPdu::Close(ClosePdu::new(channel_id));
+            let close_replies = drdynvc.process(&encode_vec(&close).unwrap()).unwrap();
+            assert_eq!(close_replies.len(), 1);
+        }
     }
 }

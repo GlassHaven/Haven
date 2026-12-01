@@ -3,6 +3,7 @@ package sh.haven.core.local
 import android.content.Context
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -81,6 +82,11 @@ class ProotManagerInstallMarkerTest {
                 context = ctx,
                 installLogRepository = mockk<ProotInstallLogRepository>(relaxed = true),
             )
+            // Wait for ProotManager's async startupInitJob (Dispatchers.IO) before
+            // mutating DistroCatalog; a relaxed mock SharedPreferences returns ""
+            // for getString() and startupInitJob's loadCustomDistros() would
+            // otherwise race and clear DistroCatalog.customDistros mid-test.
+            runBlocking { mgr.startupInitJob.join() }
             // Simulate a foreign-arch Arch x86_64 install that extracted bin/sh
             // and registered in customDistros, then failed during post-extract
             // hooks before ROOTFS_READY_MARKER was written.

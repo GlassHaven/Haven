@@ -166,6 +166,12 @@ class SessionManagerWrapperTest {
                 USER_ID=0
                 . '${rcFile.absolutePath}'
                 printf 'ROOT_PS1=%s\n' "${'$'}PS1"
+                COLUMNS=12
+                (exit 0); PRECMD_OK=$(_haven_precmd)
+                printf 'PRECMD_OK_LEN=%d\n' "${'$'}{#PRECMD_OK}"
+                printf 'PRECMD_OK=%s\n' "${'$'}PRECMD_OK"
+                (exit 7); PRECMD_ERR=$(_haven_precmd)
+                printf 'PRECMD_ERR=%s\n' "${'$'}PRECMD_ERR"
             """.trimIndent()
             val proc = ProcessBuilder("/bin/sh", "-c", probeScript).redirectErrorStream(true).start()
             val out = proc.inputStream.readBytes().toString(Charsets.ISO_8859_1)
@@ -174,6 +180,8 @@ class SessionManagerWrapperTest {
 
             val userPs1 = out.split('\n').first { it.startsWith("USER_PS1=") }.removePrefix("USER_PS1=")
             val rootPs1 = out.split('\n').first { it.startsWith("ROOT_PS1=") }.removePrefix("ROOT_PS1=")
+            val precmdOk = out.split('\n').first { it.startsWith("PRECMD_OK=") }.removePrefix("PRECMD_OK=")
+            val precmdErr = out.split('\n').first { it.startsWith("PRECMD_ERR=") }.removePrefix("PRECMD_ERR=")
             assertTrue("mksh PS1 must defer _haven_precmd expansion to prompt time", userPs1.contains("\$(_haven_precmd)"))
             assertTrue("mksh PS1 must start with SOH+CR delimiter header", userPs1.startsWith("\u0001\r"))
             assertTrue("user prompt must use bold green (32m) and end with '$ '", userPs1.contains("\u001b[1;32m") && userPs1.endsWith(" $ "))
@@ -181,6 +189,11 @@ class SessionManagerWrapperTest {
             // After the 2-byte `\001\r` header, every `\001` opens or closes a non-printing span -> count must be even.
             assertEquals(0, userPs1.drop(2).count { it == '\u0001' } % 2)
             assertEquals(0, rootPs1.drop(2).count { it == '\u0001' } % 2)
+            // #911: _haven_precmd emits COLUMNS spaces + CR + CSI K wrapped in balanced SOH delimiters
+            // so partial lines without trailing newline advance to a fresh line before PS1.
+            assertEquals("\u0001            \r\u001b[K\u0001", precmdOk)
+            assertTrue("non-zero exit badge still follows partial-line spacer", precmdErr.startsWith(precmdOk) && precmdErr.contains("[7] "))
+            assertEquals(0, precmdErr.count { it == '\u0001' } % 2)
 
             // Custom PS1 + user ~/.mkshrc override order.
             val customRc = buildAndroidMkshrcContent(colorPrompt = true, customPs1 = "[my'ps1] > ")

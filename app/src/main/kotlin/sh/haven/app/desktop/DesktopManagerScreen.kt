@@ -2471,7 +2471,7 @@ private fun DesktopManagerSection(
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             Spacer(modifier = Modifier.height(12.dp))
-            if (installedDistros.size > 1 || availableDistros.isNotEmpty()) {
+            if (installedDistros.size > 1 || availableDistros.isNotEmpty() || availableForeignDistros.isNotEmpty()) {
                 Box {
                     AssistChip(
                         onClick = { distroMenuOpen = true },
@@ -2566,7 +2566,7 @@ private fun DesktopManagerSection(
                                 }
                             }
                         }
-                        if (availableDistros.isNotEmpty() && installedDistros.isNotEmpty()) {
+                        if ((availableDistros.isNotEmpty() || availableForeignDistros.isNotEmpty()) && installedDistros.isNotEmpty()) {
                             HorizontalDivider()
                         }
                         availableDistros.forEach { distro ->

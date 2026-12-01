@@ -1,8 +1,15 @@
 package sh.haven.core.local
 
+import android.content.Context
+import io.mockk.every
+import io.mockk.mockk
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import sh.haven.core.data.repository.ProotInstallLogRepository
+import sh.haven.core.local.proot.Arch
+import sh.haven.core.local.proot.DistroCatalog
+import sh.haven.core.local.proot.PackageFamily
 import java.io.File
 import java.nio.file.Files
 
@@ -58,5 +65,63 @@ class ProotManagerInstallMarkerTest {
         val missing = File(Files.createTempDirectory("proot-marker-missing").toFile(), "nope")
         assertFalse(rootfsFilesPresent(missing))
         assertFalse(isRootfsComplete(missing))
+    }
+
+    @Test
+    fun `failed foreign-arch install registered in catalog still appears in availableForeignDistros (#840)`() {
+        val tmpBase = Files.createTempDirectory("proot-foreign-avail").toFile()
+        val filesDir = File(tmpBase, "files").apply { mkdirs() }
+        val cacheDir = File(tmpBase, "cache").apply { mkdirs() }
+        val ctx = mockk<Context>(relaxed = true) {
+            every { this@mockk.filesDir } returns filesDir
+            every { this@mockk.cacheDir } returns cacheDir
+        }
+        try {
+            val mgr = ProotManager(
+                context = ctx,
+                installLogRepository = mockk<ProotInstallLogRepository>(relaxed = true),
+            )
+            // Simulate a foreign-arch Arch x86_64 install that extracted bin/sh
+            // and registered in customDistros, then failed during post-extract
+            // hooks before ROOTFS_READY_MARKER was written.
+            val foreignId = mgr.foreignDistroId(DistroCatalog.ARCH_LINUX, Arch.X86_64)
+            val rootfs = File(filesDir, "proot/rootfs/$foreignId")
+            File(rootfs, "bin").mkdirs()
+            File(rootfs, "bin/sh").writeText("#!/bin/sh\n")
+            DistroCatalog.registerCustomDistros(
+                listOf(DistroCatalog.customDistro(foreignId, "Arch Linux (x86_64)", PackageFamily.PACMAN, 180)),
+            )
+
+            val installedBefore = mgr.installedDistros.map { it.id }.toSet()
+            assertFalse("incomplete foreign rootfs must not count as installed", foreignId in installedBefore)
+
+            val offeredBefore = mgr.availableForeignDistrosFor(
+                host = Arch.AARCH64,
+                installedIds = installedBefore,
+                loaderAvailable = { it == Arch.X86_64 },
+            )
+            assertTrue(
+                "incomplete foreign-arch distro must remain offered for retry in availableForeignDistros",
+                (DistroCatalog.ARCH_LINUX to Arch.X86_64) in offeredBefore,
+            )
+
+            // Once the ready marker is written, it moves to installedDistros and leaves availableForeignDistros.
+            File(rootfs, ROOTFS_READY_MARKER).writeText("ready\n")
+            val installedAfter = mgr.installedDistros.map { it.id }.toSet()
+            assertTrue("completed foreign rootfs must count as installed", foreignId in installedAfter)
+
+            val offeredAfter = mgr.availableForeignDistrosFor(
+                host = Arch.AARCH64,
+                installedIds = installedAfter,
+                loaderAvailable = { it == Arch.X86_64 },
+            )
+            assertFalse(
+                "completed foreign-arch distro must not be offered again in availableForeignDistros",
+                (DistroCatalog.ARCH_LINUX to Arch.X86_64) in offeredAfter,
+            )
+        } finally {
+            DistroCatalog.registerCustomDistros(emptyList())
+            forceDeleteRecursively(tmpBase)
+        }
     }
 }

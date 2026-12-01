@@ -1272,20 +1272,33 @@ class ProotManager constructor(
     /**
      * Foreign-arch catalog installs the picker can offer (#325 UX): a
      * (distro, arch) pair for every catalog rootfs of a NON-host arch whose
-     * qemu-user loader is bundled in this build. Installed through the
-     * import path under [foreignDistroId] — which auto-detects the arch and
-     * arms qemu at launch — so this is discovery only, no new mechanism.
+     * qemu-user loader is bundled in this build and which is not already
+     * completely installed. Installed through the import path under
+     * [foreignDistroId] — which auto-detects the arch and arms qemu at
+     * launch — so this is discovery only, no new mechanism.
+     *
+     * Filters against [installedDistros] (complete rootfses with
+     * [ROOTFS_READY_MARKER]) rather than `DistroCatalog.all` so a foreign
+     * install whose post-extract hooks failed still appears in the picker
+     * for retry instead of vanishing from both lists (#840).
      */
     val availableForeignDistros: List<Pair<Distro, Arch>>
         get() {
             val host = Arch.current() ?: return emptyList()
-            val known = DistroCatalog.all.map { it.id }.toSet()
-            return DistroCatalog.builtins.flatMap { distro ->
-                distro.rootfsSources.keys
-                    .filter { it != host && qemuLoaderAvailable(it) }
-                    .filter { foreignDistroId(distro, it) !in known }
-                    .map { distro to it }
-            }
+            val installed = installedDistros.map { it.id }.toSet()
+            return availableForeignDistrosFor(host, installed, ::qemuLoaderAvailable)
+        }
+
+    internal fun availableForeignDistrosFor(
+        host: Arch,
+        installedIds: Set<String>,
+        loaderAvailable: (Arch) -> Boolean,
+    ): List<Pair<Distro, Arch>> =
+        DistroCatalog.builtins.flatMap { distro ->
+            distro.rootfsSources.keys
+                .filter { it != host && loaderAvailable(it) }
+                .filter { foreignDistroId(distro, it) !in installedIds }
+                .map { distro to it }
         }
 
     /** Import id a foreign-arch catalog install registers under (e.g. "debian-x86_64"). */

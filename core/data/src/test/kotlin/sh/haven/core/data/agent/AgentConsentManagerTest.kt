@@ -765,4 +765,23 @@ class AgentConsentManagerTest {
         mgr.respond(mgr.pending.value.single().id, ConsentDecision.DENY)
         follow.await()
     }
+
+    @Test
+    fun `requestClientPairing does not double-prefix version starting with v`() = runTest(UnconfinedTestDispatcher()) {
+        val mgr = AgentConsentManager()
+        mgr.setForegroundActive(true)
+
+        val prefixed = async { mgr.requestClientPairing("antigravity-client", "v1.0.0", timeoutMs = Long.MAX_VALUE) }
+        val prefixedSummary = mgr.pending.value.single().summary
+        assertTrue("expected single v prefix, got: $prefixedSummary", prefixedSummary.contains("'antigravity-client' v1.0.0 wants"))
+        assertFalse("must not double-prefix vv, got: $prefixedSummary", prefixedSummary.contains("vv1.0.0"))
+        mgr.respond(mgr.pending.value.single().id, ConsentDecision.DENY)
+        prefixed.await()
+
+        val plain = async { mgr.requestClientPairing("other-client", "2.3.4", timeoutMs = Long.MAX_VALUE) }
+        val plainSummary = mgr.pending.value.single().summary
+        assertTrue("expected v prefix for numeric version, got: $plainSummary", plainSummary.contains("'other-client' v2.3.4 wants"))
+        mgr.respond(mgr.pending.value.single().id, ConsentDecision.DENY)
+        plain.await()
+    }
 }

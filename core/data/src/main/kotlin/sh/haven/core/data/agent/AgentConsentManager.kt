@@ -637,7 +637,9 @@ class AgentConsentManager @Inject constructor() {
 
         val id = nextId.getAndIncrement()
         Log.i(LOG_TAG, "requestClientPairing('$clientName' v${clientVersion ?: "?"}): queueing prompt id=$id")
-        val versionSuffix = clientVersion?.takeIf { it.isNotBlank() }?.let { " v$it" } ?: ""
+        val versionSuffix = clientVersion?.trim()?.takeIf { it.isNotEmpty() }?.let { v ->
+            if (v.startsWith("v", ignoreCase = true) && v.length > 1 && v[1].isDigit()) " $v" else " v$v"
+        } ?: ""
         val request = ConsentRequest(
             id = id,
             toolName = PAIRING_TOOL_NAME,

@@ -512,10 +512,10 @@ func resolveViaTailnet(ctx context.Context, srv *tsnet.Server, host string) (ips
 	// source is what upstream's own split-DNS test uses.
 	from := netip.MustParseAddrPort("127.0.0.1:0")
 	resp, err := res.Query(qctx, query, "udp", from)
-	if err != nil {
+	if err != nil || resp == nil {
 		return nil, false
 	}
-	return parseAllA(resp)
+	return parseAllA(resp.Bs)
 }
 
 // parseAllA extracts every A-record answer from a DNS response, in order.

@@ -187,29 +187,63 @@ object WaylandSocketHelper {
     @Volatile
     private var logcatProcess: Process? = null
 
+    @Volatile
+    private var logcatPumpThread: Thread? = null
+
+    @Volatile
+    private var logcatOutputStream: java.io.OutputStream? = null
+
     val isCapturingLogcat: Boolean get() = logcatProcess != null
 
     /**
-     * Start capturing logcat to /sdcard/Download/haven-logcat.txt.
-     * Uses Shizuku for all-process logs if available, otherwise captures
-     * this app's own logs (no permissions needed).
+     * Start capturing logcat to Downloads/haven-logcat.txt.
+     * Uses Shizuku for all-process logs if available, otherwise streams this
+     * app's own logs directly from `logcat --pid` into Downloads (using
+     * MediaStore on Android 10+ when All-files access is not granted so scoped
+     * storage does not leave an empty file).
      */
-    fun startLogcatCapture(): Boolean {
+    fun startLogcatCapture(context: Context? = null): Boolean {
         if (logcatProcess != null) return true
         return try {
             if (isShizukuAvailable() && hasShizukuPermission()) {
-                newShizukuProcess("logcat -c").waitFor()
+                runCatching { newShizukuProcess("logcat -c").waitFor() }
                 logcatProcess = newShizukuProcess(
-                    "logcat -v threadtime > /sdcard/Download/haven-logcat.txt"
+                    "logcat -v threadtime -f /sdcard/Download/haven-logcat.txt"
                 )
             } else {
-                // App-own logs — no special permissions needed
+                val out = openLogcatOutputStream(context)
                 val pid = android.os.Process.myPid()
-                Runtime.getRuntime().exec("logcat -c").waitFor()
-                logcatProcess = Runtime.getRuntime().exec(arrayOf(
-                    "sh", "-c",
-                    "logcat -v threadtime --pid=$pid > /sdcard/Download/haven-logcat.txt"
-                ))
+                runCatching { ProcessBuilder("logcat", "-c").start().waitFor() }
+                val proc = try {
+                    ProcessBuilder("logcat", "-v", "threadtime", "--pid=$pid")
+                        .redirectErrorStream(true)
+                        .start()
+                } catch (e: Exception) {
+                    runCatching { out.close() }
+                    throw e
+                }
+                logcatOutputStream = out
+                logcatProcess = proc
+                logcatPumpThread = Thread({
+                    try {
+                        val buf = ByteArray(4096)
+                        val input = proc.inputStream
+                        while (true) {
+                            val n = input.read(buf)
+                            if (n <= 0) break
+                            out.write(buf, 0, n)
+                            out.flush()
+                        }
+                    } catch (_: Exception) {
+                        // Stream closed or process destroyed during stopLogcatCapture()
+                    } finally {
+                        runCatching { out.flush() }
+                        runCatching { out.close() }
+                    }
+                }, "haven-logcat-pump").apply {
+                    isDaemon = true
+                    start()
+                }
             }
             Log.d(TAG, "Logcat capture started")
             true
@@ -219,12 +253,65 @@ object WaylandSocketHelper {
         }
     }
 
+    private fun openLogcatOutputStream(context: Context?): java.io.OutputStream {
+        val directFile = File(
+            android.os.Environment.getExternalStoragePublicDirectory(
+                android.os.Environment.DIRECTORY_DOWNLOADS
+            ),
+            "haven-logcat.txt",
+        )
+        val hasDirectStorageAccess =
+            android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q ||
+                (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.R &&
+                    android.os.Environment.isExternalStorageManager())
+        if (hasDirectStorageAccess || context == null) {
+            directFile.parentFile?.mkdirs()
+            return java.io.FileOutputStream(directFile, false)
+        }
+
+        // Android 10+ scoped storage without MANAGE_EXTERNAL_STORAGE: write via MediaStore.Downloads.
+        val resolver = context.contentResolver
+        val collection = android.provider.MediaStore.Downloads.EXTERNAL_CONTENT_URI
+        runCatching {
+            resolver.delete(
+                collection,
+                "${android.provider.MediaStore.Downloads.DISPLAY_NAME} = ?",
+                arrayOf("haven-logcat.txt"),
+            )
+        }
+        val values = android.content.ContentValues().apply {
+            put(android.provider.MediaStore.Downloads.DISPLAY_NAME, "haven-logcat.txt")
+            put(android.provider.MediaStore.Downloads.MIME_TYPE, "text/plain")
+            put(
+                android.provider.MediaStore.Downloads.RELATIVE_PATH,
+                android.os.Environment.DIRECTORY_DOWNLOADS,
+            )
+        }
+        val uri = resolver.insert(collection, values)
+            ?: throw java.io.IOException("Failed to create MediaStore entry for haven-logcat.txt")
+        return resolver.openOutputStream(uri, "wt")
+            ?: throw java.io.IOException("Failed to open output stream for $uri")
+    }
+
     fun stopLogcatCapture() {
-        logcatProcess?.let { proc ->
-            try {
-                proc.destroy()
-            } catch (_: Exception) {}
-            logcatProcess = null
+        val proc = logcatProcess
+        val pump = logcatPumpThread
+        val out = logcatOutputStream
+        logcatProcess = null
+        logcatPumpThread = null
+        logcatOutputStream = null
+
+        proc?.let {
+            runCatching { it.destroy() }
+        }
+        pump?.let {
+            runCatching { it.join(500) }
+        }
+        out?.let {
+            runCatching { it.flush() }
+            runCatching { it.close() }
+        }
+        if (proc != null) {
             Log.d(TAG, "Logcat capture stopped")
         }
     }

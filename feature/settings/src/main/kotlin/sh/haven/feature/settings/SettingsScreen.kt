@@ -1257,7 +1257,7 @@ fun SettingsScreen(
                         capturing = false
                         Toast.makeText(context, logcatSavedMsg, Toast.LENGTH_SHORT).show()
                     } else {
-                        capturing = helper.startLogcatCapture()
+                        capturing = helper.startLogcatCapture(context)
                         if (capturing) {
                             Toast.makeText(context, logcatStartedMsg, Toast.LENGTH_SHORT).show()
                         } else {

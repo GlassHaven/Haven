@@ -474,6 +474,43 @@ class ConnectionsViewModelSessionTest {
         verify { sshSessionManager.setReconnectProxyProvider("jump-sess", any()) }
     }
 
+    @Test
+    fun `a jump profile with SPA configured sends its SPA packet before dialing`() = runTest {
+        val jp = jumpProfile("PASSWORD").copy(
+            host = "router.example",
+            sshPassword = "pw",
+            spaKey = "0123456789abcdef",
+            spaAccessSpec = "tcp/22",
+            spaPort = 62201,
+        )
+        every { sshSessionManager.getSessionsForProfile("jump") } returns emptyList()
+        coEvery { repository.getById("jump") } returns jp
+        every { sshSessionManager.registerSession("jump", any(), any(), any()) } returns "jump-sess"
+        coEvery { spaSender.send(any(), any()) } returns
+            SpaResult(packetLen = 152, totalDurationMs = 50, error = null)
+        val jumpClient = mockk<sh.haven.core.ssh.SshConnection>(relaxed = true)
+        coEvery {
+            jumpClient.connect(any(), any(), any(), any(), any(), any(), any(), any(), any())
+        } coAnswers {
+            val preConnect = arg<(suspend () -> Unit)?>(6)
+            preConnect?.invoke()
+            null
+        }
+        viewModel.jumpClientFactory = { jumpClient }
+
+        val (sessionId, reused) = viewModel.connectJumpHost("jump", password = "")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("jump-sess", sessionId)
+        assertFalse("expected a newly opened jump session, not a reuse", reused)
+        coVerify(exactly = 1) {
+            spaSender.send(
+                "router.example",
+                match { it.accessSpec == "tcp/22" && it.spaPort == 62201 },
+            )
+        }
+    }
+
     private fun skKey() = SshKey(
         label = "yk", keyType = "sk-ssh-ed25519@openssh.com",
         privateKeyBytes = ByteArray(0), publicKeyOpenSsh = "", fingerprintSha256 = "",

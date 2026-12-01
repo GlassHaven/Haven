@@ -5880,6 +5880,7 @@ class ConnectionsViewModel @Inject constructor(
                         keyboardInteractivePrompter = keyboardInteractivePrompter,
                         totpCodeProvider = buildTotpCodeProvider(jumpProfile),
                         confirmOtp = jumpProfile.totpConfirmBeforeSend,
+                        preConnect = buildKnockHook(jumpProfile, jumpVerbose),
                         rejectedOnNewHostMessage = "Jump host key rejected by user",
                         rejectedOnChangeMessage = "Jump host key change rejected by user",
                         rememberPasswordProfile = jumpProfile,

@@ -669,6 +669,13 @@ class MutinyLiveIntegrationTest {
             ovpnServer.use {
                 ovpnServer.start()
                 assertTrue("OpenVPN tunnel MCP port must open", waitTcpOpen(ovpnBridgePort))
+                val urlDeadline = System.currentTimeMillis() + 5_000L
+                while (
+                    ovpnStatus.tunnelEndpointUrl.value?.startsWith("https://127.0.0.1:") != true &&
+                    System.currentTimeMillis() < urlDeadline
+                ) {
+                    Thread.sleep(25)
+                }
                 assertTrue(
                     "OpenVPN AUTO mode must advertise https:// tunnel URL, got ${ovpnStatus.tunnelEndpointUrl.value}",
                     ovpnStatus.tunnelEndpointUrl.value?.startsWith("https://127.0.0.1:") == true,

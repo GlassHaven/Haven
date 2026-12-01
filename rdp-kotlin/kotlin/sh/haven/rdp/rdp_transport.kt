@@ -100,7 +100,15 @@ internal open class ForeignBytes : Structure() {
     class ByValue : ForeignBytes(), Structure.ByValue
 }
 
-// Converter for `&[u8]` / `[ByRef] bytes` arguments.
+// Converter for `&[u8]` / `[ByRef] bytes` AND `&mut [u8]` / `[ByMutRef] bytes`
+// arguments.
+//
+// Both take the identical zero-copy path: a direct `ByteBuffer`'s native
+// address is handed to Rust as a borrow for the duration of the (synchronous)
+// call. For `&mut [u8]` arguments Rust may WRITE through this pointer, and the
+// writes land directly in the caller's `ByteBuffer` — there is no read-only
+// direct-buffer distinction at the JNA layer, so callers that pass a buffer
+// they expect to stay unmodified must not use a `&mut [u8]` function.
 //
 // Only `lower` is valid — zero-copy byte buffers only flow foreign -> Rust,
 // and only in argument position. `lift`, `read`, `write`, and
@@ -110,6 +118,7 @@ internal open class ForeignBytes : Structure() {
 //
 // The provided `ByteBuffer` MUST be direct — only direct buffers have a
 // stable native address that JNA can expose via `getDirectBufferPointer`.
+// Rust borrows [position, limit); position and limit are not changed.
 // The returned `ForeignBytes.ByValue` is only valid for the duration of
 // the FFI call; the Rust side treats it as a borrow.
 internal object FfiConverterByRefBytes : FfiConverter<java.nio.ByteBuffer, ForeignBytes.ByValue> {
@@ -120,7 +129,8 @@ internal object FfiConverterByRefBytes : FfiConverter<java.nio.ByteBuffer, Forei
         fb.len = remaining
         // Zero-length direct buffers: skip getDirectBufferPointer (platform-variable behavior)
         // and pass null. The Rust side treats (null, 0) as &[].
-        fb.data = if (remaining == 0) null else com.sun.jna.Native.getDirectBufferPointer(value)
+        // getDirectBufferPointer ignores position(), so offset the pointer by it.
+        fb.data = if (remaining == 0) null else com.sun.jna.Native.getDirectBufferPointer(value)?.share(value.position().toLong())
         return fb
     }
 
@@ -262,23 +272,71 @@ interface UniffiRustCallStatusErrorHandler<E> {
     fun lift(error_buf: RustBuffer.ByValue): E;
 }
 
+/**
+ * Reusable native memory for the `RustCallStatus` out-parameter of Kotlin -> Rust calls.
+ *
+ * Every FFI function that can fail takes a pointer to a `RustCallStatus`, which Rust writes to
+ * only when the call fails. Passing a `UniffiRustCallStatus` JNA `Structure` for it means
+ * allocating the Structure (and its nested `RustBuffer` and native `Memory`) on every call, and
+ * JNA copying it to and from native memory by reflection before and after the call. That costs
+ * far more than the call itself. Instead, FFI functions take the status as a plain `Pointer` to
+ * this buffer, and a `Structure` is only built when Rust reports an error.
+ *
+ * Rust expects the caller to have set the status to success before the call, and leaves it alone
+ * when the call succeeds. One buffer per thread is enough, even when a call re-enters Rust from a
+ * callback interface on the same thread, as long as whoever reads a failure also resets the
+ * buffer (`takeFailure`). The buffer is then all zeros at every moment except between Rust
+ * writing a failure and the caller reading it, so an inner call's failure can't become the
+ * result of the call it's nested in, and a successful call reads the zeros Rust left untouched.
+ *
+ * Thread safety: each thread has its own buffer (a `ThreadLocal`), and Rust only writes to the
+ * status during the call, on the calling thread, so a buffer is never shared between threads.
+ *
+ * @suppress
+ */
+internal object UniffiRustCallStatusBuffer {
+    private val size: Int = UniffiRustCallStatus().size()
+
+    // Not `ThreadLocal.withInitial`, which needs Android API level 26.
+    private val buffer = object : ThreadLocal<com.sun.jna.Memory>() {
+        override fun initialValue() = com.sun.jna.Memory(size.toLong()).also { it.clear() }
+    }
+
+    // get() is nullable on some platforms (Android) and not on others (JDK).
+    // `!!` ensures it works in both environments.
+    // `get()` never returns a null value since we implement `initialValue()`.
+    fun get(): Pointer = buffer.get()!!
+
+    /** Copy a failed call's status out for the error handlers and reset the buffer to success. */
+    fun takeFailure(buffer: Pointer): UniffiRustCallStatus {
+        val status = UniffiRustCallStatus()
+        status.pointer.write(0, buffer.getByteArray(0, size), 0, size)
+        status.read()
+        buffer.setByte(0, UNIFFI_CALL_SUCCESS)
+        return status
+    }
+}
+
 // Helpers for calling Rust
 // In practice we usually need to be synchronized to call this safely, so it doesn't
 // synchronize itself
 
 // Call a rust function that returns a Result<>.  Pass in the Error class companion that corresponds to the Err
-private inline fun <U, E: kotlin.Exception> uniffiRustCallWithError(errorHandler: UniffiRustCallStatusErrorHandler<E>, callback: (UniffiRustCallStatus) -> U): U {
-    var status = UniffiRustCallStatus()
+//
+// `callback` receives a pointer to the `RustCallStatus` to pass to the FFI function.
+private inline fun <U, E: kotlin.Exception> uniffiRustCallWithError(errorHandler: UniffiRustCallStatusErrorHandler<E>, callback: (Pointer) -> U): U {
+    val status = UniffiRustCallStatusBuffer.get()
     val return_value = callback(status)
-    uniffiCheckCallStatus(errorHandler, status)
+    // `code` is the first field, a single byte.
+    if (status.getByte(0) != UNIFFI_CALL_SUCCESS) {
+        uniffiHandleCallError(errorHandler, UniffiRustCallStatusBuffer.takeFailure(status))
+    }
     return return_value
 }
 
-// Check UniffiRustCallStatus and throw an error if the call wasn't successful
-private fun<E: kotlin.Exception> uniffiCheckCallStatus(errorHandler: UniffiRustCallStatusErrorHandler<E>, status: UniffiRustCallStatus) {
-    if (status.isSuccess()) {
-        return
-    } else if (status.isError()) {
+// Throw the exception for a failed call's UniffiRustCallStatus
+private fun<E: kotlin.Exception> uniffiHandleCallError(errorHandler: UniffiRustCallStatusErrorHandler<E>, status: UniffiRustCallStatus): Nothing {
+    if (status.isError()) {
         throw errorHandler.lift(status.error_buf)
     } else if (status.isPanic()) {
         // when the rust code sees a panic, it tries to construct a rustbuffer
@@ -290,7 +348,7 @@ private fun<E: kotlin.Exception> uniffiCheckCallStatus(errorHandler: UniffiRustC
             throw InternalException("Rust panic")
         }
     } else {
-        throw InternalException("Unknown rust call status: $status.code")
+        throw InternalException("Unknown rust call status: ${status.code}")
     }
 }
 
@@ -307,7 +365,7 @@ object UniffiNullRustCallStatusErrorHandler: UniffiRustCallStatusErrorHandler<In
 }
 
 // Call a rust function that returns a plain value
-private inline fun <U> uniffiRustCall(callback: (UniffiRustCallStatus) -> U): U {
+private inline fun <U> uniffiRustCall(callback: (Pointer) -> U): U {
     return uniffiRustCallWithError(UniffiNullRustCallStatusErrorHandler, callback)
 }
 
@@ -318,7 +376,7 @@ internal inline fun<T> uniffiTraitInterfaceCall(
 ) {
     try {
         writeReturn(makeCall())
-    } catch(e: kotlin.Exception) {
+    } catch(e: kotlin.Throwable) {
         val err = try { e.stackTraceToString() } catch(_: Throwable) { "" }
         callStatus.code = UNIFFI_CALL_UNEXPECTED_ERROR
         callStatus.error_buf = FfiConverterString.lower(err)
@@ -333,7 +391,7 @@ internal inline fun<T, reified E: Throwable> uniffiTraitInterfaceCallWithError(
 ) {
     try {
         writeReturn(makeCall())
-    } catch(e: kotlin.Exception) {
+    } catch(e: kotlin.Throwable) {
         if (e is E) {
             callStatus.code = UNIFFI_CALL_ERROR
             callStatus.error_buf = lowerError(e)
@@ -1141,6 +1199,7 @@ internal object UniffiLib {
 
     init {
         Native.register(UniffiLib::class.java, findLibraryName(componentName = "rdp_transport"))
+        uniffiEnsureInitialized()
         uniffiCallbackInterfaceAudioCallback.register(this)
         uniffiCallbackInterfaceAvc420Decoder.register(this)
         uniffiCallbackInterfaceCameraCallback.register(this)
@@ -1154,197 +1213,197 @@ internal object UniffiLib {
     }
 
     internal fun ensureInitialized() = Unit
-    external fun uniffi_rdp_transport_fn_clone_audiocallback(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_clone_audiocallback(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
-    external fun uniffi_rdp_transport_fn_free_audiocallback(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_free_audiocallback(`handle`: Long,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_rdp_transport_fn_init_callback_vtable_audiocallback(`vtable`: UniffiVTableCallbackInterfaceAudioCallback,
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_audiocallback_on_audio_pcm(`ptr`: Long,`pcmS16le`: RustBuffer.ByValue,`sampleRate`: Int,`channels`: Short,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_audiocallback_on_audio_pcm(`ptr`: Long,`pcmS16le`: RustBuffer.ByValue,`sampleRate`: Int,`channels`: Short,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_audiocallback_on_audio_volume(`ptr`: Long,`left`: Float,`right`: Float,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_audiocallback_on_audio_volume(`ptr`: Long,`left`: Float,`right`: Float,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_audiocallback_on_audio_close(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_audiocallback_on_audio_close(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_clone_avc420decoder(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_clone_avc420decoder(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
-    external fun uniffi_rdp_transport_fn_free_avc420decoder(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_free_avc420decoder(`handle`: Long,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_rdp_transport_fn_init_callback_vtable_avc420decoder(`vtable`: UniffiVTableCallbackInterfaceAvc420Decoder,
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_avc420decoder_decode_into(`ptr`: Long,`annexB`: RustBuffer.ByValue,`width`: Short,`height`: Short,`dstAddr`: Long,`dstLen`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_avc420decoder_decode_into(`ptr`: Long,`annexB`: RustBuffer.ByValue,`width`: Short,`height`: Short,`dstAddr`: Long,`dstLen`: Long,uniffi_out_err: Pointer, 
     ): Int
-    external fun uniffi_rdp_transport_fn_clone_cameracallback(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_clone_cameracallback(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
-    external fun uniffi_rdp_transport_fn_free_cameracallback(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_free_cameracallback(`handle`: Long,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_rdp_transport_fn_init_callback_vtable_cameracallback(`vtable`: UniffiVTableCallbackInterfaceCameraCallback,
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_cameracallback_list_cameras(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_cameracallback_list_cameras(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_rdp_transport_fn_method_cameracallback_start_stream(`ptr`: Long,`cameraId`: RustBuffer.ByValue,`mode`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_cameracallback_start_stream(`ptr`: Long,`cameraId`: RustBuffer.ByValue,`mode`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Byte
-    external fun uniffi_rdp_transport_fn_method_cameracallback_stop_stream(`ptr`: Long,`cameraId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_cameracallback_stop_stream(`ptr`: Long,`cameraId`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_clone_clipboardcallback(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_clone_clipboardcallback(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
-    external fun uniffi_rdp_transport_fn_free_clipboardcallback(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_free_clipboardcallback(`handle`: Long,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_rdp_transport_fn_init_callback_vtable_clipboardcallback(`vtable`: UniffiVTableCallbackInterfaceClipboardCallback,
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_clipboardcallback_on_remote_clipboard(`ptr`: Long,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_clipboardcallback_on_remote_clipboard(`ptr`: Long,`text`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_clone_drivecallback(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_clone_drivecallback(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
-    external fun uniffi_rdp_transport_fn_free_drivecallback(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_free_drivecallback(`handle`: Long,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_rdp_transport_fn_init_callback_vtable_drivecallback(`vtable`: UniffiVTableCallbackInterfaceDriveCallback,
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_drivecallback_stat(`ptr`: Long,`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_drivecallback_stat(`ptr`: Long,`path`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_rdp_transport_fn_method_drivecallback_list_dir(`ptr`: Long,`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_drivecallback_list_dir(`ptr`: Long,`path`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_rdp_transport_fn_method_drivecallback_mkdir(`ptr`: Long,`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_drivecallback_mkdir(`ptr`: Long,`path`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_rdp_transport_fn_method_drivecallback_create_file(`ptr`: Long,`path`: RustBuffer.ByValue,`overwrite`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_drivecallback_create_file(`ptr`: Long,`path`: RustBuffer.ByValue,`overwrite`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_rdp_transport_fn_method_drivecallback_read_at(`ptr`: Long,`path`: RustBuffer.ByValue,`offset`: Long,`length`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_drivecallback_read_at(`ptr`: Long,`path`: RustBuffer.ByValue,`offset`: Long,`length`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_rdp_transport_fn_method_drivecallback_write_at(`ptr`: Long,`path`: RustBuffer.ByValue,`offset`: Long,`data`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_drivecallback_write_at(`ptr`: Long,`path`: RustBuffer.ByValue,`offset`: Long,`data`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_rdp_transport_fn_method_drivecallback_truncate(`ptr`: Long,`path`: RustBuffer.ByValue,`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_drivecallback_truncate(`ptr`: Long,`path`: RustBuffer.ByValue,`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_rdp_transport_fn_method_drivecallback_delete_path(`ptr`: Long,`path`: RustBuffer.ByValue,`isDir`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_drivecallback_delete_path(`ptr`: Long,`path`: RustBuffer.ByValue,`isDir`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_rdp_transport_fn_method_drivecallback_rename_path(`ptr`: Long,`fromPath`: RustBuffer.ByValue,`toPath`: RustBuffer.ByValue,`replaceIfExists`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_drivecallback_rename_path(`ptr`: Long,`fromPath`: RustBuffer.ByValue,`toPath`: RustBuffer.ByValue,`replaceIfExists`: Byte,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_rdp_transport_fn_method_drivecallback_close_path(`ptr`: Long,`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_drivecallback_close_path(`ptr`: Long,`path`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_clone_framecallback(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_clone_framecallback(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
-    external fun uniffi_rdp_transport_fn_free_framecallback(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_free_framecallback(`handle`: Long,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_rdp_transport_fn_init_callback_vtable_framecallback(`vtable`: UniffiVTableCallbackInterfaceFrameCallback,
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_framecallback_on_frame_update(`ptr`: Long,`x`: Short,`y`: Short,`w`: Short,`h`: Short,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_framecallback_on_frame_update(`ptr`: Long,`x`: Short,`y`: Short,`w`: Short,`h`: Short,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_framecallback_on_resize(`ptr`: Long,`width`: Short,`height`: Short,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_framecallback_on_resize(`ptr`: Long,`width`: Short,`height`: Short,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_clone_microphonecallback(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_clone_microphonecallback(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
-    external fun uniffi_rdp_transport_fn_free_microphonecallback(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_free_microphonecallback(`handle`: Long,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_rdp_transport_fn_init_callback_vtable_microphonecallback(`vtable`: UniffiVTableCallbackInterfaceMicrophoneCallback,
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_microphonecallback_on_mic_open(`ptr`: Long,`sampleRate`: Int,`channels`: Short,`framesPerPacket`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_microphonecallback_on_mic_open(`ptr`: Long,`sampleRate`: Int,`channels`: Short,`framesPerPacket`: Int,uniffi_out_err: Pointer, 
     ): Byte
-    external fun uniffi_rdp_transport_fn_method_microphonecallback_on_mic_close(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_microphonecallback_on_mic_close(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_clone_pointercallback(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_clone_pointercallback(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
-    external fun uniffi_rdp_transport_fn_free_pointercallback(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_free_pointercallback(`handle`: Long,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_rdp_transport_fn_init_callback_vtable_pointercallback(`vtable`: UniffiVTableCallbackInterfacePointerCallback,
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_pointercallback_on_pointer_bitmap(`ptr`: Long,`width`: Short,`height`: Short,`hotspotX`: Short,`hotspotY`: Short,`rgba`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_pointercallback_on_pointer_bitmap(`ptr`: Long,`width`: Short,`height`: Short,`hotspotX`: Short,`hotspotY`: Short,`rgba`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_pointercallback_on_pointer_hidden(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_pointercallback_on_pointer_hidden(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_pointercallback_on_pointer_default(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_pointercallback_on_pointer_default(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_pointercallback_on_pointer_position(`ptr`: Long,`x`: Short,`y`: Short,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_pointercallback_on_pointer_position(`ptr`: Long,`x`: Short,`y`: Short,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_clone_rdpclient(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_clone_rdpclient(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
-    external fun uniffi_rdp_transport_fn_free_rdpclient(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_free_rdpclient(`handle`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_constructor_rdpclient_new(`config`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_constructor_rdpclient_new(`config`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Long
-    external fun uniffi_rdp_transport_fn_method_rdpclient_bitmap_bridge_id(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_bitmap_bridge_id(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Long
-    external fun uniffi_rdp_transport_fn_method_rdpclient_cancel_touches(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_cancel_touches(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_connect(`ptr`: Long,`host`: RustBuffer.ByValue,`port`: Short,`socksProxy`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_connect(`ptr`: Long,`host`: RustBuffer.ByValue,`port`: Short,`socksProxy`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_disconnect(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_disconnect(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_get_dirty_rects(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_get_dirty_rects(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_rdp_transport_fn_method_rdpclient_get_framebuffer(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_get_framebuffer(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_rdp_transport_fn_method_rdpclient_get_framebuffer_region(`ptr`: Long,`x`: Short,`y`: Short,`w`: Short,`h`: Short,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_get_framebuffer_region(`ptr`: Long,`x`: Short,`y`: Short,`w`: Short,`h`: Short,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_rdp_transport_fn_method_rdpclient_has_pending_camera_request(`ptr`: Long,`cameraId`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_has_pending_camera_request(`ptr`: Long,`cameraId`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Byte
-    external fun uniffi_rdp_transport_fn_method_rdpclient_is_connected(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_is_connected(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Byte
-    external fun uniffi_rdp_transport_fn_method_rdpclient_is_microphone_capturing(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_is_microphone_capturing(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Byte
-    external fun uniffi_rdp_transport_fn_method_rdpclient_is_touch_ready(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_is_touch_ready(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Byte
-    external fun uniffi_rdp_transport_fn_method_rdpclient_push_camera_sample(`ptr`: Long,`cameraId`: RustBuffer.ByValue,`sample`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_push_camera_sample(`ptr`: Long,`cameraId`: RustBuffer.ByValue,`sample`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Byte
-    external fun uniffi_rdp_transport_fn_method_rdpclient_push_microphone_pcm(`ptr`: Long,`pcmS16le`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_push_microphone_pcm(`ptr`: Long,`pcmS16le`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Byte
-    external fun uniffi_rdp_transport_fn_method_rdpclient_send_clipboard_text(`ptr`: Long,`text`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_send_clipboard_text(`ptr`: Long,`text`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_send_key(`ptr`: Long,`scancode`: Short,`pressed`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_send_key(`ptr`: Long,`scancode`: Short,`pressed`: Byte,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_send_location(`ptr`: Long,`latitude`: Double,`longitude`: Double,`altitudeMeters`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_send_location(`ptr`: Long,`latitude`: Double,`longitude`: Double,`altitudeMeters`: Int,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_send_mouse_button(`ptr`: Long,`button`: RustBuffer.ByValue,`pressed`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_send_mouse_button(`ptr`: Long,`button`: RustBuffer.ByValue,`pressed`: Byte,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_send_mouse_move(`ptr`: Long,`x`: Short,`y`: Short,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_send_mouse_move(`ptr`: Long,`x`: Short,`y`: Short,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_send_mouse_wheel(`ptr`: Long,`vertical`: Byte,`delta`: Short,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_send_mouse_wheel(`ptr`: Long,`vertical`: Byte,`delta`: Short,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_send_touch_frame(`ptr`: Long,`points`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_send_touch_frame(`ptr`: Long,`points`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_send_unicode_key(`ptr`: Long,`ch`: Int,`pressed`: Byte,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_send_unicode_key(`ptr`: Long,`ch`: Int,`pressed`: Byte,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_set_audio_callback(`ptr`: Long,`cb`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_set_audio_callback(`ptr`: Long,`cb`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_set_avc_decoder(`ptr`: Long,`cb`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_set_avc_decoder(`ptr`: Long,`cb`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_set_camera_callback(`ptr`: Long,`cb`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_set_camera_callback(`ptr`: Long,`cb`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_set_clipboard_callback(`ptr`: Long,`cb`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_set_clipboard_callback(`ptr`: Long,`cb`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_set_drive_callback(`ptr`: Long,`cb`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_set_drive_callback(`ptr`: Long,`cb`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_set_frame_callback(`ptr`: Long,`cb`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_set_frame_callback(`ptr`: Long,`cb`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_set_microphone_callback(`ptr`: Long,`cb`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_set_microphone_callback(`ptr`: Long,`cb`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_set_pointer_callback(`ptr`: Long,`cb`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_set_pointer_callback(`ptr`: Long,`cb`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_set_session_callback(`ptr`: Long,`cb`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_set_session_callback(`ptr`: Long,`cb`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_rdpclient_take_perf_log(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_rdpclient_take_perf_log(`ptr`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun uniffi_rdp_transport_fn_clone_sessioncallback(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_clone_sessioncallback(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
-    external fun uniffi_rdp_transport_fn_free_sessioncallback(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_free_sessioncallback(`handle`: Long,uniffi_out_err: Pointer, 
     ): Unit
     external fun uniffi_rdp_transport_fn_init_callback_vtable_sessioncallback(`vtable`: UniffiVTableCallbackInterfaceSessionCallback,
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_sessioncallback_on_connected(`ptr`: Long,`width`: Short,`height`: Short,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_sessioncallback_on_connected(`ptr`: Long,`width`: Short,`height`: Short,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_sessioncallback_on_error(`ptr`: Long,`message`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_sessioncallback_on_error(`ptr`: Long,`message`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_sessioncallback_on_disconnected(`ptr`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_sessioncallback_on_disconnected(`ptr`: Long,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_method_sessioncallback_on_server_cert(`ptr`: Long,`sha256`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_method_sessioncallback_on_server_cert(`ptr`: Long,`sha256`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
-    external fun uniffi_rdp_transport_fn_func_benchmark_avc_boundary(`decoder`: Long,`width`: Short,`height`: Short,`iterations`: Int,uniffi_out_err: UniffiRustCallStatus, 
+    external fun uniffi_rdp_transport_fn_func_benchmark_avc_boundary(`decoder`: Long,`width`: Short,`height`: Short,`iterations`: Int,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun ffi_rdp_transport_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun ffi_rdp_transport_rustbuffer_alloc(`size`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun ffi_rdp_transport_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun ffi_rdp_transport_rustbuffer_from_bytes(`bytes`: ForeignBytes.ByValue,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
-    external fun ffi_rdp_transport_rustbuffer_free(`buf`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    external fun ffi_rdp_transport_rustbuffer_free(`buf`: RustBuffer.ByValue,uniffi_out_err: Pointer, 
     ): Unit
-    external fun ffi_rdp_transport_rustbuffer_reserve(`buf`: RustBuffer.ByValue,`additional`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun ffi_rdp_transport_rustbuffer_reserve(`buf`: RustBuffer.ByValue,`additional`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_rdp_transport_rust_future_poll_u8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1352,7 +1411,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_rdp_transport_rust_future_free_u8(`handle`: Long,
     ): Unit
-    external fun ffi_rdp_transport_rust_future_complete_u8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun ffi_rdp_transport_rust_future_complete_u8(`handle`: Long,uniffi_out_err: Pointer, 
     ): Int
     external fun ffi_rdp_transport_rust_future_poll_i8(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1360,7 +1419,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_rdp_transport_rust_future_free_i8(`handle`: Long,
     ): Unit
-    external fun ffi_rdp_transport_rust_future_complete_i8(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun ffi_rdp_transport_rust_future_complete_i8(`handle`: Long,uniffi_out_err: Pointer, 
     ): Byte
     external fun ffi_rdp_transport_rust_future_poll_u16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1368,7 +1427,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_rdp_transport_rust_future_free_u16(`handle`: Long,
     ): Unit
-    external fun ffi_rdp_transport_rust_future_complete_u16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun ffi_rdp_transport_rust_future_complete_u16(`handle`: Long,uniffi_out_err: Pointer, 
     ): Int
     external fun ffi_rdp_transport_rust_future_poll_i16(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1376,7 +1435,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_rdp_transport_rust_future_free_i16(`handle`: Long,
     ): Unit
-    external fun ffi_rdp_transport_rust_future_complete_i16(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun ffi_rdp_transport_rust_future_complete_i16(`handle`: Long,uniffi_out_err: Pointer, 
     ): Short
     external fun ffi_rdp_transport_rust_future_poll_u32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1384,7 +1443,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_rdp_transport_rust_future_free_u32(`handle`: Long,
     ): Unit
-    external fun ffi_rdp_transport_rust_future_complete_u32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun ffi_rdp_transport_rust_future_complete_u32(`handle`: Long,uniffi_out_err: Pointer, 
     ): Int
     external fun ffi_rdp_transport_rust_future_poll_i32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1392,7 +1451,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_rdp_transport_rust_future_free_i32(`handle`: Long,
     ): Unit
-    external fun ffi_rdp_transport_rust_future_complete_i32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun ffi_rdp_transport_rust_future_complete_i32(`handle`: Long,uniffi_out_err: Pointer, 
     ): Int
     external fun ffi_rdp_transport_rust_future_poll_u64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1400,7 +1459,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_rdp_transport_rust_future_free_u64(`handle`: Long,
     ): Unit
-    external fun ffi_rdp_transport_rust_future_complete_u64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun ffi_rdp_transport_rust_future_complete_u64(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
     external fun ffi_rdp_transport_rust_future_poll_i64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1408,7 +1467,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_rdp_transport_rust_future_free_i64(`handle`: Long,
     ): Unit
-    external fun ffi_rdp_transport_rust_future_complete_i64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun ffi_rdp_transport_rust_future_complete_i64(`handle`: Long,uniffi_out_err: Pointer, 
     ): Long
     external fun ffi_rdp_transport_rust_future_poll_f32(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1416,7 +1475,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_rdp_transport_rust_future_free_f32(`handle`: Long,
     ): Unit
-    external fun ffi_rdp_transport_rust_future_complete_f32(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun ffi_rdp_transport_rust_future_complete_f32(`handle`: Long,uniffi_out_err: Pointer, 
     ): Float
     external fun ffi_rdp_transport_rust_future_poll_f64(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1424,7 +1483,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_rdp_transport_rust_future_free_f64(`handle`: Long,
     ): Unit
-    external fun ffi_rdp_transport_rust_future_complete_f64(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun ffi_rdp_transport_rust_future_complete_f64(`handle`: Long,uniffi_out_err: Pointer, 
     ): Double
     external fun ffi_rdp_transport_rust_future_poll_rust_buffer(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1432,7 +1491,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_rdp_transport_rust_future_free_rust_buffer(`handle`: Long,
     ): Unit
-    external fun ffi_rdp_transport_rust_future_complete_rust_buffer(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun ffi_rdp_transport_rust_future_complete_rust_buffer(`handle`: Long,uniffi_out_err: Pointer, 
     ): RustBuffer.ByValue
     external fun ffi_rdp_transport_rust_future_poll_void(`handle`: Long,`callback`: UniffiRustFutureContinuationCallback,`callbackData`: Long,
     ): Unit
@@ -1440,7 +1499,7 @@ internal object UniffiLib {
     ): Unit
     external fun ffi_rdp_transport_rust_future_free_void(`handle`: Long,
     ): Unit
-    external fun ffi_rdp_transport_rust_future_complete_void(`handle`: Long,uniffi_out_err: UniffiRustCallStatus, 
+    external fun ffi_rdp_transport_rust_future_complete_void(`handle`: Long,uniffi_out_err: Pointer, 
     ): Unit
 
         
@@ -1448,7 +1507,7 @@ internal object UniffiLib {
 
 private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
     // Get the bindings contract version from our ComponentInterface
-    val bindings_contract_version = 30
+    val bindings_contract_version = 33
     // Get the scaffolding contract version by calling the into the dylib
     val scaffolding_contract_version = lib.ffi_rdp_transport_uniffi_contract_version()
     if (bindings_contract_version != scaffolding_contract_version) {
@@ -1457,193 +1516,193 @@ private fun uniffiCheckContractApiVersion(lib: IntegrityCheckingUniffiLib) {
 }
 @Suppress("UNUSED_PARAMETER")
 private fun uniffiCheckApiChecksums(lib: IntegrityCheckingUniffiLib) {
-    if ((lib.uniffi_rdp_transport_checksum_func_benchmark_avc_boundary() and 0xFFFF) != 6278) {
+    if ((lib.uniffi_rdp_transport_checksum_func_benchmark_avc_boundary() and 0xFFFF) != 23000) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_audiocallback_on_audio_pcm() and 0xFFFF) != 45566) {
+    if ((lib.uniffi_rdp_transport_checksum_method_audiocallback_on_audio_pcm() and 0xFFFF) != 11504) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_audiocallback_on_audio_volume() and 0xFFFF) != 60978) {
+    if ((lib.uniffi_rdp_transport_checksum_method_audiocallback_on_audio_volume() and 0xFFFF) != 3796) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_audiocallback_on_audio_close() and 0xFFFF) != 34526) {
+    if ((lib.uniffi_rdp_transport_checksum_method_audiocallback_on_audio_close() and 0xFFFF) != 39900) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_avc420decoder_decode_into() and 0xFFFF) != 19396) {
+    if ((lib.uniffi_rdp_transport_checksum_method_avc420decoder_decode_into() and 0xFFFF) != 13002) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_cameracallback_list_cameras() and 0xFFFF) != 48580) {
+    if ((lib.uniffi_rdp_transport_checksum_method_cameracallback_list_cameras() and 0xFFFF) != 1744) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_cameracallback_start_stream() and 0xFFFF) != 54851) {
+    if ((lib.uniffi_rdp_transport_checksum_method_cameracallback_start_stream() and 0xFFFF) != 55258) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_cameracallback_stop_stream() and 0xFFFF) != 11917) {
+    if ((lib.uniffi_rdp_transport_checksum_method_cameracallback_stop_stream() and 0xFFFF) != 37414) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_clipboardcallback_on_remote_clipboard() and 0xFFFF) != 26900) {
+    if ((lib.uniffi_rdp_transport_checksum_method_clipboardcallback_on_remote_clipboard() and 0xFFFF) != 16956) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_stat() and 0xFFFF) != 44082) {
+    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_stat() and 0xFFFF) != 28353) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_list_dir() and 0xFFFF) != 56449) {
+    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_list_dir() and 0xFFFF) != 51687) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_mkdir() and 0xFFFF) != 59433) {
+    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_mkdir() and 0xFFFF) != 64832) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_create_file() and 0xFFFF) != 34173) {
+    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_create_file() and 0xFFFF) != 60932) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_read_at() and 0xFFFF) != 214) {
+    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_read_at() and 0xFFFF) != 41175) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_write_at() and 0xFFFF) != 11204) {
+    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_write_at() and 0xFFFF) != 57470) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_truncate() and 0xFFFF) != 52307) {
+    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_truncate() and 0xFFFF) != 54688) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_delete_path() and 0xFFFF) != 24143) {
+    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_delete_path() and 0xFFFF) != 40680) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_rename_path() and 0xFFFF) != 5406) {
+    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_rename_path() and 0xFFFF) != 41193) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_close_path() and 0xFFFF) != 20684) {
+    if ((lib.uniffi_rdp_transport_checksum_method_drivecallback_close_path() and 0xFFFF) != 30142) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_framecallback_on_frame_update() and 0xFFFF) != 22386) {
+    if ((lib.uniffi_rdp_transport_checksum_method_framecallback_on_frame_update() and 0xFFFF) != 31169) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_framecallback_on_resize() and 0xFFFF) != 62021) {
+    if ((lib.uniffi_rdp_transport_checksum_method_framecallback_on_resize() and 0xFFFF) != 21218) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_microphonecallback_on_mic_open() and 0xFFFF) != 35189) {
+    if ((lib.uniffi_rdp_transport_checksum_method_microphonecallback_on_mic_open() and 0xFFFF) != 35690) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_microphonecallback_on_mic_close() and 0xFFFF) != 49801) {
+    if ((lib.uniffi_rdp_transport_checksum_method_microphonecallback_on_mic_close() and 0xFFFF) != 25432) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_pointercallback_on_pointer_bitmap() and 0xFFFF) != 28142) {
+    if ((lib.uniffi_rdp_transport_checksum_method_pointercallback_on_pointer_bitmap() and 0xFFFF) != 56818) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_pointercallback_on_pointer_hidden() and 0xFFFF) != 41643) {
+    if ((lib.uniffi_rdp_transport_checksum_method_pointercallback_on_pointer_hidden() and 0xFFFF) != 50349) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_pointercallback_on_pointer_default() and 0xFFFF) != 58241) {
+    if ((lib.uniffi_rdp_transport_checksum_method_pointercallback_on_pointer_default() and 0xFFFF) != 18473) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_pointercallback_on_pointer_position() and 0xFFFF) != 11369) {
+    if ((lib.uniffi_rdp_transport_checksum_method_pointercallback_on_pointer_position() and 0xFFFF) != 61853) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_bitmap_bridge_id() and 0xFFFF) != 60513) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_bitmap_bridge_id() and 0xFFFF) != 46064) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_cancel_touches() and 0xFFFF) != 52614) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_cancel_touches() and 0xFFFF) != 38613) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_connect() and 0xFFFF) != 62634) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_connect() and 0xFFFF) != 58210) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_disconnect() and 0xFFFF) != 17462) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_disconnect() and 0xFFFF) != 5328) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_get_dirty_rects() and 0xFFFF) != 64020) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_get_dirty_rects() and 0xFFFF) != 49642) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_get_framebuffer() and 0xFFFF) != 63545) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_get_framebuffer() and 0xFFFF) != 40949) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_get_framebuffer_region() and 0xFFFF) != 57500) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_get_framebuffer_region() and 0xFFFF) != 18152) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_has_pending_camera_request() and 0xFFFF) != 58697) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_has_pending_camera_request() and 0xFFFF) != 29291) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_is_connected() and 0xFFFF) != 48249) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_is_connected() and 0xFFFF) != 16296) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_is_microphone_capturing() and 0xFFFF) != 43535) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_is_microphone_capturing() and 0xFFFF) != 46441) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_is_touch_ready() and 0xFFFF) != 2489) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_is_touch_ready() and 0xFFFF) != 60750) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_push_camera_sample() and 0xFFFF) != 55961) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_push_camera_sample() and 0xFFFF) != 46662) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_push_microphone_pcm() and 0xFFFF) != 42140) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_push_microphone_pcm() and 0xFFFF) != 15905) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_send_clipboard_text() and 0xFFFF) != 1301) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_send_clipboard_text() and 0xFFFF) != 34553) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_send_key() and 0xFFFF) != 18692) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_send_key() and 0xFFFF) != 14767) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_send_location() and 0xFFFF) != 59597) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_send_location() and 0xFFFF) != 57386) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_send_mouse_button() and 0xFFFF) != 8391) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_send_mouse_button() and 0xFFFF) != 10640) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_send_mouse_move() and 0xFFFF) != 41946) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_send_mouse_move() and 0xFFFF) != 45274) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_send_mouse_wheel() and 0xFFFF) != 44938) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_send_mouse_wheel() and 0xFFFF) != 54223) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_send_touch_frame() and 0xFFFF) != 32695) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_send_touch_frame() and 0xFFFF) != 19077) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_send_unicode_key() and 0xFFFF) != 63832) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_send_unicode_key() and 0xFFFF) != 6180) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_set_audio_callback() and 0xFFFF) != 57602) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_set_audio_callback() and 0xFFFF) != 34472) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_set_avc_decoder() and 0xFFFF) != 17028) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_set_avc_decoder() and 0xFFFF) != 30602) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_set_camera_callback() and 0xFFFF) != 5989) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_set_camera_callback() and 0xFFFF) != 62910) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_set_clipboard_callback() and 0xFFFF) != 53381) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_set_clipboard_callback() and 0xFFFF) != 4414) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_set_drive_callback() and 0xFFFF) != 55617) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_set_drive_callback() and 0xFFFF) != 59721) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_set_frame_callback() and 0xFFFF) != 19537) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_set_frame_callback() and 0xFFFF) != 3637) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_set_microphone_callback() and 0xFFFF) != 36030) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_set_microphone_callback() and 0xFFFF) != 47088) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_set_pointer_callback() and 0xFFFF) != 45574) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_set_pointer_callback() and 0xFFFF) != 1301) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_set_session_callback() and 0xFFFF) != 53109) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_set_session_callback() and 0xFFFF) != 37267) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_take_perf_log() and 0xFFFF) != 28309) {
+    if ((lib.uniffi_rdp_transport_checksum_method_rdpclient_take_perf_log() and 0xFFFF) != 149) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_sessioncallback_on_connected() and 0xFFFF) != 30846) {
+    if ((lib.uniffi_rdp_transport_checksum_method_sessioncallback_on_connected() and 0xFFFF) != 25272) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_sessioncallback_on_error() and 0xFFFF) != 13402) {
+    if ((lib.uniffi_rdp_transport_checksum_method_sessioncallback_on_error() and 0xFFFF) != 63401) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_sessioncallback_on_disconnected() and 0xFFFF) != 33844) {
+    if ((lib.uniffi_rdp_transport_checksum_method_sessioncallback_on_disconnected() and 0xFFFF) != 26713) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_method_sessioncallback_on_server_cert() and 0xFFFF) != 36446) {
+    if ((lib.uniffi_rdp_transport_checksum_method_sessioncallback_on_server_cert() and 0xFFFF) != 1769) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if ((lib.uniffi_rdp_transport_checksum_constructor_rdpclient_new() and 0xFFFF) != 19675) {
+    if ((lib.uniffi_rdp_transport_checksum_constructor_rdpclient_new() and 0xFFFF) != 35615) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -2352,7 +2411,12 @@ open class AudioCallbackImpl: Disposable, AutoCloseable, AudioCallback
             throw InternalException("uniffiCloneHandle() called on NoHandle object");
         }
         return uniffiRustCall() { status ->
-            UniffiLib.uniffi_rdp_transport_fn_clone_audiocallback(handle, status)
+            UniffiLib.uniffi_rdp_transport_fn_clone_audiocallback(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
         }
     }
 
@@ -2773,7 +2837,12 @@ open class Avc420DecoderImpl: Disposable, AutoCloseable, Avc420Decoder
             throw InternalException("uniffiCloneHandle() called on NoHandle object");
         }
         return uniffiRustCall() { status ->
-            UniffiLib.uniffi_rdp_transport_fn_clone_avc420decoder(handle, status)
+            UniffiLib.uniffi_rdp_transport_fn_clone_avc420decoder(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
         }
     }
 
@@ -3125,7 +3194,12 @@ open class CameraCallbackImpl: Disposable, AutoCloseable, CameraCallback
             throw InternalException("uniffiCloneHandle() called on NoHandle object");
         }
         return uniffiRustCall() { status ->
-            UniffiLib.uniffi_rdp_transport_fn_clone_cameracallback(handle, status)
+            UniffiLib.uniffi_rdp_transport_fn_clone_cameracallback(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
         }
     }
 
@@ -3490,7 +3564,12 @@ open class ClipboardCallbackImpl: Disposable, AutoCloseable, ClipboardCallback
             throw InternalException("uniffiCloneHandle() called on NoHandle object");
         }
         return uniffiRustCall() { status ->
-            UniffiLib.uniffi_rdp_transport_fn_clone_clipboardcallback(handle, status)
+            UniffiLib.uniffi_rdp_transport_fn_clone_clipboardcallback(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
         }
     }
 
@@ -3819,7 +3898,12 @@ open class DriveCallbackImpl: Disposable, AutoCloseable, DriveCallback
             throw InternalException("uniffiCloneHandle() called on NoHandle object");
         }
         return uniffiRustCall() { status ->
-            UniffiLib.uniffi_rdp_transport_fn_clone_drivecallback(handle, status)
+            UniffiLib.uniffi_rdp_transport_fn_clone_drivecallback(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
         }
     }
 
@@ -4393,7 +4477,12 @@ open class FrameCallbackImpl: Disposable, AutoCloseable, FrameCallback
             throw InternalException("uniffiCloneHandle() called on NoHandle object");
         }
         return uniffiRustCall() { status ->
-            UniffiLib.uniffi_rdp_transport_fn_clone_framecallback(handle, status)
+            UniffiLib.uniffi_rdp_transport_fn_clone_framecallback(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
         }
     }
 
@@ -4740,7 +4829,12 @@ open class MicrophoneCallbackImpl: Disposable, AutoCloseable, MicrophoneCallback
             throw InternalException("uniffiCloneHandle() called on NoHandle object");
         }
         return uniffiRustCall() { status ->
-            UniffiLib.uniffi_rdp_transport_fn_clone_microphonecallback(handle, status)
+            UniffiLib.uniffi_rdp_transport_fn_clone_microphonecallback(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
         }
     }
 
@@ -5114,7 +5208,12 @@ open class PointerCallbackImpl: Disposable, AutoCloseable, PointerCallback
             throw InternalException("uniffiCloneHandle() called on NoHandle object");
         }
         return uniffiRustCall() { status ->
-            UniffiLib.uniffi_rdp_transport_fn_clone_pointercallback(handle, status)
+            UniffiLib.uniffi_rdp_transport_fn_clone_pointercallback(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
         }
     }
 
@@ -5631,7 +5730,12 @@ open class RdpClient: Disposable, AutoCloseable, RdpClientInterface
             throw InternalException("uniffiCloneHandle() called on NoHandle object");
         }
         return uniffiRustCall() { status ->
-            UniffiLib.uniffi_rdp_transport_fn_clone_rdpclient(handle, status)
+            UniffiLib.uniffi_rdp_transport_fn_clone_rdpclient(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
         }
     }
 
@@ -6374,7 +6478,12 @@ open class SessionCallbackImpl: Disposable, AutoCloseable, SessionCallback
             throw InternalException("uniffiCloneHandle() called on NoHandle object");
         }
         return uniffiRustCall() { status ->
-            UniffiLib.uniffi_rdp_transport_fn_clone_sessioncallback(handle, status)
+            UniffiLib.uniffi_rdp_transport_fn_clone_sessioncallback(handle, status).also {
+                // Use a reachability fence to ensure this object isn't finalized while `handle` is
+                // "in-flight" to the Rust side of things.  Otherwise, it's possible that the GC could
+                // finalize this object and free the handle before Rust can clone it.
+                java.lang.ref.Reference.reachabilityFence(this)
+            }
         }
     }
 

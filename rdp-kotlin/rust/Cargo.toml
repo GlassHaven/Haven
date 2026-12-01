@@ -32,7 +32,7 @@ android_logger = "0.15"
 # on 1.89). If you `cargo update` and hit "cargo-platform@0.3.3 requires rustc
 # 1.91", re-pin with `cargo update -p cargo-platform --precise 0.3.2` (or raise
 # the toolchain to 1.91 and drop this note).
-uniffi = { version = "0.32", features = ["cli"] }
+uniffi = { version = "0.33", features = ["cli"] }
 rustls = { version = "0.23", default-features = false, features = ["ring", "logging", "std", "tls12"] }
 # rustls-webpki's RawPublicKeyEntity verifies a TLS handshake signature against a
 # bare SubjectPublicKeyInfo. We use it so X.509 v1 server certs — which webpki's
@@ -80,7 +80,7 @@ version = "0.11"
 optional = true
 
 [build-dependencies]
-uniffi = { version = "0.32", features = ["build"] }
+uniffi = { version = "0.33", features = ["build"] }
 
 [profile.release]
 opt-level = "z"

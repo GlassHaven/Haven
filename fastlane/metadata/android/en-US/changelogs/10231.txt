@@ -1,0 +1,1 @@
+- Coalesce non-escape multi-byte UTF-8 chunks in InputCoalescer so multi-line keyboard clipboard pastes with CJK/Unicode text land in one atomic PTY write instead of interleaving with shell output (#911)

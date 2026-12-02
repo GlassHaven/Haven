@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.5
+
+- Coalesce non-escape multi-byte UTF-8 chunks in `InputCoalescer` alongside single-byte ASCII and CR inputs so multi-line Android keyboard clipboard pastes containing CJK or other Unicode characters land in one atomic PTY write instead of flushing mid-paste and interleaving with shell output (#911, thanks iptsh).
+
 ## v6.0.4
 
 - Export `PROMPT_COMMAND` with `shopt -s checkwinsize` and a `PROMPT_SP`-style partial-line spacer (preserving `$?`) when launching custom `*bash*` executables in Android Shell profiles, and apply Haven's colored `PS1` with bash `\[...\]` non-printing delimiters when `Color prompt` is enabled without a custom `PS1` (#911, thanks iptsh).

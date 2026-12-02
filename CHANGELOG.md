@@ -5,6 +5,14 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.3
+
+- Advertise a companion `rdpdr` static channel with an initial empty `ClientDeviceListAnnounce` when RDP audio playback (`Play on device`) is enabled without a shared folder, and switch `AUDIO_PLAYBACK_DVC` and `AUDIO_PLAYBACK_LOSSY_DVC` to reusable DVC factories so Windows 10/11 can reopen the audio channel cleanly; also stream Settings `Capture logcat` directly into Android `MediaStore.Downloads` instead of shell-redirecting to `/sdcard/Download` so captured logs are no longer 0 bytes under scoped storage (#910, thanks CXwudi).
+- Run the jump host profile's SPA (`fwknop`) and port-knock `preConnect` hook before dialing jump hosts and SSH tunnel carriers (#917, #918, thanks nikmosi).
+- Emit a `PROMPT_SP`-style spacer in Haven's colored Android Shell prompt so partial-line command output wraps onto its own line before `PS1`, and update `termlib` so vertical scrollback reaches row 0 and the oldest scrollback lines while the soft keyboard is open (#911, thanks iptsh).
+- Keep failed foreign-arch Local Linux distros visible in the distro picker instead of hiding them after a failed install, so users can retry installation (#840, thanks ambergnulinux).
+- Avoid a double `v` prefix on MCP client pairing version strings, update `uniffi` to 0.33.0 and `tailscale.com` to 1.106.1, and stabilize async test timing in `ProotManagerInstallMarkerTest` and `MutinyLiveIntegrationTest`.
+
 ## v6.0.2
 
 - Fix silent RDP audio on Windows 10/11 and GNOME Remote Desktop by echoing the full wire `wPackSize` in `TrainingConfirm` per MS-RDPEA 2.2.3.2, entering `Ready` immediately after format negotiation so `SetVolume` or `Wave2` packets (including `AUDIO_PLAYBACK_LOSSY_DVC`) arriving before or without `SNDC_TRAINING` do not mute the session, and routing RDPSND diagnostics to `android_logger` (#910, thanks CXwudi).

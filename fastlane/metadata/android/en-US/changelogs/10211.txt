@@ -1,0 +1,5 @@
+- Advertise companion rdpdr channel and allow audio DVC reopen for Windows RDP audio; stream Settings logcat via MediaStore (#910)
+- Run SPA and port-knock pre-connect hooks on SSH jump hosts and tunnel carriers (#917, #918)
+- Fix Android Shell partial-line prompt wrapping and keyboard-open scrollback (#911)
+- Keep failed foreign-arch Local Linux distros in the picker for retry (#840)
+- Fix MCP pairing version double v prefix; bump uniffi 0.33.0 and tailscale 1.106.1

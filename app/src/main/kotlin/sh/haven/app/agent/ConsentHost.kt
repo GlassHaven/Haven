@@ -129,7 +129,7 @@ internal fun ConsentHost(viewModel: ConsentHostViewModel = hiltViewModel()) {
     // keep the sheet composed and animate it out via sheetState.hide(),
     // dropping the snapshot only once the sheet is actually gone.
     var displayed by remember { mutableStateOf<ConsentRequest?>(null) }
-    LaunchedEffect(upstream) {
+    LaunchedEffect(upstream?.id) {
         val u = upstream
         if (u != null) {
             displayed = u
@@ -137,15 +137,6 @@ internal fun ConsentHost(viewModel: ConsentHostViewModel = hiltViewModel()) {
             runCatching { sheetState.hide() }
             displayed = null
         }
-    }
-    // Show the sheet only once it has actually composed. Setting `displayed`
-    // and calling show() in the same effect ran show() before the
-    // ModalBottomSheet's dialog window attached, so its first frame never drew
-    // until a touch in its bounds forced an invalidation (the "blank sheet
-    // until I tap the gap" report). Keying show() on `displayed` runs it after
-    // the recomposition that puts the sheet in the tree.
-    LaunchedEffect(displayed) {
-        if (displayed != null && !sheetState.isVisible) sheetState.show()
     }
     val current = displayed ?: return
 
@@ -414,6 +405,19 @@ internal fun ConsentHost(viewModel: ConsentHostViewModel = hiltViewModel()) {
             Spacer(Modifier.height(16.dp))
         }
     }
+
+    // Show the sheet once ModalBottomSheet is composed AND whenever a new
+    // request cancels an in-flight `hide()` animation. Cancelling `hide()`
+    // mid-flight strands the sheet near/off the bottom while Material 3's
+    // `sheetState.isVisible` (`currentValue != Hidden`) is still `true`, so
+    // gating on `!sheetState.isVisible` skipped `show()` and left a blank
+    // scrim until the user tapped the blank area. Keying on both `current.id`
+    // and `upstream?.id` and calling `show()` unconditionally recovers cleanly.
+    LaunchedEffect(current.id, upstream?.id) {
+        if (shouldShowModalSheet(displayedId = current.id, upstreamId = upstream?.id)) {
+            runCatching { sheetState.show() }
+        }
+    }
 }
 
 /**
@@ -455,3 +459,20 @@ internal fun shouldReshowOnDismiss(
     pendingIds: List<Long>,
     answeredId: Long?,
 ): Boolean = currentId in pendingIds && answeredId != currentId
+
+/**
+ * Whether [ConsentHost] / [PresentationHost] should invoke `sheetState.show()`
+ * after composition for the current displayed snapshot.
+ *
+ * Intentionally does NOT gate on `!sheetState.isVisible`: when a back-to-back
+ * request arrives while the previous sheet's `sheetState.hide()` is still
+ * animating, cancelling `hide()` leaves the sheet slid down off-screen while
+ * Material 3's `currentValue` is still `Expanded` (`isVisible == true`).
+ * Calling `show()` unconditionally whenever [displayedId] matches the active
+ * [upstreamId] animates the sheet back into view instead of leaving a blank
+ * scrim until the user taps the sheet area.
+ */
+internal fun shouldShowModalSheet(
+    displayedId: Any?,
+    upstreamId: Any?,
+): Boolean = displayedId != null && displayedId == upstreamId

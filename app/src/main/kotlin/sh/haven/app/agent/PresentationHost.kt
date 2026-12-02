@@ -274,7 +274,6 @@ internal fun PresentationHost(viewModel: PresentationHostViewModel = hiltViewMod
         val u = upstream
         if (u != null) {
             displayed = u
-            if (!sheetState.isVisible) sheetState.show()
         } else if (displayed != null) {
             runCatching { sheetState.hide() }
             displayed = null
@@ -448,6 +447,12 @@ internal fun PresentationHost(viewModel: PresentationHostViewModel = hiltViewMod
                 }
             }
             Spacer(Modifier.height(16.dp))
+        }
+    }
+
+    LaunchedEffect(current.id, upstream?.id) {
+        if (shouldShowModalSheet(displayedId = current.id, upstreamId = upstream?.id)) {
+            runCatching { sheetState.show() }
         }
     }
 }

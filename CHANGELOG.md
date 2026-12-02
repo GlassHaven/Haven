@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.6
+
+- Align terminal URL visual underlines in `termlib` with `TerminalScreenState`'s cached multi-line URL grid so lines after an explicit newline (such as `/1` in `https://example.com\n/1`) are no longer underlined when tap-to-open ends the link at the newline (#791, thanks UlyssesZh).
+- Recover agent consent and presentation modal bottom sheets (`ConsentHost` and `PresentationHost`) from cancelled mid-hide animations so back-to-back prompts always animate back into view instead of appearing as a blank scrim until tapped.
+
 ## v6.0.5
 
 - Coalesce non-escape multi-byte UTF-8 chunks in `InputCoalescer` alongside single-byte ASCII and CR inputs so multi-line Android keyboard clipboard pastes containing CJK or other Unicode characters land in one atomic PTY write instead of flushing mid-paste and interleaving with shell output (#911, thanks iptsh).

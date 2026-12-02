@@ -1,0 +1,2 @@
+- Align terminal URL underlines with newline link boundaries so text after an explicit newline is not underlined when tapping ends the link (#791)
+- Recover back-to-back agent consent and presentation modal sheets from cancelled mid-hide animations so they do not appear blank until tapped

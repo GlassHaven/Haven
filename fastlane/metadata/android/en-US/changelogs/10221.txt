@@ -1,0 +1,2 @@
+- Export PROMPT_COMMAND with checkwinsize and a PROMPT_SP-style partial-line spacer (preserving $?) for custom bash shells in Android Shell profiles (#911)
+- Apply Haven's colored PS1 with bash \[...\] non-printing delimiters when Color prompt is enabled without a custom PS1 (#911)

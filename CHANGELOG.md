@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.4
+
+- Export `PROMPT_COMMAND` with `shopt -s checkwinsize` and a `PROMPT_SP`-style partial-line spacer (preserving `$?`) when launching custom `*bash*` executables in Android Shell profiles, and apply Haven's colored `PS1` with bash `\[...\]` non-printing delimiters when `Color prompt` is enabled without a custom `PS1` (#911, thanks iptsh).
+
 ## v6.0.3
 
 - Advertise a companion `rdpdr` static channel with an initial empty `ClientDeviceListAnnounce` when RDP audio playback (`Play on device`) is enabled without a shared folder, and switch `AUDIO_PLAYBACK_DVC` and `AUDIO_PLAYBACK_LOSSY_DVC` to reusable DVC factories so Windows 10/11 can reopen the audio channel cleanly; also stream Settings `Capture logcat` directly into Android `MediaStore.Downloads` instead of shell-redirecting to `/sdcard/Download` so captured logs are no longer 0 bytes under scoped storage (#910, thanks CXwudi).

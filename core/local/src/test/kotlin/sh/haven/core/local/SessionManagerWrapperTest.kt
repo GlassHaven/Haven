@@ -423,4 +423,108 @@ class SessionManagerWrapperTest {
             forceDeleteRecursively(tmp)
         }
     }
+
+    @Test
+    fun `buildAndroidShellInvocation exports PROMPT_COMMAND partial-line spacer and bracketed color PS1 for custom bash (#911)`() {
+        val tmp = java.nio.file.Files.createTempDirectory("haven-bash-911").toFile()
+        try {
+            val mkshrc = java.io.File(tmp, "cache/.haven-mkshrc").apply {
+                parentFile?.mkdirs()
+                writeText(buildAndroidMkshrcContent(colorPrompt = true))
+            }
+            val fakeBin = java.io.File(tmp, "bin").apply { mkdirs() }
+            // Named `haven-bash` (matching e.g. /data/local/tmp/haven-bash) to verify `*bash*` globbing.
+            val fakeBash = java.io.File(fakeBin, "haven-bash").apply {
+                writeText(
+                    """
+                    #!/bin/sh
+                    printf 'ARGS=%s\nENV=%s\nPS1=%s\nPROMPT_COMMAND=%s\n' "${'$'}*" "${'$'}{ENV:-unset}" "${'$'}{PS1:-unset}" "${'$'}{PROMPT_COMMAND:-unset}"
+                    """.trimIndent() + "\n"
+                )
+                setExecutable(true)
+            }
+            java.io.File(fakeBin, "su").apply {
+                writeText("#!/bin/sh\nif [ \"\$1\" = \"-c\" ]; then shift; exec /bin/sh -c \"\$1\"; fi\nexit 2\n")
+                setExecutable(true)
+            }
+
+            // 1. Unprivileged custom bash with colorPrompt = true exports PROMPT_COMMAND + bracketed green PS1.
+            val (_, userArgs) = buildAndroidShellInvocation(
+                defaultHomeDir = tmp.absolutePath,
+                startAsRoot = false,
+                workingDir = tmp.absolutePath,
+                shellBinary = "/bin/sh",
+                mkshrcPath = mkshrc.absolutePath,
+                customShell = fakeBash.absolutePath,
+                colorPrompt = true,
+            )
+            assertEquals(0, ProcessBuilder("sh", "-n", "-c", userArgs[2]).redirectErrorStream(true).start().waitFor())
+            val pbUser = ProcessBuilder("/bin/sh", "-c", userArgs[2]).redirectErrorStream(true)
+            pbUser.environment()["USER_ID"] = "10234"
+            val userProc = pbUser.start()
+            val userOut = userProc.inputStream.bufferedReader().readText()
+            assertEquals(0, userProc.waitFor())
+            assertTrue("expected -l arg, got: $userOut", userOut.contains("ARGS=-l"))
+            assertTrue("expected mksh ENV unset, got: $userOut", userOut.contains("ENV=unset"))
+            val exportedPs1 = userOut.lineSequence().first { it.startsWith("PS1=") }.removePrefix("PS1=")
+            val exportedPromptCmd = userOut.lineSequence().first { it.startsWith("PROMPT_COMMAND=") }.removePrefix("PROMPT_COMMAND=")
+            assertTrue("expected bash bracketed bold green PS1, got: $exportedPs1", exportedPs1.contains("""\[\e[1;32m\]""") && exportedPs1.endsWith(""" \$ """))
+            assertTrue("expected checkwinsize + partial-line spacer in PROMPT_COMMAND, got: $exportedPromptCmd", exportedPromptCmd.contains("checkwinsize") && exportedPromptCmd.contains("""\r\033[K"""))
+
+            // 2. Verify PROMPT_COMMAND actually runs cleanly in real bash: emits COLUMNS spaces + CR + CSI K and preserves $?.
+            val bashBin = java.io.File("/bin/bash").takeIf { it.canExecute() }
+            if (bashBin != null) {
+                val probePb = ProcessBuilder(
+                    bashBin.absolutePath,
+                    "-c",
+                    "COLUMNS=12; (exit 7); eval \"\$TEST_PC\"; _rc=\$?; printf 'RC=%d EC=%s\n' \"\$_rc\" \"\$_haven_ec\"",
+                ).redirectErrorStream(true)
+                probePb.environment()["TEST_PC"] = exportedPromptCmd
+                val probe = probePb.start()
+                val raw = probe.inputStream.readBytes().toString(Charsets.ISO_8859_1)
+                assertEquals("bash probe output: $raw", 0, probe.waitFor())
+                assertTrue("must emit 12 spaces + CR + CSI K: ${raw.replace("\u001b", "<ESC>")}", raw.startsWith("            \r\u001b[K"))
+                assertTrue("must preserve exit code 7 and set _haven_ec: $raw", raw.contains("RC=7 EC=[7] "))
+            }
+
+            // 3. Root custom bash under su -c + nsenter stays valid POSIX sh and selects bold red root PS1.
+            val (_, rootNsArgs) = buildAndroidShellInvocation(
+                defaultHomeDir = tmp.absolutePath,
+                startAsRoot = true,
+                workingDir = tmp.absolutePath,
+                shellBinary = "/bin/sh",
+                mkshrcPath = mkshrc.absolutePath,
+                customShell = fakeBash.absolutePath,
+                colorPrompt = true,
+                useInitMountNamespace = true,
+            )
+            assertEquals(0, ProcessBuilder("sh", "-n", "-c", rootNsArgs[2]).redirectErrorStream(true).start().waitFor())
+            val pbRoot = ProcessBuilder("/bin/sh", "-c", rootNsArgs[2]).redirectErrorStream(true)
+            pbRoot.environment()["PATH"] = "${fakeBin.absolutePath}:${System.getenv("PATH").orEmpty()}"
+            pbRoot.environment()["USER_ID"] = "0"
+            val rootProc = pbRoot.start()
+            val rootOut = rootProc.inputStream.bufferedReader().readText()
+            assertEquals(0, rootProc.waitFor())
+            assertTrue("expected bold red root bash PS1, got: $rootOut", rootOut.contains("""\[\e[1;31m\]""") && rootOut.contains(" # "))
+
+            // 4. Custom PS1 takes precedence while still exporting PROMPT_COMMAND.
+            val (_, customPs1Args) = buildAndroidShellInvocation(
+                defaultHomeDir = tmp.absolutePath,
+                startAsRoot = false,
+                workingDir = tmp.absolutePath,
+                shellBinary = "/bin/sh",
+                mkshrcPath = mkshrc.absolutePath,
+                customShell = fakeBash.absolutePath,
+                customPs1 = "[custom'bash]> ",
+                colorPrompt = true,
+            )
+            val customProc = ProcessBuilder("/bin/sh", "-c", customPs1Args[2]).redirectErrorStream(true).start()
+            val customOut = customProc.inputStream.bufferedReader().readText()
+            assertEquals(0, customProc.waitFor())
+            assertTrue("expected custom PS1, got: $customOut", customOut.contains("PS1=[custom'bash]> "))
+            assertTrue("expected PROMPT_COMMAND kept with custom PS1, got: $customOut", customOut.contains("PROMPT_COMMAND=_he="))
+        } finally {
+            forceDeleteRecursively(tmp)
+        }
+    }
 }

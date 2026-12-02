@@ -178,6 +178,37 @@ private fun wrapRootLaunchInInitMountNamespace(
         "else echo $nsNotice >&2; $launchStep; fi"
 }
 
+private fun buildBashPromptEnvSetup(
+    colorPrompt: Boolean,
+    customPs1: String?,
+): String {
+    val bashPromptCommand =
+        "_he=\$?; shopt -s checkwinsize 2>/dev/null; " +
+            "if [ \"\$_he\" -ne 0 ]; then _haven_ec=\"[\$_he] \"; else _haven_ec=\"\"; fi; " +
+            "_hc_c=\${COLUMNS:-}; " +
+            "[ -z \"\$_hc_c\" ] && _hc_c=\$(stty size 2>/dev/null | { read _ _w && printf %s \"\$_w\"; }); " +
+            "[ \"\${_hc_c:-0}\" -ge 1 ] && [ \"\${_hc_c:-0}\" -le 500 ] 2>/dev/null && " +
+            "printf '%*s\\r\\033[K' \"\$_hc_c\" \"\"; " +
+            "(exit \$_he)"
+    val effectiveCustomPs1 = customPs1?.takeIf { it.isNotEmpty() }
+    val ps1Setup = when {
+        effectiveCustomPs1 != null -> "export PS1=${shSingleQuote(effectiveCustomPs1)}; "
+        colorPrompt -> {
+            val rootPs1 = """\[\e[1;33m\]${'$'}{_haven_ec}\[\e[1;31m\]${'$'}{USER}@${'$'}{HOSTNAME}\[\e[0m\]:\[\e[1;34m\]${'$'}{PWD:-?}\[\e[0m\] # """
+            val userPs1 = """\[\e[1;33m\]${'$'}{_haven_ec}\[\e[1;32m\]${'$'}{USER}@${'$'}{HOSTNAME}\[\e[0m\]:\[\e[1;34m\]${'$'}{PWD:-?}\[\e[0m\] \$ """
+            ": \"\${HOSTNAME:=\$(getprop ro.product.device 2>/dev/null)}\"; " +
+                ": \"\${HOSTNAME:=android}\"; " +
+                ": \"\${USER:=\$(id -un 2>/dev/null || echo shell)}\"; " +
+                "export HOSTNAME USER; " +
+                "if [ \"\${USER_ID:-\$(id -u 2>/dev/null || echo 1)}\" -eq 0 ] 2>/dev/null; then " +
+                "export PS1=${shSingleQuote(rootPs1)}; " +
+                "else export PS1=${shSingleQuote(userPs1)}; fi; "
+        }
+        else -> ""
+    }
+    return "export PROMPT_COMMAND=${shSingleQuote(bashPromptCommand)}; $ps1Setup"
+}
+
 internal fun buildAndroidShellInvocation(
     defaultHomeDir: String,
     startAsRoot: Boolean = false,
@@ -233,10 +264,11 @@ internal fun buildAndroidShellInvocation(
         val nonMkshPs1 = customPs1?.takeIf { it.isNotEmpty() }
             ?.let { "export PS1=${shSingleQuote(it)}; " }
             .orEmpty()
+        val bashPromptSetup = buildBashPromptEnvSetup(colorPrompt = colorPrompt, customPs1 = customPs1)
         "cd '$escapedDir' 2>/dev/null; " +
             "_haven_sh=\$(command -v $qCustom 2>/dev/null || true); " +
             "if [ -n \"\$_haven_sh\" ] && [ -x \"\$_haven_sh\" ]; then " +
-            "case \"\${_haven_sh##*/}\" in sh|mksh) $mkshEnvSetup;; *) unset ENV; $nonMkshPs1;; esac; " +
+            "case \"\${_haven_sh##*/}\" in sh|mksh) $mkshEnvSetup;; *bash*) unset ENV; $bashPromptSetup;; *) unset ENV; $nonMkshPs1;; esac; " +
             "export SHELL=\"\$_haven_sh\"; exec \"\$_haven_sh\" -l; " +
             "else echo $customNotice >&2; ${mkshEnvSetup}export SHELL='$escapedFallback'; exec '$escapedFallback' -l; fi"
     }

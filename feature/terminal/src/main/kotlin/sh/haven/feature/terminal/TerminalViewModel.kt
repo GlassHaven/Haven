@@ -191,45 +191,79 @@ internal fun normalizeCoalescedInput(buffer: List<Byte>): ByteArray {
     return buffer.toByteArray()
 }
 
+internal interface InputFlushScheduler {
+    fun schedule(runnable: Runnable)
+    fun cancel(runnable: Runnable)
+}
+
+private class MainLooperFlushScheduler : InputFlushScheduler {
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+    override fun schedule(runnable: Runnable) {
+        handler.removeCallbacks(runnable)
+        handler.post(runnable)
+    }
+
+    override fun cancel(runnable: Runnable) {
+        handler.removeCallbacks(runnable)
+    }
+}
+
 /**
- * Coalesces rapid single-byte inputs into one SSH write.
+ * Decide whether an input chunk should join the current coalescing batch.
+ *
+ * Single-byte inputs and non-ESC multi-byte UTF-8 characters (e.g. 2/3/4-byte
+ * CJK or Unicode codepoints emitted per-codepoint during IME commitText bursts)
+ * coalesce so a multi-line paste containing UTF-8 lands in one atomic PTY write
+ * instead of flushing mid-paste while Bash Readline restores kernel ECHO (#911).
+ * Multi-byte escape sequences (CSI/SS3 arrows, Alt-combos, etc., starting with
+ * 0x1B) still flush pending text and dispatch directly.
+ */
+internal fun shouldCoalesceInputChunk(data: ByteArray): Boolean =
+    data.isNotEmpty() && (data.size == 1 || data[0] != 0x1B.toByte())
+
+/**
+ * Coalesces rapid text inputs into one PTY/SSH write.
  *
  * A posted Runnable flushes after the current Handler message, so a
- * burst of 1-byte onKeyboardInput callbacks (IME paste iteration,
- * per-codepoint dispatch) becomes a single sink() call.
+ * burst of onKeyboardInput callbacks (IME paste iteration, per-codepoint
+ * dispatch including multi-byte UTF-8) becomes a single sink() call.
  *
  * Duplicate printable input is no longer guessed here. Gboard's
  * commitText+raw-key echo is dropped in ImeInputView where the
  * callback identity still exists.
  *
- * Multi-byte inputs (toolbar, escape sequences) bypass coalescing.
+ * Multi-byte escape sequences (toolbar, arrows, Alt-combos) bypass coalescing.
  */
-private class InputCoalescer(private val sink: (ByteArray) -> Unit) {
-    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+internal class InputCoalescer(
+    private val scheduler: InputFlushScheduler = MainLooperFlushScheduler(),
+    private val sink: (ByteArray) -> Unit,
+) {
     private val buffer = mutableListOf<Byte>()
 
     private val flushRunnable = Runnable { flush() }
 
     fun send(data: ByteArray) {
-        if (data.size != 1) {
-            // Multi-byte input (toolbar key combos, etc.) — flush pending then send directly
+        if (data.isEmpty()) return
+        if (!shouldCoalesceInputChunk(data)) {
+            // Multi-byte escape sequence (toolbar key combos, arrows, etc.) — flush pending then send directly
             flush()
             sink(data)
             return
         }
 
         synchronized(buffer) {
-            buffer.add(data[0])
+            for (b in data) {
+                buffer.add(b)
+            }
         }
 
-        // Post flush after the current message so a burst of 1-byte
-        // callbacks is written as one sink() call.
-        handler.removeCallbacks(flushRunnable)
-        handler.post(flushRunnable)
+        // Post flush after the current message so a burst of text callbacks
+        // (1-byte ASCII/CR + multi-byte UTF-8) is written as one sink() call.
+        scheduler.schedule(flushRunnable)
     }
 
     private fun flush() {
-        handler.removeCallbacks(flushRunnable)
+        scheduler.cancel(flushRunnable)
         val bytes: ByteArray
         synchronized(buffer) {
             if (buffer.isEmpty()) return

@@ -2,8 +2,19 @@ package nbbridge
 
 import (
 	"encoding/json"
+	"fmt"
+	"net"
 	"os"
+	"strconv"
+	"strings"
+	"sync/atomic"
 	"testing"
+
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/status"
+
+	"sh.haven/rcbridge/socks5"
 )
 
 // The on-device repro (see #637) showed netbird's linked-in bind package
@@ -60,5 +71,70 @@ func TestSetRosenpassInConfig(t *testing.T) {
 	}
 	if got := string(m["PrivateKey"]); got != `"SECRETKEY"` {
 		t.Fatalf("PrivateKey clobbered: %s", got)
+	}
+}
+
+// Verifies that StartTunnelWithProxy routes NetBird's management gRPC dial
+// through Haven's carrier SOCKS5 listener while preserving split-horizon
+// hostnames via SOCKS5 ATYP=DOMAINNAME (#876).
+func TestStartTunnelWithProxyDialsManagementViaCarrierSocks5(t *testing.T) {
+	mgmLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen fake management gRPC: %v", err)
+	}
+	defer mgmLn.Close()
+	mgmPort := mgmLn.Addr().(*net.TCPAddr).Port
+
+	var grpcRequests atomic.Int32
+	grpcSrv := grpc.NewServer(
+		grpc.UnknownServiceHandler(func(_ any, _ grpc.ServerStream) error {
+			grpcRequests.Add(1)
+			return status.Error(codes.PermissionDenied, "test stop")
+		}),
+	)
+	defer grpcSrv.Stop()
+	go func() { _ = grpcSrv.Serve(mgmLn) }()
+
+	socksLn, err := net.Listen("tcp", "127.0.0.1:0")
+	if err != nil {
+		t.Fatalf("listen carrier socks5: %v", err)
+	}
+	defer socksLn.Close()
+
+	var socksConnects atomic.Int32
+	const internalHost = "netbird.internal.invalid"
+	go socks5.Serve(socksLn, func(host string, port int) (net.Conn, error) {
+		socksConnects.Add(1)
+		if host != internalHost || port != mgmPort {
+			return nil, fmt.Errorf("unexpected SOCKS5 target %s:%d", host, port)
+		}
+		return net.Dial("tcp", net.JoinHostPort("127.0.0.1", strconv.Itoa(mgmPort)))
+	})
+
+	mgmURL := fmt.Sprintf("http://%s:%d", internalHost, mgmPort)
+
+	// Invalid SOCKS5 address is rejected synchronously before dialing.
+	if _, err := StartTunnelWithProxy("00000000-0000-0000-0000-000000000001", t.TempDir(), "haven-test", mgmURL, "not-a-host-port", false); err == nil {
+		t.Fatal("expected invalid socks5Proxy to fail")
+	}
+
+	// With carrier SOCKS5 set, management gRPC reaches the internal-only server
+	// (whose .invalid hostname cannot resolve on the host network) via SOCKS5.
+	_, err = StartTunnelWithProxy(
+		"00000000-0000-0000-0000-000000000001",
+		t.TempDir(),
+		"haven-test",
+		mgmURL,
+		socksLn.Addr().String(),
+		false,
+	)
+	if socksConnects.Load() == 0 {
+		t.Fatalf("expected SOCKS5 dial to %s, got 0 connects (err=%v)", internalHost, err)
+	}
+	if grpcRequests.Load() == 0 {
+		t.Fatalf("expected management gRPC RPC to reach internal server via SOCKS5, got 0 requests (err=%v)", err)
+	}
+	if err != nil && strings.Contains(err.Error(), "no such host") {
+		t.Fatalf("management hostname leaked to host DNS instead of SOCKS5: %v", err)
 	}
 }

@@ -2015,6 +2015,7 @@ Add a new WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN, AnyConnect, or Clou
 - `netbirdManagementUrl` (string) — Self-hosted NetBird management URL (https://...). Optional — empty defaults to the hosted management.
 - `netbirdRosenpass` (boolean) — Enable NetBird's post-quantum Rosenpass key exchange for this tunnel. Optional, default false; turn on when the peers you connect to require it.
 - `netbirdSetupKey` (string) — NetBird setup key from the NetBird dashboard. Required when type=NETBIRD.
+- `netbirdUnderlayTunnelId` (string) — Optional saved carrier tunnel id (from list_tunnels) whose SOCKS5 listener carries NetBird TCP underlay connections (management gRPC, signal gRPC, WebSocket relay, TURN-over-TCP, and OIDC device flow) when the phone is off-LAN (#876).
 - `ovpnConfigText` (string) — Full .ovpn profile text (client, dev tun, remote, inline ca/cert/key or tls-auth blocks, ...). Required when type=OPENVPN.
 - `ovpnPassword` (string) — auth-user-pass password. Optional, same condition as ovpnUsername.
 - `ovpnUsername` (string) — auth-user-pass username. Optional — only needed when the profile's server requires it without an inline credentials file.

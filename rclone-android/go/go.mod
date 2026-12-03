@@ -12,6 +12,7 @@ require (
 	golang.org/x/net v0.63.0
 	golang.org/x/sys v0.50.0
 	golang.zx2c4.com/wireguard v0.0.0-20261006164505-2631ce99a06f
+	google.golang.org/grpc v1.85.0-dev.0.20260825072537-93e31b48545e
 	tailscale.com v1.106.1
 )
 
@@ -313,7 +314,6 @@ require (
 	google.golang.org/api v0.304.0 // indirect
 	google.golang.org/genproto/googleapis/api v0.0.0-20260817212433-ac3dfec99bb1 // indirect
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261005182115-fad411399dd8 // indirect
-	google.golang.org/grpc v1.85.0-dev.0.20260825072537-93e31b48545e // indirect
 	google.golang.org/protobuf v1.36.12 // indirect
 	gopkg.in/natefinch/lumberjack.v2 v2.2.1 // indirect
 	gopkg.in/validator.v2 v2.0.1 // indirect
@@ -349,6 +349,6 @@ replace github.com/dexidp/dex/api/v2 => github.com/netbirdio/dex/api/v2 v2.0.0-2
 
 replace github.com/mailru/easyjson => github.com/netbirdio/easyjson v0.9.0
 
-replace github.com/netbirdio/netbird => github.com/GlassOnTin/netbird v0.0.0-20261122095613-369a3c5636b2
+replace github.com/netbirdio/netbird => github.com/GlassOnTin/netbird v0.0.0-20261203182400-2c58d7d98312
 
 replace cunicu.li/go-rosenpass => github.com/GlassOnTin/go-rosenpass v0.0.0-20261119213733-a4759ecf1451

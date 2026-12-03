@@ -359,6 +359,35 @@ class TunnelViewModelTest {
     }
 
     @Test
+    fun updateNetbird_roundTripsUnderlayTunnelIdAndRejectsSelfRouting() = runTest {
+        coEvery { repository.getById("t1") } returns existingRow(TunnelConfigType.NETBIRD)
+        viewModel.updateNetbirdConfig(
+            id = "t1",
+            label = "Home NetBird",
+            setupKey = "NBKEY-1",
+            managementURL = "https://netbird.lan",
+            underlayTunnelId = "t1",
+        )
+        advanceUntilIdle()
+        assertEquals("A tunnel cannot route its underlay through itself", viewModel.error.value)
+        coVerify(exactly = 0) { repository.save(any()) }
+
+        viewModel.dismissError()
+        val saved = slot<TunnelConfig>()
+        coEvery { repository.save(capture(saved)) } just runs
+        viewModel.updateNetbirdConfig(
+            id = "t1",
+            label = "Home NetBird",
+            setupKey = "NBKEY-1",
+            managementURL = "https://netbird.lan",
+            underlayTunnelId = "carrier-wg-1",
+        )
+        advanceUntilIdle()
+        val parsed = NetbirdConfigBlob.parse(saved.captured.configText)!!
+        assertEquals("carrier-wg-1", parsed.underlayTunnelId)
+    }
+
+    @Test
     fun updateYggdrasil_roundTripsUnderlayTunnelIdAndRejectsSelfRouting() = runTest {
         coEvery { repository.getById("t1") } returns existingRow(TunnelConfigType.YGGDRASIL)
         viewModel.updateYggdrasilConfig(

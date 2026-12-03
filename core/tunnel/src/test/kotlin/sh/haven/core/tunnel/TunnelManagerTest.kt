@@ -424,6 +424,48 @@ class TunnelManagerTest {
     }
 
     @Test
+    fun netbirdWithUnderlayCarrierAutoAcquiresCarrierPassesSocksAndReleasesOnRelease() = runTest {
+        val repo = mockk<TunnelConfigRepository>()
+        coEvery { repo.getById("cfg-wg") } returns wgConfig("cfg-wg")
+        coEvery { repo.getById("cfg-nb") } returns TunnelConfig(
+            id = "cfg-nb",
+            label = "home netbird",
+            type = TunnelConfigType.NETBIRD.name,
+            configText = NetbirdConfigBlob(
+                setupKey = "NBKEY-123",
+                managementURL = "https://netbird.internal.lan",
+                underlayTunnelId = "cfg-wg",
+            ).encode(),
+        )
+        val carrierSocks = java.net.InetSocketAddress("127.0.0.1", 41082)
+        val createdOrder = mutableListOf<Pair<String, java.net.InetSocketAddress?>>()
+        val createdTunnels = mutableMapOf<String, FakeTunnel>()
+        val factory = object : TunnelFactory {
+            override fun create(config: TunnelConfig): Tunnel = create(config, null)
+            override fun create(config: TunnelConfig, carrierSocksAddr: java.net.InetSocketAddress?): Tunnel {
+                createdOrder.add(config.id to carrierSocksAddr)
+                val t = FakeTunnel(
+                    socksAddr = if (config.id == "cfg-wg") carrierSocks else null,
+                )
+                createdTunnels[config.id] = t
+                return t
+            }
+        }
+        val manager = TunnelManager(repo, factory)
+
+        assertNotNull(manager.acquire("cfg-nb", "p1"))
+        assertEquals(listOf("cfg-wg" to null, "cfg-nb" to carrierSocks), createdOrder)
+        assertEquals(1, manager.dependentCount("cfg-wg"))
+        assertEquals(1, manager.dependentCount("cfg-nb"))
+
+        manager.release("p1")
+        assertTrue(createdTunnels.getValue("cfg-nb").closed)
+        assertTrue(createdTunnels.getValue("cfg-wg").closed)
+        assertEquals(0, manager.dependentCount("cfg-wg"))
+        assertEquals(0, manager.dependentCount("cfg-nb"))
+    }
+
+    @Test
     fun underlayRejectsSelfRoutingMultiHopMissingCarrierAndRollsBackOnStartFailure() = runTest {
         val repo = mockk<TunnelConfigRepository>()
         coEvery { repo.getById("cfg-self") } returns TunnelConfig(

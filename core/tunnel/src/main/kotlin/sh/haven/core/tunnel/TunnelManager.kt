@@ -43,6 +43,8 @@ interface TunnelFactory {
  * [config], or null when [config] dials its underlay directly (#876).
  */
 internal fun underlayTunnelIdOf(config: TunnelConfig): String? = when (config.typeEnum) {
+    TunnelConfigType.NETBIRD ->
+        NetbirdConfigBlob.parse(config.configText)?.underlayTunnelId?.takeIf { it.isNotBlank() }
     TunnelConfigType.YGGDRASIL ->
         YggdrasilConfigBlob.parse(config.configText)?.underlayTunnelId?.takeIf { it.isNotBlank() }
     TunnelConfigType.ANYCONNECT ->
@@ -565,12 +567,14 @@ class DefaultTunnelFactory @Inject constructor(
                 ?: throw IOException(
                     "NetBird tunnel '${config.label}' has no setup key — re-add the tunnel",
                 )
+            val socksProxy = carrierSocksAddr?.let { "${it.hostString}:${it.port}" }
             NetbirdTunnel(
                 setupKey = parsed.setupKey,
                 stateDir = File(context.filesDir, "netbird-${config.id}").also { it.mkdirs() },
                 hostname = deriveHostname(config.label),
                 managementURL = parsed.managementURL,
                 rosenpass = parsed.rosenpass,
+                carrierSocksProxy = socksProxy,
             )
         }
         TunnelConfigType.OPENVPN -> {

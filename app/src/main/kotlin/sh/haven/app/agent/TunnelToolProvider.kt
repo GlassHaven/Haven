@@ -47,6 +47,7 @@ internal class TunnelToolProvider(
                 string("netbirdSetupKey", "NetBird setup key from the NetBird dashboard. Required when type=NETBIRD.")
                 string("netbirdManagementUrl", "Self-hosted NetBird management URL (https://...). Optional — empty defaults to the hosted management.")
                 boolean("netbirdRosenpass", "Enable NetBird's post-quantum Rosenpass key exchange for this tunnel. Optional, default false; turn on when the peers you connect to require it.")
+                string("netbirdUnderlayTunnelId", "Optional saved carrier tunnel id (from list_tunnels) whose SOCKS5 listener carries NetBird TCP underlay connections (management gRPC, signal gRPC, WebSocket relay, TURN-over-TCP, and OIDC device flow) when the phone is off-LAN (#876).")
                 string("yggdrasilPeers", "Whitespace-separated outbound Yggdrasil peer URIs (e.g. \"tls://192.168.0.180:9001 tls://peer.example.com:443\"). Required when type=YGGDRASIL — a node with no reachable peer is isolated.")
                 string("yggdrasilPrivateKey", "Yggdrasil node private key (hex ed25519). Optional — empty generates a fresh identity, but persist a key to keep the mesh IPv6 address stable across restarts.")
                 string("yggdrasilListen", "Whitespace-separated inbound peering listen URIs (e.g. \"tls://0.0.0.0:0\"). Optional — needed only to accept incoming peerings from non-local nodes.")
@@ -204,7 +205,13 @@ internal class TunnelToolProvider(
                 }
                 val managementUrl = args.optString("netbirdManagementUrl")
                 val rosenpass = args.optBoolean("netbirdRosenpass", false)
-                sh.haven.core.tunnel.NetbirdConfigBlob(setupKey, managementUrl, rosenpass).encode()
+                val underlayTunnelId = args.optString("netbirdUnderlayTunnelId").trim()
+                sh.haven.core.tunnel.NetbirdConfigBlob(
+                    setupKey = setupKey,
+                    managementURL = managementUrl,
+                    rosenpass = rosenpass,
+                    underlayTunnelId = underlayTunnelId,
+                ).encode()
             }
             TunnelConfigType.YGGDRASIL -> {
                 val peers = args.optString("yggdrasilPeers").split(Regex("\\s+")).filter { it.isNotBlank() }

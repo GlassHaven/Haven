@@ -80,4 +80,20 @@ class NetbirdConfigBlobTest {
         assertNull(NetbirdConfigBlob.parse("""{"managementUrl":"https://x"}""".toByteArray()))
         assertNull(NetbirdConfigBlob.parse("""{"setupKey":"  "}""".toByteArray()))
     }
+
+    @Test
+    fun `underlayTunnelId round-trips when set and is omitted when blank`() {
+        val directText = String(NetbirdConfigBlob(setupKey = "k").encode(), Charsets.UTF_8)
+        assert(!directText.contains("underlayTunnelId")) {
+            "underlayTunnelId should be omitted when blank, got: $directText"
+        }
+
+        val routed = NetbirdConfigBlob(
+            setupKey = "k",
+            managementURL = "https://netbird.lan",
+            underlayTunnelId = "carrier-wg-1",
+        )
+        val parsed = NetbirdConfigBlob.parse(routed.encode())!!
+        assertEquals("carrier-wg-1", parsed.underlayTunnelId)
+    }
 }

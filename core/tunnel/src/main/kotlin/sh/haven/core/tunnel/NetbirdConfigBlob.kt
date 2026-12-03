@@ -28,12 +28,14 @@ data class NetbirdConfigBlob(
     val setupKey: String,
     val managementURL: String = "",
     val rosenpass: Boolean = false,
+    val underlayTunnelId: String = "",
 ) {
     fun encode(): ByteArray {
         val json = JSONObject().apply {
             put("setupKey", setupKey)
             if (managementURL.isNotBlank()) put("managementUrl", managementURL)
             put("rosenpass", rosenpass)
+            if (underlayTunnelId.isNotBlank()) put("underlayTunnelId", underlayTunnelId)
         }
         return json.toString().toByteArray(Charsets.UTF_8)
     }
@@ -57,6 +59,7 @@ data class NetbirdConfigBlob(
                     setupKey = setupKey,
                     managementURL = json.optString("managementUrl", "").trim(),
                     rosenpass = json.optBoolean("rosenpass", false),
+                    underlayTunnelId = json.optString("underlayTunnelId", "").trim(),
                 )
             } catch (_: Throwable) {
                 null

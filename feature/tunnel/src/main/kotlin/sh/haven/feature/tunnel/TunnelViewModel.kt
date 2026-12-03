@@ -434,6 +434,7 @@ class TunnelViewModel @Inject constructor(
         setupKey: String,
         managementURL: String = "",
         rosenpass: Boolean = false,
+        underlayTunnelId: String = "",
     ) {
         if (label.isBlank()) {
             _error.value = "Label is required"
@@ -457,6 +458,7 @@ class TunnelViewModel @Inject constructor(
             setupKey = setupKey.trim(),
             managementURL = trimmedUrl,
             rosenpass = rosenpass,
+            underlayTunnelId = underlayTunnelId.trim(),
         )
         save(label, TunnelConfigType.NETBIRD, blob.encode())
     }
@@ -683,13 +685,14 @@ class TunnelViewModel @Inject constructor(
         update(id, label, blob.encode())
     }
 
-    /** Overwrite an existing NetBird tunnel's label / setup key / management URL / rosenpass (#666, #662). */
+    /** Overwrite an existing NetBird tunnel's label / setup key / management URL / rosenpass / underlay carrier (#666, #662, #876). */
     fun updateNetbirdConfig(
         id: String,
         label: String,
         setupKey: String,
         managementURL: String = "",
         rosenpass: Boolean = false,
+        underlayTunnelId: String = "",
     ) {
         if (label.isBlank()) {
             _error.value = "Label is required"
@@ -707,10 +710,16 @@ class TunnelViewModel @Inject constructor(
             _error.value = "Management URL must start with https:// (or http:// for local testing)"
             return
         }
+        val trimmedUnderlay = underlayTunnelId.trim()
+        if (trimmedUnderlay.isNotEmpty() && trimmedUnderlay == id) {
+            _error.value = "A tunnel cannot route its underlay through itself"
+            return
+        }
         val blob = sh.haven.core.tunnel.NetbirdConfigBlob(
             setupKey = setupKey.trim(),
             managementURL = trimmedUrl,
             rosenpass = rosenpass,
+            underlayTunnelId = trimmedUnderlay,
         )
         update(id, label, blob.encode())
     }

@@ -170,6 +170,15 @@ func setRosenpassInConfig(path string, enabled bool) error {
 // Blocks until the client has started, so a subsequent Dial has a netstack to
 // dial through.
 func StartTunnel(setupKey, stateDir, hostname, managementURL string, rosenpass bool) (*TunnelHandle, error) {
+	return StartTunnelWithProxy(setupKey, stateDir, hostname, managementURL, "", rosenpass)
+}
+
+// StartTunnelWithProxy joins a NetBird network like [StartTunnel], optionally
+// routing TCP underlay dials (management gRPC, signal gRPC, WebSocket relay,
+// TURN-over-TCP, and OIDC device-flow HTTP) through a carrier tunnel's
+// loopback SOCKS5 listener ("host:port", e.g. "127.0.0.1:41234") when
+// socks5Proxy is non-empty (#876).
+func StartTunnelWithProxy(setupKey, stateDir, hostname, managementURL, socks5Proxy string, rosenpass bool) (*TunnelHandle, error) {
 	if setupKey == "" {
 		return nil, errors.New("setup key required")
 	}
@@ -189,6 +198,7 @@ func StartTunnel(setupKey, stateDir, hostname, managementURL string, rosenpass b
 		DeviceName:    hostname,
 		SetupKey:      setupKey,
 		ManagementURL: managementURL, // empty = NetBird's hosted default
+		SOCKS5Proxy:   socks5Proxy,
 		ConfigPath:    configPath,
 		StatePath:     stateDir + "/state.json",
 		// Userspace netstack is the default and is what lets us dial without a

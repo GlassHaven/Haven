@@ -35,10 +35,16 @@ class NetbirdTunnel internal constructor(
     hostname: String,
     managementURL: String = "",
     rosenpass: Boolean = false,
+    carrierSocksProxy: String? = null,
 ) : Tunnel {
 
     private val native: NativeHandle = try {
-        Nbbridge.startTunnel(setupKey, stateDir.absolutePath, hostname, managementURL, rosenpass)
+        val socks = carrierSocksProxy?.trim().orEmpty()
+        if (socks.isNotEmpty()) {
+            Nbbridge.startTunnelWithProxy(setupKey, stateDir.absolutePath, hostname, managementURL, socks, rosenpass)
+        } else {
+            Nbbridge.startTunnel(setupKey, stateDir.absolutePath, hostname, managementURL, rosenpass)
+        }
     } catch (e: Exception) {
         throw IOException(netbirdStartFailureMessage(e.message, managementURL), e)
     }

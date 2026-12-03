@@ -208,6 +208,8 @@ fun TunnelsScreen(
                         val isStandaloneCapable = tunnel.typeEnum != TunnelConfigType.CLOUDFLARE_ACCESS
                         val underlayCarrierLabel = remember(tunnel.id, tunnel.configText, tunnels) {
                             val carrierId = when (tunnel.typeEnum) {
+                                TunnelConfigType.NETBIRD ->
+                                    NetbirdConfigBlob.parse(tunnel.configText)?.underlayTunnelId?.takeIf { it.isNotBlank() }
                                 TunnelConfigType.YGGDRASIL ->
                                     YggdrasilConfigBlob.parse(tunnel.configText)?.underlayTunnelId?.takeIf { it.isNotBlank() }
                                 TunnelConfigType.ANYCONNECT ->
@@ -301,8 +303,8 @@ fun TunnelsScreen(
                 viewModel.addTailscaleConfig(label, authKey, controlUrl)
                 showAddDialog = false
             },
-            onSubmitNetbird = { label, setupKey, managementUrl, rosenpass ->
-                viewModel.addNetbirdConfig(label, setupKey, managementUrl, rosenpass)
+            onSubmitNetbird = { label, setupKey, managementUrl, rosenpass, underlayTunnelId ->
+                viewModel.addNetbirdConfig(label, setupKey, managementUrl, rosenpass, underlayTunnelId)
                 showAddDialog = false
             },
             onSubmitYggdrasil = { label, peers, privateKey, listen, ifMTU, groupPassword, underlayTunnelId ->
@@ -335,8 +337,8 @@ fun TunnelsScreen(
                     viewModel.updateTailscaleConfig(existing.id, label, authKey, controlUrl)
                     editTarget = null; pendingEditId = null
                 },
-                onSubmitNetbird = { label, setupKey, managementUrl, rosenpass ->
-                    viewModel.updateNetbirdConfig(existing.id, label, setupKey, managementUrl, rosenpass)
+                onSubmitNetbird = { label, setupKey, managementUrl, rosenpass, underlayTunnelId ->
+                    viewModel.updateNetbirdConfig(existing.id, label, setupKey, managementUrl, rosenpass, underlayTunnelId)
                     editTarget = null; pendingEditId = null
                 },
                 onSubmitYggdrasil = { label, peers, privateKey, listen, ifMTU, groupPassword, underlayTunnelId ->
@@ -753,7 +755,7 @@ private fun AddTunnelDialog(
     onDismiss: () -> Unit,
     onSubmitWireguard: (label: String, configText: String, underlayNetwork: String) -> Unit,
     onSubmitTailscale: (label: String, authKey: String, controlUrl: String) -> Unit,
-    onSubmitNetbird: (label: String, setupKey: String, managementUrl: String, rosenpass: Boolean) -> Unit,
+    onSubmitNetbird: (label: String, setupKey: String, managementUrl: String, rosenpass: Boolean, underlayTunnelId: String) -> Unit,
     onSubmitYggdrasil: (label: String, peers: String, privateKey: String, listen: String, ifMTU: Int, groupPassword: String, underlayTunnelId: String) -> Unit,
     onSubmitOpenVpn: (label: String, ovpnConfigText: String, username: String, password: String) -> Unit,
     onSubmitAnyConnect: (label: String, form: AnyConnectForm) -> Unit,
@@ -809,6 +811,13 @@ private fun AddTunnelDialog(
             existing?.takeIf { it.typeEnum == TunnelConfigType.NETBIRD }
                 ?.let { NetbirdConfigBlob.parse(it.configText)?.rosenpass }
                 ?: false,
+        )
+    }
+    var netbirdUnderlayTunnelId by remember(existing?.id) {
+        mutableStateOf(
+            existing?.takeIf { it.typeEnum == TunnelConfigType.NETBIRD }
+                ?.let { NetbirdConfigBlob.parse(it.configText)?.underlayTunnelId }
+                .orEmpty(),
         )
     }
     val existingYggdrasil = remember(existing?.id, existing?.configText) {
@@ -1046,64 +1055,76 @@ private fun AddTunnelDialog(
                     androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 }
                 TunnelConfigType.NETBIRD -> {
-                    Text(
-                        stringResource(R.string.tunnel_netbird_help),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    sh.haven.core.ui.PasswordField(
-                        value = setupKey,
-                        onValueChange = { setupKey = it },
-                        label = stringResource(R.string.tunnel_netbird_setup_key_label),
-                        modifier = Modifier.fillMaxWidth(),
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                        ),
-                    )
-                    OutlinedTextField(
-                        value = managementUrl,
-                        onValueChange = { managementUrl = it },
-                        label = { Text(stringResource(R.string.tunnel_netbird_management_url_label)) },
-                        placeholder = {
-                            Text(
-                                "https://netbird.example.com",
-                                fontFamily = FontFamily.Monospace,
-                            )
-                        },
-                        supportingText = {
-                            Text(
-                                stringResource(R.string.tunnel_netbird_management_url_help),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                        ),
-                    )
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(12.dp),
-                        modifier = Modifier.fillMaxWidth(),
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                stringResource(R.string.tunnel_netbird_rosenpass_label),
-                                style = MaterialTheme.typography.bodyLarge,
-                            )
-                            Text(
-                                stringResource(R.string.tunnel_netbird_rosenpass_help),
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        Text(
+                            stringResource(R.string.tunnel_netbird_help),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        sh.haven.core.ui.PasswordField(
+                            value = setupKey,
+                            onValueChange = { setupKey = it },
+                            label = stringResource(R.string.tunnel_netbird_setup_key_label),
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = FontFamily.Monospace,
+                            ),
+                        )
+                        OutlinedTextField(
+                            value = managementUrl,
+                            onValueChange = { managementUrl = it },
+                            label = { Text(stringResource(R.string.tunnel_netbird_management_url_label)) },
+                            placeholder = {
+                                Text(
+                                    "https://netbird.example.com",
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            },
+                            supportingText = {
+                                Text(
+                                    stringResource(R.string.tunnel_netbird_management_url_help),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = FontFamily.Monospace,
+                            ),
+                        )
+                        UnderlayCarrierDropdown(
+                            selectedTunnelId = netbirdUnderlayTunnelId,
+                            carrierTunnels = carrierTunnels,
+                            onSelect = { netbirdUnderlayTunnelId = it },
+                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    stringResource(R.string.tunnel_netbird_rosenpass_label),
+                                    style = MaterialTheme.typography.bodyLarge,
+                                )
+                                Text(
+                                    stringResource(R.string.tunnel_netbird_rosenpass_help),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            Switch(
+                                checked = rosenpass,
+                                onCheckedChange = { rosenpass = it },
                             )
                         }
-                        Switch(
-                            checked = rosenpass,
-                            onCheckedChange = { rosenpass = it },
-                        )
                     }
-                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
                 }
                 TunnelConfigType.YGGDRASIL -> {
                     Column(
@@ -1293,7 +1314,7 @@ private fun AddTunnelDialog(
                             TunnelConfigType.TAILSCALE ->
                                 onSubmitTailscale(label, authKey, controlUrl)
                             TunnelConfigType.NETBIRD ->
-                                onSubmitNetbird(label, setupKey, managementUrl, rosenpass)
+                                onSubmitNetbird(label, setupKey, managementUrl, rosenpass, netbirdUnderlayTunnelId)
                             TunnelConfigType.YGGDRASIL ->
                                 onSubmitYggdrasil(label, yggPeers, yggPrivateKey, yggListen, yggIfMTU.toIntOrNull() ?: 0, yggGroupPassword, yggUnderlayTunnelId)
                             TunnelConfigType.OPENVPN ->

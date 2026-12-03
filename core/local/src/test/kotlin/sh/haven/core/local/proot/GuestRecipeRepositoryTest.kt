@@ -40,13 +40,13 @@ class GuestRecipeRepositoryTest {
                   ],
                   "services": [
                     {
-                      "id": "ollama",
-                      "label": "Ollama",
-                      "description": "Local LLM server on 127.0.0.1:11434.",
-                      "port": 11434,
-                      "packages": {"PACMAN": ["ollama"]},
-                      "verifyBinaries": ["usr/bin/ollama"],
-                      "serviceCommand": "OLLAMA_HOST=127.0.0.1:11434 exec ollama serve"
+                      "id": "redis",
+                      "label": "Redis",
+                      "description": "In-memory key-value store on 127.0.0.1:6379.",
+                      "port": 6379,
+                      "packages": {"APK": ["redis"]},
+                      "verifyBinaries": ["usr/bin/redis-server"],
+                      "serviceCommand": "exec redis-server --bind 127.0.0.1 --port 6379"
                     }
                   ]
                 }
@@ -54,16 +54,17 @@ class GuestRecipeRepositoryTest {
 
             val summary = repo.importJson(importedJson)
             assertEquals(listOf("krita"), summary.packIds)
-            assertEquals(listOf("ollama"), summary.serviceIds)
+            assertEquals(listOf("redis"), summary.serviceIds)
             assertTrue(repo.isImportedPack("krita"))
             assertFalse(repo.isImportedPack("qmmp"))
-            assertTrue(repo.isImportedService("ollama"))
+            assertTrue(repo.isImportedService("redis"))
             assertFalse(repo.isImportedService("mariadb"))
+            assertFalse(repo.isImportedService("ollama"))
 
             // Reload from disk in a fresh instance.
             val reloaded = GuestRecipeRepository(storeFile)
             assertNotNull(reloaded.findPackById("krita"))
-            assertNotNull(reloaded.findServicePresetById("ollama"))
+            assertNotNull(reloaded.findServicePresetById("redis"))
             assertEquals(GuestAppCatalog.PACKS.size + 1, reloaded.allPacks().size)
             assertEquals(GuestServiceCatalog.PRESETS.size + 1, reloaded.allServicePresets().size)
 
@@ -76,10 +77,10 @@ class GuestRecipeRepositoryTest {
             // Remove single imported entries.
             assertTrue(reloaded.removeImported("krita"))
             assertNull(reloaded.findPackById("krita"))
-            assertNotNull(reloaded.findServicePresetById("ollama"))
+            assertNotNull(reloaded.findServicePresetById("redis"))
 
             reloaded.clearImported()
-            assertNull(reloaded.findServicePresetById("ollama"))
+            assertNull(reloaded.findServicePresetById("redis"))
             assertFalse(storeFile.exists())
         } finally {
             dir.deleteRecursively()

@@ -126,7 +126,107 @@ object GuestServiceCatalog {
         """.trimIndent(),
     )
 
-    val PRESETS: List<GuestServicePreset> = listOf(MARIADB)
+    /**
+     * Local LLM inference server (#858) speaking Ollama's `/api` and
+     * OpenAI-compatible `/v1` endpoints on `127.0.0.1:11434`.
+     *
+     * Install paths per guest family:
+     * - Alpine (`APK`): installs the ~12 MB RSA-signed CPU-only `ollama`
+     *   package (from the active repo when present, falling back to Alpine
+     *   `v3.23/community` on `alpine-3.21`, verified compatible with 3.21's
+     *   musl + `libstdc++`).
+     * - Arch (`PACMAN`) on `x86_64`: installs `extra/ollama` (~20 MB CPU-only).
+     * - Glibc guests without a repo package (`APT`, `XBPS`, `PACMAN` on
+     *   `aarch64`): streams the SHA-256-pinned `v0.40.19` release archive,
+     *   verifies the full archive SHA-256 before finalizing, and excludes
+     *   multi-hundred-MB desktop GPU libraries (`cuda*`, `rocm*`, `mlx*`)
+     *   during extraction so only `bin/ollama` + CPU `libggml*` land on disk.
+     */
+    val OLLAMA = GuestServicePreset(
+        id = "ollama",
+        label = "Ollama",
+        description = "Local LLM server on 127.0.0.1:11434 (/api and OpenAI-compatible /v1; ollama CLI included).",
+        port = 11434,
+        supportedArches = setOf(Arch.AARCH64, Arch.X86_64),
+        packages = mapOf(
+            PackageFamily.APK to listOf("ca-certificates", "libstdc++"),
+            PackageFamily.APT to listOf("ca-certificates", "curl", "zstd", "tar"),
+            PackageFamily.PACMAN to listOf("ca-certificates", "curl", "zstd", "tar"),
+            PackageFamily.XBPS to listOf("ca-certificates", "curl", "zstd", "tar"),
+        ),
+        verifyBinaries = listOf(
+            "usr/bin/ollama",
+            "usr/local/bin/ollama",
+        ),
+        postInstallScript = """
+            mkdir -p /var/lib/haven-ollama/models
+            if ! command -v ollama >/dev/null 2>&1; then
+              if command -v apk >/dev/null 2>&1; then
+                apk add --no-cache ollama \
+                  || apk add --no-cache --repository=https://dl-cdn.alpinelinux.org/alpine/v3.23/community ollama
+              elif command -v pacman >/dev/null 2>&1 && pacman -Si ollama >/dev/null 2>&1; then
+                pacman -S --noconfirm --needed ollama
+              else
+                case "${'$'}(uname -m)" in
+                  aarch64|arm64)
+                    OLLAMA_ARCH="arm64"
+                    OLLAMA_SHA256="29e1dd8826628d73c49655b497c70cb3f3c40f7d0d43ca8f8a150a4e6e4dbc72"
+                    ;;
+                  x86_64|amd64)
+                    OLLAMA_ARCH="amd64"
+                    OLLAMA_SHA256="8eb99f9dd91c82f4c51a2c891415bfbdf07bd43f627d82514c47dfd613d2070f"
+                    ;;
+                  *)
+                    echo "Unsupported architecture for Ollama: ${'$'}(uname -m)" >&2
+                    exit 1
+                    ;;
+                esac
+                OLLAMA_URL="https://github.com/ollama/ollama/releases/download/v0.40.19/ollama-linux-${'$'}{OLLAMA_ARCH}.tar.zst"
+                STAGE="/tmp/haven-ollama-stage"
+                rm -rf "${'$'}STAGE" && mkdir -p "${'$'}STAGE"
+                FD3_PATH="/proc/self/fd/3"
+                [ -e "${'$'}FD3_PATH" ] || FD3_PATH="/dev/fd/3"
+                {
+                  curl -fsSL --retry 2 "${'$'}OLLAMA_URL" \
+                    | tee "${'$'}FD3_PATH" \
+                    | zstd -dc \
+                    | tar -xf - -C "${'$'}STAGE" \
+                        --exclude='lib/ollama/cuda*' \
+                        --exclude='./lib/ollama/cuda*' \
+                        --exclude='lib/ollama/rocm*' \
+                        --exclude='./lib/ollama/rocm*' \
+                        --exclude='lib/ollama/mlx*' \
+                        --exclude='./lib/ollama/mlx*'
+                } 3>&1 | {
+                  GOT_SHA=${'$'}(sha256sum | awk '{print ${'$'}1}')
+                  if [ "${'$'}GOT_SHA" != "${'$'}OLLAMA_SHA256" ]; then
+                    rm -rf "${'$'}STAGE"
+                    echo "Ollama archive SHA-256 mismatch: expected ${'$'}OLLAMA_SHA256, got ${'$'}GOT_SHA" >&2
+                    exit 1
+                  fi
+                }
+                [ -x "${'$'}STAGE/bin/ollama" ] || { rm -rf "${'$'}STAGE"; echo "Ollama binary missing after extract" >&2; exit 1; }
+                mkdir -p /usr/local/bin /usr/local/lib
+                rm -rf /usr/local/lib/ollama
+                mv "${'$'}STAGE/bin/ollama" /usr/local/bin/ollama
+                if [ -d "${'$'}STAGE/lib/ollama" ]; then
+                  mv "${'$'}STAGE/lib/ollama" /usr/local/lib/ollama
+                fi
+                rm -rf "${'$'}STAGE"
+              fi
+            fi
+        """.trimIndent(),
+        serviceCommand = """
+            export PATH="/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:${'$'}PATH"
+            mkdir -p /var/lib/haven-ollama/models
+            export OLLAMA_HOST=127.0.0.1:11434
+            export OLLAMA_MODELS=/var/lib/haven-ollama/models
+            DAEMON=${'$'}(command -v ollama)
+            exec "${'$'}DAEMON" serve
+        """.trimIndent(),
+    )
+
+    val PRESETS: List<GuestServicePreset> = listOf(MARIADB, OLLAMA)
 
     fun byId(id: String): GuestServicePreset? = PRESETS.find { it.id == id }
 }

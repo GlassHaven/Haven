@@ -4323,7 +4323,7 @@
     },
     {
      "name": "app_desktop_add_foreign_distro",
-     "en": "+ %1$s %2$s — emulated, slower  (~%3$d MB)",
+     "en": "+ %1$s %2$s (emulated: slower, higher battery use, ~%3$d MB)",
      "comment": "Desktop manager: distro / rootfs",
      "args": [
       "%1$s",
@@ -4331,18 +4331,18 @@
       "%3$d"
      ],
      "t": {
-      "ar": "+ %1$s %2$s — عبر المحاكاة، أبطأ  (~%3$d MB)",
-      "bn": "+ %1$s %2$s — এমুলেটেড, ধীর  (~%3$d MB)",
-      "de": "+ %1$s %2$s — emuliert, langsamer  (~%3$d MB)",
-      "es": "+ %1$s %2$s — emulado, más lento  (~%3$d MB)",
-      "fr": "+ %1$s %2$s — émulé, plus lent  (~%3$d Mo)",
-      "hi": "+ %1$s %2$s — एम्युलेटेड, धीमा  (~%3$d MB)",
-      "ja": "+ %1$s %2$s — エミュレーション実行、低速  (~%3$d MB)",
-      "ko": "+ %1$s %2$s — 에뮬레이션 실행, 느림  (~%3$d MB)",
-      "pt": "+ %1$s %2$s — emulado, mais lento  (~%3$d MB)",
-      "ru": "+ %1$s %2$s — эмуляция, медленнее  (~%3$d МБ)",
-      "sr": "+ %1$s %2$s — емулирано, спорије (~%3$d MB)",
-      "zh": "+ %1$s %2$s — 模拟运行，较慢  (~%3$d MB)"
+      "ar": "+ %1$s %2$s (عبر المحاكاة: أبطأ، استهلاك أعلى للبطارية، ~%3$d MB)",
+      "bn": "+ %1$s %2$s (এমুলেটেড: ধীর, বেশি ব্যাটারি খরচ, ~%3$d MB)",
+      "de": "+ %1$s %2$s (emuliert: langsamer, höherer Akkuverbrauch, ~%3$d MB)",
+      "es": "+ %1$s %2$s (emulado: más lento, mayor uso de batería, ~%3$d MB)",
+      "fr": "+ %1$s %2$s (émulé : plus lent, consomme plus de batterie, ~%3$d Mo)",
+      "hi": "+ %1$s %2$s (एम्युलेटेड: धीमा, अधिक बैटरी खपत, ~%3$d MB)",
+      "ja": "+ %1$s %2$s（エミュレーション: 低速・バッテリー消費増、~%3$d MB）",
+      "ko": "+ %1$s %2$s (에뮬레이션: 느림, 배터리 소모 증가, ~%3$d MB)",
+      "pt": "+ %1$s %2$s (emulado: mais lento, maior consumo de bateria, ~%3$d MB)",
+      "ru": "+ %1$s %2$s (эмуляция: медленнее, выше расход батареи, ~%3$d МБ)",
+      "sr": "+ %1$s %2$s (емулирано: спорије, већа потрошња батерије, ~%3$d MB)",
+      "zh": "+ %1$s %2$s（模拟运行：较慢、更耗电，~%3$d MB）"
      }
     },
     {
@@ -4391,25 +4391,25 @@
     },
     {
      "name": "app_desktop_add_foreign_distro_confirm_body",
-     "en": "This downloads and extracts the %1$s rootfs for emulated use, about %2$d MB. It can take a while on a slow connection.",
+     "en": "This downloads and extracts the %1$s rootfs for QEMU emulation, about %2$d MB. Emulated distros run slower and use more CPU and battery than native distros. It can take a while on a slow connection.",
      "comment": "Desktop manager: distro / rootfs",
      "args": [
       "%1$s",
       "%2$d"
      ],
      "t": {
-      "ar": "يؤدي هذا إلى تنزيل واستخراج نظام الجذر rootfs لـ %1$s للاستخدام المحاكى، حوالي %2$d ميغابايت. قد يستغرق بعض الوقت على اتصال بطيء.",
-      "bn": "এটি emulated ব্যবহারের জন্য %1$s rootfs ডাউনলোড ও এক্সট্র্যাক্ট করবে, প্রায় %2$d এমবি। ধীর সংযোগে কিছু সময় লাগতে পারে।",
-      "de": "Dadurch wird das %1$s-rootfs für emulierte Nutzung heruntergeladen und entpackt, etwa %2$d MB. Bei einer langsamen Verbindung kann es eine Weile dauern.",
-      "es": "Esto descarga y extrae el rootfs %1$s para uso emulado, unos %2$d MB. Puede tardar un poco con una conexión lenta.",
-      "fr": "Cela télécharge et extrait le rootfs %1$s pour une utilisation émulée, environ %2$d Mo. Cela peut prendre un moment sur une connexion lente.",
-      "hi": "यह emulated उपयोग के लिए %1$s rootfs डाउनलोड और निकालेगा, लगभग %2$d MB। धीमे कनेक्शन पर कुछ समय लग सकता है।",
-      "ja": "エミュレート使用のために %1$s の rootfs をダウンロードして展開します。約 %2$d MB です。遅い接続では時間がかかることがあります。",
-      "ko": "에뮬레이트 사용을 위해 %1$s rootfs를 다운로드하고 압축을 해제합니다. 약 %2$d MB입니다. 느린 연결에서는 시간이 걸릴 수 있습니다.",
-      "pt": "Isso baixa e extrai o rootfs %1$s para uso emulado, cerca de %2$d MB. Pode demorar um pouco em uma conexão lenta.",
-      "ru": "Это скачает и распакует rootfs %1$s для эмулируемого использования, около %2$d МБ. На медленном соединении это может занять время.",
-      "sr": "Ово преузима и издваја %1$s rootfs за емулирану употребу, отприлике %2$d MB. Преко споре везе може да потраје.",
-      "zh": "这将下载并解压用于模拟运行的 %1$s rootfs，约 %2$d MB。在慢速连接上可能需要一段时间。"
+      "ar": "يؤدي هذا إلى تنزيل واستخراج نظام الجذر rootfs لـ %1$s لمحاكاة QEMU، حوالي %2$d ميغابايت. تعمل التوزيعات المحاكاة ببطء أكبر وتستهلك قدراً أكبر من المعالج والبطارية مقارنةً بالتوزيعات الأصلية. قد يستغرق الأمر بعض الوقت على اتصال بطيء.",
+      "bn": "এটি QEMU এমুলেশনের জন্য %1$s rootfs ডাউনলোড ও এক্সট্র্যাক্ট করবে, প্রায় %2$d এমবি। এমুলেটেড ডিস্ট্রো ধীরগতিতে চলে এবং নেটিভ ডিস্ট্রোর তুলনায় বেশি CPU ও ব্যাটারি ব্যবহার করে। ধীর সংযোগে কিছু সময় লাগতে পারে।",
+      "de": "Dadurch wird das %1$s-rootfs für die QEMU-Emulation heruntergeladen und entpackt, etwa %2$d MB. Emulierte Distributionen laufen langsamer und benötigen mehr CPU und Akku als native Distributionen. Bei einer langsamen Verbindung kann es eine Weile dauern.",
+      "es": "Esto descarga y extrae el rootfs %1$s para emulación QEMU, unos %2$d MB. Las distribuciones emuladas funcionan más lento y consumen más CPU y batería que las nativas. Puede tardar un poco con una conexión lenta.",
+      "fr": "Cela télécharge et extrait le rootfs %1$s pour l\\'émulation QEMU, environ %2$d Mo. Les distributions émulées sont plus lentes et consomment davantage de processeur et de batterie que les distributions natives. Cela peut prendre un moment sur une connexion lente.",
+      "hi": "यह QEMU एम्युलेशन के लिए %1$s rootfs डाउनलोड और निकालेगा, लगभग %2$d MB। एम्युलेटेड डिस्ट्रो धीमे चलते हैं और नेटिव डिस्ट्रो की तुलना में अधिक CPU और बैटरी का उपयोग करते हैं। धीमे कनेक्शन पर कुछ समय लग सकता है।",
+      "ja": "QEMU エミュレーション用に %1$s の rootfs をダウンロードして展開します（約 %2$d MB）。エミュレートされたディストリビューションはネイティブより動作が遅く、CPU とバッテリーを多く消費します。低速な接続では時間がかかることがあります。",
+      "ko": "QEMU 에뮬레이션용 %1$s rootfs를 다운로드하고 압축을 해제합니다(약 %2$d MB). 에뮬레이션된 배포판은 네이티브보다 느리게 동작하며 CPU와 배터리를 더 많이 소모합니다. 느린 연결에서는 시간이 걸릴 수 있습니다.",
+      "pt": "Isso baixa e extrai o rootfs %1$s para emulação QEMU, cerca de %2$d MB. Distribuições emuladas são mais lentas e consomem mais CPU e bateria do que as nativas. Pode demorar um pouco em uma conexão lenta.",
+      "ru": "Это скачает и распакует rootfs %1$s для эмуляции QEMU, около %2$d МБ. Эмулируемые дистрибутивы работают медленнее и потребляют больше ресурсов ЦП и заряда батареи, чем нативные. На медленном соединении это может занять время.",
+      "sr": "Ово преузима и издваја %1$s rootfs за QEMU емулацију, отприлике %2$d MB. Емулиране дистрибуције раде спорије и троше више процесора и батерије од изворних. Преко споре везе може да потраје.",
+      "zh": "这将下载并解压用于 QEMU 模拟运行的 %1$s rootfs，约 %2$d MB。模拟运行的发行版速度较慢，且比原生发行版消耗更多 CPU 和电量。在慢速连接上可能需要一段时间。"
      }
     },
     {

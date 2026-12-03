@@ -87,10 +87,10 @@
     <string name="app_desktop_delete_distro_confirm_title">Supprimer %1$s ?</string>
     <string name="app_desktop_delete_distro_confirm_body">Ceci efface le rootfs et récupère son espace disque. Les paquets que vous avez installés et les fichiers de cette distribution seront perdus. Elle sera reconfigurée à la prochaine ouverture.</string>
     <string name="app_desktop_add_distro">+ %1$s  (~%2$d Mo)</string>
-    <string name="app_desktop_add_foreign_distro">+ %1$s %2$s — émulé, plus lent  (~%3$d Mo)</string>
+    <string name="app_desktop_add_foreign_distro">+ %1$s %2$s (émulé : plus lent, consomme plus de batterie, ~%3$d Mo)</string>
     <string name="app_desktop_add_distro_confirm_title">Télécharger %1$s ?</string>
     <string name="app_desktop_add_distro_confirm_body">Cela télécharge et extrait le rootfs, environ %1$d Mo. Cela peut prendre un moment sur une connexion lente.</string>
-    <string name="app_desktop_add_foreign_distro_confirm_body">Cela télécharge et extrait le rootfs %1$s pour une utilisation émulée, environ %2$d Mo. Cela peut prendre un moment sur une connexion lente.</string>
+    <string name="app_desktop_add_foreign_distro_confirm_body">Cela télécharge et extrait le rootfs %1$s pour l\'émulation QEMU, environ %2$d Mo. Les distributions émulées sont plus lentes et consomment davantage de processeur et de batterie que les distributions natives. Cela peut prendre un moment sur une connexion lente.</string>
     <string name="app_desktop_usb_drive_picker_title">Quel disque USB ouvrir ?</string>
     <string name="app_desktop_usb_route_title">Comment ouvrir %1$s ?</string>
     <string name="app_desktop_usb_route_body">Android a monté ce disque sous « %1$s ». Parcourez-le directement (rapide) ou ouvrez-le dans une petite VM Linux — démarrage plus lent, mais elle lit les systèmes de fichiers qu\'Android ne sait pas lire, comme les partitions ext4/GPT et LUKS.</string>

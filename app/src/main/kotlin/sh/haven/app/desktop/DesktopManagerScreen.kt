@@ -2448,9 +2448,14 @@ private fun DesktopManagerSection(
     }
     val usbDriveAtCapacity = usbDriveActiveCount >= sh.haven.core.local.QemuManager.MAX_CONCURRENT_DRIVES
 
-    val activeDistroLabel = installedDistros.firstOrNull { it.id == activeDistroId }?.label
+    val baseDistroLabel = installedDistros.firstOrNull { it.id == activeDistroId }?.label
         ?: DistroCatalog.lookup(activeDistroId)?.label
         ?: activeDistroId
+    val activeDistroLabel = if (installedDistros.isEmpty()) {
+        baseDistroLabel + stringResource(AppR.string.app_desktop_install_distro_first)
+    } else {
+        baseDistroLabel
+    }
 
     Card(
         modifier = Modifier

@@ -5,6 +5,13 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.9
+
+- Parse OpenSSH-style `-D [bind_address:]port`, `-L`, `-R`, `-p`, `-l`, and `-N` flags in the Connections Quick Connect bar so one-off SOCKS5 and port-forwarding sessions connect without saving a profile, prompting only for the password when a username is given and showing active ephemeral forwards with a one-tap Disconnect row (#919, thanks ambergnulinux).
+- Route NetBird (`nbbridge`) TCP underlay connections (management gRPC, signal gRPC, WebSocket relay, TURN-over-TCP, and SSH JWT OIDC device-flow requests) through an outer carrier tunnel's loopback SOCKS5 listener via `Route underlay through` and `netbirdUnderlayTunnelId` when the phone is off-LAN (#876).
+- Add a built-in `Ollama` (`127.0.0.1:11434`) guest service preset in `Desktop -> Services` (`GuestServiceCatalog`) across Alpine, Arch, Debian/Ubuntu, and Void 64-bit Linux guests (#858, thanks sugerpersion and pixel4696).
+- Note higher CPU and battery consumption on QEMU-emulated foreign-architecture Linux distros in the distro picker and download confirmation dialog across all 13 locales, and clarify the initial distro selector chip before first install (#912, thanks ambergnulinux).
+
 ## v6.0.8
 
 - Fix RDP Kerberos CredSSP authentication failing on the final SPNEGO `mechListMIC` check against Windows servers (`invalid MIC token sequence number: expected N but got 0`) by patching `sspi` to upstream `Devolutions/sspi-rs#772`, and scrub uppercase/lowercase Kerberos realm names from verbose logs (#920, thanks bradin-mcclelland).

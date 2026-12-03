@@ -1,0 +1,4 @@
+- Parse ssh -D, -L, -R, -p, -l, and -N flags in Quick Connect for ephemeral SOCKS5 and port-forwarding sessions (#919)
+- Add NetBird carrier SOCKS5 underlay routing ("Route underlay through" / netbirdUnderlayTunnelId) for off-LAN management, signal, and WebSocket relays (#876)
+- Add built-in Ollama (127.0.0.1:11434) Linux guest service preset (#858)
+- Call out higher CPU and battery draw on QEMU-emulated Linux distros (#912)

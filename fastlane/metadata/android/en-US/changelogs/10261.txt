@@ -1,0 +1,1 @@
+- Fix RDP Kerberos SPNEGO mechListMIC sequence number 0 rejection against Windows RDP servers and scrub Kerberos realms from verbose logs (#920)

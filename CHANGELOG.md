@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.8
+
+- Fix RDP Kerberos CredSSP authentication failing on the final SPNEGO `mechListMIC` check against Windows servers (`invalid MIC token sequence number: expected N but got 0`) by patching `sspi` to upstream `Devolutions/sspi-rs#772`, and scrub uppercase/lowercase Kerberos realm names from verbose logs (#920, thanks bradin-mcclelland).
+
 ## v6.0.7
 
 - Add RDP Kerberos authentication inside CredSSP / NLA (SPNEGO) with automatic `_kerberos._tcp.<realm>` DNS SRV discovery on the active network (including always-on VPNs), an optional manual KDC server override, fail-closed SOCKS5 routing for in-app tunnels, and proper `TERMSRV/<hostname>` SPNs over SSH forwards (#920, thanks bradin-mcclelland).

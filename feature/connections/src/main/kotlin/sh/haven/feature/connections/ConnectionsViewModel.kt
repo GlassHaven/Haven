@@ -862,6 +862,10 @@ class ConnectionsViewModel @Inject constructor(
     /** Profiles that have already shown the agent-forwarding warning this session. */
     private val agentWarningShownFor = mutableSetOf<String>()
 
+    /** Ephemeral Quick Connect profiles and port forwards (#919), keyed by profileId. */
+    private val ephemeralProfiles = java.util.concurrent.ConcurrentHashMap<String, ConnectionProfile>()
+    private val ephemeralPortForwards = java.util.concurrent.ConcurrentHashMap<String, List<PortForwardRule>>()
+
     /**
      * Direct re-export of [FidoAuthenticator.touchPrompt] so the connections
      * screen can show a "plug in / tap your security key" prompt during a
@@ -4621,6 +4625,9 @@ class ConnectionsViewModel @Inject constructor(
         allowRediscovery: Boolean = true,
     ) {
         val effectiveUsername = usernameOverride?.takeIf { it.isNotBlank() } ?: profile.username
+        if (profile.ephemeral) {
+            ephemeralProfiles[profile.id] = profile
+        }
         viewModelScope.launch {
             _connectingProfileId.value = profile.id
             _error.value = null
@@ -4852,7 +4859,7 @@ class ConnectionsViewModel @Inject constructor(
 
                 // If session manager supports listing, check for existing sessions
                 val listCmd = sshSessionMgr.listCommandOn(client)
-                if (preselectedSessionName == null && listCmd != null) {
+                if (!profile.tunnelOnly && preselectedSessionName == null && listCmd != null) {
                     val existingSessions = withContext(Dispatchers.IO) {
                         try {
                             val result = client.execCommand(listCmd)
@@ -5141,6 +5148,9 @@ class ConnectionsViewModel @Inject constructor(
         startupCommand: String? = null,
     ) {
         val effectiveUsername = usernameOverride?.takeIf { it.isNotBlank() } ?: profile.username
+        if (profile.ephemeral) {
+            ephemeralProfiles[profile.id] = profile
+        }
         viewModelScope.launch {
             _connectingProfileId.value = profile.id
             _error.value = null
@@ -5283,6 +5293,9 @@ class ConnectionsViewModel @Inject constructor(
         startupCommand: String? = null,
     ) {
         val effectiveUsername = usernameOverride?.takeIf { it.isNotBlank() } ?: profile.username
+        if (profile.ephemeral) {
+            ephemeralProfiles[profile.id] = profile
+        }
         viewModelScope.launch {
             _connectingProfileId.value = profile.id
             _error.value = null
@@ -5957,12 +5970,14 @@ class ConnectionsViewModel @Inject constructor(
     }
 
     private suspend fun finishConnect(sessionId: String, profileId: String, verboseLog: String? = pendingVerboseLogs.remove(sessionId), silent: Boolean = false): Boolean {
-        // Tunnel-only profiles (#150 Phase B): bring up the transport,
-        // register port forwards, but skip shell allocation and the
-        // terminal navigation. Session lives in the background just
-        // for its forwards — autossh-style when paired with the
-        // auto-reconnect policy from Phase A.
-        val tunnelOnly = repository.getById(profileId)?.tunnelOnly == true
+        // Tunnel-only profiles (#150 Phase B, #919 Quick Connect -N): bring up
+        // the transport, register port forwards, but skip shell allocation and
+        // the terminal navigation. Session lives in the background just for its
+        // forwards — autossh-style when paired with the auto-reconnect policy
+        // from Phase A. Ephemeral Quick Connect profiles have no DB row, so fall
+        // back to [ephemeralProfiles].
+        val storedOrEphemeralProfile = ephemeralProfiles[profileId] ?: repository.getById(profileId)
+        val tunnelOnly = storedOrEphemeralProfile?.tunnelOnly == true
 
         // Open the shell and AWAIT a definitive outcome — mark CONNECTED /
         // navigate only on a confirmed live terminal. A shell that closes
@@ -5999,13 +6014,13 @@ class ConnectionsViewModel @Inject constructor(
         ) {
             withContext(Dispatchers.IO) {
                 val mcpEndpointId = preferencesRepository.mcpTunnelEndpointProfileId.first()
-                val rules = portForwardRepository.getEnabledForProfile(profileId)
+                val rules = (portForwardRepository.getEnabledForProfile(profileId) + ephemeralPortForwards[profileId].orEmpty())
                     // One :8730 owner per host: when this profile is the designated
                     // always-on (headless) MCP endpoint, the dedicated McpTunnelManager
                     // tunnel owns the -R 8730 — skip the per-connection rule so the two
                     // don't collide on the remote sshd bind.
                     .filterNot { mcpEndpointId == profileId && it.isMcpReverseTunnel() }
-                val profileForMedia = repository.getById(profileId)
+                val profileForMedia = ephemeralProfiles[profileId] ?: repository.getById(profileId)
                 val forwardX11 = sh.haven.core.ssh.sshForwardX11FromOptionsText(profileForMedia?.sshOptions)
                 val forwardPulse = sh.haven.core.ssh.sshForwardPulseAudioFromOptionsText(profileForMedia?.sshOptions)
                 val localX11Port = if (forwardX11) {
@@ -6040,7 +6055,9 @@ class ConnectionsViewModel @Inject constructor(
             return false
         }
         sshSessionManager.updateStatus(sessionId, SshSessionManager.SessionState.Status.CONNECTED)
-        repository.markConnected(profileId)
+        if (!ephemeralProfiles.containsKey(profileId)) {
+            repository.markConnected(profileId)
+        }
         // USB/IP auto-forward (Slice 1) and one-tap PulseAudio bridge startup (#605):
         // off the connect path and best-effort so package install / USB attach never
         // blocks or fails the SSH login.
@@ -6070,19 +6087,21 @@ class ConnectionsViewModel @Inject constructor(
             }
         }
         // Persist all open session names for this profile (pipe-delimited)
-        sshSessionManager.getSession(sessionId)?.let { session ->
-            if (session.sessionManager != SessionManager.NONE) {
-                // Collect session names from all sessions for this profile
-                val allNames = sshSessionManager.sessions.value.values
-                    .filter { it.profileId == profileId && it.chosenSessionName != null }
-                    .map { sanitizeSessionName(it.chosenSessionName!!) }
-                    .toMutableList()
-                // Add the current session if not already included
-                val currentName =
-                    sanitizeSessionName(session.chosenSessionName ?: session.label ?: sessionId.take(8))
-                if (currentName !in allNames) allNames.add(currentName)
-                repository.getById(profileId)?.let { profile ->
-                    repository.save(profile.copy(lastSessionName = allNames.joinToString("|")))
+        if (!ephemeralProfiles.containsKey(profileId)) {
+            sshSessionManager.getSession(sessionId)?.let { session ->
+                if (session.sessionManager != SessionManager.NONE) {
+                    // Collect session names from all sessions for this profile
+                    val allNames = sshSessionManager.sessions.value.values
+                        .filter { it.profileId == profileId && it.chosenSessionName != null }
+                        .map { sanitizeSessionName(it.chosenSessionName!!) }
+                        .toMutableList()
+                    // Add the current session if not already included
+                    val currentName =
+                        sanitizeSessionName(session.chosenSessionName ?: session.label ?: sessionId.take(8))
+                    if (currentName !in allNames) allNames.add(currentName)
+                    repository.getById(profileId)?.let { profile ->
+                        repository.save(profile.copy(lastSessionName = allNames.joinToString("|")))
+                    }
                 }
             }
         }
@@ -7119,6 +7138,8 @@ class ConnectionsViewModel @Inject constructor(
         // through a tunnel; otherwise the underlying tunnel closes only
         // when its last dependent disconnects (#149).
         viewModelScope.launch { tunnelResolver.release(profileId) }
+        ephemeralProfiles.remove(profileId)
+        ephemeralPortForwards.remove(profileId)
         localSessionManager.desktopManager.stopAll()
         updateServiceNotification()
     }
@@ -7338,25 +7359,65 @@ class ConnectionsViewModel @Inject constructor(
         appContext.startForegroundService(intent)
     }
 
-    fun parseQuickConnect(input: String): ConnectionProfile? {
+    private data class QuickConnectParsed(
+        val profile: ConnectionProfile,
+        val forwards: List<PortForwardRule> = emptyList(),
+    )
+
+    private fun resolveQuickConnect(input: String): QuickConnectParsed? {
         val trimmed = input.trim()
         if (trimmed.equals("shizuku", ignoreCase = true) || trimmed.equals("shizuku://", ignoreCase = true)) {
-            return ConnectionProfile(
-                label = "Shizuku Shell",
-                host = "localhost",
-                port = 0,
-                username = "",
-                connectionType = "LOCAL",
-                localShellMode = ConnectionProfile.LocalShellMode.SHIZUKU.name,
+            return QuickConnectParsed(
+                profile = ConnectionProfile(
+                    label = "Shizuku Shell",
+                    host = "localhost",
+                    port = 0,
+                    username = "",
+                    connectionType = "LOCAL",
+                    localShellMode = ConnectionProfile.LocalShellMode.SHIZUKU.name,
+                ).also { it.ephemeral = true },
             )
         }
-        val config = ConnectionConfig.parseQuickConnect(input) ?: return null
-        return ConnectionProfile(
-            label = "${config.username}@${config.host}",
-            host = config.host,
-            port = config.port,
-            username = config.username,
-        )
+        val cmd = ConnectionConfig.parseQuickConnectCommand(input) ?: return null
+        val label = if (cmd.username.isNotBlank()) "${cmd.username}@${cmd.host}" else cmd.host
+        val profile = ConnectionProfile(
+            label = label,
+            host = cmd.host,
+            port = cmd.port,
+            username = cmd.username,
+            tunnelOnly = cmd.tunnelOnly,
+        ).also { it.ephemeral = true }
+        val forwards = cmd.forwards.map { fwd ->
+            PortForwardRule(
+                profileId = profile.id,
+                type = when (fwd.type) {
+                    ConnectionConfig.QuickConnectForwardType.LOCAL -> PortForwardRule.Type.LOCAL
+                    ConnectionConfig.QuickConnectForwardType.REMOTE -> PortForwardRule.Type.REMOTE
+                    ConnectionConfig.QuickConnectForwardType.DYNAMIC -> PortForwardRule.Type.DYNAMIC
+                },
+                bindAddress = fwd.bindAddress,
+                bindPort = fwd.bindPort,
+                targetHost = fwd.targetHost,
+                targetPort = fwd.targetPort,
+            )
+        }
+        return QuickConnectParsed(profile = profile, forwards = forwards)
+    }
+
+    fun parseQuickConnect(input: String): ConnectionProfile? =
+        resolveQuickConnect(input)?.profile
+
+    /**
+     * Parse [input] and stage its ephemeral profile + `-D`/`-L`/`-R` port-forward
+     * rules for the upcoming one-off connect (#919).
+     */
+    fun prepareQuickConnect(input: String): ConnectionProfile? {
+        val parsed = resolveQuickConnect(input) ?: return null
+        ephemeralProfiles[parsed.profile.id] = parsed.profile
+        if (parsed.forwards.isNotEmpty()) {
+            ephemeralPortForwards[parsed.profile.id] = parsed.forwards
+        }
+        return parsed.profile
     }
 
     private fun UserPreferencesRepository.SessionManager.toSshSessionManager(): SessionManager =

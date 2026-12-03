@@ -1830,6 +1830,59 @@ class ConnectionsViewModelSessionTest {
     }
 
     @Test
+    fun `prepareQuickConnect with ssh -D and -N applies ephemeral SOCKS5 forward without shell or saving`() = runTest {
+        val ephemeral = viewModel.prepareQuickConnect("ssh -D 1080 -N alice@proxy.example.com -p 2222")
+        org.junit.Assert.assertNotNull(ephemeral)
+        assertTrue(ephemeral!!.ephemeral)
+        assertTrue(ephemeral.tunnelOnly)
+        assertEquals("alice", ephemeral.username)
+        assertEquals("proxy.example.com", ephemeral.host)
+        assertEquals(2222, ephemeral.port)
+
+        every { sshSessionManager.registerSession(ephemeral.id, any(), any()) } returns "qc-socks-sess"
+        every { sshSessionManager.isClientShared("qc-socks-sess") } returns false
+        every { sshSessionManager.getSession("qc-socks-sess") } returns null
+        every { sshSessionManager.getConnectionConfigForProfile(ephemeral.id) } returns null
+        every { sshSessionManager.applyPortForwards(eq("qc-socks-sess"), any()) } returns true
+        every { preferencesRepository.mcpTunnelEndpointProfileId } returns flowOf(null)
+        coEvery { portForwardRepository.getEnabledForProfile(ephemeral.id) } returns emptyList()
+        viewModel.clientFactory = { _ ->
+            mockk<sh.haven.core.ssh.SshConnection>(relaxed = true).also {
+                coEvery { it.connect(any(), any(), any(), any(), any(), any(), any(), any(), any()) } returns null
+            }
+        }
+
+        viewModel.connect(ephemeral, password = "secret", rememberPassword = null)
+        val deadline = System.currentTimeMillis() + 10_000
+        var connectedUpdated = false
+        while (!connectedUpdated && viewModel.error.value == null && System.currentTimeMillis() < deadline) {
+            testDispatcher.scheduler.advanceUntilIdle()
+            Thread.sleep(20)
+            connectedUpdated = runCatching {
+                verify {
+                    sshSessionManager.updateStatus(
+                        "qc-socks-sess",
+                        SshSessionManager.SessionState.Status.CONNECTED,
+                    )
+                }
+                true
+            }.getOrDefault(false)
+        }
+
+        assertNull("error was: ${viewModel.error.value}", viewModel.error.value)
+        assertNull("tunnelOnly (-N) quick connect must not navigate to terminal", viewModel.navigateToTerminal.value)
+        coVerify(exactly = 0) { sshSessionManager.openShellAndAwaitReady(any(), any(), any()) }
+        val fwdSlot = slot<List<SshSessionManager.PortForwardInfo>>()
+        verify(exactly = 1) { sshSessionManager.applyPortForwards(eq("qc-socks-sess"), capture(fwdSlot)) }
+        assertEquals(1, fwdSlot.captured.size)
+        val fwd = fwdSlot.captured.single()
+        assertEquals(SshSessionManager.PortForwardType.DYNAMIC, fwd.type)
+        assertEquals("127.0.0.1", fwd.bindAddress)
+        assertEquals(1080, fwd.bindPort)
+        coVerify(exactly = 0) { repository.save(any()) }
+    }
+
+    @Test
     fun `glkvm profile without stored password prompts instead of dialling empty passwd and remembers when requested`() = runTest {
         val glkvm = ConnectionProfile(
             id = "glkvm-1",

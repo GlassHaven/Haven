@@ -1233,6 +1233,23 @@ fun ConnectionsScreen(
                 DirectConnectRow(target = directTarget, onClick = connectDirectly)
             }
 
+            val savedIds = remember(connections) { connections.mapTo(HashSet()) { it.id } }
+            val activeEphemeralSessions = remember(sessions, savedIds) {
+                sessions.values.filter { s ->
+                    s.profileId !in savedIds && (
+                        s.status == SshSessionManager.SessionState.Status.CONNECTED ||
+                            s.status == SshSessionManager.SessionState.Status.CONNECTING ||
+                            s.status == SshSessionManager.SessionState.Status.RECONNECTING
+                        )
+                }
+            }
+            activeEphemeralSessions.forEach { session ->
+                ActiveEphemeralSessionRow(
+                    session = session,
+                    onDisconnect = { viewModel.disconnect(session.profileId) },
+                )
+            }
+
             // Linux VM card — shown when Terminal app is installed and not hidden in settings
             if (connections.isEmpty()) {
                 EmptyState()
@@ -1806,6 +1823,69 @@ private fun DirectConnectRow(target: String, onClick: () -> Unit) {
     }
 }
 
+@Composable
+private fun ActiveEphemeralSessionRow(
+    session: SshSessionManager.SessionState,
+    onDisconnect: () -> Unit,
+) {
+    val forwardSummary = remember(session.activeForwards) {
+        session.activeForwards.joinToString(", ") { fwd ->
+            val actualPort = fwd.actualBoundPort
+            when (fwd.type) {
+                SshSessionManager.PortForwardType.DYNAMIC ->
+                    "SOCKS5 ${fwd.bindAddress}:$actualPort"
+                SshSessionManager.PortForwardType.LOCAL ->
+                    "-L ${fwd.bindAddress}:$actualPort -> ${fwd.targetHost}:${fwd.targetPort}"
+                SshSessionManager.PortForwardType.REMOTE ->
+                    "-R ${fwd.bindAddress}:${fwd.bindPort} -> ${fwd.targetHost}:${fwd.targetPort}"
+            }
+        }
+    }
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = 48.dp)
+            .padding(start = 8.dp, end = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(Modifier.width(STATUS_SLOT_WIDTH), contentAlignment = Alignment.Center) {
+            Icon(
+                Icons.Filled.Cable,
+                contentDescription = null,
+                tint = MaterialTheme.colorScheme.tertiary,
+                modifier = Modifier.size(20.dp),
+            )
+        }
+        Column(
+            modifier = Modifier
+                .weight(1f)
+                .padding(horizontal = 12.dp, vertical = 4.dp),
+        ) {
+            Text(
+                session.label.ifBlank { session.profileId },
+                style = MaterialTheme.typography.bodyMedium,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (forwardSummary.isNotEmpty()) {
+                Text(
+                    forwardSummary,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        IconButton(onClick = onDisconnect) {
+            Icon(
+                Icons.Filled.Close,
+                contentDescription = stringResource(R.string.common_disconnect),
+            )
+        }
+    }
+}
+
 private fun quickConnectAction(
     input: String,
     viewModel: ConnectionsViewModel,
@@ -1814,15 +1894,14 @@ private fun quickConnectAction(
     clearInput: () -> Unit,
     errorMessage: String,
 ) {
-    val profile = viewModel.parseQuickConnect(input)
-    if (profile == null) {
+    // #751, #919: Quick Connect dials an ephemeral one-off profile and stages
+    // any parsed -D/-L/-R forwards without writing to the database.
+    val ephemeral = viewModel.prepareQuickConnect(input)
+    if (ephemeral == null) {
         viewModel.showError(errorMessage)
         return
     }
     clearInput()
-    // #751: the quick-connect bar is a one-off by design — dial it ephemeral
-    // instead of saving a profile the user never asked to keep.
-    val ephemeral = profile.copy().also { it.ephemeral = true }
     if (ephemeral.isLocal) {
         viewModel.connect(ephemeral, "")
     } else if (sshKeys.isNotEmpty()) {

@@ -108,6 +108,98 @@ class ConnectionConfigTest {
         assertEquals(8022, config.port)
     }
 
+    @Test
+    fun `parseQuickConnectCommand parses ssh -D with user and port flag`() {
+        val cmd = ConnectionConfig.parseQuickConnectCommand("ssh -D 1080 alice@192.168.1.10 -p 2222")
+        assertNotNull(cmd)
+        assertEquals("alice", cmd!!.username)
+        assertEquals("192.168.1.10", cmd.host)
+        assertEquals(2222, cmd.port)
+        assertEquals(false, cmd.tunnelOnly)
+        assertEquals(1, cmd.forwards.size)
+        assertEquals(
+            ConnectionConfig.QuickConnectForward(
+                type = ConnectionConfig.QuickConnectForwardType.DYNAMIC,
+                bindAddress = "127.0.0.1",
+                bindPort = 1080,
+            ),
+            cmd.forwards.single(),
+        )
+    }
+
+    @Test
+    fun `parseQuickConnectCommand parses attached flags -N -L -R -l and IPv6 addresses`() {
+        val cmd = ConnectionConfig.parseQuickConnectCommand(
+            "ssh -ND [::1]:1080 -L 0.0.0.0:8080:[2001:db8::2]:80 -R *:9000:127.0.0.1:3000 -l deploy -p2200 [2001:db8::1]"
+        )
+        assertNotNull(cmd)
+        assertEquals("deploy", cmd!!.username)
+        assertEquals("2001:db8::1", cmd.host)
+        assertEquals(2200, cmd.port)
+        assertEquals(true, cmd.tunnelOnly)
+        assertEquals(3, cmd.forwards.size)
+        assertEquals(
+            ConnectionConfig.QuickConnectForward(
+                type = ConnectionConfig.QuickConnectForwardType.DYNAMIC,
+                bindAddress = "::1",
+                bindPort = 1080,
+            ),
+            cmd.forwards[0],
+        )
+        assertEquals(
+            ConnectionConfig.QuickConnectForward(
+                type = ConnectionConfig.QuickConnectForwardType.LOCAL,
+                bindAddress = "0.0.0.0",
+                bindPort = 8080,
+                targetHost = "2001:db8::2",
+                targetPort = 80,
+            ),
+            cmd.forwards[1],
+        )
+        assertEquals(
+            ConnectionConfig.QuickConnectForward(
+                type = ConnectionConfig.QuickConnectForwardType.REMOTE,
+                bindAddress = "0.0.0.0",
+                bindPort = 9000,
+                targetHost = "127.0.0.1",
+                targetPort = 3000,
+            ),
+            cmd.forwards[2],
+        )
+    }
+
+    @Test
+    fun `parseQuickConnectCommand allows omitted username when explicit ssh or flag is present`() {
+        val withSsh = ConnectionConfig.parseQuickConnectCommand("ssh -D 1080 10.0.0.5")
+        assertNotNull(withSsh)
+        assertEquals("", withSsh!!.username)
+        assertEquals("10.0.0.5", withSsh.host)
+        assertEquals(22, withSsh.port)
+        assertEquals(1, withSsh.forwards.size)
+
+        val bareFlag = ConnectionConfig.parseQuickConnectCommand("-D1080 10.0.0.5:2222")
+        assertNotNull(bareFlag)
+        assertEquals("", bareFlag!!.username)
+        assertEquals("10.0.0.5", bareFlag.host)
+        assertEquals(2222, bareFlag.port)
+
+        // Plain search word without user@, ssh prefix, or flags must stay null so
+        // typing in the unified filter bar does not falsely offer Direct Connect.
+        assertNull(ConnectionConfig.parseQuickConnectCommand("example.com"))
+        assertNull(ConnectionConfig.parseQuickConnectCommand("prod-db"))
+    }
+
+    @Test
+    fun `parseQuickConnectCommand rejects malformed flags ports and extra arguments`() {
+        assertNull(ConnectionConfig.parseQuickConnectCommand("ssh"))
+        assertNull(ConnectionConfig.parseQuickConnectCommand("ssh -D"))
+        assertNull(ConnectionConfig.parseQuickConnectCommand("ssh -D 70000 user@host"))
+        assertNull(ConnectionConfig.parseQuickConnectCommand("ssh -L 8080:localhost user@host"))
+        assertNull(ConnectionConfig.parseQuickConnectCommand("ssh -X user@host"))
+        assertNull(ConnectionConfig.parseQuickConnectCommand("ssh user@host uptime"))
+        assertNull(ConnectionConfig.parseQuickConnectCommand("https://example.com"))
+    }
+
     // Auth method equality
 
     @Test

@@ -1,5 +1,6 @@
 package sh.haven.core.rdp
 
+import android.annotation.SuppressLint
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.DnsResolver
@@ -346,7 +347,7 @@ object AndroidKdcResolver {
 
     private fun querySrvRecords(context: Context?, qname: String): List<DnsSrvRecord> {
         val cm = context?.getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
-        val activeNetwork = cm?.activeNetwork
+        val activeNetwork = runCatching { cm?.activeNetwork }.getOrNull()
 
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
             val viaApi = queryViaDnsResolver(activeNetwork, qname)
@@ -354,7 +355,9 @@ object AndroidKdcResolver {
         }
 
         // Fallback for API 26–28 (or if DnsResolver returned empty/unavailable).
-        val dnsServers = activeNetwork?.let { cm.getLinkProperties(it)?.dnsServers }.orEmpty()
+        val dnsServers = activeNetwork
+            ?.let { net -> runCatching { cm?.getLinkProperties(net)?.dnsServers }.getOrNull() }
+            .orEmpty()
         for (server in dnsServers.take(3)) {
             val viaUdp = queryViaUdpDns(server, qname)
             if (viaUdp.isNotEmpty()) return viaUdp
@@ -362,6 +365,9 @@ object AndroidKdcResolver {
         return emptyList()
     }
 
+    // DnsResolver.rawQuery supports arbitrary RFC 1035 QTYPEs including SRV (33),
+    // but Android's @QueryType annotation only enumerates A/AAAA/HTTPS.
+    @SuppressLint("WrongConstant")
     private fun queryViaDnsResolver(
         network: android.net.Network?,
         qname: String,
@@ -376,7 +382,7 @@ object AndroidKdcResolver {
                 qname,
                 DnsResolver.CLASS_IN,
                 DNS_TYPE_SRV,
-                0,
+                DnsResolver.FLAG_EMPTY,
                 executor,
                 cancel,
                 object : DnsResolver.Callback<ByteArray> {

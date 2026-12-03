@@ -1,0 +1,1 @@
+- Add RDP Kerberos authentication inside CredSSP/NLA with automatic _kerberos._tcp.<realm> DNS SRV discovery, optional manual KDC server override, and TERMSRV/<hostname> SPNs over SSH forwards (#920)

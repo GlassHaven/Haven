@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.7
+
+- Add RDP Kerberos authentication inside CredSSP / NLA (SPNEGO) with automatic `_kerberos._tcp.<realm>` DNS SRV discovery on the active network (including always-on VPNs), an optional manual KDC server override, fail-closed SOCKS5 routing for in-app tunnels, and proper `TERMSRV/<hostname>` SPNs over SSH forwards (#920, thanks bradin-mcclelland).
+
 ## v6.0.6
 
 - Align terminal URL visual underlines in `termlib` with `TerminalScreenState`'s cached multi-line URL grid so lines after an explicit newline (such as `/1` in `https://example.com\n/1`) are no longer underlined when tap-to-open ends the link at the newline (#791, thanks UlyssesZh).

@@ -98,3 +98,12 @@ codegen-units = 1
 # We cannot fix that from here, but a decoder bug should cost the session, not
 # the process — connect() catches the unwind and reports it through on_error.
 panic = "unwind"
+
+# #920: sspi 0.23.0 rejects Windows's SPNEGO Kerberos mechListMIC because Windows
+# signs the mechListMIC with sequence number 0 regardless of the AP-REP sequence
+# number (Devolutions/sspi-rs#748, fixed in PR #772 / sspi 0.23.1). ironrdp-connector
+# 0.12.0 pins picky = "=7.0.0-rc.26" while sspi 0.23.1 bumped picky to rc.27, so we
+# pin the exact PR #772 merge commit (still on picky rc.26) until ironrdp-connector
+# publishes a release compatible with sspi >= 0.23.1.
+[patch.crates-io]
+sspi = { git = "https://github.com/Devolutions/sspi-rs", rev = "08d862279488dcdd0030050d7047bef85686a57a" }

@@ -784,10 +784,21 @@ impl RdpClient {
         // the target's shape, so nothing here needs to name it.
         remember_secret(&self.config.username);
         remember_secret(&self.config.domain);
+        if !self.config.domain.is_empty() {
+            // #920/#477: Kerberos logs the realm in uppercase (`CORP.LOCAL`) and
+            // SPNs in lowercase (`TERMSRV/host.corp.local`).
+            remember_secret(&self.config.domain.to_ascii_uppercase());
+            remember_secret(&self.config.domain.to_ascii_lowercase());
+        }
+        if let Some((_, suffix)) = self.config.username.rsplit_once('@') {
+            remember_secret(&suffix.to_ascii_uppercase());
+            remember_secret(&suffix.to_ascii_lowercase());
+        }
         remember_secret(&self.config.password);
         remember_secret(&host);
         if let Some(ref sn) = self.config.server_name {
             remember_secret(sn);
+            remember_secret(&sn.to_ascii_lowercase());
         }
         if let Some(ref kdc) = self.config.kdc_url {
             remember_secret(kdc);

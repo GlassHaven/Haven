@@ -465,6 +465,10 @@
     <string name="connections_helper_spice_auth">SPICE користи један необавезни тикет/лозинку. Оставите празно у случају сервера који не користи тикете.</string>
     <string name="connections_helper_rdp_host_via_ssh">Како се приступа RDP серверу са SSH сервера — обично 127.0.0.1 ако се налазе на истој машини.</string>
     <string name="connections_helper_rdp_nla">Подразумевано је укључено. Искључите ако сервер одбија Haven-ов NLA (неке Windows Server 2025 конфигурације — „Require NLA” само за SSL на серверу мора бити искључено да би се успоставила веза).</string>
+    <string name="connections_toggle_rdp_kerberos">Користи Kerberos аутентификацију</string>
+    <string name="connections_helper_rdp_kerberos">Аутентификација путем Kerberos-а унутар NLA (SPNEGO). Користите име хоста (FQDN) сервера, а не IP адресу.</string>
+    <string name="connections_field_rdp_kdc_optional">KDC сервер (опционо)</string>
+    <string name="connections_helper_rdp_kdc">Оставите празно за откривање путем _kerberos._tcp.&lt;realm&gt; DNS SRV. Унесите host, host:port или tcp://host:88 за ручни унос.</string>
     <string name="connections_action_manage_tunnels">Управљање тунелима…</string>
     <string name="connections_helper_cloudflare_routing">Рутира се кроз Cloudflare Tunnel конектор. Хост изнад се користи као име хоста тунела; порт се не примењује (конектор одлучује о узводном SSH циљу).</string>
     <string name="connections_vnc_depth_24">24-битна боја (најбољи квалитет)</string>

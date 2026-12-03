@@ -302,6 +302,8 @@ fun ConnectionEditDialog(
     var rdpSshForward by rememberSaveable { mutableStateOf(existing?.rdpSshForward ?: false) }
     var rdpSshProfileId by rememberSaveable { mutableStateOf(existing?.rdpSshProfileId) }
     var rdpUseNla by rememberSaveable { mutableStateOf(existing?.rdpUseNla ?: true) }
+    var rdpUseKerberos by rememberSaveable { mutableStateOf(existing?.rdpUseKerberos ?: false) }
+    var rdpKdcUrl by rememberSaveable { mutableStateOf(existing?.rdpKdcUrl ?: "") }
     var rdpColorDepth by rememberSaveable { mutableStateOf(existing?.rdpColorDepth ?: 32) }
     var rdpClipboard by rememberSaveable { mutableStateOf(existing?.rdpClipboard ?: false) }
     var rdpAudioMode by rememberSaveable {
@@ -2241,6 +2243,40 @@ fun ConnectionEditDialog(
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
+                    if (rdpUseNla) {
+                        Spacer(Modifier.height(4.dp))
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            androidx.compose.material3.Checkbox(
+                                checked = rdpUseKerberos,
+                                onCheckedChange = { rdpUseKerberos = it },
+                            )
+                            Text(
+                                stringResource(R.string.connections_toggle_rdp_kerberos),
+                                style = MaterialTheme.typography.bodyMedium,
+                            )
+                        }
+                        Text(
+                            stringResource(R.string.connections_helper_rdp_kerberos),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        if (rdpUseKerberos) {
+                            Spacer(Modifier.height(4.dp))
+                            OutlinedTextField(
+                                value = rdpKdcUrl,
+                                onValueChange = { rdpKdcUrl = it },
+                                label = { Text(stringResource(R.string.connections_field_rdp_kdc_optional)) },
+                                placeholder = { Text("dc01.corp.local:88") },
+                                singleLine = true,
+                                modifier = Modifier.fillMaxWidth(),
+                            )
+                            Text(
+                                stringResource(R.string.connections_helper_rdp_kdc),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        }
+                    }
                     Spacer(Modifier.height(8.dp))
                     // Colour-depth picker. Empirical matrix from #109:
                     //   16-bit: works on everything (slow on Windows)
@@ -4421,6 +4457,8 @@ fun ConnectionEditDialog(
                                 rdpSshForward = rdpSshForward,
                                 rdpSshProfileId = tunnelCarrierForSave(rdpSshForward, rdpSshProfileId),
                                 rdpUseNla = rdpUseNla,
+                                rdpUseKerberos = rdpUseNla && rdpUseKerberos,
+                                rdpKdcUrl = rdpKdcUrl.trim().ifBlank { null },
                                 rdpColorDepth = rdpColorDepth,
                                 rdpClipboard = rdpClipboard,
                                 rdpAudioMode = rdpAudioMode,

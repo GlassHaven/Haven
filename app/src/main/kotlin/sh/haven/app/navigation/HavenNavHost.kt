@@ -336,6 +336,8 @@ fun HavenNavHost(
                 nav.host, nav.port, nav.username, nav.password, nav.domain,
                 nav.sshForward, nav.sshSessionId, nav.profileId,
                 useNla = nav.useNla,
+                useKerberos = nav.useKerberos,
+                kdcUrl = nav.kdcUrl,
                 colorDepth = nav.colorDepth,
                 keyboardLayout = nav.keyboardLayout,
                 enableClipboard = nav.enableClipboard,

@@ -132,6 +132,9 @@ fn main() -> ExitCode {
         enable_location: false,
         enable_camera: false,
         enable_microphone: false,
+        use_kerberos: std::env::var("RDP_KERBEROS").map(|v| v == "1").unwrap_or(false),
+        kdc_url: std::env::var("RDP_KDC_URL").ok().filter(|s| !s.trim().is_empty()),
+        server_name: std::env::var("RDP_SERVER_NAME").ok().filter(|s| !s.trim().is_empty()),
     };
 
     let client = Arc::new(RdpClient::new(config));

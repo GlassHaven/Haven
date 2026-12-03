@@ -20123,6 +20123,86 @@
      }
     },
     {
+     "name": "connections_toggle_rdp_kerberos",
+     "en": "Use Kerberos authentication",
+     "comment": "Connection edit dialog: remaining field labels, toggles and helper text.",
+     "args": [],
+     "t": {
+      "ar": "استخدام مصادقة Kerberos",
+      "bn": "Kerberos প্রমাণীকরণ ব্যবহার করুন",
+      "de": "Kerberos-Authentifizierung verwenden",
+      "es": "Usar autenticación Kerberos",
+      "fr": "Utiliser l’authentification Kerberos",
+      "hi": "Kerberos प्रमाणीकरण का उपयोग करें",
+      "ja": "Kerberos 認証を使用",
+      "ko": "Kerberos 인증 사용",
+      "pt": "Usar autenticação Kerberos",
+      "ru": "Использовать аутентификацию Kerberos",
+      "sr": "Користи Kerberos аутентификацију",
+      "zh": "使用 Kerberos 身份验证"
+     }
+    },
+    {
+     "name": "connections_helper_rdp_kerberos",
+     "en": "Authenticate via Kerberos inside NLA (SPNEGO). Use the server hostname (FQDN), not an IP address.",
+     "comment": "Connection edit dialog: remaining field labels, toggles and helper text.",
+     "args": [],
+     "t": {
+      "ar": "المصادقة عبر Kerberos داخل NLA ‏(SPNEGO). استخدم اسم المضيف الكامل (FQDN) بدلاً من عنوان IP.",
+      "bn": "NLA (SPNEGO)-এর ভেতরে Kerberos দিয়ে প্রমাণীকরণ করুন। IP ঠিকানার পরিবর্তে সার্ভারের হোস্টনাম (FQDN) ব্যবহার করুন।",
+      "de": "Über Kerberos innerhalb von NLA (SPNEGO) authentifizieren. Hostnamen (FQDN) statt einer IP-Adresse verwenden.",
+      "es": "Autenticar mediante Kerberos dentro de NLA (SPNEGO). Usa el nombre de host (FQDN) del servidor, no una dirección IP.",
+      "fr": "S’authentifier via Kerberos dans NLA (SPNEGO). Utilisez le nom d’hôte (FQDN) du serveur, pas une adresse IP.",
+      "hi": "NLA (SPNEGO) के भीतर Kerberos से प्रमाणीकरण करें। IP पते के बजाय सर्वर होस्टनाम (FQDN) का उपयोग करें।",
+      "ja": "NLA (SPNEGO) 内で Kerberos 認証を行います。IP アドレスではなくサーバーのホスト名 (FQDN) を指定してください。",
+      "ko": "NLA(SPNEGO) 내에서 Kerberos로 인증합니다. IP 주소 대신 서버 호스트 이름(FQDN)을 사용하세요.",
+      "pt": "Autenticar via Kerberos dentro do NLA (SPNEGO). Use o nome de host (FQDN) do servidor, não um endereço IP.",
+      "ru": "Аутентификация через Kerberos внутри NLA (SPNEGO). Укажите имя хоста (FQDN) сервера, а не IP-адрес.",
+      "sr": "Аутентификација путем Kerberos-а унутар NLA (SPNEGO). Користите име хоста (FQDN) сервера, а не IP адресу.",
+      "zh": "在 NLA (SPNEGO) 中使用 Kerberos 进行身份验证。请填写服务器主机名 (FQDN)，而不是 IP 地址。"
+     }
+    },
+    {
+     "name": "connections_field_rdp_kdc_optional",
+     "en": "KDC server (optional)",
+     "comment": "Connection edit dialog: remaining field labels, toggles and helper text.",
+     "args": [],
+     "t": {
+      "ar": "خادم KDC (اختياري)",
+      "bn": "KDC সার্ভার (ঐচ্ছিক)",
+      "de": "KDC-Server (optional)",
+      "es": "Servidor KDC (opcional)",
+      "fr": "Serveur KDC (facultatif)",
+      "hi": "KDC सर्वर (वैकल्पिक)",
+      "ja": "KDC サーバー (任意)",
+      "ko": "KDC 서버 (선택 사항)",
+      "pt": "Servidor KDC (opcional)",
+      "ru": "Сервер KDC (необязательно)",
+      "sr": "KDC сервер (опционо)",
+      "zh": "KDC 服务器（可选）"
+     }
+    },
+    {
+     "name": "connections_helper_rdp_kdc",
+     "en": "Leave blank to discover via _kerberos._tcp.&lt;realm&gt; DNS SRV. Set host, host:port, or tcp://host:88 to override.",
+     "comment": "Connection edit dialog: remaining field labels, toggles and helper text.",
+     "args": [],
+     "t": {
+      "ar": "اتركه فارغاً للاكتشاف عبر سجل _kerberos._tcp.&lt;realm&gt; DNS SRV. عيّن host أو host:port أو tcp://host:88 للتجاوز.",
+      "bn": "_kerberos._tcp.&lt;realm&gt; DNS SRV দিয়ে স্বয়ংক্রিয়ভাবে খুঁজতে ফাঁকা রাখুন। ওভাররাইড করতে host, host:port বা tcp://host:88 দিন।",
+      "de": "Leer lassen für automatische Erkennung über _kerberos._tcp.&lt;realm&gt; DNS SRV. Zum Überschreiben host, host:port oder tcp://host:88 angeben.",
+      "es": "Déjalo vacío para descubrir mediante _kerberos._tcp.&lt;realm&gt; DNS SRV. Indica host, host:port o tcp://host:88 para anularlo.",
+      "fr": "Laisser vide pour la découverte via _kerberos._tcp.&lt;realm&gt; DNS SRV. Saisir host, host:port ou tcp://host:88 pour forcer.",
+      "hi": "_kerberos._tcp.&lt;realm&gt; DNS SRV से खोजने के लिए खाली छोड़ें। ओवरराइड करने के लिए host, host:port या tcp://host:88 सेट करें।",
+      "ja": "空欄にすると _kerberos._tcp.&lt;realm&gt; の DNS SRV で自動検出します。手動指定する場合は host、host:port、または tcp://host:88 を入力してください。",
+      "ko": "비워 두면 _kerberos._tcp.&lt;realm&gt; DNS SRV로 자동 검색합니다. 직접 지정하려면 host, host:port 또는 tcp://host:88을 입력하세요.",
+      "pt": "Deixe em branco para descobrir via _kerberos._tcp.&lt;realm&gt; DNS SRV. Informe host, host:port ou tcp://host:88 para substituir.",
+      "ru": "Оставьте пустым для поиска через _kerberos._tcp.&lt;realm&gt; DNS SRV. Для переопределения укажите host, host:port или tcp://host:88.",
+      "sr": "Оставите празно за откривање путем _kerberos._tcp.&lt;realm&gt; DNS SRV. Унесите host, host:port или tcp://host:88 за ручни унос.",
+      "zh": "留空将通过 _kerberos._tcp.&lt;realm&gt; DNS SRV 自动发现。如需手动指定，请填写 host、host:port 或 tcp://host:88。"
+     }
+    },
+    {
      "name": "connections_action_manage_tunnels",
      "en": "Manage tunnels…",
      "comment": "Connection edit dialog: remaining field labels, toggles and helper text.",

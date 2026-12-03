@@ -139,6 +139,28 @@ class RdpSession(
      * [enableMicrophone] is active. Owned and closed by this [RdpSession].
      */
     private val microphoneBackendFactory: ((RdpSession) -> RdpMicrophoneBackend)? = null,
+    /**
+     * #920: enable Kerberos authentication inside CredSSP / NLA (SPNEGO).
+     * Requires [useNla] and a hostname/FQDN in [certHost] so `TERMSRV/<host>`
+     * can be constructed.
+     */
+    private val useKerberos: Boolean = false,
+    /**
+     * #920: optional manual KDC endpoint (`host`, `host:port`, `tcp://host:88`).
+     * When blank and [useKerberos] is true, [kdcResolver] resolves
+     * `_kerberos._tcp.<realm>` via DNS SRV.
+     */
+    private val kdcUrl: String? = null,
+    /**
+     * #920: resolver used to obtain the KDC URL when [useKerberos] is enabled.
+     * Defaults to [AndroidKdcResolver.resolve] without a Context (manual KDC
+     * only); callers with an Android `Context` pass a lambda capturing it so
+     * `_kerberos._tcp.<realm>` DNS SRV lookup works on the active VPN network.
+     */
+    private val kdcResolver: (explicitKdcUrl: String?, username: String, domain: String, useSocksProxy: Boolean) -> KdcResolutionResult =
+        { explicit, user, dom, viaSocks ->
+            AndroidKdcResolver.resolve(null, explicit, user, dom, viaSocks)
+        },
 ) : Closeable {
 
     @Volatile
@@ -266,6 +288,34 @@ class RdpSession(
             // fields, or Windows authenticates the transport and then shows the
             // lock screen. Splitting only — a bare UPN is left alone.
             val logon = qualifyRdpLogon(username, domain)
+            val effectiveKerberos = useKerberos && useNla
+            val resolvedKdcUrl: String? = if (effectiveKerberos) {
+                when (
+                    val res = kdcResolver(
+                        kdcUrl,
+                        logon.username,
+                        logon.domain,
+                        socksProxy != null,
+                    )
+                ) {
+                    is KdcResolutionResult.Resolved -> {
+                        // #477: log only resolution shape, never raw KDC hostname/IP.
+                        val scheme = res.kdcUrl.substringBefore("://", "tcp")
+                        log(
+                            "D",
+                            "Kerberos KDC resolved: source=${res.source} scheme=$scheme records=${res.recordCount}",
+                        )
+                        res.kdcUrl
+                    }
+                    is KdcResolutionResult.Failed -> {
+                        log("E", "Kerberos KDC resolution failed: ${res.reason}")
+                        onError?.invoke(IllegalStateException(res.reason))
+                        return
+                    }
+                }
+            } else {
+                null
+            }
             val config = RdpConfig(
                 username = logon.username,
                 password = password,
@@ -299,6 +349,9 @@ class RdpSession(
                 enableLocation = enableLocation,
                 enableCamera = enableCamera,
                 enableMicrophone = enableMicrophone,
+                useKerberos = effectiveKerberos,
+                kdcUrl = resolvedKdcUrl,
+                serverName = certHost.takeIf { it.isNotBlank() },
             )
 
             // #477: record which settings this session actually ran with. Two
@@ -310,8 +363,9 @@ class RdpSession(
                 "D",
                 "RDP settings: avc420=${config.avcEnabled} progressiveUpgrade=" +
                     "${config.progressiveUpgrade} colorDepth=$colorDepth nla=$useNla " +
-                    "klid=0x${config.keyboardLayout.toString(16)} clipboard=${config.enableClipboard} " +
-                    "audio=${config.audioMode} sharedDrive=${sharedDriveBackend != null} " +
+                    "kerberos=$effectiveKerberos klid=0x${config.keyboardLayout.toString(16)} " +
+                    "clipboard=${config.enableClipboard} audio=${config.audioMode} " +
+                    "sharedDrive=${sharedDriveBackend != null} " +
                     "location=${config.enableLocation} camera=${config.enableCamera} " +
                     "mic=${config.enableMicrophone}",
             )

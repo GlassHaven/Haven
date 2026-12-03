@@ -390,6 +390,10 @@
     <string name="connections_helper_vnc_auth">Оставьте имя пользователя пустым для классического VncAuth (8-символьный пароль). Заполните имя пользователя для VeNCrypt (wayvnc, TigerVNC) — поддерживает более длинные пароли и TLS-шифрование. Для общего экрана macOS укажите имя и пароль своей учётной записи macOS, чтобы открыть собственный рабочий стол.</string>
     <string name="connections_helper_rdp_host_via_ssh">Где RDP-сервер доступен с SSH-сервера — обычно 127.0.0.1, если это одна машина.</string>
     <string name="connections_helper_rdp_nla">Включено по умолчанию. Отключите, если сервер отклоняет NLA от Haven (некоторые конфигурации Windows Server 2025 — на сервере должно быть отключено \"Require NLA\" для подключения только по SSL).</string>
+    <string name="connections_toggle_rdp_kerberos">Использовать аутентификацию Kerberos</string>
+    <string name="connections_helper_rdp_kerberos">Аутентификация через Kerberos внутри NLA (SPNEGO). Укажите имя хоста (FQDN) сервера, а не IP-адрес.</string>
+    <string name="connections_field_rdp_kdc_optional">Сервер KDC (необязательно)</string>
+    <string name="connections_helper_rdp_kdc">Оставьте пустым для поиска через _kerberos._tcp.&lt;realm&gt; DNS SRV. Для переопределения укажите host, host:port или tcp://host:88.</string>
     <string name="connections_action_manage_tunnels">Управление туннелями…</string>
     <string name="connections_helper_cloudflare_routing">Маршрутизация через коннектор Cloudflare Tunnel. Хост выше используется как имя хоста туннеля; порт не применяется (коннектор сам определяет вышестоящую цель SSH).</string>
     <string name="connections_vnc_depth_24">24-битный цвет (наилучшее качество)</string>

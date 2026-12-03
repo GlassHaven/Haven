@@ -1513,6 +1513,8 @@ class DesktopViewModel @Inject constructor(
                         sshSessionId = sshSessionId,
                         profileId = profile.id,
                         useNla = profile.rdpUseNla,
+                        useKerberos = profile.rdpUseKerberos,
+                        kdcUrl = profile.rdpKdcUrl,
                         colorDepth = profile.rdpColorDepth,
                         keyboardLayout = profile.keyboardLayout,
                         enableClipboard = profile.rdpClipboard,
@@ -2637,6 +2639,8 @@ class DesktopViewModel @Inject constructor(
         sshSessionId: String? = null,
         profileId: String? = null,
         useNla: Boolean = true,
+        useKerberos: Boolean? = null,
+        kdcUrl: String? = null,
         colorDepth: Int = 16,
         keyboardLayout: String? = null,
         enableClipboard: Boolean? = null,
@@ -2764,6 +2768,11 @@ class DesktopViewModel @Inject constructor(
                 val effectiveMicrophone = enableMicrophone
                     ?: storedProfile?.rdpMicrophone
                     ?: false
+                val effectiveKerberos = useKerberos
+                    ?: storedProfile?.rdpUseKerberos
+                    ?: false
+                val effectiveKdcUrl = (kdcUrl ?: storedProfile?.rdpKdcUrl)
+                    ?.takeIf { it.isNotBlank() }
 
                 val session = RdpSession(
                     sessionId = "rdp-$tabId",
@@ -2778,6 +2787,8 @@ class DesktopViewModel @Inject constructor(
                     colorDepth = colorDepth,
                     verboseBuffer = verboseBuffer,
                     socksProxy = rdpSocksProxy,
+                    certHost = host,
+                    certPort = port,
                     keyboardLayout = effectiveLayout,
                     enableClipboard = effectiveClipboard,
                     audioMode = effectiveAudioMode,
@@ -2816,6 +2827,17 @@ class DesktopViewModel @Inject constructor(
                         }
                     } else {
                         null
+                    },
+                    useKerberos = effectiveKerberos,
+                    kdcUrl = effectiveKdcUrl,
+                    kdcResolver = { explicit, user, dom, viaSocks ->
+                        sh.haven.core.rdp.AndroidKdcResolver.resolve(
+                            context = appContext,
+                            explicitKdcUrl = explicit,
+                            username = user,
+                            domain = dom,
+                            useSocksProxy = viaSocks,
+                        )
                     },
                 )
                 session.onFrameUpdate = { bitmap -> frame.value = bitmap }

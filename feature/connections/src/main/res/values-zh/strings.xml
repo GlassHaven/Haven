@@ -388,6 +388,10 @@
     <string name="connections_helper_vnc_auth">经典 VncAuth（8 字符密码）请将用户名留空。VeNCrypt（wayvnc、TigerVNC）请填写用户名 — 支持更长的密码和 TLS 加密。连接 macOS 屏幕共享时，填写 macOS 账户名和登录密码，即可共享你自己的桌面。</string>
     <string name="connections_helper_rdp_host_via_ssh">RDP 服务器从 SSH 服务器可访问的位置 — 如果是同一台机器，通常为 127.0.0.1。</string>
     <string name="connections_helper_rdp_nla">默认开启。如果服务器拒绝 Haven 的 NLA，请关闭（某些 Windows Server 2025 配置 — 服务器必须禁用\"Require NLA\"才能仅通过 SSL 连接）。</string>
+    <string name="connections_toggle_rdp_kerberos">使用 Kerberos 身份验证</string>
+    <string name="connections_helper_rdp_kerberos">在 NLA (SPNEGO) 中使用 Kerberos 进行身份验证。请填写服务器主机名 (FQDN)，而不是 IP 地址。</string>
+    <string name="connections_field_rdp_kdc_optional">KDC 服务器（可选）</string>
+    <string name="connections_helper_rdp_kdc">留空将通过 _kerberos._tcp.&lt;realm&gt; DNS SRV 自动发现。如需手动指定，请填写 host、host:port 或 tcp://host:88。</string>
     <string name="connections_action_manage_tunnels">管理隧道…</string>
     <string name="connections_helper_cloudflare_routing">通过 Cloudflare Tunnel 连接器路由。上面的主机用作隧道主机名；端口不适用（连接器决定上游 SSH 目标）。</string>
     <string name="connections_vnc_depth_24">24 位色彩（最佳质量）</string>

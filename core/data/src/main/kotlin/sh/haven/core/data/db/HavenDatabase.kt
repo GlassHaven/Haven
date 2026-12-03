@@ -58,7 +58,7 @@ import sh.haven.core.data.db.entities.WorkspaceProfile
         ChatConversation::class,
         ChatMessage::class,
     ],
-    version = 97,
+    version = 98,
     exportSchema = true,
 )
 abstract class HavenDatabase : RoomDatabase() {
@@ -1474,6 +1474,14 @@ abstract class HavenDatabase : RoomDatabase() {
                 addColumnIfMissing(db, "connection_profiles", "localColorPrompt", "INTEGER NOT NULL DEFAULT 0")
                 addColumnIfMissing(db, "connection_profiles", "localCustomPs1", "TEXT DEFAULT NULL")
                 addColumnIfMissing(db, "connection_profiles", "localShellCommand", "TEXT DEFAULT NULL")
+            }
+        }
+
+        /** #920: per-profile RDP Kerberos authentication toggle and optional KDC server override. */
+        val MIGRATION_97_98 = object : Migration(97, 98) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                addColumnIfMissing(db, "connection_profiles", "rdpUseKerberos", "INTEGER NOT NULL DEFAULT 0")
+                addColumnIfMissing(db, "connection_profiles", "rdpKdcUrl", "TEXT DEFAULT NULL")
             }
         }
 

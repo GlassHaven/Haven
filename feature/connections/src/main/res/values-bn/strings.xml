@@ -390,6 +390,10 @@
     <string name="connections_helper_vnc_auth">ক্লাসিক VncAuth (৮-অক্ষরের পাসওয়ার্ড) এর জন্য ব্যবহারকারীর নাম খালি রাখুন। VeNCrypt (wayvnc, TigerVNC) এর জন্য ব্যবহারকারীর নাম পূরণ করুন — দীর্ঘ পাসওয়ার্ড এবং TLS এনক্রিপশন সমর্থন করে। macOS স্ক্রিন শেয়ারিংয়ের জন্য, নিজের ডেস্কটপ শেয়ার করতে আপনার macOS অ্যাকাউন্টের নাম ও পাসওয়ার্ড দিন।</string>
     <string name="connections_helper_rdp_host_via_ssh">SSH সার্ভার থেকে RDP সার্ভার কোথায় পৌঁছানো যায় — একই মেশিন হলে সাধারণত 127.0.0.1।</string>
     <string name="connections_helper_rdp_nla">ডিফল্টভাবে চালু। সার্ভার Haven-এর NLA প্রত্যাখ্যান করলে বন্ধ করুন (কিছু Windows Server 2025 সেটআপ — শুধু-SSL সংযোগের জন্য সার্ভারে \"Require NLA\" নিষ্ক্রিয় থাকতে হবে)।</string>
+    <string name="connections_toggle_rdp_kerberos">Kerberos প্রমাণীকরণ ব্যবহার করুন</string>
+    <string name="connections_helper_rdp_kerberos">NLA (SPNEGO)-এর ভেতরে Kerberos দিয়ে প্রমাণীকরণ করুন। IP ঠিকানার পরিবর্তে সার্ভারের হোস্টনাম (FQDN) ব্যবহার করুন।</string>
+    <string name="connections_field_rdp_kdc_optional">KDC সার্ভার (ঐচ্ছিক)</string>
+    <string name="connections_helper_rdp_kdc">_kerberos._tcp.&lt;realm&gt; DNS SRV দিয়ে স্বয়ংক্রিয়ভাবে খুঁজতে ফাঁকা রাখুন। ওভাররাইড করতে host, host:port বা tcp://host:88 দিন।</string>
     <string name="connections_action_manage_tunnels">টানেল পরিচালনা করুন…</string>
     <string name="connections_helper_cloudflare_routing">একটি Cloudflare Tunnel কানেক্টরের মাধ্যমে রাউটিং। উপরের হোস্ট টানেল হোস্টনাম হিসেবে ব্যবহৃত হয়; পোর্ট প্রযোজ্য নয় (কানেক্টর আপস্ট্রিম SSH লক্ষ্য নির্ধারণ করে)।</string>
     <string name="connections_vnc_depth_24">24-বিট রঙ (সেরা মান)</string>

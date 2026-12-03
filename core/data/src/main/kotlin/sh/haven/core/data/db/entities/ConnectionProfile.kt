@@ -93,6 +93,20 @@ data class ConnectionProfile @Ignore constructor(
      */
     val rdpUseNla: Boolean = true,
     /**
+     * #920: use Kerberos authentication inside CredSSP / NLA (SPNEGO).
+     * Requires `rdpUseNla = true` and a hostname/FQDN target so the
+     * `TERMSRV/<hostname>` SPN can be built. Off by default.
+     */
+    @ColumnInfo(defaultValue = "0")
+    val rdpUseKerberos: Boolean = false,
+    /**
+     * #920: optional manual KDC server (`host`, `host:port`, or `tcp://host:88`).
+     * When null/blank and `rdpUseKerberos` is true, Haven discovers the KDC via
+     * `_kerberos._tcp.<realm>` DNS SRV records on the active network.
+     */
+    @ColumnInfo(defaultValue = "NULL")
+    val rdpKdcUrl: String? = null,
+    /**
      * RDP colour depth in bits per pixel. Default 32 — required by
      * Windows when the EGFX `SUPPORT_DYN_VC_GFX_PROTOCOL` early-cap
      * flag is set (v5.24.69+). 16 worked against every server type
@@ -553,6 +567,8 @@ data class ConnectionProfile @Ignore constructor(
         rdpSshForward: Boolean,
         rdpSshProfileId: String?,
         rdpUseNla: Boolean,
+        rdpUseKerberos: Boolean,
+        rdpKdcUrl: String?,
         rdpColorDepth: Int,
         rdpClipboard: Boolean,
         rdpAudioMode: String,
@@ -681,6 +697,8 @@ data class ConnectionProfile @Ignore constructor(
         rdpSshForward = rdpSshForward,
         rdpSshProfileId = rdpSshProfileId,
         rdpUseNla = rdpUseNla,
+        rdpUseKerberos = rdpUseKerberos,
+        rdpKdcUrl = rdpKdcUrl,
         rdpColorDepth = rdpColorDepth,
         rdpClipboard = rdpClipboard,
         rdpAudioMode = rdpAudioMode,

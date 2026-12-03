@@ -7002,6 +7002,29 @@ data class RdpConfig (
      * microphone audio to the remote session. Off by default.
      */
     var `enableMicrophone`: kotlin.Boolean = false 
+    , 
+    /**
+     * #920: enable Kerberos authentication inside CredSSP / NLA (SPNEGO).
+     * Requires `enable_credssp = true` and a hostname/FQDN target (not a bare
+     * IP) so the `TERMSRV/<hostname>` SPN can be built. Off by default.
+     */
+    var `useKerberos`: kotlin.Boolean = false 
+    , 
+    /**
+     * #920: KDC endpoint for Kerberos authentication, e.g. `tcp://dc01.corp.local:88`
+     * or `dc01.corp.local`. On Android, Kotlin resolves `_kerberos._tcp.<realm>`
+     * via DNS SRV when the profile leaves this blank and passes the resolved
+     * `tcp://host:port` here.
+     */
+    var `kdcUrl`: kotlin.String? = null 
+    , 
+    /**
+     * #920: logical target server hostname used for the Kerberos SPN
+     * (`TERMSRV/<server_name>`) independently of the TCP socket host (which is
+     * `127.0.0.1` when tunnelled over SSH `-L`). Defaults to the socket host
+     * when `None` or blank.
+     */
+    var `serverName`: kotlin.String? = null 
     
 ){
     
@@ -7035,6 +7058,9 @@ public object FfiConverterTypeRdpConfig: FfiConverterRustBuffer<RdpConfig> {
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
             FfiConverterBoolean.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
         )
     }
 
@@ -7055,7 +7081,10 @@ public object FfiConverterTypeRdpConfig: FfiConverterRustBuffer<RdpConfig> {
             FfiConverterOptionalString.allocationSize(value.`sharedFolderName`) +
             FfiConverterBoolean.allocationSize(value.`enableLocation`) +
             FfiConverterBoolean.allocationSize(value.`enableCamera`) +
-            FfiConverterBoolean.allocationSize(value.`enableMicrophone`)
+            FfiConverterBoolean.allocationSize(value.`enableMicrophone`) +
+            FfiConverterBoolean.allocationSize(value.`useKerberos`) +
+            FfiConverterOptionalString.allocationSize(value.`kdcUrl`) +
+            FfiConverterOptionalString.allocationSize(value.`serverName`)
     )
 
     override fun write(value: RdpConfig, buf: ByteBuffer) {
@@ -7076,6 +7105,9 @@ public object FfiConverterTypeRdpConfig: FfiConverterRustBuffer<RdpConfig> {
             FfiConverterBoolean.write(value.`enableLocation`, buf)
             FfiConverterBoolean.write(value.`enableCamera`, buf)
             FfiConverterBoolean.write(value.`enableMicrophone`, buf)
+            FfiConverterBoolean.write(value.`useKerberos`, buf)
+            FfiConverterOptionalString.write(value.`kdcUrl`, buf)
+            FfiConverterOptionalString.write(value.`serverName`, buf)
     }
 }
 

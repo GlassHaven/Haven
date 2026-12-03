@@ -390,6 +390,10 @@
     <string name="connections_helper_vnc_auth">Deixe o usuário em branco para o VncAuth clássico (senha de 8 caracteres). Preencha o usuário para VeNCrypt (wayvnc, TigerVNC) — suporta senhas mais longas e criptografia TLS. Para o Compartilhamento de Tela do macOS, informe o nome e a senha da sua conta do macOS para compartilhar sua própria área de trabalho.</string>
     <string name="connections_helper_rdp_host_via_ssh">Onde o servidor RDP é acessível a partir do servidor SSH — normalmente 127.0.0.1 se forem a mesma máquina.</string>
     <string name="connections_helper_rdp_nla">Ativado por padrão. Desative se o servidor rejeitar a NLA do Haven (algumas configurações do Windows Server 2025 — o servidor precisa ter \"Require NLA\" desativado para conectar apenas via SSL).</string>
+    <string name="connections_toggle_rdp_kerberos">Usar autenticação Kerberos</string>
+    <string name="connections_helper_rdp_kerberos">Autenticar via Kerberos dentro do NLA (SPNEGO). Use o nome de host (FQDN) do servidor, não um endereço IP.</string>
+    <string name="connections_field_rdp_kdc_optional">Servidor KDC (opcional)</string>
+    <string name="connections_helper_rdp_kdc">Deixe em branco para descobrir via _kerberos._tcp.&lt;realm&gt; DNS SRV. Informe host, host:port ou tcp://host:88 para substituir.</string>
     <string name="connections_action_manage_tunnels">Gerenciar túneis…</string>
     <string name="connections_helper_cloudflare_routing">Roteamento através de um conector do Cloudflare Tunnel. O host acima é usado como nome de host do túnel; a porta não se aplica (o conector decide o destino SSH upstream).</string>
     <string name="connections_vnc_depth_24">Cor de 24 bits (melhor qualidade)</string>

@@ -382,6 +382,10 @@
     <string name="connections_helper_vnc_auth">기본 VncAuth(8자 비밀번호)는 사용자 이름을 비워 두세요. VeNCrypt(wayvnc, TigerVNC)는 사용자 이름을 입력하세요 — 더 긴 비밀번호와 TLS 암호화를 지원합니다. macOS 화면 공유의 경우 macOS 계정 이름과 비밀번호를 입력하면 내 데스크톱을 공유할 수 있습니다.</string>
     <string name="connections_helper_rdp_host_via_ssh">SSH 서버에서 RDP 서버에 도달할 수 있는 위치 — 같은 머신이면 보통 127.0.0.1입니다.</string>
     <string name="connections_helper_rdp_nla">기본적으로 켜져 있습니다. 서버가 Haven의 NLA를 거부하면 끄세요(일부 Windows Server 2025 설정 — SSL 전용으로 연결하려면 서버에서 \"Require NLA\"를 비활성화해야 합니다).</string>
+    <string name="connections_toggle_rdp_kerberos">Kerberos 인증 사용</string>
+    <string name="connections_helper_rdp_kerberos">NLA(SPNEGO) 내에서 Kerberos로 인증합니다. IP 주소 대신 서버 호스트 이름(FQDN)을 사용하세요.</string>
+    <string name="connections_field_rdp_kdc_optional">KDC 서버 (선택 사항)</string>
+    <string name="connections_helper_rdp_kdc">비워 두면 _kerberos._tcp.&lt;realm&gt; DNS SRV로 자동 검색합니다. 직접 지정하려면 host, host:port 또는 tcp://host:88을 입력하세요.</string>
     <string name="connections_action_manage_tunnels">터널 관리…</string>
     <string name="connections_helper_cloudflare_routing">Cloudflare Tunnel 커넥터를 통한 라우팅. 위의 호스트가 터널 호스트 이름으로 사용됩니다. 포트는 적용되지 않습니다(커넥터가 업스트림 SSH 대상을 결정합니다).</string>
     <string name="connections_vnc_depth_24">24비트 색상(최고 품질)</string>

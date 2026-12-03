@@ -555,6 +555,10 @@
     <string name="connections_helper_glkvm">GLKVM and PiKVM (kvmd over HTTPS) — drives the target\'s physical mouse and keyboard. TLS uses trust-on-first-use and the target\'s keyboard layout controls typed characters (append your 6-digit 2FA code to the password if PiKVM 2FA is enabled). Route through an SSH tunnel or a WireGuard/Tailscale profile to reach it from outside the LAN.</string>
     <string name="connections_helper_rdp_host_via_ssh">Where the RDP server is reachable from the SSH server — usually 127.0.0.1 if they\'re the same machine.</string>
     <string name="connections_helper_rdp_nla">Default on. Turn off if the server rejects Haven\'s NLA (some Windows Server 2025 setups — the server must have \"Require NLA\" disabled for SSL-only to connect).</string>
+    <string name="connections_toggle_rdp_kerberos">Use Kerberos authentication</string>
+    <string name="connections_helper_rdp_kerberos">Authenticate via Kerberos inside NLA (SPNEGO). Use the server hostname (FQDN), not an IP address.</string>
+    <string name="connections_field_rdp_kdc_optional">KDC server (optional)</string>
+    <string name="connections_helper_rdp_kdc">Leave blank to discover via _kerberos._tcp.&lt;realm&gt; DNS SRV. Set host, host:port, or tcp://host:88 to override.</string>
     <string name="connections_action_manage_tunnels">Manage tunnels…</string>
     <string name="connections_helper_cloudflare_routing">Routing through a Cloudflare Tunnel connector. The host above is used as the tunnel hostname; port doesn\'t apply (the connector decides the upstream SSH target).</string>
     <string name="connections_vnc_depth_24">24-bit colour (best quality)</string>

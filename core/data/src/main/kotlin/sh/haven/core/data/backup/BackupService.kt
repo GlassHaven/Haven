@@ -133,6 +133,8 @@ class BackupService @Inject constructor(
                 put("rdpSshForward", p.rdpSshForward)
                 put("rdpSshProfileId", p.rdpSshProfileId ?: JSONObject.NULL)
                 put("rdpUseNla", p.rdpUseNla)
+                put("rdpUseKerberos", p.rdpUseKerberos)
+                put("rdpKdcUrl", p.rdpKdcUrl ?: JSONObject.NULL)
                 put("rdpColorDepth", p.rdpColorDepth)
                 put("rdpClipboard", p.rdpClipboard)
                 put("rdpAudioMode", p.rdpAudioMode)
@@ -780,6 +782,8 @@ class BackupService @Inject constructor(
                             rdpSshForward = c.optBoolean("rdpSshForward", false),
                             rdpSshProfileId = c.optStringOrNull("rdpSshProfileId"),
                             rdpUseNla = c.optBoolean("rdpUseNla", true),
+                            rdpUseKerberos = c.optBoolean("rdpUseKerberos", false),
+                            rdpKdcUrl = c.optStringOrNull("rdpKdcUrl"),
                             rdpColorDepth = c.optInt("rdpColorDepth", 32),
                             rdpClipboard = c.optBoolean("rdpClipboard", false),
                             rdpAudioMode = ConnectionProfile.RdpAudioMode.fromRaw(

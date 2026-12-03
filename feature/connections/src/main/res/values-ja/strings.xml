@@ -390,6 +390,10 @@
     <string name="connections_helper_vnc_auth">従来のVncAuth（8文字のパスワード）にはユーザー名を空欄のままにします。VeNCrypt（wayvnc、TigerVNC）にはユーザー名を入力します — より長いパスワードとTLS暗号化に対応します。macOSの画面共有では、macOSのアカウント名とパスワードを入力すると自分のデスクトップを共有できます。</string>
     <string name="connections_helper_rdp_host_via_ssh">SSHサーバーからRDPサーバーに到達できる場所 — 同じマシンの場合は通常127.0.0.1。</string>
     <string name="connections_helper_rdp_nla">既定でオン。サーバーがHavenのNLAを拒否する場合はオフにします（一部のWindows Server 2025構成 — SSLのみで接続するにはサーバーで\"Require NLA\"を無効にする必要があります）。</string>
+    <string name="connections_toggle_rdp_kerberos">Kerberos 認証を使用</string>
+    <string name="connections_helper_rdp_kerberos">NLA (SPNEGO) 内で Kerberos 認証を行います。IP アドレスではなくサーバーのホスト名 (FQDN) を指定してください。</string>
+    <string name="connections_field_rdp_kdc_optional">KDC サーバー (任意)</string>
+    <string name="connections_helper_rdp_kdc">空欄にすると _kerberos._tcp.&lt;realm&gt; の DNS SRV で自動検出します。手動指定する場合は host、host:port、または tcp://host:88 を入力してください。</string>
     <string name="connections_action_manage_tunnels">トンネルを管理…</string>
     <string name="connections_helper_cloudflare_routing">Cloudflare Tunnelコネクタ経由のルーティング。上記のホストがトンネルのホスト名として使用されます。ポートは適用されません（コネクタがアップストリームのSSHターゲットを決定します）。</string>
     <string name="connections_vnc_depth_24">24ビットカラー（最高品質）</string>

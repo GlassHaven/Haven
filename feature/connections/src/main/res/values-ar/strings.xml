@@ -390,6 +390,10 @@
     <string name="connections_helper_vnc_auth">اترك اسم المستخدم فارغًا لـ VncAuth الكلاسيكي (كلمة مرور من 8 أحرف). املأ اسم المستخدم لـ VeNCrypt (wayvnc وTigerVNC) — يدعم كلمات مرور أطول وتشفير TLS. لمشاركة الشاشة في macOS، أدخل اسم حساب macOS وكلمة مروره لمشاركة سطح المكتب الخاص بك.</string>
     <string name="connections_helper_rdp_host_via_ssh">أين يمكن الوصول إلى خادم RDP من خادم SSH — عادةً 127.0.0.1 إذا كانا نفس الجهاز.</string>
     <string name="connections_helper_rdp_nla">مُفعَّل افتراضيًا. أوقفه إذا رفض الخادم NLA الخاص بـ Haven (بعض إعدادات Windows Server 2025 — يجب تعطيل \"Require NLA\" على الخادم للاتصال عبر SSL فقط).</string>
+    <string name="connections_toggle_rdp_kerberos">استخدام مصادقة Kerberos</string>
+    <string name="connections_helper_rdp_kerberos">المصادقة عبر Kerberos داخل NLA ‏(SPNEGO). استخدم اسم المضيف الكامل (FQDN) بدلاً من عنوان IP.</string>
+    <string name="connections_field_rdp_kdc_optional">خادم KDC (اختياري)</string>
+    <string name="connections_helper_rdp_kdc">اتركه فارغاً للاكتشاف عبر سجل _kerberos._tcp.&lt;realm&gt; DNS SRV. عيّن host أو host:port أو tcp://host:88 للتجاوز.</string>
     <string name="connections_action_manage_tunnels">إدارة الأنفاق…</string>
     <string name="connections_helper_cloudflare_routing">التوجيه عبر موصّل Cloudflare Tunnel. يُستخدم المضيف أعلاه كاسم مضيف النفق؛ المنفذ لا ينطبق (الموصّل يحدد هدف SSH الأعلى).</string>
     <string name="connections_vnc_depth_24">لون 24 بت (أفضل جودة)</string>

@@ -5,6 +5,12 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.14
+
+- Support DEC private mode 2026 synchronized output (`CSI ? 2026 h` / `l` and `DECRQM` `CSI ? 2026 $ p`) in `termlib` with a `250 ms` safety timeout and advertise `xterm*:sync` on `tmux`, `byobu`, and `rmux` attach so synchronized full-screen redraws keep the cached snapshot on screen instead of painting intermediate scroll frames.
+- Preserve clipped/padded cached row cells across width-changing resizes instead of blanking `currentLines`, and coalesce post-resize alternate-screen input bursts across a `90 ms` quiet window (`1200 ms` max hold) so multi-chunk multiplexer `SIGWINCH` redraws do not scroll intermediate frames at display refresh rate.
+- Defer `terminalEmulator.resize` while a two-finger pinch-to-zoom gesture is active until finger-up, and expand `Resize terminal for keyboard` into `Off / Auto / Always` (`terminal_keyboard_reflow_mode`) so `Off` shifts the rendered viewport upward on soft-keyboard toggles even in `tmux` and alternate-screen sessions without sending `SIGWINCH`.
+
 ## v6.0.13
 
 - Keep the selected navigation tab across biometric lock and unlock instead of resetting to Connections or flashing page 0 while tab-visibility flows load (#923, thanks fredericklawrence).

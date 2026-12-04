@@ -1,0 +1,2 @@
+- Add DEC Mode 2026 synchronized output in termlib + tmux attach (`xterm*:sync`), retain cached cells across width resizes, and coalesce post-resize alt-screen redraw bursts so multiplexer SIGWINCH redraws do not scroll intermediate frames.
+- Defer PTY resizes during pinch-to-zoom until finger-up, and add an Off option to Resize terminal for keyboard so tmux/alt-screen sessions shift the view up without sending SIGWINCH.

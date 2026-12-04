@@ -2371,7 +2371,12 @@ fun SettingsScreen(
             text = {
                 Column {
                     Text(stringResource(R.string.settings_agent_sign_explain))
-                    UserPreferencesRepository.AgentSignConfirm.entries.forEach { mode ->
+                    // Fingerprint needs a screen lock or enrolled biometric (same
+                    // check as App Lock); keep it listed if it is already chosen.
+                    UserPreferencesRepository.AgentSignConfirm.entries.filter { mode ->
+                        mode != UserPreferencesRepository.AgentSignConfirm.BIOMETRIC ||
+                            viewModel.biometricAvailable || agentSignConfirm == mode
+                    }.forEach { mode ->
                         ListItem(
                             modifier = Modifier.clickable {
                                 viewModel.setAgentSignConfirm(mode)

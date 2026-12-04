@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.Intent
 import android.os.Build
 import android.util.Log
+import androidx.activity.compose.LocalActivity
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.height
@@ -121,10 +122,19 @@ class AgentSignApprover @Inject constructor(
         waiters[id]?.complete(allow)
     }
 
-    /** MainActivity onResume/onPause. Going to background re-posts open requests as notifications. */
+    /**
+     * MainActivity onStart/onStop. Going to background re-posts open requests
+     * as notifications; coming back (e.g. by tapping one) removes them, since
+     * [AgentSignHost] now shows the request in the app.
+     */
     fun setForegroundActive(active: Boolean) {
         foreground = active
-        if (!active) _pending.value.forEach { postNotification(it) }
+        if (active) {
+            val nm = NotificationManagerCompat.from(context)
+            _pending.value.forEach { nm.cancel(notifId(it.id)) }
+        } else {
+            _pending.value.forEach { postNotification(it) }
+        }
     }
 
     private fun postNotification(item: Pending) {
@@ -262,13 +272,19 @@ internal fun AgentSignHost(viewModel: AgentSignHostViewModel = hiltViewModel()) 
 
     val promptTitle = stringResource(R.string.agent_sign_title)
     val promptSubtitle = stringResource(R.string.agent_sign_prompt_subtitle, r.sessionLabel, r.keyName)
-    if (current.mode == AgentSignConfirm.BIOMETRIC) {
-        val activity = LocalContext.current as? FragmentActivity ?: return
+    // Fingerprint mode needs a screen lock or enrolled biometric. If it was
+    // removed after the setting was chosen, ask with the Tap dialog instead
+    // of refusing every signature with nothing on screen.
+    val canAuthenticate = viewModel.authenticator.checkAvailability(LocalContext.current) ==
+        BiometricAuthenticator.Availability.AVAILABLE
+    if (current.mode == AgentSignConfirm.BIOMETRIC && canAuthenticate) {
+        val activity = LocalActivity.current as? FragmentActivity ?: return
         LaunchedEffect(current.id) {
             val result = viewModel.authenticator.authenticate(
                 activity = activity,
                 title = promptTitle,
                 subtitle = promptSubtitle,
+                description = r.fingerprint,
             )
             viewModel.respond(current.id, result is BiometricAuthenticator.AuthResult.Success)
         }

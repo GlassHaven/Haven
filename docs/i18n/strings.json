@@ -8045,6 +8045,323 @@
       "sr": "Сачувај",
       "zh": "保存"
      }
+    },
+    {
+     "name": "agent_sign_title",
+     "en": "Allow SSH key use?",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "السماح باستخدام مفتاح SSH؟",
+      "bn": "SSH কী ব্যবহারের অনুমতি দেবেন?",
+      "de": "SSH-Schlüssel verwenden?",
+      "es": "¿Permitir el uso de la clave SSH?",
+      "fr": "Autoriser l\\'utilisation de la clé SSH ?",
+      "hi": "SSH कुंजी के उपयोग की अनुमति दें?",
+      "ja": "SSH鍵の使用を許可しますか？",
+      "ko": "SSH 키 사용을 허용할까요?",
+      "pt": "Permitir o uso da chave SSH?",
+      "ru": "Разрешить использование SSH-ключа?",
+      "sr": "Дозволити употребу SSH кључа?",
+      "zh": "允许使用 SSH 密钥？"
+     }
+    },
+    {
+     "name": "agent_sign_from",
+     "en": "From: %1$s",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "من: %1$s",
+      "bn": "থেকে: %1$s",
+      "de": "Von: %1$s",
+      "es": "Desde: %1$s",
+      "fr": "De : %1$s",
+      "hi": "से: %1$s",
+      "ja": "接続元: %1$s",
+      "ko": "출처: %1$s",
+      "pt": "De: %1$s",
+      "ru": "От: %1$s",
+      "sr": "Од: %1$s",
+      "zh": "来自：%1$s"
+     }
+    },
+    {
+     "name": "agent_sign_key",
+     "en": "Key: %1$s",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "المفتاح: %1$s",
+      "bn": "কী: %1$s",
+      "de": "Schlüssel: %1$s",
+      "es": "Clave: %1$s",
+      "fr": "Clé : %1$s",
+      "hi": "कुंजी: %1$s",
+      "ja": "鍵: %1$s",
+      "ko": "키: %1$s",
+      "pt": "Chave: %1$s",
+      "ru": "Ключ: %1$s",
+      "sr": "Кључ: %1$s",
+      "zh": "密钥：%1$s"
+     }
+    },
+    {
+     "name": "agent_sign_explain",
+     "en": "Something on this connection asked your forwarded agent to sign with this key.",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "طلب شيء ما على هذا الاتصال من الوكيل المُمرَّر التوقيع بهذا المفتاح.",
+      "bn": "এই সংযোগের কিছু একটা আপনার ফরোয়ার্ড করা এজেন্টকে এই কী দিয়ে স্বাক্ষর করতে বলেছে।",
+      "de": "Etwas auf dieser Verbindung hat Ihren weitergeleiteten Agenten gebeten, mit diesem Schlüssel zu signieren.",
+      "es": "Algo en esta conexión pidió a tu agente reenviado que firmara con esta clave.",
+      "fr": "Quelque chose sur cette connexion a demandé à votre agent transféré de signer avec cette clé.",
+      "hi": "इस कनेक्शन पर किसी चीज़ ने आपके फ़ॉरवर्ड किए गए एजेंट से इस कुंजी से हस्ताक्षर करने को कहा।",
+      "ja": "この接続上の何かが、転送されたエージェントにこの鍵での署名を求めました。",
+      "ko": "이 연결의 무언가가 전달된 에이전트에 이 키로 서명하도록 요청했습니다.",
+      "pt": "Algo nesta conexão pediu ao seu agente encaminhado para assinar com esta chave.",
+      "ru": "Что-то в этом подключении попросило ваш перенаправленный агент подписать этим ключом.",
+      "sr": "Нешто на овој вези је затражило од вашег прослеђеног агента да потпише овим кључем.",
+      "zh": "此连接上的某个程序请求您转发的代理使用此密钥签名。"
+     }
+    },
+    {
+     "name": "agent_sign_allow",
+     "en": "Allow",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "سماح",
+      "bn": "অনুমতি দিন",
+      "de": "Zulassen",
+      "es": "Permitir",
+      "fr": "Autoriser",
+      "hi": "अनुमति दें",
+      "ja": "許可",
+      "ko": "허용",
+      "pt": "Permitir",
+      "ru": "Разрешить",
+      "sr": "Дозволи",
+      "zh": "允许"
+     }
+    },
+    {
+     "name": "agent_sign_deny",
+     "en": "Deny",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "رفض",
+      "bn": "প্রত্যাখ্যান করুন",
+      "de": "Ablehnen",
+      "es": "Denegar",
+      "fr": "Refuser",
+      "hi": "अस्वीकार करें",
+      "ja": "拒否",
+      "ko": "거부",
+      "pt": "Negar",
+      "ru": "Отклонить",
+      "sr": "Одбиј",
+      "zh": "拒绝"
+     }
+    },
+    {
+     "name": "agent_sign_prompt_subtitle",
+     "en": "%1$s, key %2$s",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$s",
+      "%2$s"
+     ],
+     "t": {
+      "ar": "%1$s، المفتاح %2$s",
+      "bn": "%1$s, কী %2$s",
+      "de": "%1$s, Schlüssel %2$s",
+      "es": "%1$s, clave %2$s",
+      "fr": "%1$s, clé %2$s",
+      "hi": "%1$s, कुंजी %2$s",
+      "ja": "%1$s、鍵 %2$s",
+      "ko": "%1$s, 키 %2$s",
+      "pt": "%1$s, chave %2$s",
+      "ru": "%1$s, ключ %2$s",
+      "sr": "%1$s, кључ %2$s",
+      "zh": "%1$s，密钥 %2$s"
+     }
+    },
+    {
+     "name": "agent_sign_channel_name",
+     "en": "SSH key use requests",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "طلبات استخدام مفتاح SSH",
+      "bn": "SSH কী ব্যবহারের অনুরোধ",
+      "de": "Anfragen zur SSH-Schlüsselnutzung",
+      "es": "Solicitudes de uso de clave SSH",
+      "fr": "Demandes d\\'utilisation de clé SSH",
+      "hi": "SSH कुंजी उपयोग अनुरोध",
+      "ja": "SSH鍵の使用リクエスト",
+      "ko": "SSH 키 사용 요청",
+      "pt": "Pedidos de uso de chave SSH",
+      "ru": "Запросы на использование SSH-ключа",
+      "sr": "Захтеви за употребу SSH кључа",
+      "zh": "SSH 密钥使用请求"
+     }
+    },
+    {
+     "name": "agent_sign_channel_desc",
+     "en": "Asks before a forwarded SSH agent key signs. Refused if not answered within %1$d seconds.",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "يسأل قبل أن يوقّع مفتاح وكيل SSH المُمرَّر. يُرفض الطلب إذا لم تتم الإجابة خلال %1$d ثانية.",
+      "bn": "ফরোয়ার্ড করা SSH এজেন্ট কী স্বাক্ষর করার আগে জিজ্ঞাসা করে। %1$d সেকেন্ডের মধ্যে উত্তর না দিলে প্রত্যাখ্যাত হয়।",
+      "de": "Fragt nach, bevor ein weitergeleiteter SSH-Agent-Schlüssel signiert. Abgelehnt, wenn innerhalb von %1$d Sekunden keine Antwort kommt.",
+      "es": "Pregunta antes de que una clave del agente SSH reenviado firme. Se rechaza si no se responde en %1$d segundos.",
+      "fr": "Demande avant qu\\'une clé d\\'agent SSH transférée ne signe. Refusé sans réponse sous %1$d secondes.",
+      "hi": "फ़ॉरवर्ड की गई SSH एजेंट कुंजी के हस्ताक्षर करने से पहले पूछता है। %1$d सेकंड में उत्तर न मिलने पर अस्वीकार।",
+      "ja": "転送されたSSHエージェントの鍵が署名する前に確認します。%1$d秒以内に応答がない場合は拒否されます。",
+      "ko": "전달된 SSH 에이전트 키가 서명하기 전에 묻습니다. %1$d초 안에 응답하지 않으면 거부됩니다.",
+      "pt": "Pergunta antes que uma chave do agente SSH encaminhado assine. Recusado se não houver resposta em %1$d segundos.",
+      "ru": "Спрашивает перед подписью перенаправленным ключом SSH-агента. Запрос отклоняется, если нет ответа в течение %1$d секунд.",
+      "sr": "Пита пре него што кључ прослеђеног SSH агента потпише. Одбија се ако нема одговора у року од %1$d секунди.",
+      "zh": "在转发的 SSH 代理密钥签名前询问。如果 %1$d 秒内未回答，则拒绝。"
+     }
+    },
+    {
+     "name": "agent_sign_notif_title",
+     "en": "SSH key use: %1$s",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "استخدام مفتاح SSH: %1$s",
+      "bn": "SSH কী ব্যবহার: %1$s",
+      "de": "SSH-Schlüsselnutzung: %1$s",
+      "es": "Uso de clave SSH: %1$s",
+      "fr": "Utilisation de clé SSH : %1$s",
+      "hi": "SSH कुंजी उपयोग: %1$s",
+      "ja": "SSH鍵の使用: %1$s",
+      "ko": "SSH 키 사용: %1$s",
+      "pt": "Uso de chave SSH: %1$s",
+      "ru": "Использование SSH-ключа: %1$s",
+      "sr": "Употреба SSH кључа: %1$s",
+      "zh": "SSH 密钥使用：%1$s"
+     }
+    },
+    {
+     "name": "agent_sign_notif_tap",
+     "en": "Key %1$s wants to sign. Allow?",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "المفتاح %1$s يريد التوقيع. هل تسمح؟",
+      "bn": "কী %1$s স্বাক্ষর করতে চায়। অনুমতি দেবেন?",
+      "de": "Schlüssel %1$s möchte signieren. Zulassen?",
+      "es": "La clave %1$s quiere firmar. ¿Permitir?",
+      "fr": "La clé %1$s veut signer. Autoriser ?",
+      "hi": "कुंजी %1$s हस्ताक्षर करना चाहती है। अनुमति दें?",
+      "ja": "鍵 %1$s が署名しようとしています。許可しますか？",
+      "ko": "키 %1$s이(가) 서명하려고 합니다. 허용할까요?",
+      "pt": "A chave %1$s quer assinar. Permitir?",
+      "ru": "Ключ %1$s хочет подписать. Разрешить?",
+      "sr": "Кључ %1$s жели да потпише. Дозволити?",
+      "zh": "密钥 %1$s 请求签名。允许吗？"
+     }
+    },
+    {
+     "name": "agent_sign_notif_verify",
+     "en": "Key %1$s wants to sign. Tap to verify in Haven.",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "المفتاح %1$s يريد التوقيع. انقر للتحقق في Haven.",
+      "bn": "কী %1$s স্বাক্ষর করতে চায়। Haven-এ যাচাই করতে ট্যাপ করুন।",
+      "de": "Schlüssel %1$s möchte signieren. Tippen, um in Haven zu bestätigen.",
+      "es": "La clave %1$s quiere firmar. Toca para verificar en Haven.",
+      "fr": "La clé %1$s veut signer. Touchez pour vérifier dans Haven.",
+      "hi": "कुंजी %1$s हस्ताक्षर करना चाहती है। Haven में सत्यापित करने के लिए टैप करें।",
+      "ja": "鍵 %1$s が署名しようとしています。タップしてHavenで確認してください。",
+      "ko": "키 %1$s이(가) 서명하려고 합니다. 탭하여 Haven에서 확인하세요.",
+      "pt": "A chave %1$s quer assinar. Toque para verificar no Haven.",
+      "ru": "Ключ %1$s хочет подписать. Нажмите, чтобы подтвердить в Haven.",
+      "sr": "Кључ %1$s жели да потпише. Додирните да потврдите у Haven-у.",
+      "zh": "密钥 %1$s 请求签名。点按以在 Haven 中验证。"
+     }
+    },
+    {
+     "name": "agent_sign_notif_timeout",
+     "en": "Refused automatically in %1$d s if you do not answer.",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "يُرفض تلقائيًا بعد %1$d ث إذا لم تُجب.",
+      "bn": "উত্তর না দিলে %1$d সেকেন্ডে স্বয়ংক্রিয়ভাবে প্রত্যাখ্যাত হবে।",
+      "de": "Wird nach %1$d s automatisch abgelehnt, wenn Sie nicht antworten.",
+      "es": "Se rechaza automáticamente en %1$d s si no respondes.",
+      "fr": "Refusé automatiquement dans %1$d s sans réponse.",
+      "hi": "उत्तर न देने पर %1$d सेकंड में अपने आप अस्वीकार।",
+      "ja": "応答がない場合、%1$d秒後に自動的に拒否されます。",
+      "ko": "응답하지 않으면 %1$d초 후 자동으로 거부됩니다.",
+      "pt": "Recusado automaticamente em %1$d s se você não responder.",
+      "ru": "Автоматически отклоняется через %1$d с, если вы не ответите.",
+      "sr": "Аутоматски се одбија за %1$d с ако не одговорите.",
+      "zh": "如果您未回答，将在 %1$d 秒后自动拒绝。"
+     }
+    },
+    {
+     "name": "agent_sign_notif_public_title",
+     "en": "SSH key use request",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "طلب استخدام مفتاح SSH",
+      "bn": "SSH কী ব্যবহারের অনুরোধ",
+      "de": "Anfrage zur SSH-Schlüsselnutzung",
+      "es": "Solicitud de uso de clave SSH",
+      "fr": "Demande d\\'utilisation de clé SSH",
+      "hi": "SSH कुंजी उपयोग अनुरोध",
+      "ja": "SSH鍵の使用リクエスト",
+      "ko": "SSH 키 사용 요청",
+      "pt": "Pedido de uso de chave SSH",
+      "ru": "Запрос на использование SSH-ключа",
+      "sr": "Захтев за употребу SSH кључа",
+      "zh": "SSH 密钥使用请求"
+     }
+    },
+    {
+     "name": "agent_sign_notif_public_text",
+     "en": "Unlock to answer.",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "افتح القفل للإجابة.",
+      "bn": "উত্তর দিতে আনলক করুন।",
+      "de": "Zum Antworten entsperren.",
+      "es": "Desbloquea para responder.",
+      "fr": "Déverrouillez pour répondre.",
+      "hi": "उत्तर देने के लिए अनलॉक करें।",
+      "ja": "ロックを解除して応答してください。",
+      "ko": "잠금을 해제하여 응답하세요.",
+      "pt": "Desbloqueie para responder.",
+      "ru": "Разблокируйте, чтобы ответить.",
+      "sr": "Откључајте да бисте одговорили.",
+      "zh": "解锁以回答。"
+     }
     }
    ]
   },
@@ -43936,6 +44253,106 @@
       "pt": "Um gesto rápido com dois dedos continua rolando o remoto e desacelera até parar, como o trackpad de um notebook",
       "ru": "Быстрый жест двумя пальцами продолжает прокрутку удалённой страницы и плавно останавливает её, как тачпад ноутбука",
       "zh": "双指快速一甩后远程页面继续滚动并逐渐停下，像笔记本触控板一样"
+     }
+    },
+    {
+     "name": "settings_agent_sign_title",
+     "en": "Ask before forwarded key use",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "السؤال قبل استخدام مفتاح مُمرَّر",
+      "bn": "ফরোয়ার্ড করা কী ব্যবহারের আগে জিজ্ঞাসা করুন",
+      "de": "Vor Nutzung weitergeleiteter Schlüssel fragen",
+      "es": "Preguntar antes de usar una clave reenviada",
+      "fr": "Demander avant d\\'utiliser une clé transférée",
+      "hi": "फ़ॉरवर्ड की गई कुंजी के उपयोग से पहले पूछें",
+      "ja": "転送された鍵の使用前に確認",
+      "ko": "전달된 키 사용 전에 묻기",
+      "pt": "Perguntar antes de usar uma chave encaminhada",
+      "ru": "Спрашивать перед использованием перенаправленного ключа",
+      "sr": "Питај пре употребе прослеђеног кључа",
+      "zh": "使用转发的密钥前询问"
+     }
+    },
+    {
+     "name": "settings_agent_sign_explain",
+     "en": "Each time a server asks a forwarded key (Forward agent) to sign, Haven asks you first and shows which connection asked. In the background a notification asks. No answer within 60 seconds refuses the request.",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "في كل مرة يطلب فيها خادم من مفتاح مُمرَّر (تمرير الوكيل) التوقيع، يسألك Haven أولًا ويعرض الاتصال الذي طلب ذلك. في الخلفية يسأل إشعار. إذا لم تتم الإجابة خلال 60 ثانية يُرفض الطلب.",
+      "bn": "যখনই কোনো সার্ভার ফরোয়ার্ড করা কী (এজেন্ট ফরোয়ার্ডিং) দিয়ে স্বাক্ষর করতে বলে, Haven আগে আপনাকে জিজ্ঞাসা করে এবং কোন সংযোগ থেকে অনুরোধ এসেছে তা দেখায়। ব্যাকগ্রাউন্ডে একটি বিজ্ঞপ্তি জিজ্ঞাসা করে। 60 সেকেন্ডের মধ্যে উত্তর না দিলে অনুরোধ প্রত্যাখ্যাত হয়।",
+      "de": "Jedes Mal, wenn ein Server einen weitergeleiteten Schlüssel (Agent-Weiterleitung) zum Signieren auffordert, fragt Haven zuerst und zeigt, welche Verbindung gefragt hat. Im Hintergrund fragt eine Benachrichtigung. Ohne Antwort innerhalb von 60 Sekunden wird die Anfrage abgelehnt.",
+      "es": "Cada vez que un servidor pide a una clave reenviada (reenvío del agente) que firme, Haven te pregunta primero y muestra qué conexión lo pidió. En segundo plano pregunta una notificación. Sin respuesta en 60 segundos, la solicitud se rechaza.",
+      "fr": "Chaque fois qu\\'un serveur demande à une clé transférée (transfert d\\'agent) de signer, Haven vous demande d\\'abord et indique quelle connexion a demandé. En arrière-plan, une notification demande. Sans réponse sous 60 secondes, la demande est refusée.",
+      "hi": "जब भी कोई सर्वर फ़ॉरवर्ड की गई कुंजी (एजेंट फ़ॉरवर्डिंग) से हस्ताक्षर करने को कहता है, Haven पहले आपसे पूछता है और दिखाता है कि किस कनेक्शन ने पूछा। बैकग्राउंड में एक सूचना पूछती है। 60 सेकंड में उत्तर न मिलने पर अनुरोध अस्वीकार हो जाता है।",
+      "ja": "サーバーが転送された鍵（エージェント転送）に署名を求めるたびに、Havenはまず確認し、どの接続から求められたかを表示します。バックグラウンドでは通知で確認します。60秒以内に応答がない場合、リクエストは拒否されます。",
+      "ko": "서버가 전달된 키(에이전트 전달)에 서명을 요청할 때마다 Haven이 먼저 묻고 어느 연결에서 요청했는지 보여 줍니다. 백그라운드에서는 알림으로 묻습니다. 60초 안에 응답하지 않으면 요청이 거부됩니다.",
+      "pt": "Sempre que um servidor pede a uma chave encaminhada (encaminhamento do agente) para assinar, o Haven pergunta primeiro e mostra qual conexão pediu. Em segundo plano, uma notificação pergunta. Sem resposta em 60 segundos, o pedido é recusado.",
+      "ru": "Каждый раз, когда сервер просит перенаправленный ключ (перенаправление агента) подписать, Haven сначала спрашивает вас и показывает, какое подключение запросило. В фоне спрашивает уведомление. Без ответа в течение 60 секунд запрос отклоняется.",
+      "sr": "Сваки пут када сервер затражи од прослеђеног кључа (прослеђивање агента) да потпише, Haven вас прво пита и приказује која веза је затражила. У позадини пита обавештење. Ако нема одговора у року од 60 секунди, захтев се одбија.",
+      "zh": "每当服务器请求转发的密钥（代理转发）签名时，Haven 会先询问您，并显示是哪个连接发出的请求。在后台时由通知询问。60 秒内未回答则拒绝请求。"
+     }
+    },
+    {
+     "name": "settings_agent_sign_off",
+     "en": "Off (sign without asking)",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "إيقاف (التوقيع دون سؤال)",
+      "bn": "বন্ধ (জিজ্ঞাসা ছাড়াই স্বাক্ষর)",
+      "de": "Aus (ohne Nachfrage signieren)",
+      "es": "Desactivado (firmar sin preguntar)",
+      "fr": "Désactivé (signer sans demander)",
+      "hi": "बंद (बिना पूछे हस्ताक्षर करें)",
+      "ja": "オフ（確認せずに署名）",
+      "ko": "끄기(묻지 않고 서명)",
+      "pt": "Desativado (assinar sem perguntar)",
+      "ru": "Выкл. (подписывать без вопроса)",
+      "sr": "Искључено (потписуј без питања)",
+      "zh": "关闭（不询问直接签名）"
+     }
+    },
+    {
+     "name": "settings_agent_sign_tap",
+     "en": "Tap Allow or Deny",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "النقر على سماح أو رفض",
+      "bn": "অনুমতি দিন বা প্রত্যাখ্যান করুন ট্যাপ করুন",
+      "de": "Zulassen oder Ablehnen tippen",
+      "es": "Tocar Permitir o Denegar",
+      "fr": "Toucher Autoriser ou Refuser",
+      "hi": "अनुमति दें या अस्वीकार करें पर टैप करें",
+      "ja": "許可または拒否をタップ",
+      "ko": "허용 또는 거부 탭",
+      "pt": "Tocar em Permitir ou Negar",
+      "ru": "Нажать «Разрешить» или «Отклонить»",
+      "sr": "Додирни Дозволи или Одбиј",
+      "zh": "点按允许或拒绝"
+     }
+    },
+    {
+     "name": "settings_agent_sign_biometric",
+     "en": "Fingerprint or screen lock",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "بصمة الإصبع أو قفل الشاشة",
+      "bn": "আঙুলের ছাপ বা স্ক্রিন লক",
+      "de": "Fingerabdruck oder Displaysperre",
+      "es": "Huella dactilar o bloqueo de pantalla",
+      "fr": "Empreinte digitale ou verrouillage de l\\'écran",
+      "hi": "फ़िंगरप्रिंट या स्क्रीन लॉक",
+      "ja": "指紋または画面ロック",
+      "ko": "지문 또는 화면 잠금",
+      "pt": "Impressão digital ou bloqueio de tela",
+      "ru": "Отпечаток пальца или блокировка экрана",
+      "sr": "Отисак прста или закључавање екрана",
+      "zh": "指纹或屏幕锁定"
      }
     }
    ]

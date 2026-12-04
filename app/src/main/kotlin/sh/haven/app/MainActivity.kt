@@ -157,7 +157,6 @@ class MainActivity : AppCompatActivity() {
         fidoAuthenticator.setActiveActivity(this)
         agentConsentManager.setForegroundActive(true)
         biometricGate.setForegroundActive(true)
-        agentSignApprover.setForegroundActive(true)
         prootIdleReaper.onForeground()
         havenUiBridge.attach(this)
         // A pairing attempt blocked while backgrounded is re-prompted now that
@@ -176,10 +175,23 @@ class MainActivity : AppCompatActivity() {
         fidoAuthenticator.clearActiveActivity(this)
         agentConsentManager.setForegroundActive(false)
         biometricGate.setForegroundActive(false)
-        agentSignApprover.setForegroundActive(false)
         prootIdleReaper.onBackground()
         havenUiBridge.detach(this)
         super.onPause()
+    }
+
+    // Forwarded-agent sign prompts track visibility on start/stop, not
+    // resume/pause: the system BiometricPrompt sheet pauses this activity,
+    // and treating that as "background" posted a notification on top of the
+    // prompt the user was already answering.
+    override fun onStart() {
+        super.onStart()
+        agentSignApprover.setForegroundActive(true)
+    }
+
+    override fun onStop() {
+        agentSignApprover.setForegroundActive(false)
+        super.onStop()
     }
 
     /** Last deep-link URI handled, with its elapsed-realtime stamp. See [isFreshDeepLink]. */

@@ -66,7 +66,12 @@ class BiometricAuthenticator @Inject constructor(
         activity: FragmentActivity,
         title: String = "Unlock Haven",
         subtitle: String = "Authenticate to continue",
-    ): AuthResult = showPrompt(activity, promptInfo(title, subtitle, ALLOWED_AUTHENTICATORS), crypto = null)
+        description: String? = null,
+    ): AuthResult = showPrompt(
+        activity,
+        promptInfo(title, subtitle, ALLOWED_AUTHENTICATORS, description),
+        crypto = null,
+    )
 
     /**
      * Crypto variant for hardware-resident Keystore keys: the prompt
@@ -86,10 +91,11 @@ class BiometricAuthenticator @Inject constructor(
         crypto = BiometricPrompt.CryptoObject(signature),
     )
 
-    internal fun promptInfo(title: String, subtitle: String, authenticators: Int) =
+    internal fun promptInfo(title: String, subtitle: String, authenticators: Int, description: String? = null) =
         BiometricPrompt.PromptInfo.Builder()
             .setTitle(title)
             .setSubtitle(subtitle)
+            .apply { if (description != null) setDescription(description) }
             .setAllowedAuthenticators(authenticators)
             .apply {
                 if ((authenticators and BiometricManager.Authenticators.DEVICE_CREDENTIAL) == 0) {

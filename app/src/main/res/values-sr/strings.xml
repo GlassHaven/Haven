@@ -394,5 +394,20 @@
     <string name="widget_config_sort_saved">Сачувани редослед</string>
     <string name="widget_config_sort_recent">Недавно повезане прво</string>
     <string name="widget_config_save">Сачувај</string>
+    <string name="agent_sign_title">Дозволити употребу SSH кључа?</string>
+    <string name="agent_sign_from">Од: %1$s</string>
+    <string name="agent_sign_key">Кључ: %1$s</string>
+    <string name="agent_sign_explain">Нешто на овој вези је затражило од вашег прослеђеног агента да потпише овим кључем.</string>
+    <string name="agent_sign_allow">Дозволи</string>
+    <string name="agent_sign_deny">Одбиј</string>
+    <string name="agent_sign_prompt_subtitle">%1$s, кључ %2$s</string>
+    <string name="agent_sign_channel_name">Захтеви за употребу SSH кључа</string>
+    <string name="agent_sign_channel_desc">Пита пре него што кључ прослеђеног SSH агента потпише. Одбија се ако нема одговора у року од %1$d секунди.</string>
+    <string name="agent_sign_notif_title">Употреба SSH кључа: %1$s</string>
+    <string name="agent_sign_notif_tap">Кључ %1$s жели да потпише. Дозволити?</string>
+    <string name="agent_sign_notif_verify">Кључ %1$s жели да потпише. Додирните да потврдите у Haven-у.</string>
+    <string name="agent_sign_notif_timeout">Аутоматски се одбија за %1$d с ако не одговорите.</string>
+    <string name="agent_sign_notif_public_title">Захтев за употребу SSH кључа</string>
+    <string name="agent_sign_notif_public_text">Откључајте да бисте одговорили.</string>
 </resources>
 

@@ -55,6 +55,7 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.PointerInputChange
@@ -168,12 +169,15 @@ fun HavenNavHost(
     // preference (AUTO / SHOW / HIDE). AUTO defers to the built-in usage rule
     // computed below; SHOW/HIDE override it. The connections list backs the
     // "has terminal profiles" usage predicate.
+    // These three start as null, not empty, so the tab restore below can wait
+    // until they have loaded.
     val connections by connectionRepository.observeAll()
-        .collectAsState(initial = emptyList())
+        .collectAsState(initial = null)
     val sshKeys by sshKeyRepository.observeAll()
         .collectAsState(initial = emptyList())
-    val tabVisibility by preferencesRepository.tabVisibility
-        .collectAsState(initial = emptyMap())
+    val tabVisibilityPref by preferencesRepository.tabVisibility
+        .collectAsState(initial = null)
+    val tabVisibility = tabVisibilityPref.orEmpty()
 
     // App-wide background opacity (reuses the terminal background-opacity
     // setting). Below 1.0 the device wallpaper shows through every screen's
@@ -182,7 +186,7 @@ fun HavenNavHost(
     val appBackgroundOpacity by preferencesRepository.terminalBackgroundOpacity
         .collectAsState(initial = 1f)
 
-    val hasTerminalProfiles = connections.any { it.isTerminal }
+    val hasTerminalProfiles = connections.orEmpty().any { it.isTerminal }
     // The Mail tab tracks live sessions, not saved profiles: it appears only
     // while an email connection is actually open (a CONNECTED session) and
     // disappears on disconnect — mail is a transient view with no offline
@@ -199,8 +203,11 @@ fun HavenNavHost(
         it.status == sh.haven.core.openai.OpenAiSessionManager.SessionState.Status.CONNECTED
     }
 
-    val screenOrderPref by preferencesRepository.screenOrder
-        .collectAsState(initial = emptyList())
+    val screenOrderLoaded by preferencesRepository.screenOrder
+        .collectAsState(initial = null)
+    val screenOrderPref = screenOrderLoaded.orEmpty()
+    val tabListLoaded =
+        connections != null && tabVisibilityPref != null && screenOrderLoaded != null
     val screens = remember(
         screenOrderPref,
         hasTerminalProfiles,
@@ -282,7 +289,12 @@ fun HavenNavHost(
     // isn't present yet (e.g. a tab still gated off, or a deep-link to
     // Desktop before its first session) — adding it mutates `screens`, which
     // re-fires this effect and lands the user there.
-    LaunchedEffect(selectedScreen, screens) {
+    //
+    // Wait until the tab list has loaded: before that, a retained tab such as
+    // Terminal can be missing, and the settledPage sync below would reset the
+    // selection to page 0 (Connections), e.g. after a biometric unlock.
+    LaunchedEffect(selectedScreen, screens, tabListLoaded) {
+        if (!tabListLoaded) return@LaunchedEffect
         val idx = screens.indexOf(selectedScreen)
         if (idx >= 0 && idx != pagerState.currentPage) {
             pagerState.scrollToPage(idx)
@@ -712,7 +724,10 @@ fun HavenNavHost(
             // Keys/Settings), which have no override and rely on it.
             userScrollEnabled = !desktopFullscreen && !terminalFullscreen && !desktopConnected && !terminalSelectionActive && !sftpEditorOpen && !sftpImageToolOpen && !sftpMarkdownPreviewOpen &&
                 selectedScreen != Screen.Terminal && selectedScreen != Screen.Sftp,
-            modifier = modifier.nestedScroll(consumeHorizontalNestedScroll),
+            // Hidden until the retained tab is restored, so page 0 does not flash.
+            modifier = modifier
+                .alpha(if (restoreDone) 1f else 0f)
+                .nestedScroll(consumeHorizontalNestedScroll),
         ) { page ->
             // While the Terminal pane is showing, the root Scaffold paints the
             // TERMINAL scheme's background (#523), so during a swipe away from

@@ -2818,6 +2818,20 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
+    private val agentSignTimeoutKey = intPreferencesKey("agent_sign_timeout_seconds")
+
+    /** How long an agent-sign question waits before it is refused. One of [AGENT_SIGN_TIMEOUTS]. */
+    val agentSignTimeoutSeconds: Flow<Int> = dataStore.data.map { prefs ->
+        prefs[agentSignTimeoutKey]?.takeIf { it in AGENT_SIGN_TIMEOUTS } ?: AGENT_SIGN_TIMEOUT_DEFAULT
+    }
+
+    suspend fun setAgentSignTimeoutSeconds(seconds: Int) {
+        require(seconds in AGENT_SIGN_TIMEOUTS) { "Unsupported agent sign timeout: $seconds" }
+        dataStore.edit { prefs ->
+            prefs[agentSignTimeoutKey] = seconds
+        }
+    }
+
     private val sshRefuseRsaKey = booleanPreferencesKey("ssh_refuse_rsa")
 
     /** Global default: refuse RSA host keys and RSA user auth algorithms on SSH connections (off by default). */
@@ -2972,6 +2986,10 @@ class UserPreferencesRepository @Inject constructor(
          */
         const val MIN_RDP_DIMENSION = 200
         const val MAX_RDP_DIMENSION = 8192
+
+        /** Wait-time choices (seconds) for an agent-sign question. */
+        val AGENT_SIGN_TIMEOUTS = listOf(30, 60, 120, 300)
+        const val AGENT_SIGN_TIMEOUT_DEFAULT = 60
 
         const val DEFAULT_SCROLLBACK_ROWS = 1000
         const val MIN_SCROLLBACK_ROWS = 100

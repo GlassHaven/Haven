@@ -241,6 +241,8 @@ fun SettingsScreen(
     val sshRefuseRsa by viewModel.sshRefuseRsa.collectAsState()
     val agentSignConfirm by viewModel.agentSignConfirm.collectAsState()
     var showAgentSignConfirmDialog by remember { mutableStateOf(false) }
+    val agentSignTimeoutSeconds by viewModel.agentSignTimeoutSeconds.collectAsState()
+    var showAgentSignTimeoutDialog by remember { mutableStateOf(false) }
     val sshRequirePqKex by viewModel.sshRequirePqKex.collectAsState()
     val desktopInputMode by viewModel.desktopInputMode.collectAsState()
     val desktopLongPressAction by viewModel.desktopLongPressAction.collectAsState()
@@ -628,6 +630,14 @@ fun SettingsScreen(
             subtitle = agentSignConfirmLabel(agentSignConfirm),
             onClick = { showAgentSignConfirmDialog = true },
         )
+        if (agentSignConfirm != UserPreferencesRepository.AgentSignConfirm.OFF) {
+            SettingsItem(
+                icon = Icons.Filled.Timer,
+                title = stringResource(R.string.settings_agent_sign_timeout_title),
+                subtitle = stringResource(R.string.settings_agent_sign_timeout_value, agentSignTimeoutSeconds),
+                onClick = { showAgentSignTimeoutDialog = true },
+            )
+        }
         SettingsToggleItem(
             icon = Icons.Filled.Shield,
             title = stringResource(R.string.settings_ssh_refuse_rsa_title),
@@ -2396,6 +2406,40 @@ fun SettingsScreen(
             confirmButton = {},
             dismissButton = {
                 TextButton(onClick = { showAgentSignConfirmDialog = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
+        )
+    }
+
+    if (showAgentSignTimeoutDialog) {
+        AlertDialog(
+            onDismissRequest = { showAgentSignTimeoutDialog = false },
+            title = { Text(stringResource(R.string.settings_agent_sign_timeout_title)) },
+            text = {
+                Column {
+                    UserPreferencesRepository.AGENT_SIGN_TIMEOUTS.forEach { seconds ->
+                        ListItem(
+                            modifier = Modifier.clickable {
+                                viewModel.setAgentSignTimeoutSeconds(seconds)
+                                showAgentSignTimeoutDialog = false
+                            },
+                            headlineContent = {
+                                Text(stringResource(R.string.settings_agent_sign_timeout_value, seconds))
+                            },
+                            leadingContent = {
+                                RadioButton(
+                                    selected = agentSignTimeoutSeconds == seconds,
+                                    onClick = null,
+                                )
+                            },
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showAgentSignTimeoutDialog = false }) {
                     Text(stringResource(R.string.common_cancel))
                 }
             },

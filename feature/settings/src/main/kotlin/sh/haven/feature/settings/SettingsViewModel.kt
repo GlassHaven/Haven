@@ -1756,6 +1756,15 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    val agentSignTimeoutSeconds: StateFlow<Int> = preferencesRepository.agentSignTimeoutSeconds
+        .stateIn(viewModelScope, SharingStarted.Eagerly, UserPreferencesRepository.AGENT_SIGN_TIMEOUT_DEFAULT)
+
+    fun setAgentSignTimeoutSeconds(seconds: Int) {
+        viewModelScope.launch {
+            preferencesRepository.setAgentSignTimeoutSeconds(seconds)
+        }
+    }
+
     val sshRefuseRsa: StateFlow<Boolean> = preferencesRepository.sshRefuseRsa
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 

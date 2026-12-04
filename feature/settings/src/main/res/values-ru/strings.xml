@@ -664,7 +664,9 @@
     <string name="settings_desktop_scroll_inertia_title">Инерционная прокрутка рабочего стола</string>
     <string name="settings_desktop_scroll_inertia_subtitle">Быстрый жест двумя пальцами продолжает прокрутку удалённой страницы и плавно останавливает её, как тачпад ноутбука</string>
     <string name="settings_agent_sign_title">Спрашивать перед использованием перенаправленного ключа</string>
-    <string name="settings_agent_sign_explain">Каждый раз, когда сервер просит перенаправленный ключ (перенаправление агента) подписать, Haven сначала спрашивает вас и показывает, какое подключение запросило. В фоне спрашивает уведомление. Без ответа в течение 60 секунд запрос отклоняется.</string>
+    <string name="settings_agent_sign_explain">Каждый раз, когда сервер просит перенаправленный ключ (перенаправление агента) подписать, Haven сначала спрашивает вас и показывает, какое подключение запросило. В фоне спрашивает уведомление. Без ответа в течение времени ожидания запрос отклоняется.</string>
+    <string name="settings_agent_sign_timeout_title">Время ожидания до отказа</string>
+    <string name="settings_agent_sign_timeout_value">%1$d секунд</string>
     <string name="settings_agent_sign_off">Выкл. (подписывать без вопроса)</string>
     <string name="settings_agent_sign_tap">Нажать «Разрешить» или «Отклонить»</string>
     <string name="settings_agent_sign_biometric">Отпечаток пальца или блокировка экрана</string>

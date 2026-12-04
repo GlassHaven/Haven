@@ -660,7 +660,9 @@ Haven 中已存储的每一个私钥都需要重新导入或生成。它们已�
     <string name="settings_desktop_scroll_inertia_title">桌面惯性滚动</string>
     <string name="settings_desktop_scroll_inertia_subtitle">双指快速一甩后远程页面继续滚动并逐渐停下，像笔记本触控板一样</string>
     <string name="settings_agent_sign_title">使用转发的密钥前询问</string>
-    <string name="settings_agent_sign_explain">每当服务器请求转发的密钥（代理转发）签名时，Haven 会先询问您，并显示是哪个连接发出的请求。在后台时由通知询问。60 秒内未回答则拒绝请求。</string>
+    <string name="settings_agent_sign_explain">每当服务器请求转发的密钥（代理转发）签名时，Haven 会先询问您，并显示是哪个连接发出的请求。在后台时由通知询问。在等待时间内未回答则拒绝请求。</string>
+    <string name="settings_agent_sign_timeout_title">拒绝前的等待时间</string>
+    <string name="settings_agent_sign_timeout_value">%1$d 秒</string>
     <string name="settings_agent_sign_off">关闭（不询问直接签名）</string>
     <string name="settings_agent_sign_tap">点按允许或拒绝</string>
     <string name="settings_agent_sign_biometric">指纹或屏幕锁定</string>

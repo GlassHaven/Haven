@@ -661,4 +661,9 @@ Haven-এ ইম্মদ্য সংরক্ষিত প্রত্যে�
     <string name="settings_desktop_scroll_speed_hint">বেশি মান প্রতি সোয়াইপে বেশি দূর স্ক্রল করে। ডেস্কটপ টুলবারের দুই আঙুল মোড স্ক্রলে সেট থাকলে প্রযোজ্য।</string>
     <string name="settings_desktop_scroll_inertia_title">ডেস্কটপ স্ক্রল মোমেন্টাম</string>
     <string name="settings_desktop_scroll_inertia_subtitle">দুই আঙুলে দ্রুত সোয়াইপ করলে দূরবর্তী স্ক্রল চলতে থাকে এবং ধীরে থামে, ল্যাপটপ ট্র্যাকপ্যাডের মতো</string>
+    <string name="settings_agent_sign_title">ফরোয়ার্ড করা কী ব্যবহারের আগে জিজ্ঞাসা করুন</string>
+    <string name="settings_agent_sign_explain">যখনই কোনো সার্ভার ফরোয়ার্ড করা কী (এজেন্ট ফরোয়ার্ডিং) দিয়ে স্বাক্ষর করতে বলে, Haven আগে আপনাকে জিজ্ঞাসা করে এবং কোন সংযোগ থেকে অনুরোধ এসেছে তা দেখায়। ব্যাকগ্রাউন্ডে একটি বিজ্ঞপ্তি জিজ্ঞাসা করে। 60 সেকেন্ডের মধ্যে উত্তর না দিলে অনুরোধ প্রত্যাখ্যাত হয়।</string>
+    <string name="settings_agent_sign_off">বন্ধ (জিজ্ঞাসা ছাড়াই স্বাক্ষর)</string>
+    <string name="settings_agent_sign_tap">অনুমতি দিন বা প্রত্যাখ্যান করুন ট্যাপ করুন</string>
+    <string name="settings_agent_sign_biometric">আঙুলের ছাপ বা স্ক্রিন লক</string>
 </resources>

@@ -40,6 +40,7 @@ class HavenApp : Application(), Configuration.Provider {
     @Inject lateinit var mcpTunnelManager: dagger.Lazy<sh.haven.app.agent.McpTunnelManager>
     @Inject lateinit var mcpNearCarrier: dagger.Lazy<sh.haven.app.agent.McpNearCarrier>
     @Inject lateinit var preferencesRepository: UserPreferencesRepository
+    @Inject lateinit var agentSignApprover: sh.haven.app.agentsign.AgentSignApprover
     @Inject lateinit var agentConsentManager: sh.haven.core.data.agent.AgentConsentManager
     @Inject lateinit var launcherShortcutManager: sh.haven.app.launcher.LauncherShortcutManager
     @Inject lateinit var workerFactory: HiltWorkerFactory
@@ -73,6 +74,10 @@ class HavenApp : Application(), Configuration.Provider {
 
     override fun onCreate() {
         super.onCreate()
+
+        // Before any SSH session exists: every forwarded-agent signature asks
+        // this approver first (Settings > Security: ask before key use).
+        sh.haven.core.ssh.AgentSignConfirmation.confirmer = agentSignApprover
 
         // Before any SSH session exists: on some devices AndroidKeyStore wins an
         // unpinned raw-key JCE lookup, which breaks every curve25519 key exchange

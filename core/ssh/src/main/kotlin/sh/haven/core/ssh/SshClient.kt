@@ -115,6 +115,9 @@ class SshClient : SshConnection {
     /** Whether the active session should set agent forwarding on newly opened shell/exec channels. */
     private var agentForwardingEnabled = false
 
+    /** Forwarded-agent sign prompts waiting for the user on this session (see [isAlive]). */
+    private val agentConfirmsWaiting = java.util.concurrent.atomic.AtomicInteger(0)
+
     override val isConnected: Boolean
         get() = session?.isConnected == true
 
@@ -141,6 +144,10 @@ class SshClient : SshConnection {
     override suspend fun isAlive(timeoutMs: Long): Boolean = withContext(Dispatchers.IO) {
         val sess = session ?: return@withContext false
         if (!sess.isConnected) return@withContext false
+        // A forwarded-agent prompt is waiting for the user on the session
+        // thread, so no reply can be read until it is answered. That is not a
+        // dead socket: reconnecting here would drop the pending signature.
+        if (agentConfirmsWaiting.get() > 0) return@withContext true
         runCatching {
             val channel = sess.openChannel("exec") as ChannelExec
             channel.setCommand("true")
@@ -1135,6 +1142,13 @@ class SshClient : SshConnection {
         verboseLogger?.log(com.jcraft.jsch.Logger.INFO, "[haven/agent] $message")
     }
 
+    /** "ks1 (lou@10.100.0.5)" or "lou@host:2222": names the connection in sign prompts. */
+    private fun agentSessionLabel(config: ConnectionConfig): String {
+        val target = "${config.username}@${config.host}" + if (config.port != 22) ":${config.port}" else ""
+        val name = config.displayName?.trim()
+        return if (name.isNullOrEmpty() || name == target) target else "$name ($target)"
+    }
+
     /**
      * Enable agent forwarding for this session and add the configured identities to the
      * JSch-wide identity repository so JSch's ChannelAgentForwarding can answer forwarded
@@ -1278,6 +1292,18 @@ class SshClient : SshConnection {
             }
         }
         diag("Agent identities: $registered registered, $skipped skipped, ${config.agentIdentities.size} requested")
+        // Forwarded sign requests read Session.getIdentityRepository(). Hand
+        // this session a view that asks the user (AgentSignConfirmation)
+        // before each software-key signature; auth is already done, so this
+        // never touches login. Each SshClient owns its own JSch, so the
+        // label names the right connection.
+        session?.setIdentityRepository(
+            ConfirmingIdentityRepository(
+                jsch.identityRepository,
+                agentSessionLabel(config),
+                waiting = agentConfirmsWaiting,
+            ),
+        )
         logJschIdentityRepo()
     }
 

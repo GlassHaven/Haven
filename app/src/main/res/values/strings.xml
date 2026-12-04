@@ -468,4 +468,20 @@
     <string name="widget_config_sort_saved">Saved order</string>
     <string name="widget_config_sort_recent">Recently connected first</string>
     <string name="widget_config_save">Save</string>
+    <!-- Forwarded SSH agent: ask before each signature -->
+    <string name="agent_sign_title">Allow SSH key use?</string>
+    <string name="agent_sign_from">From: %1$s</string>
+    <string name="agent_sign_key">Key: %1$s</string>
+    <string name="agent_sign_explain">Something on this connection asked your forwarded agent to sign with this key.</string>
+    <string name="agent_sign_allow">Allow</string>
+    <string name="agent_sign_deny">Deny</string>
+    <string name="agent_sign_prompt_subtitle">%1$s, key %2$s</string>
+    <string name="agent_sign_channel_name">SSH key use requests</string>
+    <string name="agent_sign_channel_desc">Asks before a forwarded SSH agent key signs. Refused if not answered within %1$d seconds.</string>
+    <string name="agent_sign_notif_title">SSH key use: %1$s</string>
+    <string name="agent_sign_notif_tap">Key %1$s wants to sign. Allow?</string>
+    <string name="agent_sign_notif_verify">Key %1$s wants to sign. Tap to verify in Haven.</string>
+    <string name="agent_sign_notif_timeout">Refused automatically in %1$d s if you do not answer.</string>
+    <string name="agent_sign_notif_public_title">SSH key use request</string>
+    <string name="agent_sign_notif_public_text">Unlock to answer.</string>
 </resources>

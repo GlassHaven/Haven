@@ -442,4 +442,19 @@
     <string name="widget_config_sort_saved">Сохранённый порядок</string>
     <string name="widget_config_sort_recent">Сначала недавние</string>
     <string name="widget_config_save">Сохранить</string>
+    <string name="agent_sign_title">Разрешить использование SSH-ключа?</string>
+    <string name="agent_sign_from">От: %1$s</string>
+    <string name="agent_sign_key">Ключ: %1$s</string>
+    <string name="agent_sign_explain">Что-то в этом подключении попросило ваш перенаправленный агент подписать этим ключом.</string>
+    <string name="agent_sign_allow">Разрешить</string>
+    <string name="agent_sign_deny">Отклонить</string>
+    <string name="agent_sign_prompt_subtitle">%1$s, ключ %2$s</string>
+    <string name="agent_sign_channel_name">Запросы на использование SSH-ключа</string>
+    <string name="agent_sign_channel_desc">Спрашивает перед подписью перенаправленным ключом SSH-агента. Запрос отклоняется, если нет ответа в течение %1$d секунд.</string>
+    <string name="agent_sign_notif_title">Использование SSH-ключа: %1$s</string>
+    <string name="agent_sign_notif_tap">Ключ %1$s хочет подписать. Разрешить?</string>
+    <string name="agent_sign_notif_verify">Ключ %1$s хочет подписать. Нажмите, чтобы подтвердить в Haven.</string>
+    <string name="agent_sign_notif_timeout">Автоматически отклоняется через %1$d с, если вы не ответите.</string>
+    <string name="agent_sign_notif_public_title">Запрос на использование SSH-ключа</string>
+    <string name="agent_sign_notif_public_text">Разблокируйте, чтобы ответить.</string>
 </resources>

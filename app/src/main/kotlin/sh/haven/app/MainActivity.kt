@@ -100,6 +100,7 @@ class MainActivity : AppCompatActivity() {
     // BiometricPrompt, and posts the decision back. Foreground tracking
     // mirrors AgentConsentManager (fail-closed when backgrounded).
     @Inject lateinit var biometricGate: sh.haven.core.data.keystore.BiometricGate
+    @Inject lateinit var agentSignApprover: sh.haven.app.agentsign.AgentSignApprover
     // Workspace launcher (singleton) — invoked when a launcher
     // long-press shortcut routes the workspace id through onCreate /
     // onNewIntent.
@@ -156,6 +157,7 @@ class MainActivity : AppCompatActivity() {
         fidoAuthenticator.setActiveActivity(this)
         agentConsentManager.setForegroundActive(true)
         biometricGate.setForegroundActive(true)
+        agentSignApprover.setForegroundActive(true)
         prootIdleReaper.onForeground()
         havenUiBridge.attach(this)
         // A pairing attempt blocked while backgrounded is re-prompted now that
@@ -174,6 +176,7 @@ class MainActivity : AppCompatActivity() {
         fidoAuthenticator.clearActiveActivity(this)
         agentConsentManager.setForegroundActive(false)
         biometricGate.setForegroundActive(false)
+        agentSignApprover.setForegroundActive(false)
         prootIdleReaper.onBackground()
         havenUiBridge.detach(this)
         super.onPause()
@@ -678,6 +681,8 @@ class MainActivity : AppCompatActivity() {
                         // BiometricPrompt; the result resumes the
                         // suspending fetch caller.
                         sh.haven.app.agent.BiometricGateHost()
+                        // Forwarded SSH agent key-use requests (Tap / Fingerprint).
+                        sh.haven.app.agentsign.AgentSignHost()
                         // VPN sign-in questions (AnyConnect SMS code / unstored
                         // password) — published by TunnelAuthBroker, possibly
                         // from a background re-login, answered here.

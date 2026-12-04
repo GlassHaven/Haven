@@ -428,4 +428,19 @@
     <string name="widget_config_sort_saved">सहेजा गया क्रम</string>
     <string name="widget_config_sort_recent">हाल ही में जुड़े पहले</string>
     <string name="widget_config_save">सहेजें</string>
+    <string name="agent_sign_title">SSH कुंजी के उपयोग की अनुमति दें?</string>
+    <string name="agent_sign_from">से: %1$s</string>
+    <string name="agent_sign_key">कुंजी: %1$s</string>
+    <string name="agent_sign_explain">इस कनेक्शन पर किसी चीज़ ने आपके फ़ॉरवर्ड किए गए एजेंट से इस कुंजी से हस्ताक्षर करने को कहा।</string>
+    <string name="agent_sign_allow">अनुमति दें</string>
+    <string name="agent_sign_deny">अस्वीकार करें</string>
+    <string name="agent_sign_prompt_subtitle">%1$s, कुंजी %2$s</string>
+    <string name="agent_sign_channel_name">SSH कुंजी उपयोग अनुरोध</string>
+    <string name="agent_sign_channel_desc">फ़ॉरवर्ड की गई SSH एजेंट कुंजी के हस्ताक्षर करने से पहले पूछता है। %1$d सेकंड में उत्तर न मिलने पर अस्वीकार।</string>
+    <string name="agent_sign_notif_title">SSH कुंजी उपयोग: %1$s</string>
+    <string name="agent_sign_notif_tap">कुंजी %1$s हस्ताक्षर करना चाहती है। अनुमति दें?</string>
+    <string name="agent_sign_notif_verify">कुंजी %1$s हस्ताक्षर करना चाहती है। Haven में सत्यापित करने के लिए टैप करें।</string>
+    <string name="agent_sign_notif_timeout">उत्तर न देने पर %1$d सेकंड में अपने आप अस्वीकार।</string>
+    <string name="agent_sign_notif_public_title">SSH कुंजी उपयोग अनुरोध</string>
+    <string name="agent_sign_notif_public_text">उत्तर देने के लिए अनलॉक करें।</string>
 </resources>

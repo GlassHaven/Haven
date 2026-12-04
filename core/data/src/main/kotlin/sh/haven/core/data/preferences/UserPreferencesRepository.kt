@@ -2800,6 +2800,24 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
+    /** How a forwarded agent key asks before it signs (see core/ssh AgentSignConfirmation). */
+    enum class AgentSignConfirm { OFF, TAP, BIOMETRIC }
+
+    private val agentSignConfirmKey = stringPreferencesKey("agent_sign_confirm")
+
+    /** Global: ask before each forwarded-agent signature (off by default, as upstream). */
+    val agentSignConfirm: Flow<AgentSignConfirm> = dataStore.data.map { prefs ->
+        prefs[agentSignConfirmKey]
+            ?.let { v -> AgentSignConfirm.entries.firstOrNull { it.name == v } }
+            ?: AgentSignConfirm.OFF
+    }
+
+    suspend fun setAgentSignConfirm(mode: AgentSignConfirm) {
+        dataStore.edit { prefs ->
+            prefs[agentSignConfirmKey] = mode.name
+        }
+    }
+
     private val sshRefuseRsaKey = booleanPreferencesKey("ssh_refuse_rsa")
 
     /** Global default: refuse RSA host keys and RSA user auth algorithms on SSH connections (off by default). */

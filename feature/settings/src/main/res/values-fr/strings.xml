@@ -661,4 +661,9 @@ Chaque clé privée déjà stockée dans Haven devra être importée ou génér�
     <string name="settings_desktop_scroll_speed_hint">Une valeur plus élevée fait défiler plus loin à chaque geste. S\'applique quand le mode à deux doigts de la barre du bureau est réglé sur le défilement.</string>
     <string name="settings_desktop_scroll_inertia_title">Défilement avec inertie du bureau</string>
     <string name="settings_desktop_scroll_inertia_subtitle">Un geste rapide à deux doigts continue de faire défiler la page distante puis ralentit jusqu\'à l\'arrêt, comme un pavé tactile d\'ordinateur portable</string>
+    <string name="settings_agent_sign_title">Demander avant d\'utiliser une clé transférée</string>
+    <string name="settings_agent_sign_explain">Chaque fois qu\'un serveur demande à une clé transférée (transfert d\'agent) de signer, Haven vous demande d\'abord et indique quelle connexion a demandé. En arrière-plan, une notification demande. Sans réponse sous 60 secondes, la demande est refusée.</string>
+    <string name="settings_agent_sign_off">Désactivé (signer sans demander)</string>
+    <string name="settings_agent_sign_tap">Toucher Autoriser ou Refuser</string>
+    <string name="settings_agent_sign_biometric">Empreinte digitale ou verrouillage de l\'écran</string>
 </resources>

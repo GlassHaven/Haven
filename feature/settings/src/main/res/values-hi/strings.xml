@@ -661,4 +661,9 @@ Haven में पहले से संग्रहीत प्रत्य�
     <string name="settings_desktop_scroll_speed_hint">अधिक मान हर स्वाइप में अधिक दूर स्क्रॉल करता है। तब लागू होता है जब डेस्कटॉप टूलबार का दो-उंगली मोड स्क्रॉल पर हो।</string>
     <string name="settings_desktop_scroll_inertia_title">डेस्कटॉप स्क्रॉल मोमेंटम</string>
     <string name="settings_desktop_scroll_inertia_subtitle">दो उंगलियों से तेज़ स्वाइप करने पर रिमोट स्क्रॉल चलता रहता है और धीरे-धीरे रुकता है, लैपटॉप ट्रैकपैड की तरह</string>
+    <string name="settings_agent_sign_title">फ़ॉरवर्ड की गई कुंजी के उपयोग से पहले पूछें</string>
+    <string name="settings_agent_sign_explain">जब भी कोई सर्वर फ़ॉरवर्ड की गई कुंजी (एजेंट फ़ॉरवर्डिंग) से हस्ताक्षर करने को कहता है, Haven पहले आपसे पूछता है और दिखाता है कि किस कनेक्शन ने पूछा। बैकग्राउंड में एक सूचना पूछती है। 60 सेकंड में उत्तर न मिलने पर अनुरोध अस्वीकार हो जाता है।</string>
+    <string name="settings_agent_sign_off">बंद (बिना पूछे हस्ताक्षर करें)</string>
+    <string name="settings_agent_sign_tap">अनुमति दें या अस्वीकार करें पर टैप करें</string>
+    <string name="settings_agent_sign_biometric">फ़िंगरप्रिंट या स्क्रीन लॉक</string>
 </resources>

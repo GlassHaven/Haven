@@ -428,4 +428,19 @@
     <string name="widget_config_sort_saved">সংরক্ষিত ক্রম</string>
     <string name="widget_config_sort_recent">সাম্প্রতিক সংযোগ আগে</string>
     <string name="widget_config_save">সংরক্ষণ</string>
+    <string name="agent_sign_title">SSH কী ব্যবহারের অনুমতি দেবেন?</string>
+    <string name="agent_sign_from">থেকে: %1$s</string>
+    <string name="agent_sign_key">কী: %1$s</string>
+    <string name="agent_sign_explain">এই সংযোগের কিছু একটা আপনার ফরোয়ার্ড করা এজেন্টকে এই কী দিয়ে স্বাক্ষর করতে বলেছে।</string>
+    <string name="agent_sign_allow">অনুমতি দিন</string>
+    <string name="agent_sign_deny">প্রত্যাখ্যান করুন</string>
+    <string name="agent_sign_prompt_subtitle">%1$s, কী %2$s</string>
+    <string name="agent_sign_channel_name">SSH কী ব্যবহারের অনুরোধ</string>
+    <string name="agent_sign_channel_desc">ফরোয়ার্ড করা SSH এজেন্ট কী স্বাক্ষর করার আগে জিজ্ঞাসা করে। %1$d সেকেন্ডের মধ্যে উত্তর না দিলে প্রত্যাখ্যাত হয়।</string>
+    <string name="agent_sign_notif_title">SSH কী ব্যবহার: %1$s</string>
+    <string name="agent_sign_notif_tap">কী %1$s স্বাক্ষর করতে চায়। অনুমতি দেবেন?</string>
+    <string name="agent_sign_notif_verify">কী %1$s স্বাক্ষর করতে চায়। Haven-এ যাচাই করতে ট্যাপ করুন।</string>
+    <string name="agent_sign_notif_timeout">উত্তর না দিলে %1$d সেকেন্ডে স্বয়ংক্রিয়ভাবে প্রত্যাখ্যাত হবে।</string>
+    <string name="agent_sign_notif_public_title">SSH কী ব্যবহারের অনুরোধ</string>
+    <string name="agent_sign_notif_public_text">উত্তর দিতে আনলক করুন।</string>
 </resources>

@@ -661,4 +661,9 @@ Cada chave privada já armazenada no Haven precisará ser importada ou gerada no
     <string name="settings_desktop_scroll_speed_hint">Valores maiores rolam mais a cada gesto. Aplica-se quando o modo de dois dedos da barra da área de trabalho está em rolagem.</string>
     <string name="settings_desktop_scroll_inertia_title">Inércia da rolagem na área de trabalho</string>
     <string name="settings_desktop_scroll_inertia_subtitle">Um gesto rápido com dois dedos continua rolando o remoto e desacelera até parar, como o trackpad de um notebook</string>
+    <string name="settings_agent_sign_title">Perguntar antes de usar uma chave encaminhada</string>
+    <string name="settings_agent_sign_explain">Sempre que um servidor pede a uma chave encaminhada (encaminhamento do agente) para assinar, o Haven pergunta primeiro e mostra qual conexão pediu. Em segundo plano, uma notificação pergunta. Sem resposta em 60 segundos, o pedido é recusado.</string>
+    <string name="settings_agent_sign_off">Desativado (assinar sem perguntar)</string>
+    <string name="settings_agent_sign_tap">Tocar em Permitir ou Negar</string>
+    <string name="settings_agent_sign_biometric">Impressão digital ou bloqueio de tela</string>
 </resources>

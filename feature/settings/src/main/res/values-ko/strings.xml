@@ -660,4 +660,9 @@ Haven에 이미 저장된 모든 개인 키는 다시 가져오거나 생성해�
     <string name="settings_desktop_scroll_speed_hint">값이 클수록 한 번 밀 때 더 멀리 스크롤됩니다. 데스크톱 도구 모음의 두 손가락 모드가 스크롤일 때 적용됩니다.</string>
     <string name="settings_desktop_scroll_inertia_title">데스크톱 관성 스크롤</string>
     <string name="settings_desktop_scroll_inertia_subtitle">두 손가락으로 빠르게 밀면 원격 스크롤이 계속되다가 노트북 트랙패드처럼 서서히 멈춥니다</string>
+    <string name="settings_agent_sign_title">전달된 키 사용 전에 묻기</string>
+    <string name="settings_agent_sign_explain">서버가 전달된 키(에이전트 전달)에 서명을 요청할 때마다 Haven이 먼저 묻고 어느 연결에서 요청했는지 보여 줍니다. 백그라운드에서는 알림으로 묻습니다. 60초 안에 응답하지 않으면 요청이 거부됩니다.</string>
+    <string name="settings_agent_sign_off">끄기(묻지 않고 서명)</string>
+    <string name="settings_agent_sign_tap">허용 또는 거부 탭</string>
+    <string name="settings_agent_sign_biometric">지문 또는 화면 잠금</string>
 </resources>

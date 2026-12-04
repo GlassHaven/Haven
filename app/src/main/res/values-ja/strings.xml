@@ -424,4 +424,19 @@
     <string name="widget_config_sort_saved">保存順</string>
     <string name="widget_config_sort_recent">最近の接続を優先</string>
     <string name="widget_config_save">保存</string>
+    <string name="agent_sign_title">SSH鍵の使用を許可しますか？</string>
+    <string name="agent_sign_from">接続元: %1$s</string>
+    <string name="agent_sign_key">鍵: %1$s</string>
+    <string name="agent_sign_explain">この接続上の何かが、転送されたエージェントにこの鍵での署名を求めました。</string>
+    <string name="agent_sign_allow">許可</string>
+    <string name="agent_sign_deny">拒否</string>
+    <string name="agent_sign_prompt_subtitle">%1$s、鍵 %2$s</string>
+    <string name="agent_sign_channel_name">SSH鍵の使用リクエスト</string>
+    <string name="agent_sign_channel_desc">転送されたSSHエージェントの鍵が署名する前に確認します。%1$d秒以内に応答がない場合は拒否されます。</string>
+    <string name="agent_sign_notif_title">SSH鍵の使用: %1$s</string>
+    <string name="agent_sign_notif_tap">鍵 %1$s が署名しようとしています。許可しますか？</string>
+    <string name="agent_sign_notif_verify">鍵 %1$s が署名しようとしています。タップしてHavenで確認してください。</string>
+    <string name="agent_sign_notif_timeout">応答がない場合、%1$d秒後に自動的に拒否されます。</string>
+    <string name="agent_sign_notif_public_title">SSH鍵の使用リクエスト</string>
+    <string name="agent_sign_notif_public_text">ロックを解除して応答してください。</string>
 </resources>

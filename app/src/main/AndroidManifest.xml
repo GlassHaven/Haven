@@ -262,6 +262,11 @@
             android:name=".agent.ConsentActionReceiver"
             android:exported="false" />
 
+        <!-- Allow/Deny on the forwarded SSH key-use notification. Internal only. -->
+        <receiver
+            android:name=".agentsign.AgentSignActionReceiver"
+            android:exported="false" />
+
         <!-- Saved-connections home-screen widget (#852). -->
         <receiver
             android:name=".widget.ConnectionsAppWidgetProvider"

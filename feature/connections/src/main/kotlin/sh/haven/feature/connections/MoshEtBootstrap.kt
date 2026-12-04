@@ -52,6 +52,7 @@ internal fun moshEtBootstrapConfig(
     authMethod = authMethod,
     sshOptions = ConnectionConfig.parseSshOptions(profile.sshOptions),
     forwardAgent = profile.forwardAgent,
+    displayName = profile.label,
     remoteCommand = profile.remoteCommand,
     requestPty = profile.requestPty,
     addressFamily = profile.addressFamilyForSsh,

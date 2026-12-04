@@ -8,6 +8,11 @@ data class ConnectionConfig(
     val sshOptions: Map<String, String> = emptyMap(),
     /** Enable SSH agent forwarding (OpenSSH `ForwardAgent`). */
     val forwardAgent: Boolean = false,
+    /**
+     * Profile name shown when a forwarded agent key asks for confirmation
+     * (see [AgentSignConfirmation]). Null shows only user@host.
+     */
+    val displayName: String? = null,
     /** SSH exec request to send instead of opening an interactive shell. */
     val remoteCommand: String? = null,
     /** Whether the [remoteCommand] exec channel requests a terminal PTY. */

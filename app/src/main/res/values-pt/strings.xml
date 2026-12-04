@@ -428,4 +428,19 @@
     <string name="widget_config_sort_saved">Ordem guardada</string>
     <string name="widget_config_sort_recent">Ligadas recentemente primeiro</string>
     <string name="widget_config_save">Guardar</string>
+    <string name="agent_sign_title">Permitir o uso da chave SSH?</string>
+    <string name="agent_sign_from">De: %1$s</string>
+    <string name="agent_sign_key">Chave: %1$s</string>
+    <string name="agent_sign_explain">Algo nesta conexão pediu ao seu agente encaminhado para assinar com esta chave.</string>
+    <string name="agent_sign_allow">Permitir</string>
+    <string name="agent_sign_deny">Negar</string>
+    <string name="agent_sign_prompt_subtitle">%1$s, chave %2$s</string>
+    <string name="agent_sign_channel_name">Pedidos de uso de chave SSH</string>
+    <string name="agent_sign_channel_desc">Pergunta antes que uma chave do agente SSH encaminhado assine. Recusado se não houver resposta em %1$d segundos.</string>
+    <string name="agent_sign_notif_title">Uso de chave SSH: %1$s</string>
+    <string name="agent_sign_notif_tap">A chave %1$s quer assinar. Permitir?</string>
+    <string name="agent_sign_notif_verify">A chave %1$s quer assinar. Toque para verificar no Haven.</string>
+    <string name="agent_sign_notif_timeout">Recusado automaticamente em %1$d s se você não responder.</string>
+    <string name="agent_sign_notif_public_title">Pedido de uso de chave SSH</string>
+    <string name="agent_sign_notif_public_text">Desbloqueie para responder.</string>
 </resources>

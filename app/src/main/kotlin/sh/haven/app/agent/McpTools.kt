@@ -3121,6 +3121,7 @@ class McpTools private constructor(
         // instead of render-shifting (#206/#242). MCP-drivable so the reflow
         // path is testable without driving the Settings UI.
         "reflow_terminal_on_keyboard",
+        "terminal_keyboard_reflow_mode",
         // Tab titles follow the session-manager name (tmux/zellij/screen) on
         // tabs attached through one, ignoring titles set by running programs.
         // MCP-drivable so the #625 follow-up is testable without driving the
@@ -3274,6 +3275,7 @@ class McpTools private constructor(
             "mouse_input_enabled" -> preferencesRepository.mouseInputEnabled.first()
             "terminal_right_click" -> preferencesRepository.terminalRightClick.first()
             "reflow_terminal_on_keyboard" -> preferencesRepository.reflowTerminalOnKeyboard.first()
+            "terminal_keyboard_reflow_mode" -> preferencesRepository.terminalKeyboardReflowMode.first().name
             "terminal_tab_titles_follow_session" -> preferencesRepository.terminalTabTitlesFollowSession.first()
             "terminal_color_scheme" -> preferencesRepository.terminalColorScheme.first().name
             "terminal_auto_switch_scheme" -> preferencesRepository.terminalAutoSwitchScheme.first()
@@ -3385,6 +3387,11 @@ class McpTools private constructor(
             "mouse_input_enabled" -> preferencesRepository.setMouseInputEnabled(coerceBool())
             "terminal_right_click" -> preferencesRepository.setTerminalRightClick(coerceBool())
             "reflow_terminal_on_keyboard" -> preferencesRepository.setReflowTerminalOnKeyboard(coerceBool())
+            "terminal_keyboard_reflow_mode" -> preferencesRepository.setTerminalKeyboardReflowMode(
+                (rawValue as? String)?.trim()?.uppercase()?.let { n ->
+                    UserPreferencesRepository.TerminalKeyboardReflowMode.entries.find { it.name == n }
+                } ?: throw McpError(-32602, "invalid keyboard reflow mode for $key (OFF/AUTO/ALWAYS)"),
+            )
             "terminal_tab_titles_follow_session" -> preferencesRepository.setTerminalTabTitlesFollowSession(coerceBool())
             "terminal_color_scheme" -> preferencesRepository.setTerminalColorScheme(coerceScheme())
             "terminal_auto_switch_scheme" -> preferencesRepository.setTerminalAutoSwitchScheme(coerceBool())

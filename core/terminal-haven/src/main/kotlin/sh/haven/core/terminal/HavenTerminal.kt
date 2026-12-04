@@ -64,6 +64,7 @@ fun HavenTerminal(
     onScrollControllerAvailable: ((org.connectbot.terminal.ScrollController) -> Unit)? = null,
     onGestureInjectorReady: ((org.connectbot.terminal.GestureInjector) -> Unit)? = null,
     reflowOnKeyboard: Boolean = false,
+    allowAltScreenKeyboardReflow: Boolean = true,
     /** True while the remote app has mouse tracking on — see Terminal. (#435) */
     mouseModeActive: Boolean = false,
 ) {
@@ -112,5 +113,6 @@ fun HavenTerminal(
         onScrollControllerAvailable = onScrollControllerAvailable,
         onGestureInjectorReady = onGestureInjectorReady,
         reflowOnKeyboard = reflowOnKeyboard,
+        allowAltScreenKeyboardReflow = allowAltScreenKeyboardReflow,
     )
 }

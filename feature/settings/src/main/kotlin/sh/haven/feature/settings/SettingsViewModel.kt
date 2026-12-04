@@ -1014,6 +1014,14 @@ class SettingsViewModel @Inject constructor(
     val reflowTerminalOnKeyboard: StateFlow<Boolean> = preferencesRepository.reflowTerminalOnKeyboard
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    val terminalKeyboardReflowMode: StateFlow<UserPreferencesRepository.TerminalKeyboardReflowMode> =
+        preferencesRepository.terminalKeyboardReflowMode
+            .stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5000),
+                UserPreferencesRepository.TerminalKeyboardReflowMode.AUTO,
+            )
+
     val terminalTabTitlesFollowSession: StateFlow<Boolean> =
         preferencesRepository.terminalTabTitlesFollowSession
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
@@ -1499,6 +1507,12 @@ class SettingsViewModel @Inject constructor(
     fun setReflowTerminalOnKeyboard(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setReflowTerminalOnKeyboard(enabled)
+        }
+    }
+
+    fun setTerminalKeyboardReflowMode(mode: UserPreferencesRepository.TerminalKeyboardReflowMode) {
+        viewModelScope.launch {
+            preferencesRepository.setTerminalKeyboardReflowMode(mode)
         }
     }
 

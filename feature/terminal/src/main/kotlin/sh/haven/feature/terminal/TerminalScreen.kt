@@ -222,6 +222,24 @@ private var mouseHintShownThisSession = false
  * input for two days, and an over-eager version that nagged on every tab
  * switch would be worse than the silence it replaces.
  */
+internal data class KeyboardReflowFlags(
+    val reflowOnKeyboard: Boolean,
+    val allowAltScreenKeyboardReflow: Boolean,
+)
+
+internal fun resolveKeyboardReflowFlags(
+    mode: UserPreferencesRepository.TerminalKeyboardReflowMode,
+    isMouseMode: Boolean,
+    isAltScreen: Boolean,
+): KeyboardReflowFlags = when (mode) {
+    UserPreferencesRepository.TerminalKeyboardReflowMode.OFF ->
+        KeyboardReflowFlags(reflowOnKeyboard = false, allowAltScreenKeyboardReflow = false)
+    UserPreferencesRepository.TerminalKeyboardReflowMode.AUTO ->
+        KeyboardReflowFlags(reflowOnKeyboard = isMouseMode || isAltScreen, allowAltScreenKeyboardReflow = true)
+    UserPreferencesRepository.TerminalKeyboardReflowMode.ALWAYS ->
+        KeyboardReflowFlags(reflowOnKeyboard = true, allowAltScreenKeyboardReflow = true)
+}
+
 internal fun shouldShowMouseHint(
     appRequestedMouse: Boolean,
     preferenceEnabled: Boolean,
@@ -685,6 +703,12 @@ fun TerminalScreen(
      * for plain shells. OR'd with the mouse-mode heuristic below.
      */
     reflowTerminalOnKeyboard: Boolean = false,
+    keyboardReflowMode: UserPreferencesRepository.TerminalKeyboardReflowMode =
+        if (reflowTerminalOnKeyboard) {
+            UserPreferencesRepository.TerminalKeyboardReflowMode.ALWAYS
+        } else {
+            UserPreferencesRepository.TerminalKeyboardReflowMode.AUTO
+        },
     showTabBar: Boolean = true,
     onFullscreenChanged: (Boolean) -> Unit = {},
     onNavigateToConnections: () -> Unit = {},
@@ -1977,7 +2001,7 @@ fun TerminalScreen(
                                         autoShowKeyboardInTerminal = autoShowKeyboardInTerminal,
                                         defaultComposeMode = defaultComposeMode,
                                         imeRestoreTick = imeRestoreTick,
-                                        reflowTerminalOnKeyboard = reflowTerminalOnKeyboard,
+                                        keyboardReflowMode = keyboardReflowMode,
                                         mouseInputEnabled = mouseInputEnabled,
                                         terminalRightClick = terminalRightClick,
                                         swipeArrowsMode = swipeArrowsMode,
@@ -2037,7 +2061,7 @@ fun TerminalScreen(
                                         autoShowKeyboardInTerminal = autoShowKeyboardInTerminal,
                                         defaultComposeMode = defaultComposeMode,
                                         imeRestoreTick = imeRestoreTick,
-                                        reflowTerminalOnKeyboard = reflowTerminalOnKeyboard,
+                                        keyboardReflowMode = keyboardReflowMode,
                                         mouseInputEnabled = mouseInputEnabled,
                                         terminalRightClick = terminalRightClick,
                                         swipeArrowsMode = swipeArrowsMode,
@@ -2075,7 +2099,7 @@ fun TerminalScreen(
                                 autoShowKeyboardInTerminal = autoShowKeyboardInTerminal,
                                 defaultComposeMode = defaultComposeMode,
                                 imeRestoreTick = imeRestoreTick,
-                                reflowTerminalOnKeyboard = reflowTerminalOnKeyboard,
+                                keyboardReflowMode = keyboardReflowMode,
                                 mouseInputEnabled = mouseInputEnabled,
                                 terminalRightClick = terminalRightClick,
                                 swipeArrowsMode = swipeArrowsMode,
@@ -2510,7 +2534,7 @@ private fun TerminalPaneHost(
     autoShowKeyboardInTerminal: Boolean,
     defaultComposeMode: Boolean,
     imeRestoreTick: Int,
-    reflowTerminalOnKeyboard: Boolean,
+    keyboardReflowMode: UserPreferencesRepository.TerminalKeyboardReflowMode,
     mouseInputEnabled: Boolean,
     terminalRightClick: Boolean,
     swipeArrowsMode: Boolean,
@@ -2718,6 +2742,12 @@ private fun TerminalPaneHost(
     }
     val pasteShortcut: (() -> Unit)? = if (interceptCtrlShiftV) doPaste else null
 
+    val reflowFlags = resolveKeyboardReflowFlags(
+        mode = keyboardReflowMode,
+        isMouseMode = isMouseMode,
+        isAltScreen = isAltScreen,
+    )
+
     Box(modifier = Modifier.fillMaxSize()) {
         CompositionLocalProvider(LocalClipboardManager provides smartClipboard) {
             HavenTerminal(
@@ -2732,7 +2762,8 @@ private fun TerminalPaneHost(
                 keyboardEnabled = isFocusedPane,
                 showSoftKeyboard = autoShowKeyboardInTerminal && isFocusedPane,
                 imeRestoreTick = if (isActive && isFocusedPane) imeRestoreTick else 0,
-                reflowOnKeyboard = isMouseMode || isAltScreen || reflowTerminalOnKeyboard,
+                reflowOnKeyboard = reflowFlags.reflowOnKeyboard,
+                allowAltScreenKeyboardReflow = reflowFlags.allowAltScreenKeyboardReflow,
                 backgroundColor = paneBg,
                 foregroundColor = paneFg,
                 backgroundOpacity = paneBgOpacity,

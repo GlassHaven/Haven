@@ -1,6 +1,8 @@
 package sh.haven.core.ssh
 
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -67,9 +69,17 @@ class SessionManagerWindowSizeTest {
 
     /** The options that ARE wanted must survive this revert. */
     @Test
-    fun `the mouse and passthrough options are still set`() {
+    fun `the mouse, passthrough, and sync options are set and valid POSIX sh`() {
         val cmd = SessionManager.TMUX.command!!("work")
-        assertFalse("mouse option lost", !cmd.contains("set -gq mouse on"))
-        assertFalse("allow-passthrough lost", !cmd.contains("set -gq allow-passthrough on"))
+        assertTrue("mouse option lost: $cmd", cmd.contains("set -gq mouse on"))
+        assertTrue("allow-passthrough lost: $cmd", cmd.contains("set -gq allow-passthrough on"))
+        assertTrue("synchronized output terminal-feature missing: $cmd", cmd.contains("set -gaq terminal-features \",xterm*:sync\""))
+
+        for (mgr in listOf(SessionManager.TMUX, SessionManager.BYOBU, SessionManager.RMUX)) {
+            val raw = mgr.command!!("work")
+            val proc = ProcessBuilder("sh", "-n", "-c", raw).redirectErrorStream(true).start()
+            val err = proc.inputStream.bufferedReader().readText()
+            assertEquals("Invalid POSIX shell syntax for ${mgr.name}: $err\nCommand: $raw", 0, proc.waitFor())
+        }
     }
 }

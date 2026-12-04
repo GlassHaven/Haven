@@ -552,8 +552,8 @@ fun HavenNavHost(
     } else null
     val interceptCtrlShiftV by preferencesRepository.interceptCtrlShiftV
         .collectAsState(initial = true)
-    val reflowTerminalOnKeyboard by preferencesRepository.reflowTerminalOnKeyboard
-        .collectAsState(initial = false)
+    val terminalKeyboardReflowMode by preferencesRepository.terminalKeyboardReflowMode
+        .collectAsState(initial = UserPreferencesRepository.TerminalKeyboardReflowMode.AUTO)
     val showTerminalTabBar by preferencesRepository.showTerminalTabBar
         .collectAsState(initial = true)
     val desktopInputMode by preferencesRepository.desktopInputMode
@@ -842,7 +842,7 @@ fun HavenNavHost(
                             }
                         },
                         interceptCtrlShiftV = interceptCtrlShiftV,
-                        reflowTerminalOnKeyboard = reflowTerminalOnKeyboard,
+                        keyboardReflowMode = terminalKeyboardReflowMode,
                         showTabBar = showTerminalTabBar,
                         onFullscreenChanged = { terminalFullscreen = it },
                         onNavigateToConnections = {

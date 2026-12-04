@@ -258,7 +258,7 @@ fun SettingsScreen(
     val rawKeyboardMode by viewModel.rawKeyboardMode.collectAsState()
     val keyboardCustomMode by viewModel.keyboardCustomMode.collectAsState()
     val interceptCtrlShiftV by viewModel.interceptCtrlShiftV.collectAsState()
-    val reflowTerminalOnKeyboard by viewModel.reflowTerminalOnKeyboard.collectAsState()
+    val terminalKeyboardReflowMode by viewModel.terminalKeyboardReflowMode.collectAsState()
     val terminalTabTitlesFollowSession by viewModel.terminalTabTitlesFollowSession.collectAsState()
     val terminalInlineImages by viewModel.terminalInlineImages.collectAsState()
     val terminalShortcutToolbar by viewModel.terminalShortcutToolbar.collectAsState()
@@ -977,12 +977,14 @@ fun SettingsScreen(
             checked = hideNavBarInTerminal,
             onCheckedChange = viewModel::setHideNavBarInTerminal,
         )
-        SettingsToggleItem(
+        SettingsChipsItem(
             icon = Icons.Filled.Keyboard,
             title = stringResource(R.string.settings_reflow_on_keyboard_title),
             subtitle = stringResource(R.string.settings_reflow_on_keyboard_subtitle),
-            checked = reflowTerminalOnKeyboard,
-            onCheckedChange = viewModel::setReflowTerminalOnKeyboard,
+            options = UserPreferencesRepository.TerminalKeyboardReflowMode.entries,
+            selected = terminalKeyboardReflowMode,
+            label = { mode -> stringResource(keyboardReflowModeLabel(mode)) },
+            onChange = viewModel::setTerminalKeyboardReflowMode,
         )
         SettingsToggleItem(
             icon = Icons.Filled.Label,
@@ -4135,6 +4137,13 @@ private fun shortcutToolbarLabel(mode: UserPreferencesRepository.TerminalShortcu
     UserPreferencesRepository.TerminalShortcutToolbar.SHOW -> R.string.settings_shortcut_toolbar_show
     UserPreferencesRepository.TerminalShortcutToolbar.AUTO -> R.string.settings_shortcut_toolbar_auto
     UserPreferencesRepository.TerminalShortcutToolbar.HIDE -> R.string.settings_shortcut_toolbar_hide
+}
+
+@androidx.annotation.StringRes
+private fun keyboardReflowModeLabel(mode: UserPreferencesRepository.TerminalKeyboardReflowMode): Int = when (mode) {
+    UserPreferencesRepository.TerminalKeyboardReflowMode.OFF -> R.string.settings_inline_images_off
+    UserPreferencesRepository.TerminalKeyboardReflowMode.AUTO -> R.string.settings_shortcut_toolbar_auto
+    UserPreferencesRepository.TerminalKeyboardReflowMode.ALWAYS -> R.string.settings_inline_images_always
 }
 
 /** Assignment for a key in the toolbar config dialog. */

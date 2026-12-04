@@ -153,6 +153,7 @@ class UserPreferencesRepository @Inject constructor(
     private val imeFlagNoPersonalizedLearningKey = booleanPreferencesKey("ime_flag_no_personalized_learning")
     private val interceptCtrlShiftVKey = booleanPreferencesKey("intercept_ctrl_shift_v")
     private val reflowTerminalOnKeyboardKey = booleanPreferencesKey("reflow_terminal_on_keyboard")
+    private val terminalKeyboardReflowModeKey = stringPreferencesKey("terminal_keyboard_reflow_mode")
     private val terminalTabTitlesFollowSessionKey = booleanPreferencesKey("terminal_tab_titles_follow_session")
     private val showTerminalTabBarKey = booleanPreferencesKey("show_terminal_tab_bar")
     private val terminalShortcutToolbarKey = stringPreferencesKey("terminal_shortcut_toolbar")
@@ -1129,14 +1130,32 @@ class UserPreferencesRepository @Inject constructor(
      * and mouse-tracking apps reflow regardless; this extends reflow to plain
      * primary-buffer TUIs the heuristics can't detect.
      */
-    val reflowTerminalOnKeyboard: Flow<Boolean> = dataStore.data.map { prefs ->
-        prefs[reflowTerminalOnKeyboardKey] ?: false
+    val terminalKeyboardReflowMode: Flow<TerminalKeyboardReflowMode> = dataStore.data.map { prefs ->
+        val raw = prefs[terminalKeyboardReflowModeKey]
+        if (raw != null) {
+            TerminalKeyboardReflowMode.fromString(raw)
+        } else if (prefs[reflowTerminalOnKeyboardKey] == true) {
+            TerminalKeyboardReflowMode.ALWAYS
+        } else {
+            TerminalKeyboardReflowMode.AUTO
+        }
+    }
+
+    suspend fun setTerminalKeyboardReflowMode(mode: TerminalKeyboardReflowMode) {
+        dataStore.edit { prefs ->
+            prefs[terminalKeyboardReflowModeKey] = mode.name
+            prefs[reflowTerminalOnKeyboardKey] = (mode == TerminalKeyboardReflowMode.ALWAYS)
+        }
+    }
+
+    val reflowTerminalOnKeyboard: Flow<Boolean> = terminalKeyboardReflowMode.map { mode ->
+        mode == TerminalKeyboardReflowMode.ALWAYS
     }
 
     suspend fun setReflowTerminalOnKeyboard(enabled: Boolean) {
-        dataStore.edit { prefs ->
-            prefs[reflowTerminalOnKeyboardKey] = enabled
-        }
+        setTerminalKeyboardReflowMode(
+            if (enabled) TerminalKeyboardReflowMode.ALWAYS else TerminalKeyboardReflowMode.AUTO,
+        )
     }
 
     /**
@@ -2897,6 +2916,26 @@ class UserPreferencesRepository @Inject constructor(
         companion object {
             fun fromString(value: String?): TerminalShortcutToolbar =
                 entries.find { it.name == value } ?: SHOW
+        }
+    }
+
+    /**
+     * Soft-keyboard resize policy for the terminal:
+     * - [OFF]: never resize the PTY when the soft keyboard opens or closes;
+     *   shift the rendered canvas upward instead (avoids SIGWINCH redraw storms
+     *   in tmux / full-transcript TUIs over high-RTT VPN links).
+     * - [AUTO]: resize on alternate-screen / mouse-mode apps, shift view on
+     *   plain line-mode shells.
+     * - [ALWAYS]: always resize the PTY to fit above the soft keyboard.
+     */
+    enum class TerminalKeyboardReflowMode {
+        OFF,
+        AUTO,
+        ALWAYS;
+
+        companion object {
+            fun fromString(value: String?): TerminalKeyboardReflowMode =
+                entries.find { it.name == value } ?: AUTO
         }
     }
 

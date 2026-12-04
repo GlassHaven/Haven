@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.11
+
+- Update `JSch` to `2.28.9` to enforce negotiated host-key algorithms in `KeyExchange.verify`, cap server-announced remote packet sizes, apply wildcard `@revoked` and negated `known_hosts` host patterns, write `KeyPair` private keys with mode `0600`, and restore `useSubjectCredsOnly` after GSSAPI init.
+- Update ConnectBot `sshlib` (`ssh-proto`) to `0.6.11` to send SSH agent forwarding requests before opening the session channel, unblock channel writers, and validate SFTP replies.
+
 ## v6.0.10
 
 - Add a SHA-256-verified prebuilt `/opt/qemu11` (`QEMU 11.1.3` + `virglrenderer` Venus socket bridge + PRoot surfaceless `egl-headless` patch) download fast-path for Ubuntu 26.04 LTS (`arm64`) in `Upgrade QEMU 11 + Virgl` and MCP `upgrade_system_vm_qemu` (`forceSourceBuild` overrides), installing only runtime shared libraries plus OVMF and `swtpm` while keeping source compilation (with Python 3.14 offline `mkvenv` wheel dependencies fixed) as the fallback on other distros (#829, thanks pixel4696).

@@ -93,8 +93,7 @@ class SshSessionManagerTest {
         assertFalse(manager.hasActiveSessions)
 
         // Teardown dispatches to background executor
-        Thread.sleep(200)
-        verify { client.disconnect() }
+        verify(timeout = 2_000) { client.disconnect() }
     }
 
     @Test
@@ -116,9 +115,8 @@ class SshSessionManagerTest {
         assertTrue(manager.sessions.value.isEmpty())
 
         // Teardown dispatches to background executor
-        Thread.sleep(200)
-        verify { c1.disconnect() }
-        verify { c2.disconnect() }
+        verify(timeout = 2_000) { c1.disconnect() }
+        verify(timeout = 2_000) { c2.disconnect() }
     }
 
     @Test
@@ -179,9 +177,8 @@ class SshSessionManagerTest {
         manager.removeSession(sessionId)
 
         // Teardown dispatches to background executor
-        Thread.sleep(200)
-        verify { terminalSession.close() }
-        verify { client.disconnect() }
+        verify(timeout = 2_000) { terminalSession.close() }
+        verify(timeout = 2_000) { client.disconnect() }
     }
 
     @Test
@@ -199,10 +196,9 @@ class SshSessionManagerTest {
         assertTrue(manager.sessions.value.isEmpty())
 
         // Teardown dispatches to background executor
-        Thread.sleep(200)
-        verify { t1.close() }
-        verify { c1.disconnect() }
-        verify { c2.disconnect() }
+        verify(timeout = 2_000) { t1.close() }
+        verify(timeout = 2_000) { c1.disconnect() }
+        verify(timeout = 2_000) { c2.disconnect() }
     }
 
     @Test
@@ -258,9 +254,8 @@ class SshSessionManagerTest {
         assertEquals(1, manager.sessions.value.size)
         assertNotNull(manager.getSession(s3))
 
-        Thread.sleep(200)
-        verify { c1.disconnect() }
-        verify { c2.disconnect() }
+        verify(timeout = 2_000) { c1.disconnect() }
+        verify(timeout = 2_000) { c2.disconnect() }
     }
 
     // ----- Tunnel-dependent tracking (#121, KoriKraut) -----
@@ -286,8 +281,7 @@ class SshSessionManagerTest {
 
         assertEquals(listOf(sshSid), torn)
         assertNull(manager.getSession(sshSid))
-        Thread.sleep(200)
-        verify { c.disconnect() }
+        verify(timeout = 2_000) { c.disconnect() }
     }
 
     @Test
@@ -886,8 +880,7 @@ class SshSessionManagerTest {
 
         // Removing the last sharer tears the underlying connection down.
         manager.removeSession(s2)
-        Thread.sleep(200)
-        verify(exactly = 1) { shared.disconnect() }
+        verify(timeout = 2_000, exactly = 1) { shared.disconnect() }
     }
 
     // ---- awaitReusableClient (app-launch connect-race coordination) ----

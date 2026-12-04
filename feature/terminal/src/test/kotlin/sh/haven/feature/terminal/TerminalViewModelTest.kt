@@ -917,7 +917,7 @@ class TerminalViewModelTest {
             verify(exactly = 1) {
                 sshSession.sendToSsh(match { it.contentEquals("new-sudo-pass\r".toByteArray(Charsets.UTF_8)) })
             }
-            io.mockk.coVerify(exactly = 1) {
+            coVerify(timeout = 2_000, exactly = 1) {
                 connectionRepository.save(match { it.id == "p1" && it.sshPassword == "new-sudo-pass" })
             }
         }

@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.10
+
+- Add a SHA-256-verified prebuilt `/opt/qemu11` (`QEMU 11.1.3` + `virglrenderer` Venus socket bridge + PRoot surfaceless `egl-headless` patch) download fast-path for Ubuntu 26.04 LTS (`arm64`) in `Upgrade QEMU 11 + Virgl` and MCP `upgrade_system_vm_qemu` (`forceSourceBuild` overrides), installing only runtime shared libraries plus OVMF and `swtpm` while keeping source compilation (with Python 3.14 offline `mkvenv` wheel dependencies fixed) as the fallback on other distros (#829, thanks pixel4696).
+
 ## v6.0.9
 
 - Parse OpenSSH-style `-D [bind_address:]port`, `-L`, `-R`, `-p`, `-l`, and `-N` flags in the Connections Quick Connect bar so one-off SOCKS5 and port-forwarding sessions connect without saving a profile, prompting only for the password when a username is given and showing active ephemeral forwards with a one-tap Disconnect row (#919, thanks ambergnulinux).

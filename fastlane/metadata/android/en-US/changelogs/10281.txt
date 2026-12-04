@@ -1,0 +1,1 @@
+- Prebuilt SHA-256-verified /opt/qemu11 (QEMU 11.1.3 + virglrenderer Venus bridge) download fast-path for Ubuntu 26.04 LTS (arm64) in System VM Upgrade QEMU 11 + Virgl and upgrade_system_vm_qemu, keeping source compilation (with Ubuntu 26.04 Python 3.14 offline mkvenv packages fixed) as fallback on other distros (#829).

@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.12
+
+- Update Bouncy Castle (`org.bouncycastle:bcprov-jdk18on`) from `1.84` to `1.87` to resolve `CVE-2026-8763` (`GHSA-9pwp-9qqc-pr26`, X.509 Name Constraints bypass via trailing dot in `rfc822Name` and `URI`) and `CVE-2026-13506` (`GHSA-qp49-qgx5-5m26`, lazy ASN.1 sequence nesting-depth bypass).
+
 ## v6.0.11
 
 - Update `JSch` to `2.28.9` to enforce negotiated host-key algorithms in `KeyExchange.verify`, cap server-announced remote packet sizes, apply wildcard `@revoked` and negated `known_hosts` host patterns, write `KeyPair` private keys with mode `0600`, and restore `useSubjectCredsOnly` after GSSAPI init.

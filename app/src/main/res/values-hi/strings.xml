@@ -443,4 +443,7 @@
     <string name="agent_sign_notif_timeout">उत्तर न देने पर %1$d सेकंड में अपने आप अस्वीकार।</string>
     <string name="agent_sign_notif_public_title">SSH कुंजी उपयोग अनुरोध</string>
     <string name="agent_sign_notif_public_text">उत्तर देने के लिए अनलॉक करें।</string>
+    <string name="agent_sign_purpose_login">उद्देश्य: %1$s के रूप में लॉग इन</string>
+    <string name="agent_sign_purpose_sshsig">उद्देश्य: डेटा पर हस्ताक्षर (लेबल %1$s)</string>
+    <string name="agent_sign_purpose_unknown">उद्देश्य: पहचाना नहीं गया</string>
 </resources>

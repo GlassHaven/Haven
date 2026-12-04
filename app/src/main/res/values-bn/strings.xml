@@ -443,4 +443,7 @@
     <string name="agent_sign_notif_timeout">উত্তর না দিলে %1$d সেকেন্ডে স্বয়ংক্রিয়ভাবে প্রত্যাখ্যাত হবে।</string>
     <string name="agent_sign_notif_public_title">SSH কী ব্যবহারের অনুরোধ</string>
     <string name="agent_sign_notif_public_text">উত্তর দিতে আনলক করুন।</string>
+    <string name="agent_sign_purpose_login">উদ্দেশ্য: %1$s হিসেবে লগ ইন</string>
+    <string name="agent_sign_purpose_sshsig">উদ্দেশ্য: ডেটা স্বাক্ষর (লেবেল %1$s)</string>
+    <string name="agent_sign_purpose_unknown">উদ্দেশ্য: শনাক্ত হয়নি</string>
 </resources>

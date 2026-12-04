@@ -8362,6 +8362,70 @@
       "sr": "Откључајте да бисте одговорили.",
       "zh": "解锁以回答。"
      }
+    },
+    {
+     "name": "agent_sign_purpose_login",
+     "en": "Purpose: log in as %1$s",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "الغرض: تسجيل الدخول باسم %1$s",
+      "bn": "উদ্দেশ্য: %1$s হিসেবে লগ ইন",
+      "de": "Zweck: Anmeldung als %1$s",
+      "es": "Propósito: iniciar sesión como %1$s",
+      "fr": "But : connexion en tant que %1$s",
+      "hi": "उद्देश्य: %1$s के रूप में लॉग इन",
+      "ja": "目的: %1$s としてログイン",
+      "ko": "목적: %1$s(으)로 로그인",
+      "pt": "Finalidade: entrar como %1$s",
+      "ru": "Цель: вход как %1$s",
+      "sr": "Сврха: пријава као %1$s",
+      "zh": "用途：以 %1$s 身份登录"
+     }
+    },
+    {
+     "name": "agent_sign_purpose_sshsig",
+     "en": "Purpose: sign data (label %1$s)",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "الغرض: توقيع بيانات (التسمية %1$s)",
+      "bn": "উদ্দেশ্য: ডেটা স্বাক্ষর (লেবেল %1$s)",
+      "de": "Zweck: Daten signieren (Bezeichnung %1$s)",
+      "es": "Propósito: firmar datos (etiqueta %1$s)",
+      "fr": "But : signer des données (étiquette %1$s)",
+      "hi": "उद्देश्य: डेटा पर हस्ताक्षर (लेबल %1$s)",
+      "ja": "目的: データへの署名（ラベル %1$s）",
+      "ko": "목적: 데이터 서명(레이블 %1$s)",
+      "pt": "Finalidade: assinar dados (rótulo %1$s)",
+      "ru": "Цель: подпись данных (метка %1$s)",
+      "sr": "Сврха: потписивање података (ознака %1$s)",
+      "zh": "用途：签名数据（标签 %1$s）"
+     }
+    },
+    {
+     "name": "agent_sign_purpose_unknown",
+     "en": "Purpose: not recognised",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "الغرض: غير معروف",
+      "bn": "উদ্দেশ্য: শনাক্ত হয়নি",
+      "de": "Zweck: nicht erkannt",
+      "es": "Propósito: no reconocido",
+      "fr": "But : non reconnu",
+      "hi": "उद्देश्य: पहचाना नहीं गया",
+      "ja": "目的: 不明",
+      "ko": "목적: 알 수 없음",
+      "pt": "Finalidade: não reconhecida",
+      "ru": "Цель: не распознана",
+      "sr": "Сврха: није препозната",
+      "zh": "用途：无法识别"
+     }
     }
    ]
   },

@@ -449,4 +449,7 @@
     <string name="agent_sign_notif_timeout">Se rechaza automáticamente en %1$d s si no respondes.</string>
     <string name="agent_sign_notif_public_title">Solicitud de uso de clave SSH</string>
     <string name="agent_sign_notif_public_text">Desbloquea para responder.</string>
+    <string name="agent_sign_purpose_login">Propósito: iniciar sesión como %1$s</string>
+    <string name="agent_sign_purpose_sshsig">Propósito: firmar datos (etiqueta %1$s)</string>
+    <string name="agent_sign_purpose_unknown">Propósito: no reconocido</string>
 </resources>

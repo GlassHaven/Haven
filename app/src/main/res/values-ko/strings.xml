@@ -449,4 +449,7 @@
     <string name="agent_sign_notif_timeout">응답하지 않으면 %1$d초 후 자동으로 거부됩니다.</string>
     <string name="agent_sign_notif_public_title">SSH 키 사용 요청</string>
     <string name="agent_sign_notif_public_text">잠금을 해제하여 응답하세요.</string>
+    <string name="agent_sign_purpose_login">목적: %1$s(으)로 로그인</string>
+    <string name="agent_sign_purpose_sshsig">목적: 데이터 서명(레이블 %1$s)</string>
+    <string name="agent_sign_purpose_unknown">목적: 알 수 없음</string>
 </resources>

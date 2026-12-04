@@ -105,6 +105,76 @@ class AgentSignConfirmationTest {
         assertEquals(0, waiting.get())
     }
 
+    private fun sshString(b: ByteArray): ByteArray =
+        java.nio.ByteBuffer.allocate(4 + b.size).putInt(b.size).put(b).array()
+
+    private fun sshString(s: String) = sshString(s.toByteArray(Charsets.UTF_8))
+
+    private fun userauth(user: String, method: String): ByteArray {
+        val out = java.io.ByteArrayOutputStream()
+        out.write(sshString(ByteArray(32) { 7 })) // session id
+        out.write(50) // SSH_MSG_USERAUTH_REQUEST
+        out.write(sshString(user))
+        out.write(sshString("ssh-connection"))
+        out.write(sshString(method))
+        out.write(1) // has signature
+        out.write(sshString("ssh-ed25519"))
+        out.write(sshString(byteArrayOf(1, 2, 3)))
+        if (method.startsWith("publickey-hostbound")) out.write(sshString(byteArrayOf(4, 5, 6)))
+        return out.toByteArray()
+    }
+
+    @Test
+    fun purposeLogin() {
+        assertEquals(AgentSignPurpose.Login("git"), AgentSignPurpose.parse(userauth("git", "publickey")))
+    }
+
+    @Test
+    fun purposeHostBoundLogin() {
+        assertEquals(
+            AgentSignPurpose.Login("lou"),
+            AgentSignPurpose.parse(userauth("lou", "publickey-hostbound-v00@openssh.com")),
+        )
+    }
+
+    @Test
+    fun purposeSshSig() {
+        val out = java.io.ByteArrayOutputStream()
+        out.write("SSHSIG".toByteArray(Charsets.US_ASCII))
+        out.write(sshString("git"))
+        out.write(sshString(""))
+        out.write(sshString("sha512"))
+        out.write(sshString(ByteArray(64)))
+        assertEquals(AgentSignPurpose.SshSig("git"), AgentSignPurpose.parse(out.toByteArray()))
+    }
+
+    @Test
+    fun purposeUnknownForGarbageAndOtherMethods() {
+        assertEquals(AgentSignPurpose.Unknown, AgentSignPurpose.parse(byteArrayOf()))
+        assertEquals(AgentSignPurpose.Unknown, AgentSignPurpose.parse(byteArrayOf(0, 0, 0, 99, 1)))
+        assertEquals(AgentSignPurpose.Unknown, AgentSignPurpose.parse(userauth("git", "password")))
+        // Truncated login request: must not throw.
+        val full = userauth("git", "publickey")
+        assertEquals(AgentSignPurpose.Unknown, AgentSignPurpose.parse(full.copyOf(40)))
+    }
+
+    @Test
+    fun purposeTextIsCleaned() {
+        val tricky = "ro‮ot\u0007" + "x".repeat(100)
+        val p = AgentSignPurpose.parse(userauth(tricky, "publickey")) as AgentSignPurpose.Login
+        assertTrue(p.user.startsWith("root"))
+        assertTrue(p.user.none { it == '‮' || it == '\u0007' })
+        assertTrue(p.user.length <= 65)
+    }
+
+    @Test
+    fun requestCarriesPurpose() {
+        var seen: AgentSignRequest? = null
+        val w = ConfirmingIdentity(FakeIdentity(), "ks1") { AgentSignConfirmer { seen = it; true } }
+        w.getSignature(userauth("git", "publickey"))
+        assertEquals(AgentSignPurpose.Login("git"), seen!!.purpose)
+    }
+
     @Test
     fun repositoryWrapsSoftwareKeysButNotChipKeys() {
         val soft = FakeIdentity()

@@ -484,4 +484,7 @@
     <string name="agent_sign_notif_timeout">Refused automatically in %1$d s if you do not answer.</string>
     <string name="agent_sign_notif_public_title">SSH key use request</string>
     <string name="agent_sign_notif_public_text">Unlock to answer.</string>
+    <string name="agent_sign_purpose_login">Purpose: log in as %1$s</string>
+    <string name="agent_sign_purpose_sshsig">Purpose: sign data (label %1$s)</string>
+    <string name="agent_sign_purpose_unknown">Purpose: not recognised</string>
 </resources>

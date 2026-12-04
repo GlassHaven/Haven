@@ -443,4 +443,7 @@
     <string name="agent_sign_notif_timeout">Recusado automaticamente em %1$d s se você não responder.</string>
     <string name="agent_sign_notif_public_title">Pedido de uso de chave SSH</string>
     <string name="agent_sign_notif_public_text">Desbloqueie para responder.</string>
+    <string name="agent_sign_purpose_login">Finalidade: entrar como %1$s</string>
+    <string name="agent_sign_purpose_sshsig">Finalidade: assinar dados (rótulo %1$s)</string>
+    <string name="agent_sign_purpose_unknown">Finalidade: não reconhecida</string>
 </resources>

@@ -439,4 +439,7 @@
     <string name="agent_sign_notif_timeout">如果您未回答，将在 %1$d 秒后自动拒绝。</string>
     <string name="agent_sign_notif_public_title">SSH 密钥使用请求</string>
     <string name="agent_sign_notif_public_text">解锁以回答。</string>
+    <string name="agent_sign_purpose_login">用途：以 %1$s 身份登录</string>
+    <string name="agent_sign_purpose_sshsig">用途：签名数据（标签 %1$s）</string>
+    <string name="agent_sign_purpose_unknown">用途：无法识别</string>
 </resources>

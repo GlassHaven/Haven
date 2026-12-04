@@ -45,6 +45,7 @@ import sh.haven.core.data.preferences.UserPreferencesRepository
 import sh.haven.core.data.preferences.UserPreferencesRepository.AgentSignConfirm
 import sh.haven.core.security.BiometricAuthenticator
 import sh.haven.core.ssh.AgentSignConfirmer
+import sh.haven.core.ssh.AgentSignPurpose
 import sh.haven.core.ssh.AgentSignRequest
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -192,7 +193,8 @@ class AgentSignApprover @Inject constructor(
             if (item.mode == AgentSignConfirm.TAP) R.string.agent_sign_notif_tap else R.string.agent_sign_notif_verify,
             r.keyName,
         )
-        val body = context.getString(R.string.agent_sign_from, r.sessionLabel) + "\n" +
+        val body = purposeText(context, r.purpose) + "\n" +
+            context.getString(R.string.agent_sign_from, r.sessionLabel) + "\n" +
             context.getString(R.string.agent_sign_key, r.keyName) + "\n" + r.fingerprint + "\n\n" +
             context.getString(R.string.agent_sign_notif_timeout, item.timeoutSeconds)
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
@@ -283,6 +285,8 @@ internal fun AgentSignHost(viewModel: AgentSignHostViewModel = hiltViewModel()) 
 
     val promptTitle = stringResource(R.string.agent_sign_title)
     val promptSubtitle = stringResource(R.string.agent_sign_prompt_subtitle, r.sessionLabel, r.keyName)
+    val purpose = purposeText(r.purpose)
+    val promptDescription = purpose + "\n" + r.fingerprint
     // Fingerprint mode needs a screen lock or enrolled biometric. If it was
     // removed after the setting was chosen, ask with the Tap dialog instead
     // of refusing every signature with nothing on screen.
@@ -295,7 +299,7 @@ internal fun AgentSignHost(viewModel: AgentSignHostViewModel = hiltViewModel()) 
                 activity = activity,
                 title = promptTitle,
                 subtitle = promptSubtitle,
-                description = r.fingerprint,
+                description = promptDescription,
             )
             viewModel.respond(current.id, result is BiometricAuthenticator.AuthResult.Success)
         }
@@ -309,6 +313,7 @@ internal fun AgentSignHost(viewModel: AgentSignHostViewModel = hiltViewModel()) 
         text = {
             Column {
                 Text(stringResource(R.string.agent_sign_from, r.sessionLabel))
+                Text(purpose)
                 Text(stringResource(R.string.agent_sign_key, r.keyName))
                 Text(r.fingerprint)
                 Spacer(Modifier.height(12.dp))
@@ -326,4 +331,19 @@ internal fun AgentSignHost(viewModel: AgentSignHostViewModel = hiltViewModel()) 
             }
         },
     )
+}
+
+/** "Purpose: log in as git" etc., for the notification. */
+private fun purposeText(context: Context, purpose: AgentSignPurpose): String = when (purpose) {
+    is AgentSignPurpose.Login -> context.getString(R.string.agent_sign_purpose_login, purpose.user)
+    is AgentSignPurpose.SshSig -> context.getString(R.string.agent_sign_purpose_sshsig, purpose.namespace)
+    AgentSignPurpose.Unknown -> context.getString(R.string.agent_sign_purpose_unknown)
+}
+
+/** Same text inside Compose. */
+@Composable
+private fun purposeText(purpose: AgentSignPurpose): String = when (purpose) {
+    is AgentSignPurpose.Login -> stringResource(R.string.agent_sign_purpose_login, purpose.user)
+    is AgentSignPurpose.SshSig -> stringResource(R.string.agent_sign_purpose_sshsig, purpose.namespace)
+    AgentSignPurpose.Unknown -> stringResource(R.string.agent_sign_purpose_unknown)
 }

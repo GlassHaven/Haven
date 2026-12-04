@@ -1940,9 +1940,10 @@ Stop (if running) and remove a guest service from the registry by id.
 <details markdown="1">
 <summary><code>upgrade_system_vm_qemu</code> · asks every call</summary>
 
-Build and install QEMU 11.1.3 + virglrenderer (with Venus `VIRGL_RENDER_SERVER_SOCKET` bridge, PRoot surfaceless `egl-headless` fallback, OVMF UEFI firmware, and `swtpm` TPM 2.0) from pinned SHA-verified sources into `/opt/qemu11` inside the active PRoot distro (#829). Idempotent — returns immediately if `/opt/qemu11` already matches both source pins unless `forceRebuild=true`. Required once per distro before booting a system VM with `gpuMode=venus` (DirectX 11 / Vulkan).
+Install QEMU 11.1.3 + virglrenderer (with Venus `VIRGL_RENDER_SERVER_SOCKET` bridge, PRoot surfaceless `egl-headless` fallback, OVMF UEFI firmware, and `swtpm` TPM 2.0) into `/opt/qemu11` inside the active PRoot distro (#829). On Ubuntu 26.04 LTS (`arm64`), downloads a SHA-256-verified prebuilt `/opt/qemu11` archive unless `forceSourceBuild=true`; on other Debian/Ubuntu or Arch distros, compiles from pinned SHA-verified sources. Idempotent — returns immediately if `/opt/qemu11` already matches both source pins unless `forceRebuild=true`. Required once per distro before booting a system VM with `gpuMode=venus` (DirectX 11 / Vulkan).
 
-- `forceRebuild` (boolean) — Rebuild /opt/qemu11 from source even if matching pins are already installed. Default false.
+- `forceRebuild` (boolean) — Reinstall /opt/qemu11 even if matching pins are already installed. Default false.
+- `forceSourceBuild` (boolean) — Skip the prebuilt archive fast-path and compile /opt/qemu11 from source inside the guest. Default false.
 
 </details>
 

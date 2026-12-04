@@ -166,12 +166,13 @@ internal class DesktopToolProvider(
         ) { args -> startSystemVm(args) },
 
         "upgrade_system_vm_qemu" to ToolHandler(
-            description = "Build and install QEMU 11.1.3 + virglrenderer (with Venus `VIRGL_RENDER_SERVER_SOCKET` bridge, PRoot surfaceless `egl-headless` fallback, OVMF UEFI firmware, and `swtpm` TPM 2.0) from pinned SHA-verified sources into `/opt/qemu11` inside the active PRoot distro (#829). Idempotent — returns immediately if `/opt/qemu11` already matches both source pins unless `forceRebuild=true`. Required once per distro before booting a system VM with `gpuMode=venus` (DirectX 11 / Vulkan).",
+            description = "Install QEMU 11.1.3 + virglrenderer (with Venus `VIRGL_RENDER_SERVER_SOCKET` bridge, PRoot surfaceless `egl-headless` fallback, OVMF UEFI firmware, and `swtpm` TPM 2.0) into `/opt/qemu11` inside the active PRoot distro (#829). On Ubuntu 26.04 LTS (`arm64`), downloads a SHA-256-verified prebuilt `/opt/qemu11` archive unless `forceSourceBuild=true`; on other Debian/Ubuntu or Arch distros, compiles from pinned SHA-verified sources. Idempotent — returns immediately if `/opt/qemu11` already matches both source pins unless `forceRebuild=true`. Required once per distro before booting a system VM with `gpuMode=venus` (DirectX 11 / Vulkan).",
             inputSchema = objectSchema {
-                boolean("forceRebuild", "Rebuild /opt/qemu11 from source even if matching pins are already installed. Default false.")
+                boolean("forceRebuild", "Reinstall /opt/qemu11 even if matching pins are already installed. Default false.")
+                boolean("forceSourceBuild", "Skip the prebuilt archive fast-path and compile /opt/qemu11 from source inside the guest. Default false.")
             },
             consentLevel = ConsentLevel.EVERY_CALL,
-            summarise = { _ -> "Build and install QEMU 11.1.3 + virglrenderer into /opt/qemu11 in the active distro?" },
+            summarise = { _ -> "Install QEMU 11.1.3 + virglrenderer into /opt/qemu11 in the active distro?" },
         ) { args -> upgradeSystemVmQemu(args) },
 
         "stop_system_vm" to ToolHandler(
@@ -822,8 +823,9 @@ internal class DesktopToolProvider(
 
     private suspend fun upgradeSystemVmQemu(args: JSONObject): JSONObject {
         val forceRebuild = args.optBoolean("forceRebuild", false)
+        val forceSourceBuild = args.optBoolean("forceSourceBuild", false)
         val status = try {
-            systemVmManager.upgradeQemu11(forceRebuild)
+            systemVmManager.upgradeQemu11(forceRebuild = forceRebuild, forceSourceBuild = forceSourceBuild)
         } catch (e: Exception) {
             throw McpError(-32603, e.message ?: "QEMU 11 upgrade failed")
         }
@@ -831,6 +833,7 @@ internal class DesktopToolProvider(
             put("installed", status.installed)
             put("qemuVersion", status.qemuVersion ?: JSONObject.NULL)
             put("virglCommit", status.virglCommit ?: JSONObject.NULL)
+            put("installSource", status.installSource ?: JSONObject.NULL)
         }
     }
 

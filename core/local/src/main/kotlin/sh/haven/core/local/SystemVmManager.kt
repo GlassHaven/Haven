@@ -98,6 +98,7 @@ class SystemVmManager @Inject constructor(
         val installed: Boolean,
         val qemuVersion: String? = null,
         val virglCommit: String? = null,
+        val installSource: String? = null,
     )
 
     private val _state = MutableStateFlow<VmState?>(null)
@@ -286,34 +287,32 @@ class SystemVmManager @Inject constructor(
             "if [ -x '$OPT_QEMU11_PREFIX/bin/qemu-system-x86_64' ]; then " +
                 "echo HVNQ11_VER:\$('$OPT_QEMU11_PREFIX/bin/qemu-system-x86_64' --version 2>/dev/null | head -1); " +
                 "[ -f '$OPT_QEMU11_PREFIX/virgl-commit.txt' ] && echo HVNQ11_VIRGL:\$(head -1 '$OPT_QEMU11_PREFIX/virgl-commit.txt'); " +
+                "[ -f '$OPT_QEMU11_PREFIX/install-source.txt' ] && echo HVNQ11_SRC:\$(head -1 '$OPT_QEMU11_PREFIX/install-source.txt'); " +
                 "fi; true",
         )
-        var ver: String? = null
-        var virgl: String? = null
-        out.lineSequence().map { it.trim() }.forEach { line ->
-            when {
-                line.startsWith("HVNQ11_VER:") -> ver = line.removePrefix("HVNQ11_VER:").trim()
-                line.startsWith("HVNQ11_VIRGL:") -> virgl = line.removePrefix("HVNQ11_VIRGL:").trim()
-            }
-        }
-        return Qemu11Status(installed = !ver.isNullOrBlank(), qemuVersion = ver, virglCommit = virgl)
+        return parseQemu11StatusOutput(out)
     }
 
     /**
-     * Build and install QEMU 11.1.3 + virglrenderer (with `--socket-path` /
+     * Install QEMU 11.1.3 + virglrenderer (with `--socket-path` /
      * `VIRGL_RENDER_SERVER_SOCKET` Venus support and PRoot surfaceless
      * `egl-headless` fallback) into `/opt/qemu11` inside the active distro (#829).
+     * Uses a SHA-256-pinned prebuilt archive on Ubuntu 26.04 LTS (`arm64`) unless
+     * [forceSourceBuild] is true, falling back to a local source build on other distros.
      */
-    suspend fun upgradeQemu11(forceRebuild: Boolean = false): Qemu11Status = mutex.withLock {
+    suspend fun upgradeQemu11(
+        forceRebuild: Boolean = false,
+        forceSourceBuild: Boolean = false,
+    ): Qemu11Status = mutex.withLock {
         prootManager.stageQemu11BuildScript()
-        val envPrefix = if (forceRebuild) "FORCE_REBUILD=1 " else ""
+        val envPrefix = qemu11UpgradeEnvPrefix(forceRebuild = forceRebuild, forceSourceBuild = forceSourceBuild)
         val (out, code) = prootManager.runCommandInProot("$envPrefix${prootManager.qemu11BuildCommand} 2>&1")
         if (code != 0) {
-            throw SystemVmException("QEMU 11 + virgl build failed in ${prootManager.activeDistroId} (exit $code): ${out.takeLast(400)}")
+            throw SystemVmException("QEMU 11 + virgl install failed in ${prootManager.activeDistroId} (exit $code): ${out.takeLast(400)}")
         }
         val status = qemu11Status()
         if (!status.installed) {
-            throw SystemVmException("QEMU 11 build script exited 0, but $OPT_QEMU11_PREFIX/bin/qemu-system-x86_64 was not produced: ${out.takeLast(300)}")
+            throw SystemVmException("QEMU 11 install script exited 0, but $OPT_QEMU11_PREFIX/bin/qemu-system-x86_64 was not produced: ${out.takeLast(300)}")
         }
         status
     }
@@ -1167,3 +1166,32 @@ internal fun parseFirmwarePath(output: String): String? {
 /** A free loopback TCP port (bound momentarily, then released for qemu to claim). */
 private fun freeLoopbackPort(): Int =
     ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+
+/** Environment prefix passed to `qemu11-build/build.sh` (#829). */
+internal fun qemu11UpgradeEnvPrefix(
+    forceRebuild: Boolean = false,
+    forceSourceBuild: Boolean = false,
+): String = buildString {
+    if (forceRebuild) append("FORCE_REBUILD=1 ")
+    if (forceSourceBuild) append("FORCE_SOURCE_BUILD=1 ")
+}
+
+/** Parses `HVNQ11_*` status markers emitted by [SystemVmManager.qemu11Status] (#829). */
+internal fun parseQemu11StatusOutput(out: String): SystemVmManager.Qemu11Status {
+    var ver: String? = null
+    var virgl: String? = null
+    var src: String? = null
+    out.lineSequence().map { it.trim() }.forEach { line ->
+        when {
+            line.startsWith("HVNQ11_VER:") -> ver = line.removePrefix("HVNQ11_VER:").trim().ifBlank { null }
+            line.startsWith("HVNQ11_VIRGL:") -> virgl = line.removePrefix("HVNQ11_VIRGL:").trim().ifBlank { null }
+            line.startsWith("HVNQ11_SRC:") -> src = line.removePrefix("HVNQ11_SRC:").trim().ifBlank { null }
+        }
+    }
+    return SystemVmManager.Qemu11Status(
+        installed = !ver.isNullOrBlank(),
+        qemuVersion = ver,
+        virglCommit = virgl,
+        installSource = src,
+    )
+}

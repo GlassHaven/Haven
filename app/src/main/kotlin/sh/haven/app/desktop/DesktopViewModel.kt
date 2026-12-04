@@ -2071,13 +2071,14 @@ class DesktopViewModel @Inject constructor(
         }
     }
 
-    /** Build and install QEMU 11.1.3 + virglrenderer (Venus socket bridge) into `/opt/qemu11` in the active distro (#829). */
+    /** Install QEMU 11.1.3 + virglrenderer (Venus socket bridge) into `/opt/qemu11` in the active distro (#829). */
     fun upgradeSystemVmQemu11() {
         viewModelScope.launch(Dispatchers.IO) {
             _systemVmBusy.value = true
             try {
                 val status = systemVmManager.upgradeQemu11()
-                _userMessages.emit("Installed ${status.qemuVersion ?: "QEMU 11"} + virgl in /opt/qemu11.")
+                val suffix = if (status.installSource?.startsWith("prebuilt") == true) " (prebuilt)" else ""
+                _userMessages.emit("Installed ${status.qemuVersion ?: "QEMU 11"} + virgl in /opt/qemu11$suffix.")
             } catch (e: Exception) {
                 _userMessages.emit(e.message ?: "Couldn't upgrade QEMU 11 + virgl")
             } finally {

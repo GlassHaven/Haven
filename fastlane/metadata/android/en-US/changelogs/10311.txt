@@ -1,0 +1,1 @@
+- Keep the selected navigation tab across biometric lock and unlock instead of resetting to Connections or flashing page 0 while tab-visibility flows load (#923, thanks fredericklawrence).

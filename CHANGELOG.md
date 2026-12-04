@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.13
+
+- Keep the selected navigation tab across biometric lock and unlock instead of resetting to Connections or flashing page 0 while tab-visibility flows load (#923, thanks fredericklawrence).
+
 ## v6.0.12
 
 - Update Bouncy Castle (`org.bouncycastle:bcprov-jdk18on`) from `1.84` to `1.87` to resolve `CVE-2026-8763` (`GHSA-9pwp-9qqc-pr26`, X.509 Name Constraints bypass via trailing dot in `rfc822Name` and `URI`) and `CVE-2026-13506` (`GHSA-qp49-qgx5-5m26`, lazy ASN.1 sequence nesting-depth bypass).

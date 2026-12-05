@@ -1,0 +1,1 @@
+• Isolate per-interface UsbDeviceConnections in UsbBroker and service USB/IP interrupt-IN and bulk-IN URBs via continuous kernel-queued usbfs SUBMITURB/DISCARDURB requests so standing interrupt-IN polls do not stall other USB interfaces or split short-packet boundaries (#854).

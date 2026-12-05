@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.16
+
+- Open a separate `UsbDeviceConnection` per USB interface in `UsbBroker` (routing interface- and endpoint-recipient `ep0` control transfers to the owning interface handle) and service USB/IP interrupt-IN and bulk-IN URBs via continuous kernel-queued `usbfs` `USBDEVFS_SUBMITURB` / `USBDEVFS_DISCARDURB` requests (`poll(POLLOUT)` + `USBDEVFS_REAPURBNDELAY`, falling back to chunked `bulkTransfer` when unavailable) so standing interrupt-IN polls no longer stall other interfaces or race short-packet boundaries (#854).
+
 ## v6.0.15
 
 - Fix displaced touchpad bounds and dead single taps on SPICE `virtio` (non-3D) and other `SPICE_MOUSE_MODE_SERVER` PS/2 relative-mouse guests by forwarding unclamped sub-pixel touchpad deltas directly (`sendMouseDelta`), automatically switching `DIRECT` / `TOUCHSCREEN` sessions into `TOUCHPAD` mode while server mouse mode is active, clicking in place without sending a clamped `virtualCursor` jump, flushing parked motion ahead of button presses, and hiding the displaced client fallback cursor (#608, thanks empanadablues).

@@ -382,4 +382,133 @@ class UsbBrokerTest {
         assertEquals(a.hashCode(), b.hashCode())
         assertFalse(a == c)
     }
+
+    @Test
+    fun `standing IN poll on interface 0 does not block ep0 control or interface 1 bulk transfers (#854)`() = runBlocking {
+        val epIntIn = endpoint(0x81, UsbConstants.USB_DIR_IN, UsbConstants.USB_ENDPOINT_XFER_INT)
+        val epBulkIn = endpoint(0x82, UsbConstants.USB_DIR_IN, UsbConstants.USB_ENDPOINT_XFER_BULK)
+        val if0 = iface(0, UsbConstants.USB_CLASS_COMM, listOf(epIntIn))
+        val if1 = iface(1, UsbConstants.USB_CLASS_VENDOR_SPEC, listOf(epBulkIn))
+        val dev = device("/dev/bus/usb/001/020", 0x0456, 0xb673, listOf(if0, if1))
+
+        val pollEntered = java.util.concurrent.CountDownLatch(1)
+        val releasePoll = java.util.concurrent.CountDownLatch(1)
+
+        val ep0Conn: UsbDeviceConnection = mockk(relaxed = true) {
+            every { controlTransfer(any(), any(), any(), any(), any(), any(), any()) } returns 2
+        }
+        val if0Conn: UsbDeviceConnection = mockk(relaxed = true) {
+            every { claimInterface(if0, true) } returns true
+            every { bulkTransfer(epIntIn, any(), any(), any(), any()) } answers {
+                pollEntered.countDown()
+                releasePoll.await(2, java.util.concurrent.TimeUnit.SECONDS)
+                4
+            }
+        }
+        val if1Conn: UsbDeviceConnection = mockk(relaxed = true) {
+            every { claimInterface(if1, true) } returns true
+            every { bulkTransfer(epBulkIn, any(), any(), any(), any()) } returns 6
+        }
+
+        val connections = ArrayDeque(listOf(ep0Conn, if0Conn, if1Conn))
+        val usb: UsbManager = mockk {
+            every { deviceList } returns hashMapOf(dev.deviceName to dev)
+            every { hasPermission(dev) } returns true
+            every { openDevice(dev) } answers { connections.removeFirst() }
+        }
+        val broker = broker(usb)
+        broker.openDevice(dev.deviceName)
+
+        val standingPoll = Thread {
+            broker.bulkTransfer(dev.deviceName, 0x81, null, 64, 1000)
+        }.apply { start() }
+
+        assertTrue("standing poll on interface 0 did not start", pollEntered.await(1, java.util.concurrent.TimeUnit.SECONDS))
+
+        // While interface 0's connection is blocked inside bulkTransfer, ep0 device control
+        // and interface 1 bulk transfers must complete immediately without waiting on if0Conn.
+        val fastLaneDone = CompletableDeferred<Unit>()
+        val fastWorker = launch(Dispatchers.IO) {
+            repeat(5) {
+                assertEquals(2, broker.controlTransfer(dev.deviceName, 0x80, 0x00, 0, 0, null, 2, 500).bytesTransferred)
+                assertEquals(6, broker.bulkTransfer(dev.deviceName, 0x82, null, 6, 500).bytesTransferred)
+            }
+            fastLaneDone.complete(Unit)
+        }
+        withTimeout(500) { fastLaneDone.await() }
+        fastWorker.join()
+
+        releasePoll.countDown()
+        standingPoll.join(1000)
+
+        broker.closeDevice(dev.deviceName)
+        verify(exactly = 1) { if0Conn.claimInterface(if0, true) }
+        verify(exactly = 1) { if1Conn.claimInterface(if1, true) }
+        verify(exactly = 1) { if0Conn.releaseInterface(if0) }
+        verify(exactly = 1) { if1Conn.releaseInterface(if1) }
+        verify(exactly = 1) { ep0Conn.close() }
+        verify(exactly = 1) { if0Conn.close() }
+        verify(exactly = 1) { if1Conn.close() }
+    }
+
+    @Test
+    fun `interface and endpoint recipient control transfers route to the owning interface connection (#854)`() = runBlocking {
+        val epBulkIn = endpoint(0x82, UsbConstants.USB_DIR_IN, UsbConstants.USB_ENDPOINT_XFER_BULK)
+        val if0 = iface(0, UsbConstants.USB_CLASS_HID, emptyList())
+        val if1 = iface(1, UsbConstants.USB_CLASS_VENDOR_SPEC, listOf(epBulkIn))
+        val dev = device("/dev/bus/usb/001/021", 0x1050, 0x0407, listOf(if0, if1))
+
+        val ep0Conn: UsbDeviceConnection = mockk(relaxed = true) {
+            every { controlTransfer(any(), any(), any(), any(), any(), any(), any()) } returns 2
+        }
+        val if1Conn: UsbDeviceConnection = mockk(relaxed = true) {
+            every { claimInterface(if1, true) } returns true
+            every { controlTransfer(any(), any(), any(), any(), any(), any(), any()) } returns 4
+        }
+        val connections = ArrayDeque(listOf(ep0Conn, if1Conn))
+        val usb: UsbManager = mockk {
+            every { deviceList } returns hashMapOf(dev.deviceName to dev)
+            every { hasPermission(dev) } returns true
+            every { openDevice(dev) } answers { connections.removeFirst() }
+        }
+        val broker = broker(usb)
+        broker.openDevice(dev.deviceName)
+
+        // Interface-recipient (0x81, wIndex=1) and endpoint-recipient (0x02, wIndex=0x82) must
+        // execute on if1Conn (the usbfs fd that claimed if1), while device-recipient (0x80) uses ep0Conn.
+        assertEquals(4, broker.controlTransfer(dev.deviceName, 0x81, 0x06, 0x2200, 1, null, 4, 1000).bytesTransferred)
+        assertEquals(4, broker.controlTransfer(dev.deviceName, 0x02, 0x01, 0, 0x82, null, 0, 1000).bytesTransferred)
+        assertEquals(2, broker.controlTransfer(dev.deviceName, 0x80, 0x06, 0x0100, 0, null, 2, 1000).bytesTransferred)
+
+        verify(exactly = 1) { if1Conn.claimInterface(if1, true) }
+        verify(exactly = 2) { if1Conn.controlTransfer(any(), any(), any(), any(), any(), any(), any()) }
+        verify(exactly = 1) { ep0Conn.controlTransfer(any(), any(), any(), any(), any(), any(), any()) }
+    }
+
+    @Test
+    fun `falls back to primary connection when secondary openDevice returns null (#854)`() = runBlocking {
+        val epIn = endpoint(0x81, UsbConstants.USB_DIR_IN, UsbConstants.USB_ENDPOINT_XFER_BULK)
+        val if0 = iface(0, UsbConstants.USB_CLASS_MASS_STORAGE, listOf(epIn))
+        val dev = device("/dev/bus/usb/001/022", 0x1, 0x2, listOf(if0))
+
+        val ep0Conn: UsbDeviceConnection = mockk(relaxed = true) {
+            every { claimInterface(if0, true) } returns true
+            every { bulkTransfer(epIn, any(), any(), any(), any()) } returns 8
+        }
+        var opens = 0
+        val usb: UsbManager = mockk {
+            every { deviceList } returns hashMapOf(dev.deviceName to dev)
+            every { hasPermission(dev) } returns true
+            every { openDevice(dev) } answers { if (opens++ == 0) ep0Conn else null }
+        }
+        val broker = broker(usb)
+        broker.openDevice(dev.deviceName)
+
+        assertEquals(8, broker.bulkTransfer(dev.deviceName, 0x81, null, 8, 1000).bytesTransferred)
+        broker.closeDevice(dev.deviceName)
+
+        verify(exactly = 1) { ep0Conn.claimInterface(if0, true) }
+        verify(exactly = 1) { ep0Conn.releaseInterface(if0) }
+        verify(exactly = 1) { ep0Conn.close() }
+    }
 }

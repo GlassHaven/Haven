@@ -23,7 +23,10 @@ import kotlinx.coroutines.flow.SharedFlow
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 import java.io.IOException
+import java.util.Collections
+import java.util.IdentityHashMap
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 
@@ -56,14 +59,26 @@ class UsbBroker @Inject constructor(
     private val usbManager: UsbManager
         get() = context.getSystemService(Context.USB_SERVICE) as UsbManager
 
-    /** Open connections keyed by device name, plus the interfaces we claimed. */
-    private data class OpenHandle(
+    /**
+     * Open connections keyed by device name (#854).
+     *
+     * [connection] is the primary `ep0` handle (device-recipient control transfers
+     * and raw descriptors). Each claimed USB interface lazily opens its own
+     * [UsbDeviceConnection] (`struct usb_dev_state` in `drivers/usb/core/devio.c`)
+     * in [interfaceConnections] (falling back to [connection] if a secondary
+     * `UsbManager.openDevice` returns `null`), so a standing interrupt/bulk IN
+     * poll on one interface (e.g. RNDIS on a composite Pluto+ SDR) never holds
+     * the monitor needed by `ep0` control transfers or bulk lanes on other
+     * interfaces.
+     */
+    private class OpenHandle(
         val device: UsbDevice,
         val connection: UsbDeviceConnection,
-        // Concurrent: per-endpoint export lanes may claim the same interface
-        // (e.g. a CDC data interface with both bulk endpoints) concurrently.
-        val claimedInterfaces: MutableSet<Int> = ConcurrentHashMap.newKeySet(),
-    )
+    ) {
+        val handleLock = Any()
+        val closed = AtomicBoolean(false)
+        val interfaceConnections = ConcurrentHashMap<Int, UsbDeviceConnection>()
+    }
 
     // Concurrent: the detach receiver hands off to [ioScope] so the blocking
     // connection.close() never runs on the main thread (a wedged device would
@@ -255,17 +270,31 @@ class UsbBroker @Inject constructor(
 
     fun closeDevice(deviceName: String) {
         open.remove(deviceName)?.let { handle ->
-            // Serialize against in-flight transfers, which hold the same monitor
-            // (controlTransfer/bulkTransfer). Each transfer holds it only around
-            // one timeout-bounded native call, so this waits at most that long;
-            // removing from `open` first makes new transfers fail fast instead.
-            synchronized(handle.connection) {
-                handle.claimedInterfaces.forEach { id ->
-                    runCatching {
-                        handle.connection.releaseInterface(handle.device.getInterface(indexOfInterfaceId(handle.device, id)))
+            val snapshot: Map<Int, UsbDeviceConnection>
+            synchronized(handle.handleLock) {
+                handle.closed.set(true)
+                snapshot = HashMap(handle.interfaceConnections)
+                handle.interfaceConnections.clear()
+            }
+            // Group claimed interfaces by distinct UsbDeviceConnection identity
+            // so each connection releases its own interfaces and closes once
+            // under its own transfer monitor (#854).
+            val interfacesByConn = IdentityHashMap<UsbDeviceConnection, MutableList<Int>>()
+            interfacesByConn.getOrPut(handle.connection) { mutableListOf() }
+            for ((ifaceId, conn) in snapshot) {
+                interfacesByConn.getOrPut(conn) { mutableListOf() }.add(ifaceId)
+            }
+            val closedConns = Collections.newSetFromMap(IdentityHashMap<UsbDeviceConnection, Boolean>())
+            for ((conn, ifaceIds) in interfacesByConn) {
+                if (!closedConns.add(conn)) continue
+                synchronized(conn) {
+                    ifaceIds.forEach { id ->
+                        runCatching {
+                            conn.releaseInterface(handle.device.getInterface(indexOfInterfaceId(handle.device, id)))
+                        }
                     }
+                    runCatching { conn.close() }
                 }
-                runCatching { handle.connection.close() }
             }
             Log.d(TAG, "Closed $deviceName")
         }
@@ -313,33 +342,25 @@ class UsbBroker @Inject constructor(
         // the key, so the export isn't transferring on the shared endpoints at the
         // same time (#FIDO-storm contention).
         accessGate.awaitClear(deviceName, EXPORT_YIELD_MS)
-        // An interface-recipient request (bmRequestType bits 0-4 == 1) — e.g. the
-        // HID GET_DESCRIPTOR(REPORT) that usbhid issues at probe time — only
-        // succeeds on Android once that interface is claimed. Without the claim the
-        // report-descriptor read stalls, we surface it as -EPIPE, and the remote
-        // usbhid fails with "can't add hid device: -32" (no hidraw ⇒ FIDO unusable).
-        // Mirrors bulkTransfer's lazy per-interface claim; wIndex low byte = iface#.
-        if (requestType and 0x1F == 0x01) {
-            claimInterfaceByNumber(handle, index and 0xFF)
-        } else if (requestType and 0x1F == 0x02) {
-            // Endpoint-recipient control transfer (e.g. UAC1 SET_CUR(SAMPLING_FREQ_CONTROL)
-            // on an isochronous audio endpoint 0x84, or CLEAR_FEATURE(ENDPOINT_HALT)):
-            // Linux usbfs requires the interface owning wIndex & 0xFF to be claimed first.
-            runCatching {
-                val (iface, _) = locateEndpoint(handle.device, index and 0xFF)
-                claimInterfaceByNumber(handle, iface.id)
+        // Route interface-recipient (0x01) and endpoint-recipient (0x02) control
+        // transfers to the UsbDeviceConnection whose usbfs fd claimed that
+        // interface (Linux devio.c check_ctrlrecip checks ps->ifclaimed per fd),
+        // while keeping device-recipient (0x00) requests on handle.connection
+        // so standing IN polls on claimed interfaces never block ep0 (#854).
+        val targetConn: UsbDeviceConnection = when (requestType and 0x1F) {
+            0x01 -> connectionForInterfaceNumber(handle, index and 0xFF) ?: handle.connection
+            0x02 -> {
+                val ownerIface = runCatching { locateEndpoint(handle.device, index and 0xFF).first }.getOrNull()
+                if (ownerIface != null) connectionForInterface(handle, ownerIface) else handle.connection
             }
+            else -> handle.connection
         }
         val isIn = (requestType and UsbConstants.USB_DIR_IN) != 0
         val buffer = if (isIn) ByteArray(length) else (data ?: ByteArray(0))
-        // A single UsbDeviceConnection has no built-in thread safety — a
-        // concurrent caller on another thread (e.g. UsbDriveVmManager's
-        // keep-alive control transfer racing a USB/IP export lane's bulk
-        // transfer) can corrupt an in-flight USB transaction. Observed live:
-        // a keep-alive GET_STATUS racing bulk reads reset the device mid-VM-
-        // boot and it never re-enumerated for the rest of that session.
-        val transferred = synchronized(handle.connection) {
-            handle.connection.controlTransfer(
+        // A single UsbDeviceConnection has no built-in thread safety — serialize
+        // callers sharing the same underlying connection instance.
+        val transferred = synchronized(targetConn) {
+            targetConn.controlTransfer(
                 requestType, request, value, index, buffer, if (isIn) length else buffer.size, timeoutMs,
             )
         }
@@ -350,8 +371,9 @@ class UsbBroker @Inject constructor(
 
     /**
      * Bulk or interrupt transfer on the endpoint with [endpointAddress]. The
-     * owning interface is claimed on first use. Direction is taken from the
-     * endpoint descriptor; [data] is the OUT payload, [length] the IN buffer size.
+     * owning interface is claimed on first use on its dedicated
+     * [UsbDeviceConnection] (#854). Direction is taken from the endpoint
+     * descriptor; [data] is the OUT payload, [length] the IN buffer size.
      */
     fun bulkTransfer(
         deviceName: String,
@@ -366,23 +388,13 @@ class UsbBroker @Inject constructor(
         val isIn = endpoint.direction == UsbConstants.USB_DIR_IN
         val buffer = if (isIn) ByteArray(length) else (data ?: ByteArray(0))
         val total = if (isIn) length else buffer.size
-        synchronized(handle.connection) {
-            if (handle.claimedInterfaces.add(iface.id)) {
-                if (!handle.connection.claimInterface(iface, true)) {
-                    handle.claimedInterfaces.remove(iface.id)
-                    throw IOException("Failed to claim interface ${iface.id} for endpoint $endpointAddress")
-                }
-            }
-        }
+        val targetConn = connectionForInterface(handle, iface)
         // Chunk loop deliberately does NOT hold the lock across the whole
         // transfer — a mass-storage device's BULK OUT (data) and BULK IN
-        // (status) traffic for the SAME command must interleave on separate
-        // UsbIpServer lane threads (worse with UAS command queuing). Holding
-        // one lock for an entire multi-chunk write starved the status-read
-        // lane long enough that the guest's own SCSI command timeout fired
-        // and reset the device mid-write. Lock only each individual native
-        // call — see the class-level race this whole scheme guards against.
-        val transferred = transferInChunks(handle.connection, endpoint, buffer, total, timeoutMs)
+        // (status) traffic on the SAME interface must interleave on separate
+        // UsbIpServer lane threads (worse with UAS command queuing). Lock only
+        // each individual native call on targetConn.
+        val transferred = transferInChunks(targetConn, endpoint, buffer, total, timeoutMs)
         if (transferred < 0) throw IOException("bulkTransfer failed (rc=$transferred)")
         val out = if (isIn) buffer.copyOf(transferred) else ByteArray(0)
         return TransferResult(transferred, out)
@@ -432,23 +444,43 @@ class UsbBroker @Inject constructor(
         (0 until device.interfaceCount).first { device.getInterface(it).id == id }
 
     /**
-     * Claim (once) the interface whose bInterfaceNumber is [number], mirroring
-     * [bulkTransfer]'s lazy claim. Needed before an interface-recipient control
-     * transfer (Android routes those to a claimed interface only). No-op if the
-     * device has no such interface — an unknown wIndex shouldn't fail the request.
+     * Return (lazily opening and claiming) the dedicated [UsbDeviceConnection]
+     * for [iface], falling back to [OpenHandle.connection] if a secondary
+     * `UsbManager.openDevice` returns `null` (#854).
      */
-    private fun claimInterfaceByNumber(handle: OpenHandle, number: Int) {
+    private fun connectionForInterface(handle: OpenHandle, iface: UsbInterface): UsbDeviceConnection {
+        handle.interfaceConnections[iface.id]?.let { return it }
+        synchronized(handle.handleLock) {
+            if (handle.closed.get()) {
+                throw IOException("USB device '${handle.device.deviceName}' closed")
+            }
+            handle.interfaceConnections[iface.id]?.let { return it }
+            val dedicated = runCatching { usbManager.openDevice(handle.device) }.getOrNull()
+            val conn = dedicated ?: handle.connection
+            val claimed = synchronized(conn) {
+                conn.claimInterface(iface, true)
+            }
+            if (!claimed) {
+                if (dedicated != null && dedicated !== handle.connection) {
+                    runCatching { dedicated.close() }
+                }
+                throw IOException("Failed to claim interface ${iface.id} on ${handle.device.deviceName}")
+            }
+            handle.interfaceConnections[iface.id] = conn
+            return conn
+        }
+    }
+
+    /**
+     * Claim (once) the interface whose bInterfaceNumber is [number] and return
+     * its dedicated [UsbDeviceConnection], or `null` if the device has no such
+     * interface (an unknown `wIndex` should fall back to `ep0` rather than fail).
+     */
+    private fun connectionForInterfaceNumber(handle: OpenHandle, number: Int): UsbDeviceConnection? {
         val iface = (0 until handle.device.interfaceCount)
             .map { handle.device.getInterface(it) }
-            .firstOrNull { it.id == number } ?: return
-        synchronized(handle.connection) {
-            if (handle.claimedInterfaces.add(iface.id)) {
-                if (!handle.connection.claimInterface(iface, true)) {
-                    handle.claimedInterfaces.remove(iface.id)
-                    throw IOException("Failed to claim interface ${iface.id} for control transfer")
-                }
-            }
-        }
+            .firstOrNull { it.id == number } ?: return null
+        return connectionForInterface(handle, iface)
     }
 
     /**
@@ -461,15 +493,15 @@ class UsbBroker @Inject constructor(
      */
     fun setInterfaceAltSetting(deviceName: String, interfaceNumber: Int, altSetting: Int) {
         val handle = handleFor(deviceName)
-        claimInterfaceByNumber(handle, interfaceNumber)
+        val targetConn = connectionForInterfaceNumber(handle, interfaceNumber) ?: handle.connection
         val matchingAlt = (0 until handle.device.interfaceCount)
             .map { handle.device.getInterface(it) }
             .firstOrNull { it.id == interfaceNumber && it.alternateSetting == altSetting }
-        synchronized(handle.connection) {
-            if (matchingAlt != null && handle.connection.setInterface(matchingAlt)) {
+        synchronized(targetConn) {
+            if (matchingAlt != null && targetConn.setInterface(matchingAlt)) {
                 return
             }
-            val fd = handle.connection.fileDescriptor
+            val fd = targetConn.fileDescriptor
             if (fd >= 0) {
                 UsbfsIsoStreamer.setInterfaceAltSetting(fd, interfaceNumber, altSetting)
             } else if (matchingAlt == null) {
@@ -493,11 +525,9 @@ class UsbBroker @Inject constructor(
         onFrame: (status: Int, data: ByteArray) -> Unit,
     ): AutoCloseable {
         val handle = handleFor(deviceName)
-        runCatching {
-            val (iface, _) = locateEndpoint(handle.device, endpointAddress or 0x80)
-            claimInterfaceByNumber(handle, iface.id)
-        }
-        val fd = handle.connection.fileDescriptor
+        val ownerIface = runCatching { locateEndpoint(handle.device, endpointAddress or 0x80).first }.getOrNull()
+        val targetConn = if (ownerIface != null) connectionForInterface(handle, ownerIface) else handle.connection
+        val fd = targetConn.fileDescriptor
         if (fd < 0) {
             throw IOException("USB device $deviceName has no valid usbfs file descriptor for isochronous streaming")
         }
@@ -514,11 +544,9 @@ class UsbBroker @Inject constructor(
     /** Submit a single OUT isochronous packet on [endpointAddress] of [deviceName]. */
     fun isoOutTransfer(deviceName: String, endpointAddress: Int, data: ByteArray) {
         val handle = handleFor(deviceName)
-        runCatching {
-            val (iface, _) = locateEndpoint(handle.device, endpointAddress and 0x7F)
-            claimInterfaceByNumber(handle, iface.id)
-        }
-        val fd = handle.connection.fileDescriptor
+        val ownerIface = runCatching { locateEndpoint(handle.device, endpointAddress and 0x7F).first }.getOrNull()
+        val targetConn = if (ownerIface != null) connectionForInterface(handle, ownerIface) else handle.connection
+        val fd = targetConn.fileDescriptor
         if (fd < 0) {
             throw IOException("USB device $deviceName has no valid usbfs file descriptor for isochronous OUT")
         }

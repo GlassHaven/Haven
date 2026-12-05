@@ -12,6 +12,7 @@ import sh.haven.spice.MouseButton
 import sh.haven.spice.MouseModeCallback
 import sh.haven.spice.SessionCallback
 import sh.haven.spice.SpiceClient
+import sh.haven.spice.SpiceCompression
 import sh.haven.spice.SpiceConfig
 import java.io.Closeable
 import java.nio.ByteBuffer
@@ -36,6 +37,7 @@ class SpiceSession(
     private val password: String?,
     private val width: Int = 1920,
     private val height: Int = 1080,
+    preferredCompression: SpiceCompression = SpiceCompression.AUTO,
     onDisconnected: (() -> Unit)? = null,
     private val verboseBuffer: ConcurrentLinkedQueue<String>? = null,
 ) : Closeable {
@@ -43,6 +45,10 @@ class SpiceSession(
     @Volatile
     private var closed = false
     private var client: SpiceClient? = null
+    private val _preferredCompression = MutableStateFlow(preferredCompression)
+
+    /** Client-preferred SPICE still-image compression mode (#607). */
+    val preferredCompression: StateFlow<SpiceCompression> get() = _preferredCompression
     private val frameBuffer = SpiceFrameBuffer<Bitmap>(
         allocate = { w, h -> Bitmap.createBitmap(w, h, Bitmap.Config.ARGB_8888) },
         writePixels = { bmp, pixels -> bmp.copyPixelsFromBuffer(ByteBuffer.wrap(pixels)) },
@@ -127,6 +133,7 @@ class SpiceSession(
 
         try {
             val c = SpiceClient(SpiceConfig(width.toUShort(), height.toUShort()))
+            c.setPreferredCompression(_preferredCompression.value)
             client = c
 
             c.setFrameCallback(object : FrameCallback {
@@ -312,6 +319,18 @@ class SpiceSession(
         return sb.toString().trimEnd()
     }
 
+    /**
+     * Request a preferred SPICE still-image compression mode before or during a
+     * live session (#607, `SPICE_MSGC_DISPLAY_PREFERRED_COMPRESSION`).
+     */
+    fun setPreferredCompression(compression: SpiceCompression) {
+        _preferredCompression.value = compression
+        if (!closed) {
+            log("D", "preferred compression -> $compression")
+            runCatching { client?.setPreferredCompression(compression) }
+        }
+    }
+
     override fun close() {
         if (closed) return
         closed = true
@@ -326,6 +345,19 @@ class SpiceSession(
         // #425: never call recycle() on a bitmap Compose's RenderThread may
         // still be drawing; drop the reference and let NativeAllocationRegistry free it.
         frameBuffer.clear()
+    }
+
+    companion object {
+        fun parseCompression(code: String?): SpiceCompression = when (code?.trim()?.uppercase()) {
+            "OFF", "UNCOMPRESSED" -> SpiceCompression.OFF
+            "AUTO_GLZ" -> SpiceCompression.AUTO_GLZ
+            "AUTO_LZ" -> SpiceCompression.AUTO_LZ
+            "QUIC" -> SpiceCompression.QUIC
+            "GLZ" -> SpiceCompression.GLZ
+            "LZ" -> SpiceCompression.LZ
+            "LZ4" -> SpiceCompression.LZ4
+            else -> SpiceCompression.AUTO
+        }
     }
 }
 

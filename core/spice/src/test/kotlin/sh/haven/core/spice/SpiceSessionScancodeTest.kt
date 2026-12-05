@@ -2,6 +2,7 @@ package sh.haven.core.spice
 
 import org.junit.Assert.assertEquals
 import org.junit.Test
+import sh.haven.spice.SpiceCompression
 
 /**
  * #606: verify [spiceWireScancode] matches `spice-gtk`'s `spice_make_scancode`
@@ -71,5 +72,19 @@ class SpiceSessionScancodeTest {
         // Left Super/Win = 0xE05B -> [0xE0, 0x5B] down, [0xE0, 0xDB] up.
         assertEquals(listOf(0xE0, 0x5B), spiceServerBytes(spiceWireScancode(0xE05B, pressed = true)))
         assertEquals(listOf(0xE0, 0xDB), spiceServerBytes(spiceWireScancode(0xE05B, pressed = false)))
+    }
+
+    @Test
+    fun `parseCompression maps SPICE compression codes and defaults unknown to AUTO (#607)`() {
+        assertEquals(SpiceCompression.AUTO, SpiceSession.parseCompression(null))
+        assertEquals(SpiceCompression.AUTO, SpiceSession.parseCompression(""))
+        assertEquals(SpiceCompression.AUTO, SpiceSession.parseCompression("auto"))
+        assertEquals(SpiceCompression.LZ4, SpiceSession.parseCompression("lz4"))
+        assertEquals(SpiceCompression.QUIC, SpiceSession.parseCompression("QUIC"))
+        assertEquals(SpiceCompression.GLZ, SpiceSession.parseCompression("glz"))
+        assertEquals(SpiceCompression.LZ, SpiceSession.parseCompression("lz"))
+        assertEquals(SpiceCompression.AUTO_GLZ, SpiceSession.parseCompression("auto_glz"))
+        assertEquals(SpiceCompression.AUTO_LZ, SpiceSession.parseCompression("auto_lz"))
+        assertEquals(SpiceCompression.OFF, SpiceSession.parseCompression("off"))
     }
 }

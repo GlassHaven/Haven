@@ -436,11 +436,14 @@
     <string name="agent_sign_deny">Refuser</string>
     <string name="agent_sign_prompt_subtitle">%1$s, clé %2$s</string>
     <string name="agent_sign_channel_name">Demandes d\'utilisation de clé SSH</string>
-    <string name="agent_sign_channel_desc">Demande avant qu\'une clé d\'agent SSH transférée ne signe. Refusé sans réponse sous %1$d secondes.</string>
+    <string name="agent_sign_channel_desc">Demande avant qu\'une clé d\'agent SSH transférée ne signe. Refusé sans réponse dans le délai choisi dans les paramètres.</string>
     <string name="agent_sign_notif_title">Utilisation de clé SSH : %1$s</string>
     <string name="agent_sign_notif_tap">La clé %1$s veut signer. Autoriser ?</string>
     <string name="agent_sign_notif_verify">La clé %1$s veut signer. Touchez pour vérifier dans Haven.</string>
     <string name="agent_sign_notif_timeout">Refusé automatiquement dans %1$d s sans réponse.</string>
     <string name="agent_sign_notif_public_title">Demande d\'utilisation de clé SSH</string>
     <string name="agent_sign_notif_public_text">Déverrouillez pour répondre.</string>
+    <string name="agent_sign_purpose_login">But : connexion en tant que %1$s</string>
+    <string name="agent_sign_purpose_sshsig">But : signer des données (étiquette %1$s)</string>
+    <string name="agent_sign_purpose_unknown">But : non reconnu</string>
 </resources>

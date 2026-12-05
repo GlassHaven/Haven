@@ -452,11 +452,14 @@
     <string name="agent_sign_deny">رفض</string>
     <string name="agent_sign_prompt_subtitle">%1$s، المفتاح %2$s</string>
     <string name="agent_sign_channel_name">طلبات استخدام مفتاح SSH</string>
-    <string name="agent_sign_channel_desc">يسأل قبل أن يوقّع مفتاح وكيل SSH المُمرَّر. يُرفض الطلب إذا لم تتم الإجابة خلال %1$d ثانية.</string>
+    <string name="agent_sign_channel_desc">يسأل قبل أن يوقّع مفتاح وكيل SSH المُمرَّر. يُرفض الطلب إذا لم تتم الإجابة خلال مدة الانتظار المحددة في الإعدادات.</string>
     <string name="agent_sign_notif_title">استخدام مفتاح SSH: %1$s</string>
     <string name="agent_sign_notif_tap">المفتاح %1$s يريد التوقيع. هل تسمح؟</string>
     <string name="agent_sign_notif_verify">المفتاح %1$s يريد التوقيع. انقر للتحقق في Haven.</string>
     <string name="agent_sign_notif_timeout">يُرفض تلقائيًا بعد %1$d ث إذا لم تُجب.</string>
     <string name="agent_sign_notif_public_title">طلب استخدام مفتاح SSH</string>
     <string name="agent_sign_notif_public_text">افتح القفل للإجابة.</string>
+    <string name="agent_sign_purpose_login">الغرض: تسجيل الدخول باسم %1$s</string>
+    <string name="agent_sign_purpose_sshsig">الغرض: توقيع بيانات (التسمية %1$s)</string>
+    <string name="agent_sign_purpose_unknown">الغرض: غير معروف</string>
 </resources>

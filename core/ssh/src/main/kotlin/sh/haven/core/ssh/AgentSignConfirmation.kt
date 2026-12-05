@@ -18,12 +18,131 @@ private const val TAG = "AgentSignConfirmation"
  *   connection, or something that reached its forwarded agent socket.
  * @property keyName the key's name in Haven.
  * @property fingerprint `SHA256:...` of the key's public blob.
+ * @property purpose what the data to be signed is for, read from that data
+ *   itself (see [AgentSignPurpose.parse]).
  */
 data class AgentSignRequest(
     val sessionLabel: String,
     val keyName: String,
     val fingerprint: String,
+    val purpose: AgentSignPurpose = AgentSignPurpose.Unknown,
 )
+
+/**
+ * What a forwarded signature is for, parsed from the data the agent is asked
+ * to sign. The remote chooses that data, but it cannot lie here without
+ * making the signature useless: an SSH server checks the user name inside
+ * the signed login request, and an SSHSIG verifier checks the namespace.
+ */
+sealed class AgentSignPurpose {
+    /** SSH public-key login (RFC 4252 section 7, or OpenSSH host-bound) as [user]. */
+    data class Login(val user: String) : AgentSignPurpose()
+
+    /** `ssh-keygen -Y sign` / git commit signing (OpenSSH PROTOCOL.sshsig), label [namespace]. */
+    data class SshSig(val namespace: String) : AgentSignPurpose()
+
+    /** Anything else. */
+    data object Unknown : AgentSignPurpose()
+
+    companion object {
+        private const val SSH_MSG_USERAUTH_REQUEST = 50
+        private const val MAX_FIELD = 64 * 1024
+        private const val MAX_SHOWN = 64
+        private val SSHSIG_MAGIC = "SSHSIG".toByteArray(Charsets.US_ASCII)
+
+        private const val HOSTBOUND = "publickey-hostbound-v00@openssh.com"
+
+        /**
+         * Reads the whole structure; anything truncated, with trailing bytes,
+         * or with an empty shown field is [Unknown]. Never throws.
+         */
+        fun parse(data: ByteArray): AgentSignPurpose = try {
+            if (data.size >= 6 && data.copyOfRange(0, 6).contentEquals(SSHSIG_MAGIC)) {
+                parseSshSig(Reader(data, 6))
+            } else {
+                parseLogin(Reader(data, 0))
+            }
+        } catch (_: Exception) {
+            Unknown
+        }
+
+        /** PROTOCOL.sshsig: namespace, reserved, hash_algorithm, H(message). */
+        private fun parseSshSig(r: Reader): AgentSignPurpose {
+            val namespace = clean(r.string())
+            r.string() // reserved
+            r.string() // hash_algorithm
+            r.string() // H(message)
+            return if (r.atEnd() && namespace.isNotBlank()) SshSig(namespace) else Unknown
+        }
+
+        /**
+         * RFC 4252 section 7 (and OpenSSH publickey-hostbound-v00): session id,
+         * 50, user, service, method, TRUE, algorithm, public key [, host key].
+         */
+        private fun parseLogin(r: Reader): AgentSignPurpose {
+            r.string() // session identifier
+            if (r.byte() != SSH_MSG_USERAUTH_REQUEST) return Unknown
+            val user = clean(r.string())
+            r.string() // service, "ssh-connection"
+            val method = String(r.string(), Charsets.US_ASCII)
+            if (method != "publickey" && method != HOSTBOUND) return Unknown
+            if (r.byte() != 1) return Unknown // a signed request has TRUE here
+            r.string() // public key algorithm
+            r.string() // public key blob
+            if (method == HOSTBOUND) r.string() // server host key
+            return if (r.atEnd() && user.isNotBlank()) Login(user) else Unknown
+        }
+
+        /**
+         * Text for display only: UTF-8 without control, format (invisible and
+         * direction-changing), line/paragraph separator and private-use
+         * characters, which could disguise the text or break it into lines;
+         * at most [MAX_SHOWN] characters.
+         */
+        internal fun clean(raw: ByteArray): String {
+            val text = String(raw, Charsets.UTF_8)
+            val out = StringBuilder()
+            var shown = 0
+            var i = 0
+            while (i < text.length) {
+                val cp = text.codePointAt(i)
+                i += Character.charCount(cp)
+                when (Character.getType(cp)) {
+                    Character.CONTROL.toInt(), Character.FORMAT.toInt(),
+                    Character.LINE_SEPARATOR.toInt(), Character.PARAGRAPH_SEPARATOR.toInt(),
+                    Character.PRIVATE_USE.toInt(), Character.SURROGATE.toInt(),
+                    Character.UNASSIGNED.toInt() -> continue
+                }
+                if (shown == MAX_SHOWN) {
+                    out.append('\u2026')
+                    break
+                }
+                out.appendCodePoint(cp)
+                shown++
+            }
+            return out.toString()
+        }
+    }
+
+    /** Minimal SSH wire reader with bounds checks; any overrun throws. */
+    private class Reader(private val b: ByteArray, private var p: Int) {
+        fun atEnd(): Boolean = p == b.size
+
+        fun byte(): Int {
+            if (p >= b.size) throw IndexOutOfBoundsException()
+            return b[p++].toInt() and 0xff
+        }
+
+        fun string(): ByteArray {
+            if (p + 4 > b.size) throw IndexOutOfBoundsException()
+            val len = ((b[p].toInt() and 0xff) shl 24) or ((b[p + 1].toInt() and 0xff) shl 16) or
+                ((b[p + 2].toInt() and 0xff) shl 8) or (b[p + 3].toInt() and 0xff)
+            p += 4
+            if (len < 0 || len > MAX_FIELD || p + len > b.size) throw IndexOutOfBoundsException()
+            return b.copyOfRange(p, p + len).also { p += len }
+        }
+    }
+}
 
 /**
  * Asks the user whether a forwarded agent key may sign. Implementations
@@ -84,12 +203,13 @@ class ConfirmingIdentity(
 
     override fun clear() = delegate.clear()
 
-    private fun allowed(): Boolean {
+    private fun allowed(data: ByteArray): Boolean {
         val c = confirmer() ?: return true
         val request = AgentSignRequest(
             sessionLabel = sessionLabel,
             keyName = displayName(delegate.name),
             fingerprint = AgentSignConfirmation.fingerprint(delegate.publicKeyBlob),
+            purpose = AgentSignPurpose.parse(data),
         )
         waiting?.incrementAndGet()
         return try {
@@ -103,7 +223,7 @@ class ConfirmingIdentity(
     }
 
     override fun getSignature(data: ByteArray): ByteArray? {
-        if (!allowed()) {
+        if (!allowed(data)) {
             Log.i(TAG, "Forwarded sign refused for '${delegate.name}' on $sessionLabel")
             return null
         }
@@ -111,7 +231,7 @@ class ConfirmingIdentity(
     }
 
     override fun getSignature(data: ByteArray, alg: String): ByteArray? {
-        if (!allowed()) {
+        if (!allowed(data)) {
             Log.i(TAG, "Forwarded sign ($alg) refused for '${delegate.name}' on $sessionLabel")
             return null
         }

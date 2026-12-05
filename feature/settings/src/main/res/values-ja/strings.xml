@@ -661,7 +661,9 @@ Haven にすでに保存されているすべての秘密鍶は、再びイン�
     <string name="settings_desktop_scroll_inertia_title">デスクトップの慣性スクロール</string>
     <string name="settings_desktop_scroll_inertia_subtitle">2本指ではじくとリモートのスクロールが続き、ノートPCのトラックパッドのように徐々に止まります</string>
     <string name="settings_agent_sign_title">転送された鍵の使用前に確認</string>
-    <string name="settings_agent_sign_explain">サーバーが転送された鍵（エージェント転送）に署名を求めるたびに、Havenはまず確認し、どの接続から求められたかを表示します。バックグラウンドでは通知で確認します。60秒以内に応答がない場合、リクエストは拒否されます。</string>
+    <string name="settings_agent_sign_explain">サーバーが転送された鍵（エージェント転送）に署名を求めるたびに、Havenはまず確認し、どの接続から求められたかを表示します。バックグラウンドでは通知で確認します。待ち時間内に応答がない場合、リクエストは拒否されます。</string>
+    <string name="settings_agent_sign_timeout_title">拒否までの待ち時間</string>
+    <string name="settings_agent_sign_timeout_value">%1$d秒</string>
     <string name="settings_agent_sign_off">オフ（確認せずに署名）</string>
     <string name="settings_agent_sign_tap">許可または拒否をタップ</string>
     <string name="settings_agent_sign_biometric">指紋または画面ロック</string>

@@ -1,0 +1,2 @@
+- Add optional confirmation before forwarded SSH software agent keys sign (Settings > Security > Ask before forwarded key use: Off / Tap Allow or Deny / Fingerprint or screen lock) in the foreground and via background notifications (#922, thanks skytux).
+- Add configurable wait time before refusing (30 / 60 / 120 / 300 s) and display the wire-parsed signature purpose (SSH login user or SSHSIG namespace) on agent-sign prompts (#924, thanks skytux).

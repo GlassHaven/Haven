@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.19
+
+- Add optional per-signature confirmation for forwarded SSH software agent keys (`Settings > Security > Ask before forwarded key use`: `Off`, `Tap Allow or Deny`, or `Fingerprint or screen lock`, off by default) across foreground dialogs, `BiometricPrompt`, and background notifications (#922, thanks skytux).
+- Add configurable wait time before refusing forwarded-agent signature requests (`30`, `60`, `120`, or `300` seconds) and show the parsed signature purpose (`log in as <user>` for RFC 4252 / host-bound SSH userauth, `sign data (label <namespace>)` for `PROTOCOL.sshsig`, or `not recognised`) with Unicode control/format display sanitisation (#924, thanks skytux).
+
 ## v6.0.18
 
 - Default `Resize terminal for keyboard` (`terminal_keyboard_reflow_mode`) to `Off` and share the measured keyboard-hidden viewport height across terminal tabs so soft-keyboard toggles and tab switches keep a fixed PTY row count and shift the rendered canvas upward without sending `SIGWINCH`.

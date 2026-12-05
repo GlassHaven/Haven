@@ -1232,6 +1232,7 @@ class BackupServiceTest {
             spicePassword = "spice-secret",
             spiceSshForward = true,
             spiceSshProfileId = "spice-ssh-99",
+            spiceCompression = "LZ4",
             keyboardLayout = "es-ES",
             glkvmPort = 8443,
             glkvmPassword = "glkvm-secret",
@@ -1318,7 +1319,7 @@ class BackupServiceTest {
         val defaults = ConnectionProfile(id = "default-id", label = "Default", host = "default.host", username = "default-user")
         val persistedFields = ConnectionProfile::class.java.declaredFields
             .filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) && !it.isSynthetic && it.name != "ephemeral" }
-        assertEquals(129, persistedFields.size)
+        assertEquals(130, persistedFields.size)
         for (field in persistedFields) {
             field.isAccessible = true
             org.junit.Assert.assertNotEquals(

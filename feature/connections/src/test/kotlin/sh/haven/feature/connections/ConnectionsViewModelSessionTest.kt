@@ -1407,7 +1407,7 @@ class ConnectionsViewModelSessionTest {
         val spice = ConnectionProfile(
             id = "spice-1", label = "Debian 13", host = "192.168.122.50",
             port = 5900, username = "", connectionType = "SPICE",
-            spicePort = 5900, keyboardLayout = "es-ES",
+            spicePort = 5900, spiceCompression = "LZ4", keyboardLayout = "es-ES",
         )
         viewModel.connect(spice, "")
         testDispatcher.scheduler.advanceUntilIdle()
@@ -1415,6 +1415,7 @@ class ConnectionsViewModelSessionTest {
         assertNotNull(viewModel.navigateToSpice.value)
         assertEquals("192.168.122.50", viewModel.navigateToSpice.value!!.host)
         assertEquals("es-ES", viewModel.navigateToSpice.value!!.keyboardLayout)
+        assertEquals("LZ4", viewModel.navigateToSpice.value!!.compression)
     }
 
     @Test

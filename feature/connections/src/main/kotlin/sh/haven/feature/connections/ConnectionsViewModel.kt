@@ -505,6 +505,11 @@ class ConnectionsViewModel @Inject constructor(
         connectionGroupDao.observeAll()
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
+    /** Jump-host / SSH-carrier parent IDs whose sub-connections are collapsed (#925). */
+    val collapsedParentIds: StateFlow<Set<String>> =
+        preferencesRepository.collapsedParentProfileIds
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
     val sshKeys: StateFlow<List<SshKey>> = sshKeyRepository.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -1453,6 +1458,7 @@ class ConnectionsViewModel @Inject constructor(
         val sshSessionId: String? = null,
         val profileId: String? = null,
         val keyboardLayout: String? = null,
+        val compression: String = "AUTO",
     )
     private val _navigateToSpice = MutableStateFlow<SpiceNavigation?>(null)
     val navigateToSpice: StateFlow<SpiceNavigation?> = _navigateToSpice.asStateFlow()
@@ -2205,6 +2211,12 @@ class ConnectionsViewModel @Inject constructor(
         }
     }
 
+    fun toggleParentCollapsed(id: String) {
+        viewModelScope.launch {
+            preferencesRepository.toggleCollapsedParentProfile(id)
+        }
+    }
+
     fun reorderGroups(orderedIds: List<String>) {
         viewModelScope.launch {
             orderedIds.forEachIndexed { index, id ->
@@ -2545,6 +2557,7 @@ class ConnectionsViewModel @Inject constructor(
             localSessionManager.desktopManager.stopAll()
             updateServiceNotification()
             repository.delete(id)
+            preferencesRepository.clearCollapsedParentProfile(id)
             // Symmetric cleanup (#839): drop the underlying rclone.conf section
             // when deleting the last RCLONE profile pointing at it so re-importing
             // later does not see an orphaned remote in config/listremotes.
@@ -3205,6 +3218,7 @@ class ConnectionsViewModel @Inject constructor(
                         sshSessionId = sshSessionId,
                         profileId = profile.id,
                         keyboardLayout = profile.keyboardLayout,
+                        compression = profile.spiceCompression,
                     )
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to connect SSH tunnel host for SPICE", e)
@@ -3218,6 +3232,7 @@ class ConnectionsViewModel @Inject constructor(
                     sshForward = profile.spiceSshForward,
                     profileId = profile.id,
                     keyboardLayout = profile.keyboardLayout,
+                    compression = profile.spiceCompression,
                 )
             }
         }

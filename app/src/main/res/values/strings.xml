@@ -487,4 +487,7 @@
     <string name="agent_sign_purpose_login">Purpose: log in as %1$s</string>
     <string name="agent_sign_purpose_sshsig">Purpose: sign data (label %1$s)</string>
     <string name="agent_sign_purpose_unknown">Purpose: not recognised</string>
+    <string name="app_desktop_spice_compression_cd">SPICE image compression</string>
+    <string name="app_desktop_spice_compression_auto">Auto (server default)</string>
+    <string name="app_desktop_spice_compression_off">Off (uncompressed)</string>
 </resources>

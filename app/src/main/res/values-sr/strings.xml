@@ -412,5 +412,8 @@
     <string name="agent_sign_purpose_login">Сврха: пријава као %1$s</string>
     <string name="agent_sign_purpose_sshsig">Сврха: потписивање података (ознака %1$s)</string>
     <string name="agent_sign_purpose_unknown">Сврха: није препозната</string>
+    <string name="app_desktop_spice_compression_cd">SPICE компресија слике</string>
+    <string name="app_desktop_spice_compression_auto">Аутоматски (подразумевано сервера)</string>
+    <string name="app_desktop_spice_compression_off">Искључено (некомпримовано)</string>
 </resources>
 

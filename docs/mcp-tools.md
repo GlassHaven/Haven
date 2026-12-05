@@ -265,6 +265,7 @@ Create a saved connection profile. Supports connectionType=SSH, SMB, VNC, RDP, S
 - `serverAliveIntervalSeconds` (integer) — SSH only (#895): keepalive interval in seconds (`ServerAliveInterval`). 0 disables keepalives; omit to keep Haven's 15-second default.
 - `smbDomain` (string) — AD/workgroup domain (SMB). Optional.
 - `smbShare` (string) — Share name (SMB). Required when connectionType=SMB.
+- `spiceCompression` (string) — SPICE only (#607): preferred still-image compression codec — "AUTO" (default), "LZ4", "AUTO_LZ", "AUTO_GLZ", "QUIC", "GLZ", "LZ", or "OFF".
 - `spicePassword` (string) — SPICE only: ticket/password (stored). Optional — omit for an unticketed server.
 - `spicePort` (integer) — SPICE only: TCP port (default 5900). Overrides the generic `port`.
 - `spiceSshForward` (boolean) — SPICE only: tunnel through a saved SSH profile (set spiceSshProfileId). The SPICE target is reached at 127.0.0.1:<port> from the SSH server. Default false.
@@ -406,6 +407,7 @@ Edit fields on an existing connection profile (load → change → save). Pass p
 - `serverAliveIntervalSeconds` (integer) — SSH only (#895): keepalive interval in seconds (`ServerAliveInterval`). 0 disables keepalives; -1 clears any override back to Haven's 15-second default.
 - `smbSshForward` (boolean) — SMB only: tunnel through a saved SSH profile (set smbSshProfileId).
 - `smbSshProfileId` (string) — SMB only: SSH profile id to tunnel through. Empty string clears.
+- `spiceCompression` (string) — SPICE only (#607): preferred still-image compression codec — "AUTO", "LZ4", "AUTO_LZ", "AUTO_GLZ", "QUIC", "GLZ", "LZ", or "OFF". Empty string resets to "AUTO".
 - `spiceSshForward` (boolean) — SPICE only: tunnel through a saved SSH profile (set spiceSshProfileId).
 - `spiceSshProfileId` (string) — SPICE only: SSH profile id to tunnel through. Empty string clears.
 - `sshOptions` (string) — SSH only: replace the profile's ssh_config-style option lines (e.g. 'HavenSshEngine sshlib' opts this profile into the EXPERIMENTAL sshlib engine for the whole connection — terminal, exec, SFTP and tunnels; it refuses jump/proxy, FIDO2, OpenSSH certs and MFA chains). Empty string clears. Ignored on non-SSH profiles (USB-serial packs its line format here).

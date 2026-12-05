@@ -198,6 +198,7 @@ class BackupService @Inject constructor(
                 put("spicePassword", p.spicePassword ?: JSONObject.NULL)
                 put("spiceSshForward", p.spiceSshForward)
                 put("spiceSshProfileId", p.spiceSshProfileId ?: JSONObject.NULL)
+                put("spiceCompression", p.spiceCompression)
                 put("keyboardLayout", p.keyboardLayout ?: JSONObject.NULL)
                 put("glkvmPort", p.glkvmPort ?: JSONObject.NULL)
                 put("glkvmPassword", p.glkvmPassword ?: JSONObject.NULL)
@@ -865,6 +866,7 @@ class BackupService @Inject constructor(
                             spicePassword = c.optStringOrNull("spicePassword"),
                             spiceSshForward = c.optBoolean("spiceSshForward", false),
                             spiceSshProfileId = c.optStringOrNull("spiceSshProfileId"),
+                            spiceCompression = c.optString("spiceCompression", "AUTO").ifBlank { "AUTO" },
                             keyboardLayout = c.optStringOrNull("keyboardLayout"),
                             glkvmPort = c.optIntOrNull("glkvmPort"),
                             glkvmPassword = c.optStringOrNull("glkvmPassword"),

@@ -446,4 +446,7 @@
     <string name="agent_sign_purpose_login">Zweck: Anmeldung als %1$s</string>
     <string name="agent_sign_purpose_sshsig">Zweck: Daten signieren (Bezeichnung %1$s)</string>
     <string name="agent_sign_purpose_unknown">Zweck: nicht erkannt</string>
+    <string name="app_desktop_spice_compression_cd">SPICE-Bildkomprimierung</string>
+    <string name="app_desktop_spice_compression_auto">Automatisch (Serverstandard)</string>
+    <string name="app_desktop_spice_compression_off">Aus (unkomprimiert)</string>
 </resources>

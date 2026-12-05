@@ -442,4 +442,7 @@
     <string name="agent_sign_purpose_login">用途：以 %1$s 身份登录</string>
     <string name="agent_sign_purpose_sshsig">用途：签名数据（标签 %1$s）</string>
     <string name="agent_sign_purpose_unknown">用途：无法识别</string>
+    <string name="app_desktop_spice_compression_cd">SPICE 图像压缩</string>
+    <string name="app_desktop_spice_compression_auto">自动（服务器默认）</string>
+    <string name="app_desktop_spice_compression_off">关闭（不压缩）</string>
 </resources>

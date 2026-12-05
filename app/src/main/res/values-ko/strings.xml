@@ -452,4 +452,7 @@
     <string name="agent_sign_purpose_login">목적: %1$s(으)로 로그인</string>
     <string name="agent_sign_purpose_sshsig">목적: 데이터 서명(레이블 %1$s)</string>
     <string name="agent_sign_purpose_unknown">목적: 알 수 없음</string>
+    <string name="app_desktop_spice_compression_cd">SPICE 이미지 압축</string>
+    <string name="app_desktop_spice_compression_auto">자동(서버 기본값)</string>
+    <string name="app_desktop_spice_compression_off">끔(비압축)</string>
 </resources>

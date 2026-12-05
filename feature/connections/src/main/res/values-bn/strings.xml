@@ -671,4 +671,8 @@
     <string name="connections_helper_refuse_rsa">এই সংযোগে RSA হোস্ট কী ও ইউজার কী নিষিদ্ধ করুন (শুধুমাত্র Ed25519 / ECDSA)।</string>
     <string name="connections_toggle_require_pq_kex">পোস্ট-কোয়ান্টাম KEX বাধ্যতামূলক করুন</string>
     <string name="connections_helper_require_pq_kex">সার্ভার mlkem768x25519 বা sntrup761x25519 সমর্থন না করলে হ্যান্ডশেক ব্যর্থ হবে।</string>
+    <string name="connections_field_spice_compression">ছবি সংকোচন</string>
+    <string name="connections_helper_spice_compression">পছন্দের SPICE স্থির-ছবি কোডেক (Auto, LZ4, QUIC, GLZ, LZ, বা Off)। virtio-3d গেস্টে আংশিক ড্র বিলম্ব কমাতে LZ4 বা Off ব্যবহার করুন।</string>
+    <string name="connections_spice_compression_auto">স্বয়ংক্রিয় (সার্ভার ডিফল্ট)</string>
+    <string name="connections_spice_compression_off">বন্ধ (অসংকুচিত)</string>
 </resources>

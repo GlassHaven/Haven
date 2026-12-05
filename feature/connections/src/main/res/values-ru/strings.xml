@@ -671,4 +671,8 @@
     <string name="connections_helper_refuse_rsa">Запрещает RSA-ключи хоста и пользователя для этого подключения (только Ed25519 / ECDSA).</string>
     <string name="connections_toggle_require_pq_kex">Требовать постквантовый KEX</string>
     <string name="connections_helper_require_pq_kex">Прерывает подключение, если сервер не согласует mlkem768x25519 или sntrup761x25519.</string>
+    <string name="connections_field_spice_compression">Сжатие изображения</string>
+    <string name="connections_helper_spice_compression">Предпочтительный кодек статических изображений SPICE (Auto, LZ4, QUIC, GLZ, LZ или Выкл.). LZ4 или Выкл. уменьшает задержки частичной отрисовки в гостях virtio-3d.</string>
+    <string name="connections_spice_compression_auto">Авто (по умолчанию сервера)</string>
+    <string name="connections_spice_compression_off">Выкл. (без сжатия)</string>
 </resources>

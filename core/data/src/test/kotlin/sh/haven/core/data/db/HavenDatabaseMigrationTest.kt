@@ -72,6 +72,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_95_96,
                 HavenDatabase.MIGRATION_96_97,
                 HavenDatabase.MIGRATION_97_98,
+                HavenDatabase.MIGRATION_98_99,
             )
             .build()
 
@@ -114,6 +115,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_95_96,
                 HavenDatabase.MIGRATION_96_97,
                 HavenDatabase.MIGRATION_97_98,
+                HavenDatabase.MIGRATION_98_99,
             )
             .build()
 
@@ -171,6 +173,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_95_96,
                 HavenDatabase.MIGRATION_96_97,
                 HavenDatabase.MIGRATION_97_98,
+                HavenDatabase.MIGRATION_98_99,
             )
             .build()
 
@@ -264,6 +267,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_95_96,
                 HavenDatabase.MIGRATION_96_97,
                 HavenDatabase.MIGRATION_97_98,
+                HavenDatabase.MIGRATION_98_99,
             )
             .build()
 
@@ -318,6 +322,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_95_96,
                 HavenDatabase.MIGRATION_96_97,
                 HavenDatabase.MIGRATION_97_98,
+                HavenDatabase.MIGRATION_98_99,
             )
             .build()
 
@@ -419,6 +424,20 @@ class HavenDatabaseMigrationTest {
                 val loadedKrb = dao.getById("rdp-krb-920")
                 assertEquals(true, loadedKrb?.rdpUseKerberos)
                 assertEquals("tcp://dc01.corp.example:88", loadedKrb?.rdpKdcUrl)
+                assertEquals("AUTO", loadedKrb?.spiceCompression)
+
+                val lz4Spice = sh.haven.core.data.db.entities.ConnectionProfile(
+                    id = "spice-lz4-607",
+                    label = "Virtio-3D Guest",
+                    host = "192.168.122.70",
+                    port = 5900,
+                    username = "",
+                    connectionType = "SPICE",
+                    spicePort = 5900,
+                    spiceCompression = "LZ4",
+                )
+                dao.upsert(lz4Spice)
+                assertEquals("LZ4", dao.getById("spice-lz4-607")?.spiceCompression)
             }
         } finally {
             db.close()

@@ -608,5 +608,9 @@
     <string name="connections_helper_refuse_rsa">Забрањује RSA кључеве хоста и корисника за ову везу (само Ed25519 / ECDSA).</string>
     <string name="connections_toggle_require_pq_kex">Захтевај постквантни KEX</string>
     <string name="connections_helper_require_pq_kex">Прекида повезивање ако сервер не договори mlkem768x25519 или sntrup761x25519.</string>
+    <string name="connections_field_spice_compression">Компресија слике</string>
+    <string name="connections_helper_spice_compression">Жељени SPICE кодек статичне слике (Auto, LZ4, QUIC, GLZ, LZ или Искључено). LZ4 или Искључено смањује застоје делимичног исцртавања на virtio-3d гостима.</string>
+    <string name="connections_spice_compression_auto">Аутоматски (подразумевано сервера)</string>
+    <string name="connections_spice_compression_off">Искључено (некомпримовано)</string>
 </resources>
 

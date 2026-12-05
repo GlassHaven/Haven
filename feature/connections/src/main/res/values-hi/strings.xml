@@ -671,4 +671,8 @@
     <string name="connections_helper_refuse_rsa">इस कनेक्शन पर RSA होस्ट और उपयोगकर्ता कुंजियाँ रोकें (केवल Ed25519 / ECDSA)।</string>
     <string name="connections_toggle_require_pq_kex">पोस्ट-क्वांटम KEX आवश्यक करें</string>
     <string name="connections_helper_require_pq_kex">जब तक सर्वर mlkem768x25519 या sntrup761x25519 न चुने, हैंडशेक विफल करें।</string>
+    <string name="connections_field_spice_compression">छवि संपीड़न</string>
+    <string name="connections_helper_spice_compression">पसंदीदा SPICE स्थिर-छवि कोडेक (Auto, LZ4, QUIC, GLZ, LZ या Off)। virtio-3d गेस्ट पर आंशिक ड्रॉ की देरी कम करने के लिए LZ4 या Off चुनें।</string>
+    <string name="connections_spice_compression_auto">स्वतः (सर्वर डिफ़ॉल्ट)</string>
+    <string name="connections_spice_compression_off">बंद (असंपीड़ित)</string>
 </resources>

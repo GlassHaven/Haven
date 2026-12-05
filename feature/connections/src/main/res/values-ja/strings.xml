@@ -671,4 +671,8 @@
     <string name="connections_helper_refuse_rsa">この接続で RSA ホスト鍵および RSA ユーザー鍵を許可しません（Ed25519 / ECDSA のみ）。</string>
     <string name="connections_toggle_require_pq_kex">耐量子 KEX を必須にする</string>
     <string name="connections_helper_require_pq_kex">サーバーが mlkem768x25519 または sntrup761x25519 を使わない場合は接続を中止します。</string>
+    <string name="connections_field_spice_compression">画像圧縮</string>
+    <string name="connections_helper_spice_compression">優先する SPICE 静止画コーデック（Auto、LZ4、QUIC、GLZ、LZ、またはオフ）。virtio-3d ゲストでの部分描画の遅延には LZ4 またはオフが有効です。</string>
+    <string name="connections_spice_compression_auto">自動（サーバー既定）</string>
+    <string name="connections_spice_compression_off">オフ（非圧縮）</string>
 </resources>

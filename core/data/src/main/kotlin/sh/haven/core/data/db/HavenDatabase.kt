@@ -58,7 +58,7 @@ import sh.haven.core.data.db.entities.WorkspaceProfile
         ChatConversation::class,
         ChatMessage::class,
     ],
-    version = 98,
+    version = 99,
     exportSchema = true,
 )
 abstract class HavenDatabase : RoomDatabase() {
@@ -1482,6 +1482,13 @@ abstract class HavenDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 addColumnIfMissing(db, "connection_profiles", "rdpUseKerberos", "INTEGER NOT NULL DEFAULT 0")
                 addColumnIfMissing(db, "connection_profiles", "rdpKdcUrl", "TEXT DEFAULT NULL")
+            }
+        }
+
+        /** #607: per-profile SPICE preferred still-image compression mode. */
+        val MIGRATION_98_99 = object : Migration(98, 99) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                addColumnIfMissing(db, "connection_profiles", "spiceCompression", "TEXT NOT NULL DEFAULT 'AUTO'")
             }
         }
 

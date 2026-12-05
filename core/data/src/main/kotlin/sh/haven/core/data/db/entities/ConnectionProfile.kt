@@ -168,6 +168,13 @@ data class ConnectionProfile @Ignore constructor(
     val spiceSshForward: Boolean = false,
     val spiceSshProfileId: String? = null,
     /**
+     * #607: preferred SPICE still-image compression mode sent via
+     * `SPICE_MSGC_DISPLAY_PREFERRED_COMPRESSION` (`"AUTO"`, `"LZ4"`, `"AUTO_LZ"`,
+     * `"AUTO_GLZ"`, `"QUIC"`, `"GLZ"`, `"LZ"`, or `"OFF"`). Default `"AUTO"`.
+     */
+    @ColumnInfo(defaultValue = "'AUTO'")
+    val spiceCompression: String = "AUTO",
+    /**
      * #606: optional per-profile keyboard layout override (BCP-47 tag such as
      * `"es-ES"`, `"en-US"`, `"de-DE"`, `"fr-FR"`). Null uses the device locale.
      * On RDP this sets both the Client Core Data KLID announcement and client-side
@@ -580,6 +587,7 @@ data class ConnectionProfile @Ignore constructor(
         spicePassword: String?,
         spiceSshForward: Boolean,
         spiceSshProfileId: String?,
+        spiceCompression: String,
         keyboardLayout: String?,
         glkvmPort: Int?,
         glkvmPassword: String?,
@@ -710,6 +718,7 @@ data class ConnectionProfile @Ignore constructor(
         spicePassword = spicePassword,
         spiceSshForward = spiceSshForward,
         spiceSshProfileId = spiceSshProfileId,
+        spiceCompression = spiceCompression,
         keyboardLayout = keyboardLayout,
         glkvmPort = glkvmPort,
         glkvmPassword = glkvmPassword,

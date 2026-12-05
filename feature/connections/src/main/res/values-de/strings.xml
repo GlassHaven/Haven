@@ -671,4 +671,8 @@
     <string name="connections_helper_refuse_rsa">Verbietet RSA-Host- und Benutzerschlüssel für diese Verbindung (nur Ed25519 / ECDSA).</string>
     <string name="connections_toggle_require_pq_kex">Post-Quanten-KEX erzwingen</string>
     <string name="connections_helper_require_pq_kex">Bricht den Handshake ab, wenn der Server weder mlkem768x25519 noch sntrup761x25519 aushandelt.</string>
+    <string name="connections_field_spice_compression">Bildkomprimierung</string>
+    <string name="connections_helper_spice_compression">Bevorzugter SPICE-Standbildcodec (Auto, LZ4, QUIC, GLZ, LZ oder Aus). LZ4 oder Aus verringert Verzögerungen bei Teilzeichnungen auf virtio-3d-Gästen.</string>
+    <string name="connections_spice_compression_auto">Automatisch (Serverstandard)</string>
+    <string name="connections_spice_compression_off">Aus (unkomprimiert)</string>
 </resources>

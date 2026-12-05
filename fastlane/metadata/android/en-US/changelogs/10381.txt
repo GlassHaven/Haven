@@ -1,0 +1,2 @@
+- Make jump-host and SSH-carrier sub-connections collapsible in Connections via a quick tap on the trailing reorder handle, with persisted state, collapsed count badge, and auto-expand while searching (#925, thanks excurso).
+- Add SPICE Image compression selector (Auto, LZ4, Auto LZ, Auto GLZ, QUIC, GLZ, LZ, Off) in the profile editor and live Desktop viewer (#607).

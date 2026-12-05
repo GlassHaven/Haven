@@ -321,6 +321,7 @@ fun ConnectionEditDialog(
         mutableStateOf(existing?.let { strictTunnelInitialEnabled(it.connectionType, "SPICE", it.spiceSshForward, it.spiceSshProfileId) } ?: false)
     }
     var spiceSshProfileId by rememberSaveable { mutableStateOf(existing?.spiceSshProfileId) }
+    var spiceCompression by rememberSaveable { mutableStateOf(existing?.spiceCompression ?: "AUTO") }
     var keyboardLayout by rememberSaveable { mutableStateOf(existing?.keyboardLayout.orEmpty()) }
     var glkvmPassword by rememberSaveable { mutableStateOf(existing?.glkvmPassword ?: "") }
     var glkvmTargetLayout by rememberSaveable { mutableStateOf(existing?.glkvmTargetLayout ?: "uk") }
@@ -2597,6 +2598,11 @@ fun ConnectionEditDialog(
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     Spacer(Modifier.height(8.dp))
+                    SpiceCompressionPicker(
+                        selectedCompression = spiceCompression,
+                        onSelect = { spiceCompression = it },
+                    )
+                    Spacer(Modifier.height(8.dp))
                     DesktopKeyboardLayoutPicker(
                         selectedLayout = keyboardLayout,
                         helperText = stringResource(R.string.connections_helper_keyboard_layout_spice),
@@ -4501,6 +4507,7 @@ fun ConnectionEditDialog(
                                 spicePassword = spicePassword.ifBlank { null },
                                 spiceSshForward = spiceSshForward,
                                 spiceSshProfileId = tunnelCarrierForSave(spiceSshForward, spiceSshProfileId),
+                                spiceCompression = spiceCompression,
                                 keyboardLayout = keyboardLayout.ifBlank { null },
                                 colorTag = colorTag,
                                 groupId = groupId,
@@ -6023,6 +6030,39 @@ private fun DesktopKeyboardLayoutPicker(
     Spacer(Modifier.height(4.dp))
     Text(
         helperText,
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun SpiceCompressionPicker(
+    selectedCompression: String,
+    onSelect: (String) -> Unit,
+) {
+    val autoLabel = stringResource(R.string.connections_spice_compression_auto)
+    val offLabel = stringResource(R.string.connections_spice_compression_off)
+    val options = remember(autoLabel, offLabel) {
+        listOf(
+            "AUTO" to autoLabel,
+            "LZ4" to "LZ4",
+            "AUTO_LZ" to "Auto LZ",
+            "AUTO_GLZ" to "Auto GLZ",
+            "QUIC" to "QUIC",
+            "GLZ" to "GLZ",
+            "LZ" to "LZ",
+            "OFF" to offLabel,
+        )
+    }
+    SerialOptionDropdown(
+        label = stringResource(R.string.connections_field_spice_compression),
+        options = options,
+        selectedValue = selectedCompression.uppercase(),
+        onSelect = onSelect,
+    )
+    Spacer(Modifier.height(4.dp))
+    Text(
+        stringResource(R.string.connections_helper_spice_compression),
         style = MaterialTheme.typography.bodySmall,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
     )

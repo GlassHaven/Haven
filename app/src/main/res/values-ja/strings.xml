@@ -442,4 +442,7 @@
     <string name="agent_sign_purpose_login">目的: %1$s としてログイン</string>
     <string name="agent_sign_purpose_sshsig">目的: データへの署名（ラベル %1$s）</string>
     <string name="agent_sign_purpose_unknown">目的: 不明</string>
+    <string name="app_desktop_spice_compression_cd">SPICE 画像圧縮</string>
+    <string name="app_desktop_spice_compression_auto">自動（サーバー既定）</string>
+    <string name="app_desktop_spice_compression_off">オフ（非圧縮）</string>
 </resources>

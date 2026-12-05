@@ -446,4 +446,7 @@
     <string name="agent_sign_purpose_login">उद्देश्य: %1$s के रूप में लॉग इन</string>
     <string name="agent_sign_purpose_sshsig">उद्देश्य: डेटा पर हस्ताक्षर (लेबल %1$s)</string>
     <string name="agent_sign_purpose_unknown">उद्देश्य: पहचाना नहीं गया</string>
+    <string name="app_desktop_spice_compression_cd">SPICE छवि संपीड़न</string>
+    <string name="app_desktop_spice_compression_auto">स्वतः (सर्वर डिफ़ॉल्ट)</string>
+    <string name="app_desktop_spice_compression_off">बंद (असंपीड़ित)</string>
 </resources>

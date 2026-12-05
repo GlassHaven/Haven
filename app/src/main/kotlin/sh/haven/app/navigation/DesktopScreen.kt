@@ -18,6 +18,7 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.ArrowForward
+import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.DesktopWindows
 import androidx.compose.material.icons.filled.Tune
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.LocalContentColor
@@ -48,6 +50,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import sh.haven.app.R
 import sh.haven.app.desktop.DesktopManagerScreen
@@ -236,6 +240,62 @@ fun DesktopScreen(
                                 contentDescription = stringResource(R.string.app_desktop_view_only_cd),
                                 tint = if (viewOnly) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
                             )
+                        }
+                    }
+                    // #607: live SPICE image-compression selector (`SPICE_MSGC_DISPLAY_PREFERRED_COMPRESSION`).
+                    val spiceTab = activeTab as? DesktopTab.Spice
+                    if (spiceTab != null) {
+                        val activeCompression by spiceTab.preferredCompression.collectAsState()
+                        var showSpiceCompressionMenu by remember { mutableStateOf(false) }
+                        val autoLabel = stringResource(R.string.app_desktop_spice_compression_auto)
+                        val offLabel = stringResource(R.string.app_desktop_spice_compression_off)
+                        val compressionCd = stringResource(R.string.app_desktop_spice_compression_cd)
+                        val compressionChoices = remember(autoLabel, offLabel) {
+                            listOf(
+                                sh.haven.spice.SpiceCompression.AUTO to autoLabel,
+                                sh.haven.spice.SpiceCompression.LZ4 to "LZ4",
+                                sh.haven.spice.SpiceCompression.AUTO_LZ to "Auto LZ",
+                                sh.haven.spice.SpiceCompression.AUTO_GLZ to "Auto GLZ",
+                                sh.haven.spice.SpiceCompression.QUIC to "QUIC",
+                                sh.haven.spice.SpiceCompression.GLZ to "GLZ",
+                                sh.haven.spice.SpiceCompression.LZ to "LZ",
+                                sh.haven.spice.SpiceCompression.OFF to offLabel,
+                            )
+                        }
+                        val shortBadge = when (activeCompression) {
+                            sh.haven.spice.SpiceCompression.AUTO -> "AUTO"
+                            sh.haven.spice.SpiceCompression.OFF -> "RAW"
+                            sh.haven.spice.SpiceCompression.AUTO_LZ -> "AUTO-LZ"
+                            sh.haven.spice.SpiceCompression.AUTO_GLZ -> "AUTO-GLZ"
+                            else -> activeCompression.name
+                        }
+                        Box {
+                            TextButton(
+                                onClick = { showSpiceCompressionMenu = true },
+                                modifier = Modifier.semantics { contentDescription = compressionCd },
+                            ) {
+                                Text(
+                                    text = shortBadge,
+                                    style = MaterialTheme.typography.labelMedium,
+                                )
+                            }
+                            DropdownMenu(
+                                expanded = showSpiceCompressionMenu,
+                                onDismissRequest = { showSpiceCompressionMenu = false },
+                            ) {
+                                compressionChoices.forEach { (mode, labelText) ->
+                                    DropdownMenuItem(
+                                        text = { Text(labelText) },
+                                        trailingIcon = if (mode == activeCompression) {
+                                            { Icon(Icons.Filled.Check, contentDescription = null) }
+                                        } else null,
+                                        onClick = {
+                                            showSpiceCompressionMenu = false
+                                            desktopViewModel.setSpiceCompression(spiceTab.id, mode.name)
+                                        },
+                                    )
+                                }
+                            }
                         }
                     }
                     IconButton(

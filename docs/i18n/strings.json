@@ -8424,6 +8424,66 @@
       "sr": "Сврха: није препозната",
       "zh": "用途：无法识别"
      }
+    },
+    {
+     "name": "app_desktop_spice_compression_cd",
+     "en": "SPICE image compression",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "ضغط صور SPICE",
+      "bn": "SPICE ছবি সংকোচন",
+      "de": "SPICE-Bildkomprimierung",
+      "es": "Compresión de imagen SPICE",
+      "fr": "Compression d\\'image SPICE",
+      "hi": "SPICE छवि संपीड़न",
+      "ja": "SPICE 画像圧縮",
+      "ko": "SPICE 이미지 압축",
+      "pt": "Compressão de imagem SPICE",
+      "ru": "Сжатие изображения SPICE",
+      "sr": "SPICE компресија слике",
+      "zh": "SPICE 图像压缩"
+     }
+    },
+    {
+     "name": "app_desktop_spice_compression_auto",
+     "en": "Auto (server default)",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "تلقائي (افتراضي الخادم)",
+      "bn": "স্বয়ংক্রিয় (সার্ভার ডিফল্ট)",
+      "de": "Automatisch (Serverstandard)",
+      "es": "Automático (predeterminado del servidor)",
+      "fr": "Auto (défaut du serveur)",
+      "hi": "स्वतः (सर्वर डिफ़ॉल्ट)",
+      "ja": "自動（サーバー既定）",
+      "ko": "자동(서버 기본값)",
+      "pt": "Automático (padrão do servidor)",
+      "ru": "Авто (по умолчанию сервера)",
+      "sr": "Аутоматски (подразумевано сервера)",
+      "zh": "自动（服务器默认）"
+     }
+    },
+    {
+     "name": "app_desktop_spice_compression_off",
+     "en": "Off (uncompressed)",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "إيقاف (بدون ضغط)",
+      "bn": "বন্ধ (অসংকুচিত)",
+      "de": "Aus (unkomprimiert)",
+      "es": "Desactivado (sin comprimir)",
+      "fr": "Désactivé (non compressé)",
+      "hi": "बंद (असंपीड़ित)",
+      "ja": "オフ（非圧縮）",
+      "ko": "끔(비압축)",
+      "pt": "Desativado (sem compressão)",
+      "ru": "Выкл. (без сжатия)",
+      "sr": "Искључено (некомпримовано)",
+      "zh": "关闭（不压缩）"
+     }
     }
    ]
   },
@@ -23279,6 +23339,86 @@
       "ru": "Прерывает подключение, если сервер не согласует mlkem768x25519 или sntrup761x25519.",
       "sr": "Прекида повезивање ако сервер не договори mlkem768x25519 или sntrup761x25519.",
       "zh": "除非服务器协商 mlkem768x25519 或 sntrup761x25519，否则中止握手。"
+     }
+    },
+    {
+     "name": "connections_field_spice_compression",
+     "en": "Image compression",
+     "comment": "#210 i18n sweep: VM-setup copy toasts and code-block copy action.",
+     "args": [],
+     "t": {
+      "ar": "ضغط الصور",
+      "bn": "ছবি সংকোচন",
+      "de": "Bildkomprimierung",
+      "es": "Compresión de imagen",
+      "fr": "Compression d\\'image",
+      "hi": "छवि संपीड़न",
+      "ja": "画像圧縮",
+      "ko": "이미지 압축",
+      "pt": "Compressão de imagem",
+      "ru": "Сжатие изображения",
+      "sr": "Компресија слике",
+      "zh": "图像压缩"
+     }
+    },
+    {
+     "name": "connections_helper_spice_compression",
+     "en": "Preferred SPICE still-image codec (Auto, LZ4, QUIC, GLZ, LZ, or Off). LZ4 or Off reduces partial-draw stalls on virtio-3d guests.",
+     "comment": "#210 i18n sweep: VM-setup copy toasts and code-block copy action.",
+     "args": [],
+     "t": {
+      "ar": "ترميز الصور الثابتة المفضل في SPICE ‏(Auto أو LZ4 أو QUIC أو GLZ أو LZ أو Off). يقلل LZ4 أو Off من بطء الرسم الجزئي في ضيوف virtio-3d.",
+      "bn": "পছন্দের SPICE স্থির-ছবি কোডেক (Auto, LZ4, QUIC, GLZ, LZ, বা Off)। virtio-3d গেস্টে আংশিক ড্র বিলম্ব কমাতে LZ4 বা Off ব্যবহার করুন।",
+      "de": "Bevorzugter SPICE-Standbildcodec (Auto, LZ4, QUIC, GLZ, LZ oder Aus). LZ4 oder Aus verringert Verzögerungen bei Teilzeichnungen auf virtio-3d-Gästen.",
+      "es": "Códec de imagen fija preferido de SPICE (Auto, LZ4, QUIC, GLZ, LZ o Desactivado). LZ4 o Desactivado reduce las pausas de dibujo parcial en invitados virtio-3d.",
+      "fr": "Codec d\\'image fixe SPICE préféré (Auto, LZ4, QUIC, GLZ, LZ ou Désactivé). LZ4 ou Désactivé réduit les lenteurs d\\'affichage partiel sur les invités virtio-3d.",
+      "hi": "पसंदीदा SPICE स्थिर-छवि कोडेक (Auto, LZ4, QUIC, GLZ, LZ या Off)। virtio-3d गेस्ट पर आंशिक ड्रॉ की देरी कम करने के लिए LZ4 या Off चुनें।",
+      "ja": "優先する SPICE 静止画コーデック（Auto、LZ4、QUIC、GLZ、LZ、またはオフ）。virtio-3d ゲストでの部分描画の遅延には LZ4 またはオフが有効です。",
+      "ko": "선호하는 SPICE 정지 이미지 코덱(Auto, LZ4, QUIC, GLZ, LZ 또는 끔). virtio-3d 게스트의 부분 그리기 지연을 줄이려면 LZ4 또는 끔을 선택하세요.",
+      "pt": "Codec de imagem estática SPICE preferido (Auto, LZ4, QUIC, GLZ, LZ ou Desativado). LZ4 ou Desativado reduz atrasos de desenho parcial em convidados virtio-3d.",
+      "ru": "Предпочтительный кодек статических изображений SPICE (Auto, LZ4, QUIC, GLZ, LZ или Выкл.). LZ4 или Выкл. уменьшает задержки частичной отрисовки в гостях virtio-3d.",
+      "sr": "Жељени SPICE кодек статичне слике (Auto, LZ4, QUIC, GLZ, LZ или Искључено). LZ4 или Искључено смањује застоје делимичног исцртавања на virtio-3d гостима.",
+      "zh": "首选 SPICE 静态图像编解码器（Auto、LZ4、QUIC、GLZ、LZ 或关闭）。选择 LZ4 或关闭可减少 virtio-3d 客户机局部重绘卡顿。"
+     }
+    },
+    {
+     "name": "connections_spice_compression_auto",
+     "en": "Auto (server default)",
+     "comment": "#210 i18n sweep: VM-setup copy toasts and code-block copy action.",
+     "args": [],
+     "t": {
+      "ar": "تلقائي (افتراضي الخادم)",
+      "bn": "স্বয়ংক্রিয় (সার্ভার ডিফল্ট)",
+      "de": "Automatisch (Serverstandard)",
+      "es": "Automático (predeterminado del servidor)",
+      "fr": "Auto (défaut du serveur)",
+      "hi": "स्वतः (सर्वर डिफ़ॉल्ट)",
+      "ja": "自動（サーバー既定）",
+      "ko": "자동(서버 기본값)",
+      "pt": "Automático (padrão do servidor)",
+      "ru": "Авто (по умолчанию сервера)",
+      "sr": "Аутоматски (подразумевано сервера)",
+      "zh": "自动（服务器默认）"
+     }
+    },
+    {
+     "name": "connections_spice_compression_off",
+     "en": "Off (uncompressed)",
+     "comment": "#210 i18n sweep: VM-setup copy toasts and code-block copy action.",
+     "args": [],
+     "t": {
+      "ar": "إيقاف (بدون ضغط)",
+      "bn": "বন্ধ (অসংকুচিত)",
+      "de": "Aus (unkomprimiert)",
+      "es": "Desactivado (sin comprimir)",
+      "fr": "Désactivé (non compressé)",
+      "hi": "बंद (असंपीड़ित)",
+      "ja": "オフ（非圧縮）",
+      "ko": "끔(비압축)",
+      "pt": "Desativado (sem compressão)",
+      "ru": "Выкл. (без сжатия)",
+      "sr": "Искључено (некомпримовано)",
+      "zh": "关闭（不压缩）"
      }
     }
    ]

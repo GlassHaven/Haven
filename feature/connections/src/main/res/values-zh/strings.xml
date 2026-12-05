@@ -669,4 +669,8 @@
     <string name="connections_helper_refuse_rsa">此连接禁用 RSA 主机密钥与用户密钥（仅允许 Ed25519 / ECDSA）。</string>
     <string name="connections_toggle_require_pq_kex">强制要求后量子 KEX</string>
     <string name="connections_helper_require_pq_kex">除非服务器协商 mlkem768x25519 或 sntrup761x25519，否则中止握手。</string>
+    <string name="connections_field_spice_compression">图像压缩</string>
+    <string name="connections_helper_spice_compression">首选 SPICE 静态图像编解码器（Auto、LZ4、QUIC、GLZ、LZ 或关闭）。选择 LZ4 或关闭可减少 virtio-3d 客户机局部重绘卡顿。</string>
+    <string name="connections_spice_compression_auto">自动（服务器默认）</string>
+    <string name="connections_spice_compression_off">关闭（不压缩）</string>
 </resources>

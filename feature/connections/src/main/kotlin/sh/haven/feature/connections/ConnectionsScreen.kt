@@ -24,7 +24,10 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.gestures.detectDragGesturesAfterLongPress
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListScope
 import androidx.compose.foundation.lazy.items
@@ -200,6 +203,7 @@ fun ConnectionsScreen(
 ) {
     val connections by viewModel.connections.collectAsState()
     val groups by viewModel.groups.collectAsState()
+    val collapsedParentIds by viewModel.collapsedParentIds.collectAsState()
     val sshKeys by viewModel.sshKeys.collectAsState()
     val identities by viewModel.identities.collectAsState()
     val totpSecrets by viewModel.totpSecrets.collectAsState()
@@ -1408,6 +1412,17 @@ fun ConnectionsScreen(
 
                 val lazyListState = rememberLazyListState()
                 val collapsedGroupIds = groups.filter { it.collapsed }.map { it.id }.toSet()
+                fun allChildIdsOf(id: String): List<String> =
+                    dependentsByParent[id].orEmpty().map { it.id }
+                fun visibleChildIdsOf(id: String): List<String> =
+                    if (!isFiltering && id in collapsedParentIds) {
+                        emptyList()
+                    } else {
+                        orderedDependents(id).map { it.id }
+                    }
+                val liftedChildIds = draggedChildId?.let { root ->
+                    subtreeIds(root, ::visibleChildIdsOf).toSet()
+                }.orEmpty()
 
                 // Build display list from reorderedIds (respecting filter + collapsed state)
                 val displayIds = if (isFiltering) {
@@ -1417,11 +1432,11 @@ fun ConnectionsScreen(
                             val group = groupMap[gid]
                             val groupLabelMatches = group?.label?.lowercase()?.contains(query) == true
                             groupLabelMatches || byGroup[gid].orEmpty().any { p ->
-                                matchesFilter(p) || dependentsByParent[p.id]?.any { matchesFilter(it) } == true
+                                subtreeMatchesFilter(p.id, profileMap, ::allChildIdsOf, filterText)
                             }
                         } else {
                             val p = allTopLevel.find { it.id == key }
-                            p != null && (matchesFilter(p) || dependentsByParent[p.id]?.any { matchesFilter(it) } == true)
+                            p != null && subtreeMatchesFilter(p.id, profileMap, ::allChildIdsOf, filterText)
                         }
                     }
                 } else {
@@ -1474,6 +1489,13 @@ fun ConnectionsScreen(
                         } else {
                             val profile = allTopLevel.find { it.id == key } ?: return@forEach
                             val isDragged = !isFiltering && draggedId == profile.id
+                            val topHasDependents = profile.id in dependentsByParent
+                            val topCollapsed = !isFiltering && profile.id in collapsedParentIds
+                            val topDependentCount = if (topHasDependents) {
+                                dependentDescendantCount(profile.id, ::allChildIdsOf)
+                            } else {
+                                0
+                            }
                             item(key = key) {
                                 ConnectionTreeItem(
                                     profile = profile,
@@ -1487,7 +1509,10 @@ fun ConnectionsScreen(
                                     isConnecting = connectingProfileId == profile.id ||
                                         groupLaunchState?.connectingIds?.contains(profile.id) == true,
                                     hasKeys = sshKeys.isNotEmpty(),
-                                    hasDependents = profile.id in dependentsByParent,
+                                    hasDependents = topHasDependents,
+                                    isCollapsed = topCollapsed,
+                                    dependentCount = topDependentCount,
+                                    onToggleCollapsed = { viewModel.toggleParentCollapsed(profile.id) },
                                     jumpHostLabel = profile.jumpProfileId?.let { profileMap[it]?.label },
                                     onTap = {
                                         val id = effectiveIdentityFor(profile, groupMap, identities)
@@ -1577,35 +1602,26 @@ fun ConnectionsScreen(
                                     },
                                 )
                             }
-                            // Dependent children (jump hosts), recursive so chains
-                            // deeper than one level (A → B → C) all render. Iterative
-                            // DFS via a stack so we can stay inside LazyListScope
-                            // without needing to invent a self-recursive lambda.
-                            // Cycle guard: visited set prevents an infinite loop if
-                            // someone manages to create a jumpProfileId cycle. (#116)
                             val ancestorDragged = draggedId == profile.id
-                            val visited = mutableSetOf<String>(profile.id)
-                            val stack = ArrayDeque<DependentRow>()
-                            val topKids = dependentsByParent[profile.id].orEmpty()
-                            // Push in reverse so the popped order matches sibling order.
-                            for (i in topKids.indices.reversed()) {
-                                stack.addFirst(
-                                    DependentRow(
-                                        profile = topKids[i],
-                                        parentId = profile.id,
-                                        indent = 1,
-                                        isLastAtLevel = i == topKids.lastIndex,
-                                        lifted = topKids[i].id == draggedChildId,
-                                    ),
-                                )
-                            }
-                            while (stack.isNotEmpty()) {
-                                val row = stack.removeFirst()
+                            val visibleDependents = visibleDependentsUnder(
+                                rootId = profile.id,
+                                collapsedParentIds = collapsedParentIds,
+                                isFiltering = isFiltering,
+                                childrenOf = { dependentsByParent[it].orEmpty() },
+                            )
+                            visibleDependents.forEach { row ->
                                 val dep = row.profile
                                 val depIndent = row.indent
                                 val isLastAtLevel = row.isLastAtLevel
                                 val parentId = row.parentId
-                                if (!visited.add(dep.id)) continue
+                                val depHasDependents = dep.id in dependentsByParent
+                                val depCollapsed = !isFiltering && dep.id in collapsedParentIds
+                                val depCount = if (depHasDependents) {
+                                    dependentDescendantCount(dep.id, ::allChildIdsOf)
+                                } else {
+                                    0
+                                }
+                                val isChildLifted = dep.id in liftedChildIds
                                 item(key = dep.id) {
                                     ConnectionTreeItem(
                                         profile = dep,
@@ -1619,7 +1635,10 @@ fun ConnectionsScreen(
                                         isConnecting = connectingProfileId == dep.id ||
                                             groupLaunchState?.connectingIds?.contains(dep.id) == true,
                                         hasKeys = sshKeys.isNotEmpty(),
-                                        hasDependents = dep.id in dependentsByParent,
+                                        hasDependents = depHasDependents,
+                                        isCollapsed = depCollapsed,
+                                        dependentCount = depCount,
+                                        onToggleCollapsed = { viewModel.toggleParentCollapsed(dep.id) },
                                         jumpHostLabel = null,
                                         onTap = {
                                             val id = effectiveIdentityFor(dep, groupMap, identities)
@@ -1644,7 +1663,7 @@ fun ConnectionsScreen(
                                         enableDrag = !isFiltering,
                                         // Follows a dragged top-level ancestor, or
                                         // the dependent being dragged above it.
-                                        dragModifier = if (ancestorDragged || row.lifted) Modifier
+                                        dragModifier = if (ancestorDragged || isChildLifted) Modifier
                                             .zIndex(1f)
                                             .offset(
                                                 y = with(LocalDensity.current) {
@@ -1667,12 +1686,11 @@ fun ConnectionsScreen(
                                             val neighbour = siblings
                                                 .getOrNull(siblings.indexOf(dep.id) + if (down) 1 else -1)
                                                 ?: return@ConnectionTreeItem
-                                            // The neighbour moves with everything nested
+                                            // The neighbour moves with everything visibly nested
                                             // under it, so that whole block is the step.
                                             val visibleItems = lazyListState.layoutInfo.visibleItemsInfo
-                                            val dist = subtreeIds(neighbour) { id ->
-                                                orderedDependents(id).map { it.id }
-                                            }.sumOf { id -> visibleItems.find { it.key == id }?.size ?: 0 }
+                                            val dist = subtreeIds(neighbour, ::visibleChildIdsOf)
+                                                .sumOf { id -> visibleItems.find { it.key == id }?.size ?: 0 }
                                             if (dist <= 0 || abs(childDragOffset) <= dist / 2) {
                                                 return@ConnectionTreeItem
                                             }
@@ -1691,19 +1709,6 @@ fun ConnectionsScreen(
                                                 viewModel.updateSortOrder(id, idx)
                                             }
                                         },
-                                    )
-                                }
-                                // Push this dep's children at the next indent level.
-                                val grandKids = dependentsByParent[dep.id].orEmpty()
-                                for (i in grandKids.indices.reversed()) {
-                                    stack.addFirst(
-                                        DependentRow(
-                                            profile = grandKids[i],
-                                            parentId = dep.id,
-                                            indent = depIndent + 1,
-                                            isLastAtLevel = i == grandKids.lastIndex,
-                                            lifted = row.lifted || grandKids[i].id == draggedChildId,
-                                        ),
                                     )
                                 }
                             }
@@ -2054,6 +2059,9 @@ private fun ConnectionTreeItem(
     isConnecting: Boolean,
     hasKeys: Boolean,
     hasDependents: Boolean,
+    isCollapsed: Boolean = false,
+    dependentCount: Int = 0,
+    onToggleCollapsed: () -> Unit = {},
     jumpHostLabel: String?,
     onTap: () -> Unit,
     onRename: (String) -> Unit,
@@ -2218,11 +2226,22 @@ private fun ConnectionTreeItem(
                     .padding(horizontal = 12.dp, vertical = 6.dp),
                 verticalArrangement = Arrangement.Center,
             ) {
-                Text(
-                    profile.label,
-                    style = MaterialTheme.typography.bodyLarge,
-                    color = MaterialTheme.colorScheme.onSurface,
-                )
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    Text(
+                        profile.label,
+                        style = MaterialTheme.typography.bodyLarge,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        modifier = Modifier.weight(1f, fill = false),
+                    )
+                    if (isCollapsed && dependentCount > 0) {
+                        Spacer(Modifier.width(4.dp))
+                        Text(
+                            "($dependentCount)",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
                 CompositionLocalProvider(
                     LocalTextStyle provides MaterialTheme.typography.bodyMedium,
                     LocalContentColor provides MaterialTheme.colorScheme.onSurfaceVariant,
@@ -2292,11 +2311,34 @@ private fun ConnectionTreeItem(
                 val currentOnDragStart by rememberUpdatedState(onDragStart)
                 val currentOnDrag by rememberUpdatedState(onDrag)
                 val currentOnDragEnd by rememberUpdatedState(onDragEnd)
+                val currentOnToggleCollapsed by rememberUpdatedState(onToggleCollapsed)
+                var dragArmedInGesture by remember { mutableStateOf(false) }
                 val haptics = LocalHapticFeedback.current
                 Box(
                     modifier = Modifier
                         .fillMaxHeight()
                         .width(48.dp)
+                        .pointerInput(Unit) {
+                            awaitEachGesture {
+                                awaitFirstDown(requireUnconsumed = false)
+                                dragArmedInGesture = false
+                            }
+                        }
+                        .pointerInput(hasDependents) {
+                            if (hasDependents) {
+                                // #925: quick tap on the handle folds/unfolds dependent
+                                // sub-connections; waitForUpOrCancellation inside
+                                // detectTapGestures cancels on vertical list scroll (#489),
+                                // and dragArmedInGesture suppresses tap after long-press.
+                                detectTapGestures(
+                                    onTap = {
+                                        if (!dragArmedInGesture) {
+                                            currentOnToggleCollapsed()
+                                        }
+                                    },
+                                )
+                            }
+                        }
                         .pointerInput(Unit) {
                             // Long-press to arm, rather than dragging on touch
                             // slop. The handle sits in the scroll path, so a
@@ -2307,6 +2349,7 @@ private fun ConnectionTreeItem(
                             // move.
                             detectDragGesturesAfterLongPress(
                                 onDragStart = {
+                                    dragArmedInGesture = true
                                     haptics.performHapticFeedback(HapticFeedbackType.LongPress)
                                     currentOnDragStart()
                                 },
@@ -2317,11 +2360,30 @@ private fun ConnectionTreeItem(
                         },
                     contentAlignment = Alignment.Center,
                 ) {
-                    Icon(
-                        Icons.Filled.DragHandle,
-                        contentDescription = stringResource(R.string.connections_reorder),
-                        tint = MaterialTheme.colorScheme.outline,
-                    )
+                    if (hasDependents) {
+                        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                            Icon(
+                                Icons.Filled.DragHandle,
+                                contentDescription = stringResource(R.string.connections_reorder),
+                                tint = MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.size(20.dp),
+                            )
+                            Icon(
+                                if (isCollapsed) Icons.Filled.ExpandMore else Icons.Filled.ExpandLess,
+                                contentDescription = stringResource(
+                                    if (isCollapsed) R.string.connections_expand else R.string.connections_collapse,
+                                ),
+                                tint = MaterialTheme.colorScheme.outline,
+                                modifier = Modifier.size(14.dp),
+                            )
+                        }
+                    } else {
+                        Icon(
+                            Icons.Filled.DragHandle,
+                            contentDescription = stringResource(R.string.connections_reorder),
+                            tint = MaterialTheme.colorScheme.outline,
+                        )
+                    }
                 }
             }
         }
@@ -2330,6 +2392,27 @@ private fun ConnectionTreeItem(
             expanded = showMenu,
             onDismissRequest = { showMenu = false },
         ) {
+            if (hasDependents && enableDrag) {
+                DropdownMenuItem(
+                    text = {
+                        Text(
+                            stringResource(
+                                if (isCollapsed) R.string.connections_expand else R.string.connections_collapse,
+                            ),
+                        )
+                    },
+                    leadingIcon = {
+                        Icon(
+                            if (isCollapsed) Icons.Filled.ExpandMore else Icons.Filled.ExpandLess,
+                            null,
+                        )
+                    },
+                    onClick = {
+                        showMenu = false
+                        onToggleCollapsed()
+                    },
+                )
+            }
             DropdownMenuItem(
                 text = { Text(stringResource(R.string.common_rename)) },
                 leadingIcon = { Icon(Icons.Filled.DriveFileRenameOutline, null) },
@@ -2749,17 +2832,6 @@ private fun ConnectionGroupHeader(
 
 /** Width of the status-dot slot, and of one level of tree indent. */
 private val STATUS_SLOT_WIDTH = 28.dp
-
-/** One dependent row queued for the connection list's depth-first walk. */
-private data class DependentRow(
-    val profile: ConnectionProfile,
-    /** The profile this row is drawn under, whose children it reorders among. */
-    val parentId: String,
-    val indent: Int,
-    val isLastAtLevel: Boolean,
-    /** This row, or a dependent above it, is the one being dragged. */
-    val lifted: Boolean,
-)
 
 /**
  * Swap a group with the group above or below it, carrying its connections

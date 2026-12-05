@@ -5,6 +5,12 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.20
+
+- Make jump-host and SSH-carrier sub-connections collapsible in the Connections tab via a quick tap on the trailing reorder handle (or the long-press menu), persisted across launches with a collapsed child count badge and automatic expansion while filtering (#925, thanks excurso).
+- Nest SPICE-over-SSH and GLKVM-over-SSH profiles under their SSH carrier in the Connections tree when SSH forwarding is enabled.
+- Add a SPICE `Image compression` setting (`Auto`, `LZ4`, `Auto LZ`, `Auto GLZ`, `QUIC`, `GLZ`, `LZ`, or `Off`) in both the SPICE profile editor and the live Desktop viewer action bar via `SPICE_MSGC_DISPLAY_PREFERRED_COMPRESSION`, plus `spiceCompression` support in backups and MCP connection tools (#607).
+
 ## v6.0.19
 
 - Add optional per-signature confirmation for forwarded SSH software agent keys (`Settings > Security > Ask before forwarded key use`: `Off`, `Tap Allow or Deny`, or `Fingerprint or screen lock`, off by default) across foreground dialogs, `BiometricPrompt`, and background notifications (#922, thanks skytux).

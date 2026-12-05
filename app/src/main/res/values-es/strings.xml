@@ -452,4 +452,7 @@
     <string name="agent_sign_purpose_login">Propósito: iniciar sesión como %1$s</string>
     <string name="agent_sign_purpose_sshsig">Propósito: firmar datos (etiqueta %1$s)</string>
     <string name="agent_sign_purpose_unknown">Propósito: no reconocido</string>
+    <string name="app_desktop_spice_compression_cd">Compresión de imagen SPICE</string>
+    <string name="app_desktop_spice_compression_auto">Automático (predeterminado del servidor)</string>
+    <string name="app_desktop_spice_compression_off">Desactivado (sin comprimir)</string>
 </resources>

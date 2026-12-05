@@ -2877,6 +2877,31 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
+    // #925: profile IDs of jump-host / SSH-carrier parents whose dependent
+    // sub-connections are folded in the Connections list.
+    private val collapsedParentProfileIdsKey = stringSetPreferencesKey("collapsed_parent_profile_ids")
+
+    val collapsedParentProfileIds: Flow<Set<String>> = dataStore.data.map { prefs ->
+        prefs[collapsedParentProfileIdsKey] ?: emptySet()
+    }
+
+    suspend fun toggleCollapsedParentProfile(profileId: String) {
+        dataStore.edit { prefs ->
+            val current = prefs[collapsedParentProfileIdsKey] ?: emptySet()
+            prefs[collapsedParentProfileIdsKey] =
+                if (profileId in current) current - profileId else current + profileId
+        }
+    }
+
+    suspend fun clearCollapsedParentProfile(profileId: String) {
+        dataStore.edit { prefs ->
+            val current = prefs[collapsedParentProfileIdsKey] ?: return@edit
+            if (profileId in current) {
+                prefs[collapsedParentProfileIdsKey] = current - profileId
+            }
+        }
+    }
+
     enum class LockTimeout(val label: String, val seconds: Long) {
         IMMEDIATE("Immediately", 0),
         THIRTY_SECONDS("30 seconds", 30),

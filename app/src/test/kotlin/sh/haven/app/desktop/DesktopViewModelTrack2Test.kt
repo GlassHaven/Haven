@@ -250,4 +250,46 @@ class DesktopViewModelTrack2Test {
         assertTrue("tunnelResolver.release() must execute during onCleared()", tunnelReleased.await(3, TimeUnit.SECONDS))
         verify { sshSessionManager.releaseTunnelDependent("vnc-1") }
     }
+
+    @Test
+    fun `setSpiceCompression updates live SpiceSession and persists to ConnectionProfile (#607)`() = runTest {
+        val spiceProfile = ConnectionProfile(
+            id = "spice-607",
+            label = "Virtio-3D VM",
+            host = "192.168.122.70",
+            username = "",
+            connectionType = "SPICE",
+            spicePort = 5900,
+        )
+        coEvery { connectionRepository.getById("spice-607") } returns spiceProfile
+        val savedSlot = io.mockk.slot<ConnectionProfile>()
+        coEvery { connectionRepository.save(capture(savedSlot)) } returns Unit
+
+        val spiceSession = sh.haven.core.spice.SpiceSession(
+            sessionId = "spice-test",
+            host = "192.168.122.70",
+            port = 5900,
+            password = null,
+        )
+        val spiceTab = DesktopTab.Spice(
+            id = "tab-spice-607",
+            label = "Virtio-3D VM",
+            session = spiceSession,
+            profileId = "spice-607",
+        )
+        val tabsField = DesktopViewModel::class.java.getDeclaredField("_tabs").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (tabsField.get(vm) as MutableStateFlow<List<DesktopTab>>).value = listOf(spiceTab)
+
+        vm.setSpiceCompression("tab-spice-607", "LZ4")
+        val deadline = System.currentTimeMillis() + 3_000
+        while (!savedSlot.isCaptured && System.currentTimeMillis() < deadline) {
+            testDispatcher.scheduler.advanceUntilIdle()
+            Thread.sleep(15)
+        }
+
+        assertEquals(sh.haven.spice.SpiceCompression.LZ4, spiceSession.preferredCompression.value)
+        assertTrue(savedSlot.isCaptured)
+        assertEquals("LZ4", savedSlot.captured.spiceCompression)
+    }
 }

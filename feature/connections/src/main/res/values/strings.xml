@@ -707,4 +707,8 @@
     <string name="connections_helper_refuse_rsa">Disallow RSA host keys and RSA user keys on this connection (Ed25519 / ECDSA only).</string>
     <string name="connections_toggle_require_pq_kex">Require post-quantum KEX</string>
     <string name="connections_helper_require_pq_kex">Fail the handshake unless the server negotiates mlkem768x25519 or sntrup761x25519.</string>
+    <string name="connections_field_spice_compression">Image compression</string>
+    <string name="connections_helper_spice_compression">Preferred SPICE still-image codec (Auto, LZ4, QUIC, GLZ, LZ, or Off). LZ4 or Off reduces partial-draw stalls on virtio-3d guests.</string>
+    <string name="connections_spice_compression_auto">Auto (server default)</string>
+    <string name="connections_spice_compression_off">Off (uncompressed)</string>
 </resources>

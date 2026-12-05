@@ -671,4 +671,8 @@
     <string name="connections_helper_refuse_rsa">منع مفاتيح RSA للمضيف وللمستخدم في هذا الاتصال (Ed25519 / ECDSA فقط).</string>
     <string name="connections_toggle_require_pq_kex">اشتراط تبادل مفاتيح مقاوم للكم</string>
     <string name="connections_helper_require_pq_kex">إفشال الاتصال ما لم يتفاوض الخادم على mlkem768x25519 أو sntrup761x25519.</string>
+    <string name="connections_field_spice_compression">ضغط الصور</string>
+    <string name="connections_helper_spice_compression">ترميز الصور الثابتة المفضل في SPICE ‏(Auto أو LZ4 أو QUIC أو GLZ أو LZ أو Off). يقلل LZ4 أو Off من بطء الرسم الجزئي في ضيوف virtio-3d.</string>
+    <string name="connections_spice_compression_auto">تلقائي (افتراضي الخادم)</string>
+    <string name="connections_spice_compression_off">إيقاف (بدون ضغط)</string>
 </resources>

@@ -663,4 +663,8 @@
     <string name="connections_helper_refuse_rsa">이 연결에서 RSA 호스트 키와 사용자 키를 허용하지 않습니다(Ed25519 / ECDSA만 허용).</string>
     <string name="connections_toggle_require_pq_kex">양자 내성 KEX 필수</string>
     <string name="connections_helper_require_pq_kex">서버가 mlkem768x25519 또는 sntrup761x25519를 협상하지 않으면 연결을 중단합니다.</string>
+    <string name="connections_field_spice_compression">이미지 압축</string>
+    <string name="connections_helper_spice_compression">선호하는 SPICE 정지 이미지 코덱(Auto, LZ4, QUIC, GLZ, LZ 또는 끔). virtio-3d 게스트의 부분 그리기 지연을 줄이려면 LZ4 또는 끔을 선택하세요.</string>
+    <string name="connections_spice_compression_auto">자동(서버 기본값)</string>
+    <string name="connections_spice_compression_off">끔(비압축)</string>
 </resources>

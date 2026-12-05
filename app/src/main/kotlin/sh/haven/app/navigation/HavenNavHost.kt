@@ -371,6 +371,7 @@ fun HavenNavHost(
                 sshSessionId = nav.sshSessionId,
                 profileId = nav.profileId,
                 keyboardLayout = nav.keyboardLayout,
+                compression = nav.compression,
             )
             connectionsViewModel.onDesktopNavigated()
             requestScreen(Screen.Desktop)

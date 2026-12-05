@@ -1540,6 +1540,7 @@ class DesktopViewModel @Inject constructor(
                         sshSessionId = sshSessionId,
                         profileId = profile.id,
                         keyboardLayout = profile.keyboardLayout,
+                        compression = profile.spiceCompression,
                     )
                 }
                 profile.isGlkvm -> {
@@ -3026,6 +3027,7 @@ class DesktopViewModel @Inject constructor(
         sshSessionId: String? = null,
         profileId: String? = null,
         keyboardLayout: String? = null,
+        compression: String? = null,
     ) {
         viewModelScope.launch(Dispatchers.IO) {
             val existingIdx = findExistingTab(profileId, host, port, "SPICE")
@@ -3090,15 +3092,19 @@ class DesktopViewModel @Inject constructor(
 
                 val verboseEnabled = preferencesRepository.verboseLoggingEnabled.first()
                 val verboseBuffer = if (verboseEnabled) ConcurrentLinkedQueue<String>() else null
-                val effectiveLayout = keyboardLayout
-                    ?: profileId?.let { connectionRepository.getById(it)?.keyboardLayout }
+                val storedProfile = profileId?.let { connectionRepository.getById(it) }
+                val effectiveLayout = keyboardLayout ?: storedProfile?.keyboardLayout
                 val layoutKlid = sh.haven.core.rdp.keyboardLayoutKlidForTag(effectiveLayout)
+                val effectiveCompression = SpiceSession.parseCompression(
+                    compression ?: storedProfile?.spiceCompression,
+                )
 
                 val session = SpiceSession(
                     sessionId = "spice-$tabId",
                     host = actualHost,
                     port = actualPort,
                     password = password,
+                    preferredCompression = effectiveCompression,
                     verboseBuffer = verboseBuffer,
                 )
                 session.onFrameUpdate = { bitmap -> frame.value = bitmap }
@@ -3251,6 +3257,26 @@ class DesktopViewModel @Inject constructor(
                 _tabs.update { current -> if (current.none { it.id == tabId }) current + errorTab else current }
                 _activeTabIndex.value = (_tabs.value.size - 1).coerceAtLeast(0)
                 desktopSessionRegistry.setStatus(profileId, DesktopStatus.ERROR, label = label)
+            }
+        }
+    }
+
+    /**
+     * #607: change the active SPICE session's preferred still-image compression
+     * mode live via `SPICE_MSGC_DISPLAY_PREFERRED_COMPRESSION`, and persist the
+     * choice on the backing [ConnectionProfile] when one exists.
+     */
+    fun setSpiceCompression(tabId: String, compressionCode: String) {
+        val tab = _tabs.value.firstOrNull { it.id == tabId } as? DesktopTab.Spice ?: return
+        val parsed = SpiceSession.parseCompression(compressionCode)
+        val normalized = parsed.name
+        tab.session.setPreferredCompression(parsed)
+        val pid = tab.profileId ?: return
+        viewModelScope.launch(Dispatchers.IO) {
+            connectionRepository.getById(pid)?.let { existing ->
+                if (existing.spiceCompression != normalized) {
+                    connectionRepository.save(existing.copy(spiceCompression = normalized))
+                }
             }
         }
     }

@@ -66,6 +66,22 @@ class ConnectionTreeTest {
         assertEquals("bastion", dependentParentId(smb.copy(smbSshForward = true), setOf("bastion", "smb")))
     }
 
+    @Test fun spiceAndGlkvmOnlyNestWhenTheirSshForwardIsOn() {
+        val spice = ConnectionProfile(
+            id = "spice", label = "spice", host = "vm", username = "",
+            connectionType = "SPICE", spiceSshProfileId = "bastion",
+        )
+        assertNull(dependentParentId(spice, setOf("bastion", "spice")))
+        assertEquals("bastion", dependentParentId(spice.copy(spiceSshForward = true), setOf("bastion", "spice")))
+
+        val glkvm = ConnectionProfile(
+            id = "kvm", label = "kvm", host = "pikvm", username = "admin",
+            connectionType = "GLKVM", glkvmSshProfileId = "bastion",
+        )
+        assertNull(dependentParentId(glkvm, setOf("bastion", "kvm")))
+        assertEquals("bastion", dependentParentId(glkvm.copy(glkvmSshForward = true), setOf("bastion", "kvm")))
+    }
+
     // --- sibling order ---------------------------------------------------
 
     @Test fun moveSiblingSwapsWithTheNeighbour() {
@@ -175,5 +191,90 @@ class ConnectionTreeTest {
     @Test fun anEmptyFieldIsNotASearch() {
         assertFalse(matchesConnectionFilter(bastion, ""))
         assertFalse(matchesConnectionFilter(bastion, "   "))
+    }
+
+    @Test fun subtreeMatchesFilterFindsDeepGrandchildren() {
+        val profileMap = all.associateBy { it.id }
+        val kids = groupDependents(all)
+        fun childrenOf(id: String) = kids[id].orEmpty().map { it.id }
+        assertTrue(subtreeMatchesFilter("bastion", profileMap, ::childrenOf, "pad"))
+        assertTrue(subtreeMatchesFilter("mac", profileMap, ::childrenOf, "pad"))
+        assertFalse(subtreeMatchesFilter("win", profileMap, ::childrenOf, "pad"))
+        assertFalse(subtreeMatchesFilter("bastion", profileMap, ::childrenOf, ""))
+    }
+
+    // --- collapsible jump-host subtrees (#925) ---------------------------
+
+    @Test fun expandedParentRendersFullDepthFirstSubtreeWithIndents() {
+        val kids = groupDependents(all)
+        val rows = visibleDependentsUnder(
+            rootId = "bastion",
+            collapsedParentIds = emptySet(),
+            isFiltering = false,
+            childrenOf = { kids[it].orEmpty() },
+        )
+        assertEquals(listOf("win", "mac", "pad", "vnc"), rows.map { it.profile.id })
+        assertEquals(listOf(1, 1, 2, 1), rows.map { it.indent })
+        assertEquals(listOf(false, false, true, true), rows.map { it.isLastAtLevel })
+        assertEquals(listOf("bastion", "bastion", "mac", "bastion"), rows.map { it.parentId })
+    }
+
+    @Test fun collapsingTopLevelJumpHostHidesAllDescendants() {
+        val kids = groupDependents(all)
+        val rows = visibleDependentsUnder(
+            rootId = "bastion",
+            collapsedParentIds = setOf("bastion"),
+            isFiltering = false,
+            childrenOf = { kids[it].orEmpty() },
+        )
+        assertEquals(emptyList<DependentEntry>(), rows)
+        assertEquals(4, dependentDescendantCount("bastion") { kids[it].orEmpty().map { c -> c.id } })
+    }
+
+    @Test fun collapsingNestedJumpHostHidesOnlyItsOwnSubtree() {
+        val kids = groupDependents(all)
+        val rows = visibleDependentsUnder(
+            rootId = "bastion",
+            collapsedParentIds = setOf("mac"),
+            isFiltering = false,
+            childrenOf = { kids[it].orEmpty() },
+        )
+        assertEquals(listOf("win", "mac", "vnc"), rows.map { it.profile.id })
+        assertEquals(1, dependentDescendantCount("mac") { kids[it].orEmpty().map { c -> c.id } })
+        assertEquals(0, dependentDescendantCount("win") { kids[it].orEmpty().map { c -> c.id } })
+    }
+
+    @Test fun activeSearchFilterExpandsCollapsedJumpHostsSoMatchesStayVisible() {
+        val kids = groupDependents(all)
+        val rows = visibleDependentsUnder(
+            rootId = "bastion",
+            collapsedParentIds = setOf("bastion", "mac"),
+            isFiltering = true,
+            childrenOf = { kids[it].orEmpty() },
+        )
+        assertEquals(listOf("win", "mac", "pad", "vnc"), rows.map { it.profile.id })
+    }
+
+    @Test fun visibleDependentsUnderTerminatesOnParentCycles() {
+        val a = ssh("a", jump = "b")
+        val b = ssh("b", jump = "a")
+        val kids = groupDependents(listOf(a, b))
+        val rows = visibleDependentsUnder(
+            rootId = "a",
+            collapsedParentIds = emptySet(),
+            isFiltering = false,
+            childrenOf = { kids[it].orEmpty() },
+        )
+        assertEquals(listOf("b"), rows.map { it.profile.id })
+        assertEquals(1, dependentDescendantCount("a") { kids[it].orEmpty().map { c -> c.id } })
+    }
+
+    @Test fun toggleCollapsedIdFlipsMembership() {
+        val s1 = toggleCollapsedId(emptySet(), "bastion")
+        assertEquals(setOf("bastion"), s1)
+        val s2 = toggleCollapsedId(s1, "mac")
+        assertEquals(setOf("bastion", "mac"), s2)
+        val s3 = toggleCollapsedId(s2, "bastion")
+        assertEquals(setOf("mac"), s3)
     }
 }

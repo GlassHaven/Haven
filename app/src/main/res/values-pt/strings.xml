@@ -446,4 +446,7 @@
     <string name="agent_sign_purpose_login">Finalidade: entrar como %1$s</string>
     <string name="agent_sign_purpose_sshsig">Finalidade: assinar dados (rótulo %1$s)</string>
     <string name="agent_sign_purpose_unknown">Finalidade: não reconhecida</string>
+    <string name="app_desktop_spice_compression_cd">Compressão de imagem SPICE</string>
+    <string name="app_desktop_spice_compression_auto">Automático (padrão do servidor)</string>
+    <string name="app_desktop_spice_compression_off">Desativado (sem compressão)</string>
 </resources>

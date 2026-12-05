@@ -172,8 +172,10 @@ class UsbIpServer @Inject constructor(
         val lanes = java.util.concurrent.ConcurrentHashMap<Int, java.util.concurrent.ExecutorService>()
         fun laneFor(ep: Int, direction: Int): java.util.concurrent.ExecutorService =
             lanes.getOrPut((ep shl 1) or direction) { Executors.newSingleThreadExecutor() }
-        // Seqnums the client has unlinked: their (late) RET_SUBMIT must be dropped.
+        // Seqnums the client has unlinked: their (late) RET_SUBMIT must be dropped,
+        // and any in-flight kernel usbfs URB is discarded immediately (#854).
         val cancelled = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+        val cancelHooks = java.util.concurrent.ConcurrentHashMap<Int, () -> Unit>()
         client.use { sock ->
             sock.tcpNoDelay = true
             val input = DataInputStream(sock.getInputStream().buffered())
@@ -223,12 +225,17 @@ class UsbIpServer @Inject constructor(
                 } ?: break
                 when (urb) {
                     is UsbIpProtocol.Urb.Submit -> laneFor(urb.ep, urb.direction).execute {
-                        // Interrupt/bulk IN stays pending (short-poll) until data or unlink;
-                        // OUT/control is a single bounded transfer.
-                        val reply = if (urb.direction == UsbIpProtocol.DIR_IN && urb.ep != 0) {
-                            pollIn(urb, backend, cancelled, IN_POLL_MS)
-                        } else {
-                            bridgeSubmit(urb, backend, TRANSFER_TIMEOUT_MS)
+                        // Interrupt/bulk IN stays continuously queued via usbfs SUBMITURB (#854,
+                        // falling back to sliced pollIn when unavailable); OUT/control is a
+                        // single bounded transfer.
+                        val reply = try {
+                            if (urb.direction == UsbIpProtocol.DIR_IN && urb.ep != 0) {
+                                serveIn(urb, backend, cancelled, cancelHooks, IN_POLL_MS)
+                            } else {
+                                bridgeSubmit(urb, backend, TRANSFER_TIMEOUT_MS)
+                            }
+                        } finally {
+                            cancelHooks.remove(urb.seqnum)
                         }
                         synchronized(writeLock) {
                             // Drop the reply if the client unlinked this URB while it ran —
@@ -241,6 +248,7 @@ class UsbIpServer @Inject constructor(
                     }
                     is UsbIpProtocol.Urb.Unlink -> synchronized(writeLock) {
                         cancelled.add(urb.unlinkSeqnum)
+                        cancelHooks.remove(urb.unlinkSeqnum)?.let { runCatching { it() } }
                         runCatching {
                             output.write(UsbIpProtocol.encodeUnlinkReply(urb.seqnum, status = 0)); output.flush()
                         }
@@ -248,6 +256,8 @@ class UsbIpServer @Inject constructor(
                 }
             }
         }
+        cancelHooks.values.forEach { runCatching { it() } }
+        cancelHooks.clear()
         lanes.values.forEach { it.shutdownNow() }
     }
 
@@ -391,6 +401,45 @@ class UsbIpServer @Inject constructor(
         }
 
         /**
+         * Service an interrupt/bulk IN URB via a single continuous `usbfs` kernel
+         * URB ([UsbIpBackend.awaitIn], #854) so short packets never race slice
+         * gaps and `UNLINK` discards the pending URB immediately; falls back to
+         * sliced [pollIn] when continuous `usbfs` submission is unavailable.
+         */
+        fun serveIn(
+            urb: UsbIpProtocol.Urb.Submit,
+            backend: UsbIpBackend,
+            cancelled: Set<Int>,
+            cancelHooks: MutableMap<Int, () -> Unit>,
+            pollMs: Int,
+        ): ByteArray? {
+            if (urb.seqnum in cancelled || Thread.currentThread().isInterrupted || !backend.isAlive()) {
+                return null
+            }
+            val address = urb.ep or 0x80
+            return try {
+                when (
+                    val res = backend.awaitIn(address, urb.transferBufferLength) { cancelFn ->
+                        cancelHooks[urb.seqnum] = cancelFn
+                        if (urb.seqnum in cancelled) {
+                            cancelHooks.remove(urb.seqnum)
+                            cancelFn()
+                        }
+                    }
+                ) {
+                    is UsbIpBackend.AwaitInResult.Completed ->
+                        UsbIpProtocol.encodeSubmitReply(urb.seqnum, status = 0, actualLength = res.data.size, inData = res.data)
+                    UsbIpBackend.AwaitInResult.Cancelled -> null
+                    UsbIpBackend.AwaitInResult.Unsupported -> pollIn(urb, backend, cancelled, pollMs)
+                }
+            } catch (e: Exception) {
+                if (urb.seqnum in cancelled || !backend.isAlive()) return null
+                Log.w(TAG, "IN URB seq=${urb.seqnum} ep=${urb.ep} failed: ${e.message}")
+                UsbIpProtocol.encodeSubmitReply(urb.seqnum, status = -EPIPE, actualLength = 0, inData = ByteArray(0))
+            }
+        }
+
+        /**
          * Service an interrupt/bulk IN URB by polling in [pollMs] slices, keeping
          * it pending (no reply) until data arrives or the client unlinks it. This
          * is the correct interrupt-endpoint semantic and, given Android serializes
@@ -500,11 +549,29 @@ class UsbIpServer @Inject constructor(
 
 /** Transfer backend the URB bridge drives — [BrokerBackend] in prod, a fake in tests. */
 interface UsbIpBackend {
+    sealed interface AwaitInResult {
+        class Completed(val data: ByteArray) : AwaitInResult
+        data object Cancelled : AwaitInResult
+        data object Unsupported : AwaitInResult
+    }
+
     /** Endpoint-0 control transfer; returns IN data (empty for OUT). Throws on failure. */
     fun control(requestType: Int, request: Int, value: Int, index: Int, out: ByteArray, length: Int, timeoutMs: Int): ByteArray
 
     /** Bulk/interrupt on the full endpoint address; returns IN data (empty for OUT). Throws on failure. */
     fun bulk(endpointAddress: Int, out: ByteArray, length: Int, timeoutMs: Int): ByteArray
+
+    /**
+     * Continuously queue a bulk/interrupt IN URB on [endpointAddress] until data
+     * arrives or [onCancelReady]'s cancel hook is invoked (#854). Defaults to
+     * [AwaitInResult.Unsupported] so backends without raw `usbfs` fds fall back
+     * to sliced [UsbIpServer.pollIn].
+     */
+    fun awaitIn(
+        endpointAddress: Int,
+        length: Int,
+        onCancelReady: ((() -> Unit) -> Unit)? = null,
+    ): AwaitInResult = AwaitInResult.Unsupported
 
     /** Select [altSetting] on [interfaceNumber] (e.g. UVC VideoStreaming interface). */
     fun setInterfaceAltSetting(interfaceNumber: Int, altSetting: Int) {}
@@ -540,6 +607,13 @@ class BrokerBackend(private val broker: UsbBroker, private val deviceName: Strin
 
     override fun bulk(endpointAddress: Int, out: ByteArray, length: Int, timeoutMs: Int): ByteArray =
         broker.bulkTransfer(deviceName, endpointAddress, out, length, timeoutMs).data
+
+    override fun awaitIn(
+        endpointAddress: Int,
+        length: Int,
+        onCancelReady: ((() -> Unit) -> Unit)?,
+    ): UsbIpBackend.AwaitInResult =
+        broker.awaitInTransfer(deviceName, endpointAddress, length, onCancelReady)
 
     override fun setInterfaceAltSetting(interfaceNumber: Int, altSetting: Int) {
         broker.setInterfaceAltSetting(deviceName, interfaceNumber, altSetting)

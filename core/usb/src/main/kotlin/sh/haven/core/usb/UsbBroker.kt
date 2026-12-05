@@ -78,6 +78,7 @@ class UsbBroker @Inject constructor(
         val handleLock = Any()
         val closed = AtomicBoolean(false)
         val interfaceConnections = ConcurrentHashMap<Int, UsbDeviceConnection>()
+        val urbDispatchers = ConcurrentHashMap<Int, UsbfsUrbDispatcher>()
     }
 
     // Concurrent: the detach receiver hands off to [ioScope] so the blocking
@@ -271,11 +272,17 @@ class UsbBroker @Inject constructor(
     fun closeDevice(deviceName: String) {
         open.remove(deviceName)?.let { handle ->
             val snapshot: Map<Int, UsbDeviceConnection>
+            val dispatchers: List<UsbfsUrbDispatcher>
             synchronized(handle.handleLock) {
                 handle.closed.set(true)
                 snapshot = HashMap(handle.interfaceConnections)
                 handle.interfaceConnections.clear()
+                dispatchers = handle.urbDispatchers.values.toList()
+                handle.urbDispatchers.clear()
             }
+            // Discard and reap any kernel-queued async IN URBs while the
+            // underlying usbfs fds are still open (#854).
+            dispatchers.forEach { runCatching { it.close() } }
             // Group claimed interfaces by distinct UsbDeviceConnection identity
             // so each connection releases its own interfaces and closes once
             // under its own transfer monitor (#854).
@@ -398,6 +405,48 @@ class UsbBroker @Inject constructor(
         if (transferred < 0) throw IOException("bulkTransfer failed (rc=$transferred)")
         val out = if (isIn) buffer.copyOf(transferred) else ByteArray(0)
         return TransferResult(transferred, out)
+    }
+
+    /**
+     * Submit a continuous kernel-queued `usbfs` IN URB on [endpointAddress] via
+     * [UsbfsUrbDispatcher] (#854), holding no connection monitor while waiting
+     * and supporting immediate `UNLINK` cancellation via [onCancelReady].
+     *
+     * Returns [UsbIpBackend.AwaitInResult.Unsupported] when no raw `usbfs` file
+     * descriptor is available (e.g. JVM mocks) or when the kernel rejects
+     * `USBDEVFS_SUBMITURB`, letting the caller fall back to sliced [bulkTransfer].
+     */
+    fun awaitInTransfer(
+        deviceName: String,
+        endpointAddress: Int,
+        length: Int,
+        onCancelReady: ((() -> Unit) -> Unit)? = null,
+    ): UsbIpBackend.AwaitInResult {
+        val handle = handleFor(deviceName)
+        accessGate.awaitClear(deviceName, EXPORT_YIELD_MS)
+        val (iface, endpoint) = locateEndpoint(handle.device, endpointAddress or 0x80)
+        val targetConn = connectionForInterface(handle, iface)
+        val fd = targetConn.fileDescriptor
+        if (fd < 0) return UsbIpBackend.AwaitInResult.Unsupported
+        val dispatcher = synchronized(handle.handleLock) {
+            if (handle.closed.get()) return UsbIpBackend.AwaitInResult.Cancelled
+            handle.urbDispatchers.getOrPut(fd) { UsbfsUrbDispatcher(fd) }
+        }
+        return try {
+            val data = dispatcher.submitIn(
+                endpointAddress = endpoint.address,
+                endpointType = endpoint.type,
+                length = length,
+                onCancelReady = onCancelReady,
+            )
+            if (data != null) {
+                UsbIpBackend.AwaitInResult.Completed(data)
+            } else {
+                UsbIpBackend.AwaitInResult.Cancelled
+            }
+        } catch (_: UsbfsUrbDispatcher.UnsupportedException) {
+            UsbIpBackend.AwaitInResult.Unsupported
+        }
     }
 
     /**

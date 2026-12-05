@@ -233,4 +233,71 @@ class UsbIpServerTest {
         // ep0 size 9 (512 @ SuperSpeed) is the decisive signal.
         assertEquals(4, UsbIpServer.detectSpeed(configWithBulk(512), ep0MaxPacket = 9))
     }
+
+    @Test
+    fun `serveIn uses continuous awaitIn without bulk slice polling and cancels via hook (#854)`() {
+        val shortHeader = "5120\r\n".toByteArray()
+        var hookRegistered = false
+        val asyncBackend = object : UsbIpBackend {
+            var bulkCalled = false
+            override fun isAlive(): Boolean = true
+            override fun control(requestType: Int, request: Int, value: Int, index: Int, out: ByteArray, length: Int, timeoutMs: Int): ByteArray = ByteArray(0)
+            override fun bulk(endpointAddress: Int, out: ByteArray, length: Int, timeoutMs: Int): ByteArray {
+                bulkCalled = true
+                return ByteArray(0)
+            }
+            override fun awaitIn(endpointAddress: Int, length: Int, onCancelReady: ((() -> Unit) -> Unit)?): UsbIpBackend.AwaitInResult {
+                assertEquals(0x82, endpointAddress)
+                assertEquals(1024, length)
+                onCancelReady?.invoke { hookRegistered = true }
+                return UsbIpBackend.AwaitInResult.Completed(shortHeader)
+            }
+        }
+
+        val hooks = HashMap<Int, () -> Unit>()
+        val reply = UsbIpServer.serveIn(
+            urb = submit(42, UsbIpProtocol.DIR_IN, ep = 2, transferBufferLength = 1024),
+            backend = asyncBackend,
+            cancelled = emptySet(),
+            cancelHooks = hooks,
+            pollMs = 10,
+        )
+        assertNotNull(reply)
+        assertEquals(false, asyncBackend.bulkCalled)
+        assertEquals(false, hookRegistered)
+        val (status, actualLength) = replyStatusAndLength(reply!!)
+        assertEquals(0, status)
+        assertEquals(shortHeader.size, actualLength)
+        assertArrayEquals(shortHeader, reply.copyOfRange(48, reply.size))
+
+        // If the seqnum was already unlinked before/during registration, the cancel hook fires immediately:
+        var cancelInvoked = false
+        val cancelledBackend = object : UsbIpBackend {
+            override fun isAlive(): Boolean = true
+            override fun control(requestType: Int, request: Int, value: Int, index: Int, out: ByteArray, length: Int, timeoutMs: Int): ByteArray = ByteArray(0)
+            override fun bulk(endpointAddress: Int, out: ByteArray, length: Int, timeoutMs: Int): ByteArray = ByteArray(0)
+            override fun awaitIn(endpointAddress: Int, length: Int, onCancelReady: ((() -> Unit) -> Unit)?): UsbIpBackend.AwaitInResult {
+                onCancelReady?.invoke { cancelInvoked = true }
+                return UsbIpBackend.AwaitInResult.Cancelled
+            }
+        }
+        val cancelledSet = java.util.concurrent.ConcurrentHashMap.newKeySet<Int>()
+        val raceHooks = java.util.concurrent.ConcurrentHashMap<Int, () -> Unit>()
+        val unlinkRaceBackend = object : UsbIpBackend by cancelledBackend {
+            override fun awaitIn(endpointAddress: Int, length: Int, onCancelReady: ((() -> Unit) -> Unit)?): UsbIpBackend.AwaitInResult {
+                cancelledSet.add(43) // simulate Unlink arriving just before onCancelReady registers
+                onCancelReady?.invoke { cancelInvoked = true }
+                return UsbIpBackend.AwaitInResult.Cancelled
+            }
+        }
+        val cancelledReply = UsbIpServer.serveIn(
+            urb = submit(43, UsbIpProtocol.DIR_IN, ep = 2, transferBufferLength = 1024),
+            backend = unlinkRaceBackend,
+            cancelled = cancelledSet,
+            cancelHooks = raceHooks,
+            pollMs = 10,
+        )
+        assertNull(cancelledReply)
+        assertEquals(true, cancelInvoked)
+    }
 }

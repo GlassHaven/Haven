@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.15
+
+- Fix displaced touchpad bounds and dead single taps on SPICE `virtio` (non-3D) and other `SPICE_MOUSE_MODE_SERVER` PS/2 relative-mouse guests by forwarding unclamped sub-pixel touchpad deltas directly (`sendMouseDelta`), automatically switching `DIRECT` / `TOUCHSCREEN` sessions into `TOUCHPAD` mode while server mouse mode is active, clicking in place without sending a clamped `virtualCursor` jump, flushing parked motion ahead of button presses, and hiding the displaced client fallback cursor (#608, thanks empanadablues).
+
 ## v6.0.14
 
 - Support DEC private mode 2026 synchronized output (`CSI ? 2026 h` / `l` and `DECRQM` `CSI ? 2026 $ p`) in `termlib` with a `250 ms` safety timeout and advertise `xterm*:sync` on `tmux`, `byobu`, and `rmux` attach so synchronized full-screen redraws keep the cached snapshot on screen instead of painting intermediate scroll frames.

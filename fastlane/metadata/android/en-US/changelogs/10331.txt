@@ -1,0 +1,1 @@
+• Fix displaced touchpad bounds and dead single taps on SPICE virtio (non-3D) and other SPICE_MOUSE_MODE_SERVER PS/2 relative-mouse guests by forwarding unclamped touchpad deltas, auto-enabling touchpad mode, clicking in place, flushing parked motion before clicks, and hiding the displaced client fallback cursor (#608).

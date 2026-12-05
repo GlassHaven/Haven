@@ -5,6 +5,12 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.21
+
+- Raise the remote-desktop pinch-zoom ceiling to `20x` across RDP, SPICE, GLKVM, and VNC (including `TOUCHSCREEN` viewport navigation) so wide multi-monitor desktops viewed on portrait phones can zoom in two additional doublings beyond the prior `5x` limit.
+- Allow manual zoomed viewport panning to pull remote desktop edges up to `30%` inward from the phone display bezel (ramping back to `0` at `1x` zoom and preserved across touchpad cursor follow) so small controls at far corners or edges can be positioned away from curved glass, rounded corners, and floating toolbars.
+- Add `rdpUseNla` support to the `create_connection`, `update_connection`, and `list_connections` MCP tools for SSL/TLS-only RDP servers such as KRDP with PAM system-user login.
+
 ## v6.0.20
 
 - Make jump-host and SSH-carrier sub-connections collapsible in the Connections tab via a quick tap on the trailing reorder handle (or the long-press menu), persisted across launches with a collapsed child count badge and automatic expansion while filtering (#925, thanks excurso).

@@ -872,7 +872,7 @@ private fun VncViewer(
             scrollWhenUnzoomed = twoFingerZoom,
             coverFill = coverFill,
             minZoom = if (coverFill) 1f else 0.5f,
-            maxZoom = 10f,
+            maxZoom = sh.haven.core.ui.DEFAULT_REMOTE_DESKTOP_MAX_ZOOM,
             heldButton = heldButton,
             isProjectingExternal = externalDisplay.isProjecting,
             cursor = cursor,

@@ -126,8 +126,25 @@ class RemoteDesktopViewportTest {
         assertEquals(0f, zoomedOutVnc.panX, 0.001f)
         assertEquals(0f, zoomedOutVnc.panY, 0.001f)
 
-        // Panning past cover edge clamps to maxPan = (1920*2 - 1920)/2 = 960
-        val panned = applyRemoteViewportPan(
+        // With edgeOverscrollFraction = 0f, panning past cover edge clamps to maxPan = (1920*2 - 1920)/2 = 960
+        val pannedStrict = applyRemoteViewportPan(
+            zoom = 2f,
+            panX = 900f,
+            panY = 0f,
+            dx = 300f,
+            dy = -50f,
+            viewWidth = 1920f,
+            viewHeight = 1080f,
+            fbWidth = 1920,
+            fbHeight = 1080,
+            edgeOverscrollFraction = 0f,
+        )
+        assertEquals(960f, pannedStrict.panX, 0.001f)
+        assertEquals(-50f, pannedStrict.panY, 0.001f)
+
+        // Default edge overscroll (30% of viewWidth = 576 px) allows pulling the
+        // left edge inward past x=0 (900 + 300 = 1200 <= 960 + 576 = 1536), then clamps at 1536.
+        val pannedOverscroll = applyRemoteViewportPan(
             zoom = 2f,
             panX = 900f,
             panY = 0f,
@@ -138,8 +155,65 @@ class RemoteDesktopViewportTest {
             fbWidth = 1920,
             fbHeight = 1080,
         )
-        assertEquals(960f, panned.panX, 0.001f)
-        assertEquals(-50f, panned.panY, 0.001f)
+        assertEquals(1200f, pannedOverscroll.panX, 0.001f)
+        val pannedClampedOverscroll = applyRemoteViewportPan(
+            zoom = 2f,
+            panX = 1200f,
+            panY = 0f,
+            dx = 800f,
+            dy = 0f,
+            viewWidth = 1920f,
+            viewHeight = 1080f,
+            fbWidth = 1920,
+            fbHeight = 1080,
+        )
+        assertEquals(960f + 576f, pannedClampedOverscroll.panX, 0.001f)
+
+        // Pinching all the way back out to zoom=1 collapses overscroll pan back to 0 (#738).
+        val pinchedBackToOne = applyRemoteViewportPinch(
+            zoom = 2f,
+            panX = 1400f,
+            panY = 0f,
+            prevSpan = 200f,
+            span = 100f,
+            centroid = Offset(960f, 540f),
+            viewWidth = 1920f,
+            viewHeight = 1080f,
+            fbWidth = 1920,
+            fbHeight = 1080,
+        )
+        assertEquals(1f, pinchedBackToOne.zoom, 0.001f)
+        assertEquals(0f, pinchedBackToOne.panX, 0.001f)
+
+        // Multi-monitor KRDP desktop (4480x1754) on a portrait phone (1080x2000):
+        // default maxZoom allows zooming past 5x up to 20x (DEFAULT_REMOTE_DESKTOP_MAX_ZOOM)
+        val deepZoom = applyRemoteViewportPinch(
+            zoom = 5f,
+            panX = 0f,
+            panY = 0f,
+            prevSpan = 100f,
+            span = 300f,
+            centroid = Offset(540f, 1000f),
+            viewWidth = 1080f,
+            viewHeight = 2000f,
+            fbWidth = 4480,
+            fbHeight = 1754,
+        )
+        assertEquals(15f, deepZoom.zoom, 0.001f)
+
+        val clampedMaxZoom = applyRemoteViewportPinch(
+            zoom = 15f,
+            panX = 0f,
+            panY = 0f,
+            prevSpan = 100f,
+            span = 200f,
+            centroid = Offset(540f, 1000f),
+            viewWidth = 1080f,
+            viewHeight = 2000f,
+            fbWidth = 4480,
+            fbHeight = 1754,
+        )
+        assertEquals(DEFAULT_REMOTE_DESKTOP_MAX_ZOOM, clampedMaxZoom.zoom, 0.001f)
     }
 
     @Test
@@ -176,6 +250,23 @@ class RemoteDesktopViewportTest {
         assertTrue("Expected negative panX to follow cursor right, got $clampedX", clampedX < 0f)
         assertTrue("Expected panX >= -960f cover bound, got $clampedX", clampedX >= -960f)
         assertEquals(0f, clampedY, 0.001f)
+
+        // When the user manually dragged past the right edge (panX = -1300f, bringing
+        // the right desktop edge 340 px inward from the bezel), moving the touchpad
+        // cursor onto a corner button (cursorFbX = 1910) preserves the manual overscroll
+        // instead of snapping back to -960f.
+        val (preservedOverscrollX, _) = remoteCameraFollowClamped(
+            cursorFbX = 1910,
+            cursorFbY = 20,
+            fbWidth = 1920,
+            fbHeight = 1080,
+            viewW = 1920f,
+            viewH = 1080f,
+            zoom = 2f,
+            panX = -1300f,
+            panY = 200f,
+        )
+        assertEquals(-1300f, preservedOverscrollX, 0.001f)
     }
 
     @Test

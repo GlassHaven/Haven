@@ -1,0 +1,3 @@
+- Raise remote-desktop pinch-zoom max to 20x across RDP, SPICE, GLKVM, and VNC so wide multi-monitor sessions on portrait phones can zoom in further.
+- Allow zoomed viewport panning to pull desktop edges up to 30% inward from the bezel so small controls at far corners and edges sit clear of curved glass and toolbars, while still re-centring at 1x zoom.
+- Expose rdpUseNla in create_connection, update_connection, and list_connections MCP tools for TLS-only RDP servers such as KRDP.

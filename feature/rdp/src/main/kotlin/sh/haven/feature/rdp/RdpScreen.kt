@@ -94,6 +94,7 @@ import kotlinx.coroutines.flow.StateFlow
 import sh.haven.core.data.preferences.ToolbarKey
 import sh.haven.core.data.preferences.ToolbarLayout
 import sh.haven.core.ui.CursorOverlay
+import sh.haven.core.ui.DEFAULT_REMOTE_DESKTOP_MAX_ZOOM
 import sh.haven.core.ui.DesktopOrientationMode
 import sh.haven.core.ui.RemoteDesktopCameraFollowEffect
 import sh.haven.core.ui.RemoteDesktopImeField
@@ -782,7 +783,7 @@ private fun RdpViewer(
             mouseGestures = mouseGestures,
             twoFingerScroll = twoFingerScroll,
             minZoom = 1f,
-            maxZoom = 5f,
+            maxZoom = DEFAULT_REMOTE_DESKTOP_MAX_ZOOM,
             frameSeq = frameSeq,
             isProjectingExternal = externalDisplay.isProjecting,
             cursor = cursor,

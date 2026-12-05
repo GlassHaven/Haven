@@ -47,4 +47,34 @@ class ViewportPanTest {
         assertEquals(0f, clampPanToCover(pan = 50f, contentSize = 800f, viewSize = 0f, zoom = 2f), 0f)
         assertEquals(0f, clampPanToCover(pan = 50f, contentSize = 800f, viewSize = 1080f, zoom = 0f), 0f)
     }
+
+    @Test
+    fun edgeOverscrollRampsFromZeroAtZoomOneAndPullsEdgesInwardWhenZoomed() {
+        // At zoom 1, overscroll is 0 so unzoomed content stays centred (#738).
+        assertEquals(0f, viewportEdgeOverscrollPx(viewSize = 1080f, zoom = 1f), 0.001f)
+        assertEquals(0f, viewportEdgeOverscrollPx(viewSize = 1080f, zoom = 0.8f), 0.001f)
+
+        // Halfway through the 1.0 -> 1.5 ramp: 50% of 0.30 * 1080 = 162 px.
+        assertEquals(162f, viewportEdgeOverscrollPx(viewSize = 1080f, zoom = 1.25f), 0.001f)
+
+        // Full allowance at zoom >= 1.5: 0.30 * 1080 = 324 px.
+        val fullOverscroll = viewportEdgeOverscrollPx(viewSize = 1080f, zoom = 2f)
+        assertEquals(324f, fullOverscroll, 0.001f)
+        assertEquals(
+            540f + 324f,
+            clampPanToCover(pan = 1200f, contentSize = 1080f, viewSize = 1080f, zoom = 2f, overscrollPx = fullOverscroll),
+            0.001f,
+        )
+
+        // Wide multi-monitor KRDP desktop (contentH = 423 in viewH = 2376):
+        // at zoom = 4 (scaledH = 1692 < 2376), overscrollPx = 712.8 opens up
+        // +-370.8 px vertical pan so top/bottom panels can be pulled inward.
+        val overscrollY = viewportEdgeOverscrollPx(viewSize = 2376f, zoom = 4f)
+        assertEquals(712.8f, overscrollY, 0.01f)
+        assertEquals(
+            370.8f,
+            clampPanToCover(pan = 600f, contentSize = 423f, viewSize = 2376f, zoom = 4f, overscrollPx = overscrollY),
+            0.01f,
+        )
+    }
 }

@@ -255,6 +255,7 @@ Create a saved connection profile. Supports connectionType=SSH, SMB, VNC, RDP, S
 - `rdpDomain` (string) — AD domain (RDP). Optional.
 - `rdpPassword` (string) — Windows password (RDP).
 - `rdpPort` (integer) — RDP only: TCP port (default 3389). Overrides the generic `port`.
+- `rdpUseNla` (boolean) — RDP only: negotiate Network Level Authentication / CredSSP (default true). Set false for SSL/TLS-only servers such as KRDP with PAM system-user login.
 - `rdpUsername` (string) — Windows username (RDP). Required when connectionType=RDP.
 - `remoteCommand` (string) — SSH only (#436): run this command via an SSH exec request instead of opening a login shell — it executes before shell startup files, so e.g. 'tmux new -A -s work' attaches to/creates that named session without racing a .bashrc auto-tmux hook. Omit for the normal interactive shell.
 - `requestPty` (boolean) — SSH only (#436): allocate a PTY for remoteCommand. Default true (tmux and other interactive programs need one); ignored when remoteCommand is omitted.
@@ -402,6 +403,7 @@ Edit fields on an existing connection profile (load → change → save). Pass p
 - `protocol` (string) — OPENAI only: wire protocol — OPENAI (default), OLLAMA, ANTHROPIC, or GEMINI. Empty string clears (back to OPENAI).
 - `rdpSshForward` (boolean) — RDP only: tunnel through a saved SSH profile (set rdpSshProfileId).
 - `rdpSshProfileId` (string) — RDP only: SSH profile id to tunnel through. Empty string clears.
+- `rdpUseNla` (boolean) — RDP only: enable or disable Network Level Authentication / CredSSP.
 - `remoteCommand` (string) — SSH only (#436): run this command via an SSH exec request instead of a login shell (e.g. 'tmux new -A -s work'). Empty string clears (back to the normal shell).
 - `requestPty` (boolean) — SSH only (#436): allocate a PTY for remoteCommand (tmux needs one). Ignored when remoteCommand is empty.
 - `serverAliveIntervalSeconds` (integer) — SSH only (#895): keepalive interval in seconds (`ServerAliveInterval`). 0 disables keepalives; -1 clears any override back to Haven's 15-second default.

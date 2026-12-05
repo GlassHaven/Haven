@@ -268,6 +268,16 @@ fun screenToRemoteDesktop(
     return rx to ry
 }
 
+/**
+ * Default pinch-zoom ceiling across RDP, SPICE, GLKVM, and VNC viewports.
+ *
+ * `20x` gives two extra doublings beyond the earlier `5x` cap so wide
+ * multi-monitor desktops (e.g. `4480x1754` dual-head KRDP viewed in `1080`-wide
+ * portrait, `fitScale = 0.24x`) can zoom to `~4.8x` screen pixels per remote
+ * pixel instead of topping out at `1.2x`.
+ */
+const val DEFAULT_REMOTE_DESKTOP_MAX_ZOOM = 20f
+
 fun applyRemoteViewportPinch(
     zoom: Float,
     panX: Float,
@@ -281,7 +291,8 @@ fun applyRemoteViewportPinch(
     fbHeight: Int,
     coverFill: Boolean = false,
     minZoom: Float = 1f,
-    maxZoom: Float = 5f,
+    maxZoom: Float = DEFAULT_REMOTE_DESKTOP_MAX_ZOOM,
+    edgeOverscrollFraction: Float = DEFAULT_VIEWPORT_EDGE_OVERSCROLL_FRACTION,
 ): RemoteViewportTransform {
     if (prevSpan <= 0f || span <= 0f || fbWidth <= 0 || fbHeight <= 0 || viewWidth <= 0f || viewHeight <= 0f) {
         return RemoteViewportTransform(zoom, panX, panY)
@@ -298,8 +309,10 @@ fun applyRemoteViewportPinch(
     } else {
         minOf(viewWidth / fbWidth, viewHeight / fbHeight)
     }
-    val clampedPanX = clampPanToCover(rawPanX, fbWidth * fit, viewWidth, newZoom)
-    val clampedPanY = clampPanToCover(rawPanY, fbHeight * fit, viewHeight, newZoom)
+    val overscrollX = viewportEdgeOverscrollPx(viewWidth, newZoom, edgeOverscrollFraction)
+    val overscrollY = viewportEdgeOverscrollPx(viewHeight, newZoom, edgeOverscrollFraction)
+    val clampedPanX = clampPanToCover(rawPanX, fbWidth * fit, viewWidth, newZoom, overscrollX)
+    val clampedPanY = clampPanToCover(rawPanY, fbHeight * fit, viewHeight, newZoom, overscrollY)
     return RemoteViewportTransform(newZoom, clampedPanX, clampedPanY)
 }
 
@@ -314,6 +327,7 @@ fun applyRemoteViewportPan(
     fbWidth: Int,
     fbHeight: Int,
     coverFill: Boolean = false,
+    edgeOverscrollFraction: Float = DEFAULT_VIEWPORT_EDGE_OVERSCROLL_FRACTION,
 ): RemoteViewportTransform {
     if (zoom <= 1f || fbWidth <= 0 || fbHeight <= 0 || viewWidth <= 0f || viewHeight <= 0f) {
         return RemoteViewportTransform(zoom, panX, panY)
@@ -323,8 +337,10 @@ fun applyRemoteViewportPan(
     } else {
         minOf(viewWidth / fbWidth, viewHeight / fbHeight)
     }
-    val clampedPanX = clampPanToCover(panX + dx, fbWidth * fit, viewWidth, zoom)
-    val clampedPanY = clampPanToCover(panY + dy, fbHeight * fit, viewHeight, zoom)
+    val overscrollX = viewportEdgeOverscrollPx(viewWidth, zoom, edgeOverscrollFraction)
+    val overscrollY = viewportEdgeOverscrollPx(viewHeight, zoom, edgeOverscrollFraction)
+    val clampedPanX = clampPanToCover(panX + dx, fbWidth * fit, viewWidth, zoom, overscrollX)
+    val clampedPanY = clampPanToCover(panY + dy, fbHeight * fit, viewHeight, zoom, overscrollY)
     return RemoteViewportTransform(zoom, clampedPanX, clampedPanY)
 }
 
@@ -395,6 +411,7 @@ fun remoteCameraFollowClamped(
     panY: Float,
     coverFill: Boolean = false,
     deadZoneFraction: Float = 0.30f,
+    edgeOverscrollFraction: Float = DEFAULT_VIEWPORT_EDGE_OVERSCROLL_FRACTION,
 ): Pair<Float, Float> {
     if (zoom <= 1f || viewW <= 0f || viewH <= 0f || fbWidth <= 0 || fbHeight <= 0) {
         return panX to panY
@@ -417,9 +434,24 @@ fun remoteCameraFollowClamped(
     } else {
         minOf(viewW / fbWidth, viewH / fbHeight)
     }
-    val clampedX = clampPanToCover(newPanX, fbWidth * fit, viewW, zoom)
-    val clampedY = clampPanToCover(newPanY, fbHeight * fit, viewH, zoom)
-    return clampedX to clampedY
+    // Automatic cursor follow stops at the strict cover bound so sweeping the
+    // pointer to a panel/taskbar never pops open a black border uninvited, while
+    // preserving any deliberate overscroll the user manually dragged into.
+    val coverMaxX = ((fbWidth * fit * zoom - viewW) / 2f).coerceAtLeast(0f)
+    val coverMaxY = ((fbHeight * fit * zoom - viewH) / 2f).coerceAtLeast(0f)
+    val overscrollMaxX = (
+        (fbWidth * fit * zoom - viewW) / 2f +
+            viewportEdgeOverscrollPx(viewW, zoom, edgeOverscrollFraction)
+        ).coerceAtLeast(0f)
+    val overscrollMaxY = (
+        (fbHeight * fit * zoom - viewH) / 2f +
+            viewportEdgeOverscrollPx(viewH, zoom, edgeOverscrollFraction)
+        ).coerceAtLeast(0f)
+    val minPanX = minOf(-coverMaxX, panX.coerceAtLeast(-overscrollMaxX))
+    val maxPanX = maxOf(coverMaxX, panX.coerceAtMost(overscrollMaxX))
+    val minPanY = minOf(-coverMaxY, panY.coerceAtLeast(-overscrollMaxY))
+    val maxPanY = maxOf(coverMaxY, panY.coerceAtMost(overscrollMaxY))
+    return newPanX.coerceIn(minPanX, maxPanX) to newPanY.coerceIn(minPanY, maxPanY)
 }
 
 /**
@@ -747,7 +779,7 @@ fun RemoteDesktopViewport(
     scrollWhenUnzoomed: Boolean = false,
     coverFill: Boolean = false,
     minZoom: Float = 1f,
-    maxZoom: Float = 5f,
+    maxZoom: Float = DEFAULT_REMOTE_DESKTOP_MAX_ZOOM,
     heldButton: Int? = null,
     frameSeq: State<Long>? = null,
     isProjectingExternal: Boolean = false,

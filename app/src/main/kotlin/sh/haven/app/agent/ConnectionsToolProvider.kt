@@ -170,6 +170,7 @@ internal class ConnectionsToolProvider(
                 string("rdpPassword", "Windows password (RDP).")
                 string("rdpDomain", "AD domain (RDP). Optional.")
                 integer("rdpPort", "RDP only: TCP port (default 3389). Overrides the generic `port`.")
+                boolean("rdpUseNla", "RDP only: negotiate Network Level Authentication / CredSSP (default true). Set false for SSL/TLS-only servers such as KRDP with PAM system-user login.")
                 string("spicePassword", "SPICE only: ticket/password (stored). Optional — omit for an unticketed server.")
                 integer("spicePort", "SPICE only: TCP port (default 5900). Overrides the generic `port`.")
                 boolean("spiceSshForward", "SPICE only: tunnel through a saved SSH profile (set spiceSshProfileId). The SPICE target is reached at 127.0.0.1:<port> from the SSH server. Default false.")
@@ -260,6 +261,7 @@ internal class ConnectionsToolProvider(
                 string("protocol", "OPENAI only: wire protocol — OPENAI (default), OLLAMA, ANTHROPIC, or GEMINI. Empty string clears (back to OPENAI).")
                 boolean("rdpSshForward", "RDP only: tunnel through a saved SSH profile (set rdpSshProfileId).")
                 string("rdpSshProfileId", "RDP only: SSH profile id to tunnel through. Empty string clears.")
+                boolean("rdpUseNla", "RDP only: enable or disable Network Level Authentication / CredSSP.")
                 boolean("smbSshForward", "SMB only: tunnel through a saved SSH profile (set smbSshProfileId).")
                 string("smbSshProfileId", "SMB only: SSH profile id to tunnel through. Empty string clears.")
                 boolean("spiceSshForward", "SPICE only: tunnel through a saved SSH profile (set spiceSshProfileId).")
@@ -504,6 +506,7 @@ internal class ConnectionsToolProvider(
         // RDP
         if (!p.rdpUsername.isNullOrEmpty()) put("rdpUsername", p.rdpUsername)
         if (!p.rdpDomain.isNullOrEmpty()) put("rdpDomain", p.rdpDomain)
+        if (p.isRdp) put("rdpUseNla", p.rdpUseNla)
         // SMB
         if (!p.smbShare.isNullOrEmpty()) put("smbShare", p.smbShare)
         // OPENAI — baseUrl is the dial target (host[+port] + prefix); the key
@@ -993,6 +996,8 @@ internal class ConnectionsToolProvider(
             vncSshProfileId = str("vncSshProfileId", existing.vncSshProfileId),
             rdpSshForward = bool("rdpSshForward", existing.rdpSshForward),
             rdpSshProfileId = str("rdpSshProfileId", existing.rdpSshProfileId),
+            rdpUseNla = bool("rdpUseNla", existing.rdpUseNla),
+            rdpUseKerberos = bool("rdpUseNla", existing.rdpUseNla) && existing.rdpUseKerberos,
             smbSshForward = bool("smbSshForward", existing.smbSshForward),
             smbSshProfileId = str("smbSshProfileId", existing.smbSshProfileId),
             spiceSshForward = bool("spiceSshForward", existing.spiceSshForward),
@@ -1374,6 +1379,7 @@ internal class ConnectionsToolProvider(
                     rdpUsername = rdpUser,
                     rdpPassword = args.optString("rdpPassword").ifBlank { args.optString("password") }.ifBlank { null },
                     rdpDomain = args.optString("rdpDomain").ifBlank { null },
+                    rdpUseNla = args.optBoolean("rdpUseNla", true),
                     rdpSshForward = false,
                     keyboardLayout = args.optString("keyboardLayout").ifBlank { null },
                     tunnelConfigId = tunnelConfigId,
@@ -1492,6 +1498,7 @@ internal class ConnectionsToolProvider(
             put("host", profile.host)
             put("port", profile.port)
             put("tunnelConfigId", profile.tunnelConfigId ?: JSONObject.NULL)
+            if (profile.isRdp) put("rdpUseNla", profile.rdpUseNla)
             if (profile.tunnelOnly) put("tunnelOnly", true)
             if (knockSequence != null) {
                 put("portKnockSequence", knockSequence)

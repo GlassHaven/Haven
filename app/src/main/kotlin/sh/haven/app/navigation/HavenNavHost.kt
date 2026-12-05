@@ -553,7 +553,7 @@ fun HavenNavHost(
     val interceptCtrlShiftV by preferencesRepository.interceptCtrlShiftV
         .collectAsState(initial = true)
     val terminalKeyboardReflowMode by preferencesRepository.terminalKeyboardReflowMode
-        .collectAsState(initial = UserPreferencesRepository.TerminalKeyboardReflowMode.AUTO)
+        .collectAsState(initial = UserPreferencesRepository.TerminalKeyboardReflowMode.OFF)
     val showTerminalTabBar by preferencesRepository.showTerminalTabBar
         .collectAsState(initial = true)
     val desktopInputMode by preferencesRepository.desktopInputMode

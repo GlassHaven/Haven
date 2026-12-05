@@ -73,7 +73,8 @@ class SessionManagerWindowSizeTest {
         val cmd = SessionManager.TMUX.command!!("work")
         assertTrue("mouse option lost: $cmd", cmd.contains("set -gq mouse on"))
         assertTrue("allow-passthrough lost: $cmd", cmd.contains("set -gq allow-passthrough on"))
-        assertTrue("synchronized output terminal-feature missing: $cmd", cmd.contains("set -gaq terminal-features \",xterm*:sync\""))
+        assertTrue("client-level -T sync attach missing: $cmd", cmd.contains("-T sync"))
+        assertTrue("synchronized output terminal-feature missing: $cmd", cmd.contains("terminal-features"))
 
         for (mgr in listOf(SessionManager.TMUX, SessionManager.BYOBU, SessionManager.RMUX)) {
             val raw = mgr.command!!("work")

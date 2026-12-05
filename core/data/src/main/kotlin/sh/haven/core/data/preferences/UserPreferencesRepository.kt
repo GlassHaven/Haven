@@ -1137,7 +1137,7 @@ class UserPreferencesRepository @Inject constructor(
         } else if (prefs[reflowTerminalOnKeyboardKey] == true) {
             TerminalKeyboardReflowMode.ALWAYS
         } else {
-            TerminalKeyboardReflowMode.AUTO
+            TerminalKeyboardReflowMode.OFF
         }
     }
 
@@ -1154,7 +1154,7 @@ class UserPreferencesRepository @Inject constructor(
 
     suspend fun setReflowTerminalOnKeyboard(enabled: Boolean) {
         setTerminalKeyboardReflowMode(
-            if (enabled) TerminalKeyboardReflowMode.ALWAYS else TerminalKeyboardReflowMode.AUTO,
+            if (enabled) TerminalKeyboardReflowMode.ALWAYS else TerminalKeyboardReflowMode.OFF,
         )
     }
 
@@ -2935,7 +2935,7 @@ class UserPreferencesRepository @Inject constructor(
 
         companion object {
             fun fromString(value: String?): TerminalKeyboardReflowMode =
-                entries.find { it.name == value } ?: AUTO
+                entries.find { it.name == value } ?: OFF
         }
     }
 

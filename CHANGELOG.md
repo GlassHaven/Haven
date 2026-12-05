@@ -5,6 +5,12 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.18
+
+- Default `Resize terminal for keyboard` (`terminal_keyboard_reflow_mode`) to `Off` and share the measured keyboard-hidden viewport height across terminal tabs so soft-keyboard toggles and tab switches keep a fixed PTY row count and shift the rendered canvas upward without sending `SIGWINCH`.
+- Coalesce rapid multi-screen scroll bursts (`>= 2 * rows` within `80 ms`) in `termlib` even when no local `resize` fired (such as `tmux` `window-size latest` resizing a shared session on tab focus or a primary-screen CLI TUI reprinting its transcript), replace per-cell JNI `ScreenCell`/`ArrayList` allocations in `pushScrollbackLine` with packed primitive arrays, and pass `-T sync` on `tmux` and `rmux` attach when supported.
+- Add SPICE `SPICE_IMAGE_TYPE_JPEG` (`105`) and `SPICE_IMAGE_TYPE_LZ4` (`109`) image decoding and `SPICE_MSGC_DISPLAY_PREFERRED_COMPRESSION` (`103`) runtime capability negotiation in `spice-kotlin` and `SpiceSession` (#607).
+
 ## v6.0.17
 
 - Shape contiguous single-width terminal cells sharing style and script attributes as a single HarfBuzz `Canvas.drawText` run (`"calt" 1, "liga" 1, "clig" 1`) and enable `isSubpixelText` in `termlib` so custom fonts such as Maple Mono render OpenType contextual alternates, programming ligatures, and subpixel punctuation positions while keeping box-drawing, Braille, emoji, and Nerd Font Private Use Area glyphs pinned to individual column edges and falling back to per-cell coordinates on non-monospace typefaces (#853, thanks om2mo).

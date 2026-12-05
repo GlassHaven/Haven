@@ -1,0 +1,3 @@
+- Default "Resize terminal for keyboard" to Off and share the keyboard-hidden viewport height across tabs so soft-keyboard toggles and tab switches do not send SIGWINCH.
+- Coalesce multi-screen terminal scroll bursts even without a local resize (e.g. shared tmux sessions or CLI TUI transcript reprints), pack scrollback JNI rows into primitive arrays, and pass -T sync on tmux/rmux attach.
+- Add SPICE JPEG/LZ4 decoding and preferred-compression negotiation (#607).

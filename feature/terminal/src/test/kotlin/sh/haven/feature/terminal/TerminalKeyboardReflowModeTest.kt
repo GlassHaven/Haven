@@ -40,6 +40,12 @@ class TerminalKeyboardReflowModeTest {
     }
 
     @Test
+    fun `default keyboard reflow mode is OFF so soft keyboard and tab switches do not SIGWINCH`() {
+        assertEquals(TerminalKeyboardReflowMode.OFF, TerminalKeyboardReflowMode.fromString(null))
+        assertEquals(TerminalKeyboardReflowMode.OFF, TerminalKeyboardReflowMode.fromString("unknown"))
+    }
+
+    @Test
     fun `ALWAYS reflows even plain shells`() {
         assertEquals(
             KeyboardReflowFlags(reflowOnKeyboard = true, allowAltScreenKeyboardReflow = true),

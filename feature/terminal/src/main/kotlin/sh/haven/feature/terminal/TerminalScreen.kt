@@ -118,7 +118,9 @@ import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.boundsInParent
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.layout.positionInParent
+import androidx.core.view.ViewCompat
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.Alignment
@@ -707,7 +709,7 @@ fun TerminalScreen(
         if (reflowTerminalOnKeyboard) {
             UserPreferencesRepository.TerminalKeyboardReflowMode.ALWAYS
         } else {
-            UserPreferencesRepository.TerminalKeyboardReflowMode.AUTO
+            UserPreferencesRepository.TerminalKeyboardReflowMode.OFF
         },
     showTabBar: Boolean = true,
     onFullscreenChanged: (Boolean) -> Unit = {},
@@ -1953,10 +1955,20 @@ fun TerminalScreen(
                     tabs.firstOrNull { it.sessionId == s.rightSessionId }
                 }
 
+                val screenOrientation = LocalConfiguration.current.orientation
+                var sharedKeyboardHiddenHeightPx by remember(screenOrientation) { mutableIntStateOf(0) }
+
                 Box(
                     modifier = Modifier
                         .weight(1f)
-                        .then(terminalModifier),
+                        .then(terminalModifier)
+                        .onSizeChanged { size ->
+                            val imeBottom = ViewCompat.getRootWindowInsets(view)
+                                ?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+                            if (imeBottom == 0 && size.height > 0) {
+                                sharedKeyboardHiddenHeightPx = size.height
+                            }
+                        },
                 ) {
                     if (splitLayout != null && leftSplitTab != null && rightSplitTab != null) {
                         val leftFocused = splitLayout.focusedSide == SplitSide.LEFT
@@ -2002,6 +2014,7 @@ fun TerminalScreen(
                                         defaultComposeMode = defaultComposeMode,
                                         imeRestoreTick = imeRestoreTick,
                                         keyboardReflowMode = keyboardReflowMode,
+                                        keyboardHiddenHeightPx = sharedKeyboardHiddenHeightPx,
                                         mouseInputEnabled = mouseInputEnabled,
                                         terminalRightClick = terminalRightClick,
                                         swipeArrowsMode = swipeArrowsMode,
@@ -2062,6 +2075,7 @@ fun TerminalScreen(
                                         defaultComposeMode = defaultComposeMode,
                                         imeRestoreTick = imeRestoreTick,
                                         keyboardReflowMode = keyboardReflowMode,
+                                        keyboardHiddenHeightPx = sharedKeyboardHiddenHeightPx,
                                         mouseInputEnabled = mouseInputEnabled,
                                         terminalRightClick = terminalRightClick,
                                         swipeArrowsMode = swipeArrowsMode,
@@ -2100,6 +2114,7 @@ fun TerminalScreen(
                                 defaultComposeMode = defaultComposeMode,
                                 imeRestoreTick = imeRestoreTick,
                                 keyboardReflowMode = keyboardReflowMode,
+                                keyboardHiddenHeightPx = sharedKeyboardHiddenHeightPx,
                                 mouseInputEnabled = mouseInputEnabled,
                                 terminalRightClick = terminalRightClick,
                                 swipeArrowsMode = swipeArrowsMode,
@@ -2535,6 +2550,7 @@ private fun TerminalPaneHost(
     defaultComposeMode: Boolean,
     imeRestoreTick: Int,
     keyboardReflowMode: UserPreferencesRepository.TerminalKeyboardReflowMode,
+    keyboardHiddenHeightPx: Int = 0,
     mouseInputEnabled: Boolean,
     terminalRightClick: Boolean,
     swipeArrowsMode: Boolean,
@@ -2764,6 +2780,7 @@ private fun TerminalPaneHost(
                 imeRestoreTick = if (isActive && isFocusedPane) imeRestoreTick else 0,
                 reflowOnKeyboard = reflowFlags.reflowOnKeyboard,
                 allowAltScreenKeyboardReflow = reflowFlags.allowAltScreenKeyboardReflow,
+                keyboardHiddenHeightPx = keyboardHiddenHeightPx,
                 backgroundColor = paneBg,
                 foregroundColor = paneFg,
                 backgroundOpacity = paneBgOpacity,

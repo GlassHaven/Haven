@@ -100,6 +100,7 @@ class MainActivity : AppCompatActivity() {
     // BiometricPrompt, and posts the decision back. Foreground tracking
     // mirrors AgentConsentManager (fail-closed when backgrounded).
     @Inject lateinit var biometricGate: sh.haven.core.data.keystore.BiometricGate
+    @Inject lateinit var agentSignApprover: sh.haven.app.agentsign.AgentSignApprover
     // Workspace launcher (singleton) — invoked when a launcher
     // long-press shortcut routes the workspace id through onCreate /
     // onNewIntent.
@@ -177,6 +178,20 @@ class MainActivity : AppCompatActivity() {
         prootIdleReaper.onBackground()
         havenUiBridge.detach(this)
         super.onPause()
+    }
+
+    // Forwarded-agent sign prompts track visibility on start/stop, not
+    // resume/pause: the system BiometricPrompt sheet pauses this activity,
+    // and treating that as "background" posted a notification on top of the
+    // prompt the user was already answering.
+    override fun onStart() {
+        super.onStart()
+        agentSignApprover.setForegroundActive(true)
+    }
+
+    override fun onStop() {
+        agentSignApprover.setForegroundActive(false)
+        super.onStop()
     }
 
     /** Last deep-link URI handled, with its elapsed-realtime stamp. See [isFreshDeepLink]. */
@@ -678,6 +693,8 @@ class MainActivity : AppCompatActivity() {
                         // BiometricPrompt; the result resumes the
                         // suspending fetch caller.
                         sh.haven.app.agent.BiometricGateHost()
+                        // Forwarded SSH agent key-use requests (Tap / Fingerprint).
+                        sh.haven.app.agentsign.AgentSignHost()
                         // VPN sign-in questions (AnyConnect SMS code / unstored
                         // password) — published by TunnelAuthBroker, possibly
                         // from a background re-login, answered here.

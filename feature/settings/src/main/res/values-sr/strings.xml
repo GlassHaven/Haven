@@ -567,5 +567,10 @@
     <string name="settings_ssh_refuse_rsa_subtitle">Забрањује RSA кључеве хоста и пријаву на SSH профилима осим ако није промењено по вези</string>
     <string name="settings_ssh_require_pq_kex_title">Подразумевано захтевај постквантни SSH KEX</string>
     <string name="settings_ssh_require_pq_kex_subtitle">Захтева mlkem768x25519 или sntrup761x25519 на SSH профилима осим ако није промењено по вези</string>
+    <string name="settings_agent_sign_title">Питај пре употребе прослеђеног кључа</string>
+    <string name="settings_agent_sign_explain">Сваки пут када сервер затражи од прослеђеног кључа (прослеђивање агента) да потпише, Haven вас прво пита и приказује која веза је затражила. У позадини пита обавештење. Ако нема одговора у року од 60 секунди, захтев се одбија.</string>
+    <string name="settings_agent_sign_off">Искључено (потписуј без питања)</string>
+    <string name="settings_agent_sign_tap">Додирни Дозволи или Одбиј</string>
+    <string name="settings_agent_sign_biometric">Отисак прста или закључавање екрана</string>
 </resources>
 

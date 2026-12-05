@@ -661,4 +661,9 @@ Jeder bereits in Haven gespeicherte private Schlüssel muss erneut importiert od
     <string name="settings_desktop_scroll_speed_hint">Höhere Werte scrollen pro Wischen weiter. Gilt, wenn der Zwei-Finger-Modus der Desktop-Leiste auf Bildlauf steht.</string>
     <string name="settings_desktop_scroll_inertia_title">Desktop-Bildlauf mit Schwung</string>
     <string name="settings_desktop_scroll_inertia_subtitle">Ein Zwei-Finger-Wischen lässt die entfernte Seite weiterlaufen und sanft auslaufen, wie bei einem Laptop-Trackpad</string>
+    <string name="settings_agent_sign_title">Vor Nutzung weitergeleiteter Schlüssel fragen</string>
+    <string name="settings_agent_sign_explain">Jedes Mal, wenn ein Server einen weitergeleiteten Schlüssel (Agent-Weiterleitung) zum Signieren auffordert, fragt Haven zuerst und zeigt, welche Verbindung gefragt hat. Im Hintergrund fragt eine Benachrichtigung. Ohne Antwort innerhalb von 60 Sekunden wird die Anfrage abgelehnt.</string>
+    <string name="settings_agent_sign_off">Aus (ohne Nachfrage signieren)</string>
+    <string name="settings_agent_sign_tap">Zulassen oder Ablehnen tippen</string>
+    <string name="settings_agent_sign_biometric">Fingerabdruck oder Displaysperre</string>
 </resources>

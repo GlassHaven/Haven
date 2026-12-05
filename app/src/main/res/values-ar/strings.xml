@@ -444,4 +444,19 @@
     <string name="widget_config_sort_saved">الترتيب المحفوظ</string>
     <string name="widget_config_sort_recent">المتصل بها مؤخرًا أولاً</string>
     <string name="widget_config_save">حفظ</string>
+    <string name="agent_sign_title">السماح باستخدام مفتاح SSH؟</string>
+    <string name="agent_sign_from">من: %1$s</string>
+    <string name="agent_sign_key">المفتاح: %1$s</string>
+    <string name="agent_sign_explain">طلب شيء ما على هذا الاتصال من الوكيل المُمرَّر التوقيع بهذا المفتاح.</string>
+    <string name="agent_sign_allow">سماح</string>
+    <string name="agent_sign_deny">رفض</string>
+    <string name="agent_sign_prompt_subtitle">%1$s، المفتاح %2$s</string>
+    <string name="agent_sign_channel_name">طلبات استخدام مفتاح SSH</string>
+    <string name="agent_sign_channel_desc">يسأل قبل أن يوقّع مفتاح وكيل SSH المُمرَّر. يُرفض الطلب إذا لم تتم الإجابة خلال %1$d ثانية.</string>
+    <string name="agent_sign_notif_title">استخدام مفتاح SSH: %1$s</string>
+    <string name="agent_sign_notif_tap">المفتاح %1$s يريد التوقيع. هل تسمح؟</string>
+    <string name="agent_sign_notif_verify">المفتاح %1$s يريد التوقيع. انقر للتحقق في Haven.</string>
+    <string name="agent_sign_notif_timeout">يُرفض تلقائيًا بعد %1$d ث إذا لم تُجب.</string>
+    <string name="agent_sign_notif_public_title">طلب استخدام مفتاح SSH</string>
+    <string name="agent_sign_notif_public_text">افتح القفل للإجابة.</string>
 </resources>

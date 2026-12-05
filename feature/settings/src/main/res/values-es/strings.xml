@@ -661,4 +661,9 @@ Cada clave privada ya almacenada en Haven deberá importarse o generarse de nuev
     <string name="settings_desktop_scroll_speed_hint">Un valor mayor desplaza más por cada gesto. Se aplica cuando el modo de dos dedos de la barra del escritorio está en desplazamiento.</string>
     <string name="settings_desktop_scroll_inertia_title">Inercia del desplazamiento en el escritorio</string>
     <string name="settings_desktop_scroll_inertia_subtitle">Un deslizamiento rápido con dos dedos sigue desplazando el equipo remoto y se detiene poco a poco, como un trackpad de portátil</string>
+    <string name="settings_agent_sign_title">Preguntar antes de usar una clave reenviada</string>
+    <string name="settings_agent_sign_explain">Cada vez que un servidor pide a una clave reenviada (reenvío del agente) que firme, Haven te pregunta primero y muestra qué conexión lo pidió. En segundo plano pregunta una notificación. Sin respuesta en 60 segundos, la solicitud se rechaza.</string>
+    <string name="settings_agent_sign_off">Desactivado (firmar sin preguntar)</string>
+    <string name="settings_agent_sign_tap">Tocar Permitir o Denegar</string>
+    <string name="settings_agent_sign_biometric">Huella dactilar o bloqueo de pantalla</string>
 </resources>

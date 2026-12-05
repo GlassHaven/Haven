@@ -239,6 +239,8 @@ fun SettingsScreen(
     val remoteClipboardToLocal by viewModel.remoteClipboardToLocalEnabled.collectAsState()
     val sudoPromptDetectionEnabled by viewModel.sudoPromptDetectionEnabled.collectAsState()
     val sshRefuseRsa by viewModel.sshRefuseRsa.collectAsState()
+    val agentSignConfirm by viewModel.agentSignConfirm.collectAsState()
+    var showAgentSignConfirmDialog by remember { mutableStateOf(false) }
     val sshRequirePqKex by viewModel.sshRequirePqKex.collectAsState()
     val desktopInputMode by viewModel.desktopInputMode.collectAsState()
     val desktopLongPressAction by viewModel.desktopLongPressAction.collectAsState()
@@ -619,6 +621,12 @@ fun SettingsScreen(
             subtitle = stringResource(R.string.settings_sudo_prompt_detection_subtitle),
             checked = sudoPromptDetectionEnabled,
             onCheckedChange = viewModel::setSudoPromptDetectionEnabled,
+        )
+        SettingsItem(
+            icon = Icons.Filled.Fingerprint,
+            title = stringResource(R.string.settings_agent_sign_title),
+            subtitle = agentSignConfirmLabel(agentSignConfirm),
+            onClick = { showAgentSignConfirmDialog = true },
         )
         SettingsToggleItem(
             icon = Icons.Filled.Shield,
@@ -2358,6 +2366,44 @@ fun SettingsScreen(
         )
     }
 
+    if (showAgentSignConfirmDialog) {
+        AlertDialog(
+            onDismissRequest = { showAgentSignConfirmDialog = false },
+            title = { Text(stringResource(R.string.settings_agent_sign_title)) },
+            text = {
+                Column {
+                    Text(stringResource(R.string.settings_agent_sign_explain))
+                    // Fingerprint needs a screen lock or enrolled biometric (same
+                    // check as App Lock); keep it listed if it is already chosen.
+                    UserPreferencesRepository.AgentSignConfirm.entries.filter { mode ->
+                        mode != UserPreferencesRepository.AgentSignConfirm.BIOMETRIC ||
+                            viewModel.biometricAvailable || agentSignConfirm == mode
+                    }.forEach { mode ->
+                        ListItem(
+                            modifier = Modifier.clickable {
+                                viewModel.setAgentSignConfirm(mode)
+                                showAgentSignConfirmDialog = false
+                            },
+                            headlineContent = { Text(agentSignConfirmLabel(mode)) },
+                            leadingContent = {
+                                RadioButton(
+                                    selected = agentSignConfirm == mode,
+                                    onClick = null,
+                                )
+                            },
+                        )
+                    }
+                }
+            },
+            confirmButton = {},
+            dismissButton = {
+                TextButton(onClick = { showAgentSignConfirmDialog = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
+            },
+        )
+    }
+
     if (showLockTimeoutDialog) {
         AlertDialog(
             onDismissRequest = { showLockTimeoutDialog = false },
@@ -3318,6 +3364,17 @@ private fun NavigationTabsDialog(
         },
     )
 }
+
+/** Localized label for the "Ask before forwarded key use" choice. */
+@Composable
+private fun agentSignConfirmLabel(mode: UserPreferencesRepository.AgentSignConfirm): String =
+    stringResource(
+        when (mode) {
+            UserPreferencesRepository.AgentSignConfirm.OFF -> R.string.settings_agent_sign_off
+            UserPreferencesRepository.AgentSignConfirm.TAP -> R.string.settings_agent_sign_tap
+            UserPreferencesRepository.AgentSignConfirm.BIOMETRIC -> R.string.settings_agent_sign_biometric
+        },
+    )
 
 /**
  * The trailing Auto / Show / Hide picker for a configurable tab. Three icon

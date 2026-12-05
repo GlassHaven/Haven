@@ -1760,6 +1760,16 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    val agentSignConfirm: StateFlow<UserPreferencesRepository.AgentSignConfirm> =
+        preferencesRepository.agentSignConfirm
+            .stateIn(viewModelScope, SharingStarted.Eagerly, UserPreferencesRepository.AgentSignConfirm.OFF)
+
+    fun setAgentSignConfirm(mode: UserPreferencesRepository.AgentSignConfirm) {
+        viewModelScope.launch {
+            preferencesRepository.setAgentSignConfirm(mode)
+        }
+    }
+
     val sshRefuseRsa: StateFlow<Boolean> = preferencesRepository.sshRefuseRsa
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
 

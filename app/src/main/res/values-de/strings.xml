@@ -428,4 +428,19 @@
     <string name="widget_config_sort_saved">Gespeicherte Reihenfolge</string>
     <string name="widget_config_sort_recent">Zuletzt verbunden zuerst</string>
     <string name="widget_config_save">Speichern</string>
+    <string name="agent_sign_title">SSH-Schlüssel verwenden?</string>
+    <string name="agent_sign_from">Von: %1$s</string>
+    <string name="agent_sign_key">Schlüssel: %1$s</string>
+    <string name="agent_sign_explain">Etwas auf dieser Verbindung hat Ihren weitergeleiteten Agenten gebeten, mit diesem Schlüssel zu signieren.</string>
+    <string name="agent_sign_allow">Zulassen</string>
+    <string name="agent_sign_deny">Ablehnen</string>
+    <string name="agent_sign_prompt_subtitle">%1$s, Schlüssel %2$s</string>
+    <string name="agent_sign_channel_name">Anfragen zur SSH-Schlüsselnutzung</string>
+    <string name="agent_sign_channel_desc">Fragt nach, bevor ein weitergeleiteter SSH-Agent-Schlüssel signiert. Abgelehnt, wenn innerhalb von %1$d Sekunden keine Antwort kommt.</string>
+    <string name="agent_sign_notif_title">SSH-Schlüsselnutzung: %1$s</string>
+    <string name="agent_sign_notif_tap">Schlüssel %1$s möchte signieren. Zulassen?</string>
+    <string name="agent_sign_notif_verify">Schlüssel %1$s möchte signieren. Tippen, um in Haven zu bestätigen.</string>
+    <string name="agent_sign_notif_timeout">Wird nach %1$d s automatisch abgelehnt, wenn Sie nicht antworten.</string>
+    <string name="agent_sign_notif_public_title">Anfrage zur SSH-Schlüsselnutzung</string>
+    <string name="agent_sign_notif_public_text">Zum Antworten entsperren.</string>
 </resources>

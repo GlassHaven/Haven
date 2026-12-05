@@ -428,4 +428,19 @@
     <string name="widget_config_sort_saved">Ordre enregistré</string>
     <string name="widget_config_sort_recent">Récemment connectées d’abord</string>
     <string name="widget_config_save">Enregistrer</string>
+    <string name="agent_sign_title">Autoriser l\'utilisation de la clé SSH ?</string>
+    <string name="agent_sign_from">De : %1$s</string>
+    <string name="agent_sign_key">Clé : %1$s</string>
+    <string name="agent_sign_explain">Quelque chose sur cette connexion a demandé à votre agent transféré de signer avec cette clé.</string>
+    <string name="agent_sign_allow">Autoriser</string>
+    <string name="agent_sign_deny">Refuser</string>
+    <string name="agent_sign_prompt_subtitle">%1$s, clé %2$s</string>
+    <string name="agent_sign_channel_name">Demandes d\'utilisation de clé SSH</string>
+    <string name="agent_sign_channel_desc">Demande avant qu\'une clé d\'agent SSH transférée ne signe. Refusé sans réponse sous %1$d secondes.</string>
+    <string name="agent_sign_notif_title">Utilisation de clé SSH : %1$s</string>
+    <string name="agent_sign_notif_tap">La clé %1$s veut signer. Autoriser ?</string>
+    <string name="agent_sign_notif_verify">La clé %1$s veut signer. Touchez pour vérifier dans Haven.</string>
+    <string name="agent_sign_notif_timeout">Refusé automatiquement dans %1$d s sans réponse.</string>
+    <string name="agent_sign_notif_public_title">Demande d\'utilisation de clé SSH</string>
+    <string name="agent_sign_notif_public_text">Déverrouillez pour répondre.</string>
 </resources>

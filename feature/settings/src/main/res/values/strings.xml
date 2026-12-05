@@ -706,4 +706,9 @@ Every private key already stored in Haven will need to be imported or generated 
     <string name="settings_desktop_scroll_speed_hint">Higher scrolls further per swipe. Applies when the desktop toolbar\'s two-finger mode is set to scroll.</string>
     <string name="settings_desktop_scroll_inertia_title">Desktop scroll momentum</string>
     <string name="settings_desktop_scroll_inertia_subtitle">A two-finger flick keeps the remote scrolling and eases to a stop, like a laptop trackpad</string>
+    <string name="settings_agent_sign_title">Ask before forwarded key use</string>
+    <string name="settings_agent_sign_explain">Each time a server asks a forwarded key (Forward agent) to sign, Haven asks you first and shows which connection asked. In the background a notification asks. No answer within 60 seconds refuses the request.</string>
+    <string name="settings_agent_sign_off">Off (sign without asking)</string>
+    <string name="settings_agent_sign_tap">Tap Allow or Deny</string>
+    <string name="settings_agent_sign_biometric">Fingerprint or screen lock</string>
 </resources>

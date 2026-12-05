@@ -434,4 +434,19 @@
     <string name="widget_config_sort_saved">Orden guardado</string>
     <string name="widget_config_sort_recent">Conectadas recientemente primero</string>
     <string name="widget_config_save">Guardar</string>
+    <string name="agent_sign_title">¿Permitir el uso de la clave SSH?</string>
+    <string name="agent_sign_from">Desde: %1$s</string>
+    <string name="agent_sign_key">Clave: %1$s</string>
+    <string name="agent_sign_explain">Algo en esta conexión pidió a tu agente reenviado que firmara con esta clave.</string>
+    <string name="agent_sign_allow">Permitir</string>
+    <string name="agent_sign_deny">Denegar</string>
+    <string name="agent_sign_prompt_subtitle">%1$s, clave %2$s</string>
+    <string name="agent_sign_channel_name">Solicitudes de uso de clave SSH</string>
+    <string name="agent_sign_channel_desc">Pregunta antes de que una clave del agente SSH reenviado firme. Se rechaza si no se responde en %1$d segundos.</string>
+    <string name="agent_sign_notif_title">Uso de clave SSH: %1$s</string>
+    <string name="agent_sign_notif_tap">La clave %1$s quiere firmar. ¿Permitir?</string>
+    <string name="agent_sign_notif_verify">La clave %1$s quiere firmar. Toca para verificar en Haven.</string>
+    <string name="agent_sign_notif_timeout">Se rechaza automáticamente en %1$d s si no respondes.</string>
+    <string name="agent_sign_notif_public_title">Solicitud de uso de clave SSH</string>
+    <string name="agent_sign_notif_public_text">Desbloquea para responder.</string>
 </resources>

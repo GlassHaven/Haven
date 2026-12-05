@@ -442,7 +442,7 @@
     <string name="agent_sign_deny">Denegar</string>
     <string name="agent_sign_prompt_subtitle">%1$s, clave %2$s</string>
     <string name="agent_sign_channel_name">Solicitudes de uso de clave SSH</string>
-    <string name="agent_sign_channel_desc">Pregunta antes de que una clave del agente SSH reenviado firme. Se rechaza si no se responde en %1$d segundos.</string>
+    <string name="agent_sign_channel_desc">Pregunta antes de que una clave del agente SSH reenviado firme. Se rechaza si no se responde dentro del tiempo de espera elegido en Ajustes.</string>
     <string name="agent_sign_notif_title">Uso de clave SSH: %1$s</string>
     <string name="agent_sign_notif_tap">La clave %1$s quiere firmar. ¿Permitir?</string>
     <string name="agent_sign_notif_verify">La clave %1$s quiere firmar. Toca para verificar en Haven.</string>

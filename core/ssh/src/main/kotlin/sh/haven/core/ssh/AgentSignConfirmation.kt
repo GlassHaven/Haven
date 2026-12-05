@@ -50,45 +50,84 @@ sealed class AgentSignPurpose {
         private const val MAX_SHOWN = 64
         private val SSHSIG_MAGIC = "SSHSIG".toByteArray(Charsets.US_ASCII)
 
+        private const val HOSTBOUND = "publickey-hostbound-v00@openssh.com"
+
+        /**
+         * Reads the whole structure; anything truncated, with trailing bytes,
+         * or with an empty shown field is [Unknown]. Never throws.
+         */
         fun parse(data: ByteArray): AgentSignPurpose = try {
             if (data.size >= 6 && data.copyOfRange(0, 6).contentEquals(SSHSIG_MAGIC)) {
-                val r = Reader(data, 6)
-                SshSig(clean(r.string()))
+                parseSshSig(Reader(data, 6))
             } else {
-                val r = Reader(data, 0)
-                r.string() // session identifier
-                if (r.byte() != SSH_MSG_USERAUTH_REQUEST) {
-                    Unknown
-                } else {
-                    val user = r.string()
-                    r.string() // service, "ssh-connection"
-                    val method = String(r.string(), Charsets.US_ASCII)
-                    if (method == "publickey" || method == "publickey-hostbound-v00@openssh.com") {
-                        Login(clean(user))
-                    } else {
-                        Unknown
-                    }
-                }
+                parseLogin(Reader(data, 0))
             }
         } catch (_: Exception) {
             Unknown
         }
 
+        /** PROTOCOL.sshsig: namespace, reserved, hash_algorithm, H(message). */
+        private fun parseSshSig(r: Reader): AgentSignPurpose {
+            val namespace = clean(r.string())
+            r.string() // reserved
+            r.string() // hash_algorithm
+            r.string() // H(message)
+            return if (r.atEnd() && namespace.isNotBlank()) SshSig(namespace) else Unknown
+        }
+
         /**
-         * Text for display only: UTF-8, without control and direction-override
-         * characters (they could disguise the text), at most [MAX_SHOWN] chars.
+         * RFC 4252 section 7 (and OpenSSH publickey-hostbound-v00): session id,
+         * 50, user, service, method, TRUE, algorithm, public key [, host key].
+         */
+        private fun parseLogin(r: Reader): AgentSignPurpose {
+            r.string() // session identifier
+            if (r.byte() != SSH_MSG_USERAUTH_REQUEST) return Unknown
+            val user = clean(r.string())
+            r.string() // service, "ssh-connection"
+            val method = String(r.string(), Charsets.US_ASCII)
+            if (method != "publickey" && method != HOSTBOUND) return Unknown
+            if (r.byte() != 1) return Unknown // a signed request has TRUE here
+            r.string() // public key algorithm
+            r.string() // public key blob
+            if (method == HOSTBOUND) r.string() // server host key
+            return if (r.atEnd() && user.isNotBlank()) Login(user) else Unknown
+        }
+
+        /**
+         * Text for display only: UTF-8 without control, format (invisible and
+         * direction-changing), line/paragraph separator and private-use
+         * characters, which could disguise the text or break it into lines;
+         * at most [MAX_SHOWN] characters.
          */
         internal fun clean(raw: ByteArray): String {
-            val s = String(raw, Charsets.UTF_8).filter { c ->
-                !Character.isISOControl(c) && c !in '​'..'‏' && c !in '‪'..'‮' &&
-                    c !in '⁦'..'⁩' && c != '﻿'
+            val text = String(raw, Charsets.UTF_8)
+            val out = StringBuilder()
+            var shown = 0
+            var i = 0
+            while (i < text.length) {
+                val cp = text.codePointAt(i)
+                i += Character.charCount(cp)
+                when (Character.getType(cp)) {
+                    Character.CONTROL.toInt(), Character.FORMAT.toInt(),
+                    Character.LINE_SEPARATOR.toInt(), Character.PARAGRAPH_SEPARATOR.toInt(),
+                    Character.PRIVATE_USE.toInt(), Character.SURROGATE.toInt(),
+                    Character.UNASSIGNED.toInt() -> continue
+                }
+                if (shown == MAX_SHOWN) {
+                    out.append('\u2026')
+                    break
+                }
+                out.appendCodePoint(cp)
+                shown++
             }
-            return if (s.length > MAX_SHOWN) s.take(MAX_SHOWN) + "…" else s
+            return out.toString()
         }
     }
 
     /** Minimal SSH wire reader with bounds checks; any overrun throws. */
     private class Reader(private val b: ByteArray, private var p: Int) {
+        fun atEnd(): Boolean = p == b.size
+
         fun byte(): Int {
             if (p >= b.size) throw IndexOutOfBoundsException()
             return b[p++].toInt() and 0xff

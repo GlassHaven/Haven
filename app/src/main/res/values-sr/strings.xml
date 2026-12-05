@@ -402,7 +402,7 @@
     <string name="agent_sign_deny">Одбиј</string>
     <string name="agent_sign_prompt_subtitle">%1$s, кључ %2$s</string>
     <string name="agent_sign_channel_name">Захтеви за употребу SSH кључа</string>
-    <string name="agent_sign_channel_desc">Пита пре него што кључ прослеђеног SSH агента потпише. Одбија се ако нема одговора у року од %1$d секунди.</string>
+    <string name="agent_sign_channel_desc">Пита пре него што кључ прослеђеног SSH агента потпише. Одбија се ако нема одговора у року изабраном у подешавањима.</string>
     <string name="agent_sign_notif_title">Употреба SSH кључа: %1$s</string>
     <string name="agent_sign_notif_tap">Кључ %1$s жели да потпише. Дозволити?</string>
     <string name="agent_sign_notif_verify">Кључ %1$s жели да потпише. Додирните да потврдите у Haven-у.</string>

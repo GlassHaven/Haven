@@ -450,7 +450,7 @@
     <string name="agent_sign_deny">Отклонить</string>
     <string name="agent_sign_prompt_subtitle">%1$s, ключ %2$s</string>
     <string name="agent_sign_channel_name">Запросы на использование SSH-ключа</string>
-    <string name="agent_sign_channel_desc">Спрашивает перед подписью перенаправленным ключом SSH-агента. Запрос отклоняется, если нет ответа в течение %1$d секунд.</string>
+    <string name="agent_sign_channel_desc">Спрашивает перед подписью перенаправленным ключом SSH-агента. Запрос отклоняется, если нет ответа за время ожидания, заданное в настройках.</string>
     <string name="agent_sign_notif_title">Использование SSH-ключа: %1$s</string>
     <string name="agent_sign_notif_tap">Ключ %1$s хочет подписать. Разрешить?</string>
     <string name="agent_sign_notif_verify">Ключ %1$s хочет подписать. Нажмите, чтобы подтвердить в Haven.</string>

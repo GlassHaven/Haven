@@ -477,7 +477,7 @@
     <string name="agent_sign_deny">Deny</string>
     <string name="agent_sign_prompt_subtitle">%1$s, key %2$s</string>
     <string name="agent_sign_channel_name">SSH key use requests</string>
-    <string name="agent_sign_channel_desc">Asks before a forwarded SSH agent key signs. Refused if not answered within %1$d seconds.</string>
+    <string name="agent_sign_channel_desc">Asks before a forwarded SSH agent key signs. Refused if not answered within the wait time set in Settings.</string>
     <string name="agent_sign_notif_title">SSH key use: %1$s</string>
     <string name="agent_sign_notif_tap">Key %1$s wants to sign. Allow?</string>
     <string name="agent_sign_notif_verify">Key %1$s wants to sign. Tap to verify in Haven.</string>

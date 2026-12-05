@@ -436,7 +436,7 @@
     <string name="agent_sign_deny">Ablehnen</string>
     <string name="agent_sign_prompt_subtitle">%1$s, Schlüssel %2$s</string>
     <string name="agent_sign_channel_name">Anfragen zur SSH-Schlüsselnutzung</string>
-    <string name="agent_sign_channel_desc">Fragt nach, bevor ein weitergeleiteter SSH-Agent-Schlüssel signiert. Abgelehnt, wenn innerhalb von %1$d Sekunden keine Antwort kommt.</string>
+    <string name="agent_sign_channel_desc">Fragt nach, bevor ein weitergeleiteter SSH-Agent-Schlüssel signiert. Abgelehnt, wenn innerhalb der in den Einstellungen gewählten Wartezeit keine Antwort kommt.</string>
     <string name="agent_sign_notif_title">SSH-Schlüsselnutzung: %1$s</string>
     <string name="agent_sign_notif_tap">Schlüssel %1$s möchte signieren. Zulassen?</string>
     <string name="agent_sign_notif_verify">Schlüssel %1$s möchte signieren. Tippen, um in Haven zu bestätigen.</string>

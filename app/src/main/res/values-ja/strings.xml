@@ -432,7 +432,7 @@
     <string name="agent_sign_deny">拒否</string>
     <string name="agent_sign_prompt_subtitle">%1$s、鍵 %2$s</string>
     <string name="agent_sign_channel_name">SSH鍵の使用リクエスト</string>
-    <string name="agent_sign_channel_desc">転送されたSSHエージェントの鍵が署名する前に確認します。%1$d秒以内に応答がない場合は拒否されます。</string>
+    <string name="agent_sign_channel_desc">転送されたSSHエージェントの鍵が署名する前に確認します。設定で選んだ待ち時間内に応答がない場合は拒否されます。</string>
     <string name="agent_sign_notif_title">SSH鍵の使用: %1$s</string>
     <string name="agent_sign_notif_tap">鍵 %1$s が署名しようとしています。許可しますか？</string>
     <string name="agent_sign_notif_verify">鍵 %1$s が署名しようとしています。タップしてHavenで確認してください。</string>

@@ -442,7 +442,7 @@
     <string name="agent_sign_deny">거부</string>
     <string name="agent_sign_prompt_subtitle">%1$s, 키 %2$s</string>
     <string name="agent_sign_channel_name">SSH 키 사용 요청</string>
-    <string name="agent_sign_channel_desc">전달된 SSH 에이전트 키가 서명하기 전에 묻습니다. %1$d초 안에 응답하지 않으면 거부됩니다.</string>
+    <string name="agent_sign_channel_desc">전달된 SSH 에이전트 키가 서명하기 전에 묻습니다. 설정에서 정한 대기 시간 안에 응답하지 않으면 거부됩니다.</string>
     <string name="agent_sign_notif_title">SSH 키 사용: %1$s</string>
     <string name="agent_sign_notif_tap">키 %1$s이(가) 서명하려고 합니다. 허용할까요?</string>
     <string name="agent_sign_notif_verify">키 %1$s이(가) 서명하려고 합니다. 탭하여 Haven에서 확인하세요.</string>

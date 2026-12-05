@@ -161,7 +161,7 @@ class AgentSignApprover @Inject constructor(
                     context.getString(R.string.agent_sign_channel_name),
                     NotificationManager.IMPORTANCE_HIGH,
                 ).apply {
-                    description = context.getString(R.string.agent_sign_channel_desc, item.timeoutSeconds)
+                    description = context.getString(R.string.agent_sign_channel_desc)
                     enableVibration(true)
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
                 },

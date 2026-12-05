@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.17
+
+- Shape contiguous single-width terminal cells sharing style and script attributes as a single HarfBuzz `Canvas.drawText` run (`"calt" 1, "liga" 1, "clig" 1`) and enable `isSubpixelText` in `termlib` so custom fonts such as Maple Mono render OpenType contextual alternates, programming ligatures, and subpixel punctuation positions while keeping box-drawing, Braille, emoji, and Nerd Font Private Use Area glyphs pinned to individual column edges and falling back to per-cell coordinates on non-monospace typefaces (#853, thanks om2mo).
+
 ## v6.0.16
 
 - Open a separate `UsbDeviceConnection` per USB interface in `UsbBroker` (routing interface- and endpoint-recipient `ep0` control transfers to the owning interface handle) and service USB/IP interrupt-IN and bulk-IN URBs via continuous kernel-queued `usbfs` `USBDEVFS_SUBMITURB` / `USBDEVFS_DISCARDURB` requests (`poll(POLLOUT)` + `USBDEVFS_REAPURBNDELAY`, falling back to chunked `bulkTransfer` when unavailable) so standing interrupt-IN polls no longer stall other interfaces or race short-packet boundaries (#854).

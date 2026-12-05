@@ -1,0 +1,1 @@
+• Shape contiguous single-width terminal cells as HarfBuzz runs ("calt" 1, "liga" 1, "clig" 1) and enable subpixel text positioning in termlib so custom fonts render OpenType contextual alternates, programming ligatures, and accurate punctuation spacing while keeping box-drawing, emoji, and Nerd Font icons aligned to the column grid (#853).

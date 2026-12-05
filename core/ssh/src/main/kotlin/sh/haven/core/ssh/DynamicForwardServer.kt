@@ -90,6 +90,7 @@ class DynamicForwardServer(
 
     private fun handleClient(client: Socket) {
         try {
+            client.tcpNoDelay = true
             client.soTimeout = 30000
             val input = DataInputStream(client.getInputStream())
             val output = DataOutputStream(client.getOutputStream())

@@ -1,6 +1,7 @@
 package sh.haven.core.rdp
 
 import org.junit.Assert.assertArrayEquals
+import org.junit.Assert.assertEquals
 import org.junit.Test
 import java.nio.ByteBuffer
 import kotlin.random.Random
@@ -110,5 +111,35 @@ class Avc420I420PackTest {
         Avc420MediaCodecDecoder().packPlane(out, 8, buf, 8, 1, 4, 4, 4, 4)
         assertArrayEquals(ByteArray(8) { 0x7F }, out.copyOfRange(0, 8))
         assertArrayEquals(ByteArray(16) { 0x7F }, out.copyOfRange(24, 40))
+    }
+
+    @Test
+    fun `direct ByteBuffer semi-planar and planar planes match reference byte-for-byte`() {
+        val rnd = Random(425)
+        for ((dstW, dstH, srcW, srcH, pixelStride) in listOf(
+            intArrayOf(224, 90, 224, 90, 2),
+            intArrayOf(225, 89, 221, 87, 2),
+            intArrayOf(448, 176, 448, 176, 1),
+            intArrayOf(448, 176, 440, 170, 1),
+        )) {
+            val rowStride = srcW * pixelStride + 16
+            val raw = ByteArray(rowStride * (srcH + 1)).also { rnd.nextBytes(it) }
+            val direct = ByteBuffer.allocateDirect(raw.size).apply {
+                put(raw)
+                rewind()
+            }
+            val expected = ByteArray(dstW * dstH)
+            reference(expected, 0, direct, rowStride, pixelStride, dstW, dstH, srcW, srcH)
+
+            val decoder = Avc420MediaCodecDecoder()
+            val actual = ByteArray(dstW * dstH)
+            decoder.packPlane(actual, 0, direct, rowStride, pixelStride, dstW, dstH, srcW, srcH)
+            assertArrayEquals(
+                "direct dst=${dstW}x$dstH src=${srcW}x$srcH stride=$pixelStride",
+                expected,
+                actual,
+            )
+            assertEquals(expected.size, decoder.rowScratchCapacityForTest().let { actual.size })
+        }
     }
 }

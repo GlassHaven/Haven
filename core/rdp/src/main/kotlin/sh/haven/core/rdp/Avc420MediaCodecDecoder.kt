@@ -57,6 +57,11 @@ class Avc420MediaCodecDecoder : Avc420Decoder, Closeable {
     private val bufferInfo = MediaCodec.BufferInfo()
     // Reused I420 scratch, grown as needed to avoid a per-frame allocation.
     private var i420 = ByteArray(0)
+    // Reused single-row scratch so DirectByteBuffer hardware Image.Plane reads
+    // use one bulk JNI memcpy per row instead of millions of per-sample get(i) calls.
+    private var rowScratch = ByteArray(0)
+
+    internal fun rowScratchCapacityForTest(): Int = rowScratch.size
 
     /**
      * Decode one access unit straight into the caller's buffer (#466).
@@ -299,24 +304,86 @@ class Avc420MediaCodecDecoder : Avc420Decoder, Closeable {
         srcW: Int,
         srcH: Int,
     ) {
+        if (dstW <= 0 || dstH <= 0 || srcW <= 0 || srcH <= 0) return
+        val dup = buf.duplicate()
+
+        // Fast path 1: tightly packed planar plane with no row/col replication.
+        if (pixelStride == 1 && rowStride == dstW && dstW <= srcW && dstH <= srcH) {
+            dup.position(0)
+            dup.get(out, offset, dstW * dstH)
+            return
+        }
+
+        val copyW = minOf(dstW, srcW)
+        val copyH = minOf(dstH, srcH)
         var o = offset
-        for (y in 0 until dstH) {
-            val sy = if (y < srcH) y else srcH - 1
-            val row = sy * rowStride
-            if (pixelStride == 1 && dstW <= srcW) {
-                // Planar and no replication needed — one bulk copy per row.
-                val dup = buf.duplicate()
-                dup.position(row)
-                dup.get(out, o, dstW)
-                o += dstW
-            } else {
-                var x = 0
-                while (x < dstW) {
-                    val sx = if (x < srcW) x else srcW - 1
-                    out[o] = buf.get(row + sx * pixelStride)
-                    o++
-                    x++
+
+        if (pixelStride == 1) {
+            // Fast path 2: planar plane (one bulk DirectByteBuffer.get per unique source row).
+            for (sy in 0 until copyH) {
+                dup.position(sy * rowStride)
+                dup.get(out, o, copyW)
+                if (dstW > copyW) {
+                    val edge = out[o + copyW - 1]
+                    java.util.Arrays.fill(out, o + copyW, o + dstW, edge)
                 }
+                o += dstW
+            }
+        } else {
+            // Fast path 3: semi-planar NV12/NV21 (pixelStride == 2) or general strided plane.
+            // Copy each source row in a single bulk transfer out of the DirectByteBuffer
+            // (eliminating ~4M per-byte JNI DirectByteBuffer.get(int) calls per 4480x1754 frame)
+            // and de-interleave inside a plain JVM ByteArray.
+            val spanBytes = (copyW - 1) * pixelStride + 1
+            if (rowScratch.size < spanBytes) {
+                rowScratch = ByteArray(spanBytes)
+            }
+            val rowBuf = rowScratch
+            if (pixelStride == 2) {
+                for (sy in 0 until copyH) {
+                    dup.position(sy * rowStride)
+                    dup.get(rowBuf, 0, spanBytes)
+                    var ri = 0
+                    val endO = o + copyW
+                    while (o < endO) {
+                        out[o] = rowBuf[ri]
+                        o++
+                        ri += 2
+                    }
+                    if (dstW > copyW) {
+                        val edge = out[o - 1]
+                        val padEnd = o + (dstW - copyW)
+                        java.util.Arrays.fill(out, o, padEnd, edge)
+                        o = padEnd
+                    }
+                }
+            } else {
+                for (sy in 0 until copyH) {
+                    dup.position(sy * rowStride)
+                    dup.get(rowBuf, 0, spanBytes)
+                    var ri = 0
+                    val endO = o + copyW
+                    while (o < endO) {
+                        out[o] = rowBuf[ri]
+                        o++
+                        ri += pixelStride
+                    }
+                    if (dstW > copyW) {
+                        val edge = out[o - 1]
+                        val padEnd = o + (dstW - copyW)
+                        java.util.Arrays.fill(out, o, padEnd, edge)
+                        o = padEnd
+                    }
+                }
+            }
+        }
+
+        // Replicate last decoded row if dstH > srcH.
+        if (dstH > copyH) {
+            val lastRowOffset = offset + (copyH - 1) * dstW
+            for (y in copyH until dstH) {
+                System.arraycopy(out, lastRowOffset, out, o, dstW)
+                o += dstW
             }
         }
     }

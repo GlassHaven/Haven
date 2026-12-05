@@ -1,0 +1,2 @@
+- Speed up RDP AVC420 (KRDP/EGFX) NV12/NV21 chroma packing via bulk per-row DirectByteBuffer copies instead of per-byte JNI reads.
+- Decouple RDP TLS socket reads from input writes, wake the fast-path input writer via Condvar, enable TCP_NODELAY on RDP and SSH SOCKS5 sockets, and hold coalesced clicks for 12 ms so KRDP/Wayland clicks respond without read-lock stalls.

@@ -317,7 +317,7 @@ pub struct SocksProxyConfig {
     pub port: u16,
 }
 
-#[derive(Debug, Clone, uniffi::Enum)]
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
 pub enum MouseButton {
     Left,
     Right,
@@ -712,6 +712,7 @@ pub struct RdpClient {
     /// Kotlin passes this id back in.
     bitmap_bridge_id: i64,
     input_queue: Arc<Mutex<Vec<InputEvent>>>,
+    input_wake: Arc<std::sync::Condvar>,
     touch_state: Arc<Mutex<TouchInputState>>,
     rdpei_active: Arc<std::sync::atomic::AtomicBool>,
     clipboard_state: Arc<Mutex<cliprdr::SharedCliprdrState>>,
@@ -756,6 +757,7 @@ impl RdpClient {
             state,
             bitmap_bridge_id,
             input_queue: Arc::new(Mutex::new(Vec::new())),
+            input_wake: Arc::new(std::sync::Condvar::new()),
             touch_state: Arc::new(Mutex::new(TouchInputState::new())),
             rdpei_active: Arc::new(std::sync::atomic::AtomicBool::new(false)),
             clipboard_state: Arc::new(Mutex::new(cliprdr::SharedCliprdrState::new())),
@@ -825,6 +827,7 @@ impl RdpClient {
                 })?
             }
         };
+        let _ = stream.set_nodelay(true);
         stream
             .set_nonblocking(false)
             .map_err(|_| RdpError::IoError)?;
@@ -846,6 +849,7 @@ impl RdpClient {
         let config = self.config.clone();
         let state = Arc::clone(&self.state);
         let input_queue = Arc::clone(&self.input_queue);
+        let input_wake = Arc::clone(&self.input_wake);
         let touch_state = Arc::clone(&self.touch_state);
         let rdpei_active = Arc::clone(&self.rdpei_active);
         let clipboard_state = Arc::clone(&self.clipboard_state);
@@ -896,6 +900,7 @@ impl RdpClient {
                             &config,
                             &state,
                             &input_queue,
+                            &input_wake,
                             &touch_state,
                             &rdpei_active,
                             &clipboard_state,
@@ -967,6 +972,7 @@ impl RdpClient {
             s.shutdown = true;
             s.connected = false;
         }
+        self.input_wake.notify_all();
         if let Ok(mut jh) = self.session_thread.lock() {
             if let Some(handle) = jh.take() {
                 let _ = handle.join();
@@ -1053,30 +1059,35 @@ impl RdpClient {
     pub fn send_key(&self, scancode: u16, pressed: bool) {
         if let Ok(mut q) = self.input_queue.lock() {
             q.push(InputEvent::Key { scancode, pressed });
+            self.input_wake.notify_one();
         }
     }
 
     pub fn send_unicode_key(&self, ch: u32, pressed: bool) {
         if let Ok(mut q) = self.input_queue.lock() {
             q.push(InputEvent::UnicodeKey { ch, pressed });
+            self.input_wake.notify_one();
         }
     }
 
     pub fn send_mouse_move(&self, x: u16, y: u16) {
         if let Ok(mut q) = self.input_queue.lock() {
             q.push(InputEvent::MouseMove { x, y });
+            self.input_wake.notify_one();
         }
     }
 
     pub fn send_mouse_button(&self, button: MouseButton, pressed: bool) {
         if let Ok(mut q) = self.input_queue.lock() {
             q.push(InputEvent::MouseButton { button, pressed });
+            self.input_wake.notify_one();
         }
     }
 
     pub fn send_mouse_wheel(&self, vertical: bool, delta: i16) {
         if let Ok(mut q) = self.input_queue.lock() {
             q.push(InputEvent::MouseWheel { vertical, delta });
+            self.input_wake.notify_one();
         }
     }
 
@@ -1116,6 +1127,7 @@ impl RdpClient {
                         button: MouseButton::Left,
                         pressed: false,
                     });
+                    self.input_wake.notify_one();
                 }
             }
         } else {
@@ -1156,6 +1168,7 @@ impl RdpClient {
             if !fallback_events.is_empty() {
                 if let Ok(mut q) = self.input_queue.lock() {
                     q.extend(fallback_events);
+                    self.input_wake.notify_one();
                 }
             }
         }
@@ -1295,6 +1308,7 @@ fn redial(host: &str, port: u16, socks: Option<&SocksProxyConfig>) -> Result<Tcp
             .map_err(|e| format!("SOCKS5 reconnect failed: {e}"))?,
         None => TcpStream::connect((host, port)).map_err(|e| format!("TCP reconnect failed: {e}"))?,
     };
+    let _ = stream.set_nodelay(true);
     stream
         .set_nonblocking(false)
         .map_err(|e| format!("reconnect socket setup failed: {e}"))?;
@@ -2093,6 +2107,7 @@ fn run_rdp_session(
     config: &RdpConfig,
     state: &Arc<RwLock<SessionState>>,
     input_queue: &Arc<Mutex<Vec<InputEvent>>>,
+    input_wake: &Arc<std::sync::Condvar>,
     touch_state: &Arc<Mutex<TouchInputState>>,
     rdpei_active: &Arc<std::sync::atomic::AtomicBool>,
     clipboard_state: &Arc<Mutex<cliprdr::SharedCliprdrState>>,
@@ -2306,11 +2321,7 @@ fn run_rdp_session(
     // → AlertReceived(InternalError) and SPKI → success against the
     // same VM with the same credentials.
     let raw_cert_der = tls_shared
-        .lock()
-        .conn
-        .peer_certificates()
-        .and_then(|certs| certs.first())
-        .map(|cert| cert.as_ref().to_vec())
+        .peer_leaf_cert_der()
         .ok_or_else(|| "no peer certificate after TLS handshake".to_string())?;
 
     // Report the leaf-certificate fingerprint so Kotlin can pin it (TOFU). A
@@ -2524,6 +2535,7 @@ fn run_rdp_session(
     let stop_input = Arc::new(std::sync::atomic::AtomicBool::new(false));
     let input_thread = if fastpath_input_supported {
         let queue = Arc::clone(input_queue);
+        let wake = Arc::clone(input_wake);
         let mut sink = tls_shared.clone();
         let st = Arc::clone(state);
         let stop = Arc::clone(&stop_input);
@@ -2538,26 +2550,40 @@ fn run_rdp_session(
             use ironrdp_pdu::input::fast_path::FastPathInput;
             use std::io::Write as _;
             use std::sync::atomic::Ordering;
+            const COALESCED_CLICK_HOLD: std::time::Duration = std::time::Duration::from_millis(12);
+            let mut deferred: Vec<InputEvent> = Vec::new();
             loop {
                 if stop.load(Ordering::Acquire) || st.read().map(|s| s.shutdown).unwrap_or(true) {
                     break;
                 }
-                // Scope the guard: a `match queue.lock() { .. }` holds it for the
-                // whole match, so sleeping in an arm would idle *while holding
-                // the queue* and starve the producer — measured as the offered
-                // rate collapsing from 60/s to 3.5/s.
-                let pending: Vec<InputEvent> = {
+                let raw_batch: Vec<InputEvent> = if !deferred.is_empty() {
+                    let mut batch = std::mem::take(&mut deferred);
+                    if let Ok(mut q) = queue.lock() {
+                        batch.append(&mut *q);
+                    }
+                    batch
+                } else {
                     match queue.lock() {
-                        Ok(mut q) => std::mem::take(&mut *q),
+                        Ok(mut q) => {
+                            if q.is_empty() {
+                                let (mut q2, _) = wake
+                                    .wait_timeout(q, std::time::Duration::from_millis(50))
+                                    .unwrap_or_else(|e| e.into_inner());
+                                std::mem::take(&mut *q2)
+                            } else {
+                                std::mem::take(&mut *q)
+                            }
+                        }
                         Err(_) => break,
                     }
                 };
-                if pending.is_empty() {
-                    // 3ms keeps a 60Hz drag from waiting a whole frame without
-                    // spinning a core when idle.
-                    std::thread::sleep(std::time::Duration::from_millis(3));
+                if raw_batch.is_empty() {
                     continue;
                 }
+                let (pending, rest) = split_coalesced_click_batch(raw_batch);
+                let hold_before_rest = !rest.is_empty();
+                deferred = rest;
+
                 let n = pending.len() as u64;
                 let events = fastpath_events_for(&mut db, pending, uni_ok, &uni_dropped);
                 if events.is_empty() {
@@ -2573,7 +2599,7 @@ fn run_rdp_session(
                         continue;
                     }
                 };
-                if let Err(e) = sink.write_all(&frame) {
+                if let Err(e) = sink.write_all(&frame).and_then(|()| sink.flush()) {
                     // The session loop owns teardown; a write failing here just
                     // means the connection is going away.
                     debug!("Input write ended: {e}");
@@ -2581,6 +2607,9 @@ fn run_rdp_session(
                 }
                 counters.flushes.fetch_add(1, Ordering::Relaxed);
                 counters.events.fetch_add(n, Ordering::Relaxed);
+                if hold_before_rest {
+                    std::thread::sleep(COALESCED_CLICK_HOLD);
+                }
             }
             debug!("Input thread exiting");
         }))
@@ -3130,6 +3159,7 @@ fn run_rdp_session(
     // from a failure — so signal the input thread separately rather than
     // forging a shutdown it can misread (#477).
     stop_input.store(true, std::sync::atomic::Ordering::Release);
+    input_wake.notify_all();
     if let Some(handle) = input_thread {
         let _ = handle.join();
     }
@@ -3182,35 +3212,162 @@ const PERF_REPORT_INTERVAL: std::time::Duration = std::time::Duration::from_secs
 /// Each `read`/`write` takes the lock and drops it, so `Framed`'s multi-call
 /// reads interleave with input writes at TLS-record granularity, which rustls
 /// handles: it is one `ClientConnection` mutated under one mutex, never two.
+struct SharedTlsInner {
+    conn: rustls::ClientConnection,
+    write_sock: std::net::TcpStream,
+}
+
+/// Shared TLS session with decoupled blocking socket reads and non-blocking TLS
+/// state locking.
+///
+/// Previously `SharedTls` wrapped `Mutex<rustls::StreamOwned<ClientConnection, TcpStream>>`,
+/// which held the single mutex across the kernel `TcpStream::read` syscall (`100 ms`
+/// `IDLE_TIMEOUT`), and on Linux futex wakeup races the tight `TimedOut -> continue`
+/// reader loop could starve `input_thread` writes for seconds at a time.
+///
+/// Here `read_sock` (`TcpStream::try_clone`) blocks on incoming network bytes
+/// **outside** `inner`, while `inner` (`ClientConnection` + `write_sock`) is held
+/// only for microseconds during in-memory TLS encrypt/decrypt and non-blocking
+/// socket writes. `input_thread` clicks therefore encrypt and flush immediately
+/// even while the session loop is parked waiting for the next server frame.
 #[derive(Clone)]
-struct SharedTls(Arc<Mutex<rustls::StreamOwned<rustls::ClientConnection, std::net::TcpStream>>>);
+struct SharedTls {
+    inner: Arc<Mutex<SharedTlsInner>>,
+    read_sock: Arc<Mutex<std::net::TcpStream>>,
+}
 
 impl SharedTls {
     fn new(stream: rustls::StreamOwned<rustls::ClientConnection, std::net::TcpStream>) -> Self {
-        Self(Arc::new(Mutex::new(stream)))
+        let (conn, write_sock) = stream.into_parts();
+        let read_sock = write_sock
+            .try_clone()
+            .expect("TcpStream::try_clone for SharedTls reader");
+        Self {
+            inner: Arc::new(Mutex::new(SharedTlsInner { conn, write_sock })),
+            read_sock: Arc::new(Mutex::new(read_sock)),
+        }
     }
 
-    /// Lock, recovering from poisoning. A panicking peer thread leaves the TLS
-    /// state untouched (we only ever hold the guard across one read or write),
-    /// so continuing beats tearing down a working session.
-    fn lock(&self) -> std::sync::MutexGuard<'_, rustls::StreamOwned<rustls::ClientConnection, std::net::TcpStream>> {
-        self.0.lock().unwrap_or_else(|e| e.into_inner())
+    fn lock_inner(&self) -> std::sync::MutexGuard<'_, SharedTlsInner> {
+        self.inner.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn lock_read_sock(&self) -> std::sync::MutexGuard<'_, std::net::TcpStream> {
+        self.read_sock.lock().unwrap_or_else(|e| e.into_inner())
+    }
+
+    fn peer_leaf_cert_der(&self) -> Option<Vec<u8>> {
+        self.lock_inner()
+            .conn
+            .peer_certificates()
+            .and_then(|certs| certs.first())
+            .map(|cert| cert.as_ref().to_vec())
     }
 }
 
 impl std::io::Read for SharedTls {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
-        self.lock().read(buf)
+        if buf.is_empty() {
+            return Ok(0);
+        }
+        loop {
+            {
+                let mut guard = self.lock_inner();
+                let SharedTlsInner { conn, write_sock } = &mut *guard;
+                while conn.wants_write() {
+                    conn.write_tls(write_sock)?;
+                }
+                match conn.reader().read(buf) {
+                    Ok(n) => return Ok(n),
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {}
+                    Err(e) => return Err(e),
+                }
+            }
+
+            let mut tls_rx = [0u8; 16 * 1024];
+            let n = self.lock_read_sock().read(&mut tls_rx)?;
+            if n == 0 {
+                let mut guard = self.lock_inner();
+                guard
+                    .conn
+                    .process_new_packets()
+                    .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+                return match guard.conn.reader().read(buf) {
+                    Ok(read_n) => Ok(read_n),
+                    Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                        Err(std::io::Error::from(std::io::ErrorKind::UnexpectedEof))
+                    }
+                    Err(e) => Err(e),
+                };
+            }
+
+            {
+                let mut guard = self.lock_inner();
+                let SharedTlsInner { conn, write_sock } = &mut *guard;
+                let mut cursor = std::io::Cursor::new(&tls_rx[..n]);
+                while (cursor.position() as usize) < n {
+                    let consumed = conn.read_tls(&mut cursor)?;
+                    if consumed == 0 {
+                        break;
+                    }
+                    conn.process_new_packets()
+                        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+                    while conn.wants_write() {
+                        conn.write_tls(write_sock)?;
+                    }
+                }
+            }
+        }
     }
 }
 
 impl std::io::Write for SharedTls {
     fn write(&mut self, buf: &[u8]) -> std::io::Result<usize> {
-        self.lock().write(buf)
+        let mut guard = self.lock_inner();
+        let SharedTlsInner { conn, write_sock } = &mut *guard;
+        let n = conn.writer().write(buf)?;
+        while conn.wants_write() {
+            conn.write_tls(write_sock)?;
+        }
+        Ok(n)
     }
+
     fn flush(&mut self) -> std::io::Result<()> {
-        self.lock().flush()
+        let mut guard = self.lock_inner();
+        let SharedTlsInner { conn, write_sock } = &mut *guard;
+        conn.writer().flush()?;
+        while conn.wants_write() {
+            conn.write_tls(write_sock)?;
+        }
+        write_sock.flush()
     }
+}
+
+/// Split `pending` right before a `MouseButton { button, pressed: false }` that
+/// matches an earlier `MouseButton { button, pressed: true }` in the same batch,
+/// so `move + press` reaches Wayland/XDG-Portal compositors (KRDP/KWin) in its
+/// own frame before the release arrives after `COALESCED_CLICK_HOLD`.
+fn split_coalesced_click_batch(mut pending: Vec<InputEvent>) -> (Vec<InputEvent>, Vec<InputEvent>) {
+    let mut pressed_in_batch: Option<MouseButton> = None;
+    for (idx, ev) in pending.iter().enumerate() {
+        match ev {
+            InputEvent::MouseButton {
+                button,
+                pressed: true,
+            } => {
+                pressed_in_batch = Some(*button);
+            }
+            InputEvent::MouseButton {
+                button,
+                pressed: false,
+            } if pressed_in_batch == Some(*button) => {
+                let rest = pending.split_off(idx);
+                return (pending, rest);
+            }
+            _ => {}
+        }
+    }
+    (pending, Vec::new())
 }
 
 /// Input delivery counters, shared so the input thread can record what it sent
@@ -3910,6 +4067,7 @@ fn socks5_connect(
     use std::io::{Error, ErrorKind, Read, Write};
 
     let mut stream = TcpStream::connect(format!("{}:{}", proxy_host, proxy_port))?;
+    let _ = stream.set_nodelay(true);
 
     // METHOD-NEG: ver=5, nmethods=1, methods=[0x00 no-auth]
     stream.write_all(&[0x05, 0x01, 0x00])?;
@@ -5259,5 +5417,151 @@ mod kerberos_tests {
         let msg = diagnose_finalize_error(&conn_err, Some("KDC TCP connect failed: timed out"));
         assert!(msg.contains("wrong username or password"), "{msg}");
         assert!(msg.contains("Kerberos KDC error: KDC TCP connect failed: timed out"), "{msg}");
+    }
+
+    #[test]
+    fn shared_tls_write_does_not_block_behind_idle_socket_read() {
+        use crate::{create_tls_config, SharedTls};
+        use std::io::{Read as _, Write as _};
+        use std::net::{TcpListener, TcpStream};
+        use std::sync::Arc;
+        use std::time::{Duration, Instant};
+
+        const CERT_DER: &[u8] = &[
+            48, 130, 1, 127, 48, 130, 1, 37, 160, 3, 2, 1, 2, 2, 20, 39, 121, 22, 252, 17, 56, 172,
+            13, 81, 52, 193, 3, 35, 25, 47, 132, 185, 50, 177, 103, 48, 10, 6, 8, 42, 134, 72, 206,
+            61, 4, 3, 2, 48, 20, 49, 18, 48, 16, 6, 3, 85, 4, 3, 12, 9, 108, 111, 99, 97, 108, 104,
+            111, 115, 116, 48, 32, 23, 13, 50, 54, 49, 50, 48, 53, 50, 48, 52, 49, 53, 50, 90, 24,
+            15, 50, 49, 50, 54, 49, 49, 49, 49, 50, 48, 52, 49, 53, 50, 90, 48, 20, 49, 18, 48, 16,
+            6, 3, 85, 4, 3, 12, 9, 108, 111, 99, 97, 108, 104, 111, 115, 116, 48, 89, 48, 19, 6, 7,
+            42, 134, 72, 206, 61, 2, 1, 6, 8, 42, 134, 72, 206, 61, 3, 1, 7, 3, 66, 0, 4, 213, 138,
+            235, 110, 1, 226, 246, 171, 9, 89, 153, 47, 30, 103, 113, 227, 125, 253, 247, 79, 255,
+            158, 159, 114, 99, 225, 154, 14, 222, 198, 179, 246, 85, 217, 242, 74, 184, 185, 171,
+            82, 83, 234, 243, 67, 110, 195, 51, 169, 241, 7, 176, 193, 178, 44, 157, 28, 88, 148,
+            234, 146, 253, 144, 157, 68, 163, 83, 48, 81, 48, 29, 6, 3, 85, 29, 14, 4, 22, 4, 20,
+            244, 173, 225, 5, 119, 55, 88, 8, 123, 93, 161, 221, 108, 173, 106, 202, 212, 95, 133,
+            232, 48, 31, 6, 3, 85, 29, 35, 4, 24, 48, 22, 128, 20, 244, 173, 225, 5, 119, 55, 88,
+            8, 123, 93, 161, 221, 108, 173, 106, 202, 212, 95, 133, 232, 48, 15, 6, 3, 85, 29, 19,
+            1, 1, 255, 4, 5, 48, 3, 1, 1, 255, 48, 10, 6, 8, 42, 134, 72, 206, 61, 4, 3, 2, 3, 72,
+            0, 48, 69, 2, 32, 57, 146, 42, 100, 194, 249, 190, 67, 198, 178, 220, 200, 144, 38,
+            147, 13, 176, 187, 105, 138, 15, 147, 56, 161, 165, 48, 75, 131, 78, 223, 102, 9, 2,
+            33, 0, 150, 93, 14, 179, 6, 208, 134, 71, 184, 26, 57, 76, 241, 152, 172, 181, 174, 67,
+            15, 30, 198, 182, 71, 147, 76, 83, 212, 93, 110, 170, 141, 166,
+        ];
+        const KEY_DER: &[u8] = &[
+            48, 129, 135, 2, 1, 0, 48, 19, 6, 7, 42, 134, 72, 206, 61, 2, 1, 6, 8, 42, 134, 72,
+            206, 61, 3, 1, 7, 4, 109, 48, 107, 2, 1, 1, 4, 32, 199, 106, 137, 13, 34, 14, 23, 44,
+            225, 210, 147, 214, 115, 30, 76, 24, 66, 171, 74, 178, 202, 139, 70, 175, 37, 236, 201,
+            15, 55, 247, 5, 34, 161, 68, 3, 66, 0, 4, 213, 138, 235, 110, 1, 226, 246, 171, 9, 89,
+            153, 47, 30, 103, 113, 227, 125, 253, 247, 79, 255, 158, 159, 114, 99, 225, 154, 14,
+            222, 198, 179, 246, 85, 217, 242, 74, 184, 185, 171, 82, 83, 234, 243, 67, 110, 195,
+            51, 169, 241, 7, 176, 193, 178, 44, 157, 28, 88, 148, 234, 146, 253, 144, 157, 68,
+        ];
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        let server = std::thread::spawn(move || {
+            let (mut sock, _) = listener.accept().unwrap();
+            sock.set_nodelay(true).unwrap();
+            let cert = rustls::pki_types::CertificateDer::from(CERT_DER.to_vec());
+            let key = rustls::pki_types::PrivateKeyDer::Pkcs8(
+                rustls::pki_types::PrivatePkcs8KeyDer::from(KEY_DER.to_vec()),
+            );
+            let cfg = rustls::ServerConfig::builder_with_provider(Arc::new(
+                rustls::crypto::ring::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert], key)
+            .unwrap();
+            let mut srv_conn = rustls::ServerConnection::new(Arc::new(cfg)).unwrap();
+            srv_conn.complete_io(&mut sock).unwrap();
+            let mut tls = rustls::StreamOwned::new(srv_conn, sock);
+            // Server stays silent until it receives the client's click payload,
+            // then echoes a frame back.
+            let mut got = [0u8; 5];
+            tls.read_exact(&mut got).unwrap();
+            assert_eq!(&got, b"CLICK");
+            tls.write_all(b"FRAME").unwrap();
+            tls.flush().unwrap();
+        });
+
+        let mut client_sock = TcpStream::connect(addr).unwrap();
+        client_sock.set_nodelay(true).unwrap();
+        client_sock
+            .set_read_timeout(Some(Duration::from_millis(600)))
+            .unwrap();
+        let tls_cfg = create_tls_config(None).unwrap();
+        let mut cli_conn = rustls::ClientConnection::new(
+            Arc::new(tls_cfg),
+            rustls::pki_types::ServerName::try_from("localhost").unwrap(),
+        )
+        .unwrap();
+        cli_conn.complete_io(&mut client_sock).unwrap();
+
+        let mut reader = SharedTls::new(rustls::StreamOwned::new(cli_conn, client_sock));
+        let mut writer = reader.clone();
+
+        let read_handle = std::thread::spawn(move || {
+            let mut buf = [0u8; 5];
+            loop {
+                match reader.read(&mut buf) {
+                    Ok(n) => return buf[..n].to_vec(),
+                    Err(e)
+                        if e.kind() == std::io::ErrorKind::WouldBlock
+                            || e.kind() == std::io::ErrorKind::TimedOut =>
+                    {
+                        continue;
+                    }
+                    Err(e) => panic!("read failed: {e:?}"),
+                }
+            }
+        });
+
+        // Give the reader thread 40 ms to park inside its blocking 600 ms read.
+        std::thread::sleep(Duration::from_millis(40));
+
+        let t0 = Instant::now();
+        writer.write_all(b"CLICK").unwrap();
+        writer.flush().unwrap();
+        let write_elapsed = t0.elapsed();
+
+        let echoed = read_handle.join().unwrap();
+        assert_eq!(echoed.as_slice(), b"FRAME");
+        server.join().unwrap();
+
+        assert!(
+            write_elapsed < Duration::from_millis(50),
+            "SharedTls write stalled behind idle read for {write_elapsed:?} (expected < 50ms)"
+        );
+    }
+
+    #[test]
+    fn split_coalesced_click_batch_separates_press_and_release() {
+        use crate::{split_coalesced_click_batch, InputEvent, MouseButton};
+
+        let batch = vec![
+            InputEvent::MouseMove { x: 100, y: 200 },
+            InputEvent::MouseButton {
+                button: MouseButton::Left,
+                pressed: true,
+            },
+            InputEvent::MouseButton {
+                button: MouseButton::Left,
+                pressed: false,
+            },
+        ];
+        let (first, rest) = split_coalesced_click_batch(batch);
+        assert_eq!(first.len(), 2);
+        assert_eq!(rest.len(), 1);
+        assert!(matches!(
+            rest[0],
+            InputEvent::MouseButton {
+                button: MouseButton::Left,
+                pressed: false
+            }
+        ));
     }
 }

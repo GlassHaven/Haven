@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.22
+
+- Cut RDP AVC420 (`KRDP` / `EGFX`) chroma plane packing overhead in `Avc420MediaCodecDecoder` by copying each source `DirectByteBuffer` row in a single bulk transfer before de-interleaving `NV12` / `NV21` chroma in memory instead of issuing per-sample JNI `ByteBuffer.get(int)` calls (`~124 ms` down to single-digit milliseconds per `4480x1754` frame).
+- Decouple blocking socket reads from the `rustls::ClientConnection` lock in `rdp-transport` (`SharedTls`), wake `input_thread` immediately via `Condvar`, enable `TCP_NODELAY` on RDP and SSH SOCKS5 forward sockets, and separate coalesced `press + release` batches by `12 ms` so pointer clicks flush immediately without stalling behind idle socket read timeouts or getting dropped on Wayland/XDG-Portal servers.
+
 ## v6.0.21
 
 - Raise the remote-desktop pinch-zoom ceiling to `20x` across RDP, SPICE, GLKVM, and VNC (including `TOUCHSCREEN` viewport navigation) so wide multi-monitor desktops viewed on portrait phones can zoom in two additional doublings beyond the prior `5x` limit.

@@ -3684,6 +3684,17 @@ class DesktopViewModel @Inject constructor(
         sendToActive { it.sendMouseMove(x, y) }
     }
 
+    fun sendPointerDelta(dx: Int, dy: Int) {
+        if (dx == 0 && dy == 0) return
+        desktopSessionRegistry.recordUserInteraction(
+            profileId = activeTab.value?.profileId,
+            type = "move_delta",
+            x = dx,
+            y = dy,
+        )
+        sendToActive { it.sendMouseDelta(dx, dy) }
+    }
+
     fun pressButton(button: Int = 1) {
         sendToActive { it.sendMouseButton(button, pressed = true) }
     }

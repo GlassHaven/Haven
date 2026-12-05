@@ -30,6 +30,9 @@ interface RemoteDesktopSession : Closeable {
     /** Move the remote pointer to (x, y) in framebuffer coordinates. */
     fun sendMouseMove(x: Int, y: Int)
 
+    /** Move the remote pointer by an unclamped relative `(dx, dy)` delta (#608). */
+    fun sendMouseDelta(dx: Int, dy: Int) {}
+
     /** Press or release a mouse button at the current pointer position. */
     fun sendMouseButton(button: Int, pressed: Boolean)
 

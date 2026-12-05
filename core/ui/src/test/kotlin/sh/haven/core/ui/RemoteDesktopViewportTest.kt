@@ -447,4 +447,18 @@ class RemoteDesktopViewportTest {
         restored.syncVirtualCursorSeed(inputMode = "TOUCHPAD", pointerPos = 0 to 0)
         assertEquals(522 to 378, restored.virtualCursor)
     }
+
+    @Test
+    fun `RemoteRelativeDeltaAccumulator preserves sub-pixel remainders and never clamps negative motion (#608)`() {
+        val acc = RemoteRelativeDeltaAccumulator()
+        // Sub-pixel negative motion accumulates across frames and emits negative steps without clamping at 0:
+        assertEquals(0 to 0, acc.step(-0.4f, -0.35f))
+        assertEquals(0 to 0, acc.step(-0.4f, -0.35f))
+        assertEquals(-1 to -1, acc.step(-0.4f, -0.4f))
+        // Remainder (-0.2, -0.1) carries into (-0.85, -0.5) -> (-1.05, -0.6) -> emits (-1, 0), rem (-0.05, -0.6):
+        assertEquals(-1 to 0, acc.step(-0.85f, -0.5f))
+
+        // Large upward/leftward swipe (-260, -210.4) + rem (-0.05, -0.6) = (-260.05, -211.0) -> (-260, -211):
+        assertEquals(-260 to -211, acc.step(-260f, -210.4f))
+    }
 }

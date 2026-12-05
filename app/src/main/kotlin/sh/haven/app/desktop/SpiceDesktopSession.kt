@@ -17,6 +17,10 @@ class SpiceDesktopSession(private val session: SpiceSession) : RemoteDesktopSess
         session.sendMouseMove(x, y)
     }
 
+    override fun sendMouseDelta(dx: Int, dy: Int) {
+        session.sendMouseDelta(dx, dy)
+    }
+
     override fun sendMouseButton(button: Int, pressed: Boolean) {
         session.sendMouseButton(toSpiceButton(button), pressed)
     }

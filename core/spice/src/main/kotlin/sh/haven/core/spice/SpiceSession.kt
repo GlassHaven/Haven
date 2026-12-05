@@ -9,6 +9,7 @@ import sh.haven.spice.CursorData
 import sh.haven.spice.FrameCallback
 import sh.haven.spice.FrameData
 import sh.haven.spice.MouseButton
+import sh.haven.spice.MouseModeCallback
 import sh.haven.spice.SessionCallback
 import sh.haven.spice.SpiceClient
 import sh.haven.spice.SpiceConfig
@@ -66,6 +67,14 @@ class SpiceSession(
     /** Bumped once per in-place framebuffer update so draw scopes repaint (#607). */
     val frameSeq: StateFlow<Long> get() = _frameSeq
     private val _frameSeq = MutableStateFlow(0L)
+
+    /**
+     * True when the SPICE server uses `SPICE_MOUSE_MODE_SERVER` (relative PS/2
+     * mouse deltas; absolute coordinates ignored, #608). Updated on `MAIN_INIT`
+     * and `MAIN_MOUSE_MODE`.
+     */
+    val serverMouseMode: StateFlow<Boolean> get() = _serverMouseMode
+    private val _serverMouseMode = MutableStateFlow(false)
 
     /**
      * Called when the server pushes a new cursor shape / visibility. Args mirror
@@ -156,10 +165,22 @@ class SpiceSession(
                 }
             })
 
+            c.setMouseModeCallback(object : MouseModeCallback {
+                override fun onMouseMode(serverMode: Boolean) {
+                    if (closed) return
+                    val prev = _serverMouseMode.value
+                    _serverMouseMode.value = serverMode
+                    if (prev != serverMode) {
+                        log("D", "mouse mode: ${if (serverMode) "SERVER (relative)" else "CLIENT (absolute)"}")
+                    }
+                }
+            })
+
             c.setSessionCallback(object : SessionCallback {
                 override fun onConnected(width: UShort, height: UShort) {
                     if (closed) return
-                    log("D", "SPICE session established: ${width}x${height}")
+                    _serverMouseMode.value = c.isServerMouseMode()
+                    log("D", "SPICE session established: ${width}x${height} (serverMouseMode=${_serverMouseMode.value})")
                     onConnected?.invoke(width.toInt(), height.toInt())
                 }
 
@@ -242,6 +263,15 @@ class SpiceSession(
         client?.sendMouseMove(x, y)
     }
 
+    fun sendMouseDelta(dx: Int, dy: Int) {
+        if (closed || (dx == 0 && dy == 0)) return
+        val n = ++mouseMoveCount
+        if (n <= 10 || n % 100 == 0L) {
+            log("D", "input: mouse delta #$n -> ($dx,$dy)")
+        }
+        client?.sendMouseDelta(dx, dy)
+    }
+
     fun sendMouseButton(button: MouseButton, pressed: Boolean) {
         if (closed) return
         log("D", "input: mouse $button ${if (pressed) "down" else "up"} (after $mouseMoveCount moves)")
@@ -250,7 +280,13 @@ class SpiceSession(
 
     fun sendMouseClick(x: Int, y: Int, button: MouseButton = MouseButton.LEFT) {
         if (closed) return
-        sendMouseMove(x, y)
+        // #608: in SPICE_MOUSE_MODE_SERVER (PS/2 relative mouse), touchpad
+        // motion already positioned the guest cursor via unclamped deltas;
+        // sending virtualCursor (x, y) here would diff against last_pointer
+        // and jump the pointer away right before clicking.
+        if (!_serverMouseMode.value) {
+            sendMouseMove(x, y)
+        }
         sendMouseButton(button, true)
         sendMouseButton(button, false)
     }

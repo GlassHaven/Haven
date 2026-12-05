@@ -657,6 +657,31 @@ class RemoteDesktopViewportState(
     }
 }
 
+/**
+ * Sub-pixel fractional remainder accumulator for unclamped relative touchpad
+ * motion (`SPICE_MOUSE_MODE_SERVER`, #608), preserving sub-pixel finger travel
+ * across move events without clamping to `[0, fbWidth - 1]`.
+ */
+class RemoteRelativeDeltaAccumulator {
+    private var remX: Float = 0f
+    private var remY: Float = 0f
+
+    fun step(deltaX: Float, deltaY: Float): Pair<Int, Int> {
+        val totalX = remX + deltaX
+        val totalY = remY + deltaY
+        val intX = totalX.toInt()
+        val intY = totalY.toInt()
+        remX = totalX - intX
+        remY = totalY - intY
+        return intX to intY
+    }
+
+    fun reset() {
+        remX = 0f
+        remY = 0f
+    }
+}
+
 @Composable
 fun rememberRemoteDesktopViewportState(
     inputMode: String,
@@ -740,6 +765,7 @@ fun RemoteDesktopViewport(
     onRightClick: (Int, Int) -> Unit,
     onDragStart: (Int, Int) -> Unit,
     onDrag: (Int, Int) -> Unit,
+    onDragDelta: ((Int, Int) -> Unit)? = null,
     onDragEnd: () -> Unit,
     onScrollUp: () -> Unit,
     onScrollDown: () -> Unit,
@@ -768,6 +794,7 @@ fun RemoteDesktopViewport(
     val currentOnRightClick by rememberUpdatedState(onRightClick)
     val currentOnDragStart by rememberUpdatedState(onDragStart)
     val currentOnDrag by rememberUpdatedState(onDrag)
+    val currentOnDragDelta by rememberUpdatedState(onDragDelta)
     val currentOnDragEnd by rememberUpdatedState(onDragEnd)
     val currentOnScrollUp by rememberUpdatedState(onScrollUp)
     val currentOnScrollDown by rememberUpdatedState(onScrollDown)
@@ -882,6 +909,7 @@ fun RemoteDesktopViewport(
                     var lastSinglePos = firstDown.position
                     var dragging = false
                     var longPressFired = false
+                    val relativeDeltaAccumulator = RemoteRelativeDeltaAccumulator()
                     val longPressMs = viewConfiguration.longPressTimeoutMillis
                     val downUptimeMs = firstDown.uptimeMillis
                     val isFollowUpTouch = !isMouseDevice && inputMode == "TOUCHPAD" &&
@@ -1103,20 +1131,36 @@ fun RemoteDesktopViewport(
                             } else if (inputMode == "TOUCHPAD") {
                                 if (!longPressFired) {
                                     val scale = if (state.zoom > 0f) state.zoom else 1f
-                                    val (nx, ny) = state.stepVirtualCursor(
-                                        deltaX = deltaScreen.x / scale * touchpadSensitivity,
-                                        deltaY = deltaScreen.y / scale * touchpadSensitivity,
-                                        fbWidth = frame.width,
-                                        fbHeight = frame.height,
-                                    )
-                                    if (totalMovement >= touchSlopPx) {
-                                        when {
-                                            activeHeld != null -> currentOnDrag(nx, ny)
-                                            isFollowUpTouch && !dragButtonPressed -> {
-                                                currentOnDragStart(nx, ny)
+                                    val scaledDx = deltaScreen.x / scale * touchpadSensitivity
+                                    val scaledDy = deltaScreen.y / scale * touchpadSensitivity
+                                    val deltaCallback = currentOnDragDelta
+                                    if (deltaCallback != null) {
+                                        val (intDx, intDy) = relativeDeltaAccumulator.step(scaledDx, scaledDy)
+                                        if (totalMovement >= touchSlopPx) {
+                                            if (isFollowUpTouch && !dragButtonPressed) {
+                                                currentOnPressButton(1)
                                                 dragButtonPressed = true
                                             }
-                                            else -> currentOnDrag(nx, ny)
+                                            if (intDx != 0 || intDy != 0) {
+                                                deltaCallback(intDx, intDy)
+                                            }
+                                        }
+                                    } else {
+                                        val (nx, ny) = state.stepVirtualCursor(
+                                            deltaX = scaledDx,
+                                            deltaY = scaledDy,
+                                            fbWidth = frame.width,
+                                            fbHeight = frame.height,
+                                        )
+                                        if (totalMovement >= touchSlopPx) {
+                                            when {
+                                                activeHeld != null -> currentOnDrag(nx, ny)
+                                                isFollowUpTouch && !dragButtonPressed -> {
+                                                    currentOnDragStart(nx, ny)
+                                                    dragButtonPressed = true
+                                                }
+                                                else -> currentOnDrag(nx, ny)
+                                            }
                                         }
                                     }
                                 }

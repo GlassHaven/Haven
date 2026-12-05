@@ -27,6 +27,13 @@ class RdpInputModeTest {
     }
 
     @Test
+    fun `effectiveRdpInputMode forces TOUCHPAD when relativeMouseOnly is true (#608)`() {
+        assertEquals("TOUCHPAD", effectiveRdpInputMode("DIRECT", touchscreenCapable = false, relativeMouseOnly = true))
+        assertEquals("TOUCHPAD", effectiveRdpInputMode("TOUCHSCREEN", touchscreenCapable = true, relativeMouseOnly = true))
+        assertEquals("TOUCHPAD", effectiveRdpInputMode("TOUCHPAD", touchscreenCapable = false, relativeMouseOnly = true))
+    }
+
+    @Test
     fun `nextRdpInputMode cycles 3-way when touchscreenCapable is true`() {
         val step1 = nextRdpInputMode("DIRECT", touchscreenCapable = true)
         assertEquals("TOUCHPAD", step1)

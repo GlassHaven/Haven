@@ -140,6 +140,7 @@ fun RdpSessionContent(
     onRightClick: (Int, Int) -> Unit = { _, _ -> },
     onDragStart: (Int, Int) -> Unit,
     onDrag: (Int, Int) -> Unit,
+    onDragDelta: ((Int, Int) -> Unit)? = null,
     onDragEnd: () -> Unit,
     onScrollUp: () -> Unit,
     onScrollDown: () -> Unit,
@@ -192,12 +193,14 @@ fun RdpSessionContent(
     isActive: Boolean = true,
     sessionKey: String? = null,
     protocolLabel: String = "RDP",
+    relativeMouseOnly: StateFlow<Boolean>? = null,
 ) {
     val connectedState by connected.collectAsState()
     val frameState by frame.collectAsState()
     val errorState by error.collectAsState()
     val pointerState = pointerPos?.collectAsState()?.value ?: (0 to 0)
     val cursorState = cursor?.collectAsState()?.value
+    val relativeOnlyState = relativeMouseOnly?.collectAsState()?.value ?: false
 
     var fullscreen by rememberSaveable { mutableStateOf(false) }
     val view = LocalView.current
@@ -254,6 +257,7 @@ fun RdpSessionContent(
             onRightClick = onRightClick,
             onDragStart = onDragStart,
             onDrag = onDrag,
+            onDragDelta = onDragDelta,
             onDragEnd = onDragEnd,
             onScrollUp = onScrollUp,
             onScrollDown = onScrollDown,
@@ -281,6 +285,7 @@ fun RdpSessionContent(
             onChipAnchorChange = onChipAnchorChange,
             isActive = isActive,
             sessionKey = sessionKey,
+            relativeMouseOnly = relativeOnlyState,
         )
     } else {
         DesktopPlaceholder(
@@ -456,6 +461,7 @@ private fun RdpViewer(
     onRightClick: (Int, Int) -> Unit = { _, _ -> },
     onDragStart: (Int, Int) -> Unit,
     onDrag: (Int, Int) -> Unit,
+    onDragDelta: ((Int, Int) -> Unit)? = null,
     onDragEnd: () -> Unit,
     onScrollUp: () -> Unit,
     onScrollDown: () -> Unit,
@@ -487,11 +493,14 @@ private fun RdpViewer(
     onChipAnchorChange: (sh.haven.core.data.preferences.RdpChipAnchor) -> Unit = {},
     isActive: Boolean = true,
     sessionKey: String? = null,
+    relativeMouseOnly: Boolean = false,
 ) {
     // SPICE and GLKVM reuse RdpViewer without MS-RDPEI; treat TOUCHSCREEN as
-    // DIRECT when no multi-touch channel is attached (#778).
+    // DIRECT when no multi-touch channel is attached (#778). When a SPICE
+    // server announces SPICE_MOUSE_MODE_SERVER (PS/2 relative-only guest, #608),
+    // absolute DIRECT coordinates are ignored by the guest, so force TOUCHPAD.
     val touchscreenCapable = onTouchFrame != null
-    val effectiveInputMode = effectiveRdpInputMode(inputMode, touchscreenCapable)
+    val effectiveInputMode = effectiveRdpInputMode(inputMode, touchscreenCapable, relativeMouseOnly)
     // In TOUCHSCREEN mode (#778), all gestures normally forward to the remote
     // digitizer. Toggling this toolbar button temporarily switches canvas
     // gestures to local viewport navigation (pinch to zoom, 1- or 2-finger drag
@@ -556,7 +565,7 @@ private fun RdpViewer(
         }
     }
     val (externalCursorX, externalCursorY) =
-        if (effectiveInputMode == "TOUCHPAD") viewportState.virtualCursor else pointerPos
+        if (effectiveInputMode == "TOUCHPAD" && !relativeMouseOnly) viewportState.virtualCursor else pointerPos
     val externalDisplay = sh.haven.core.ui.rememberExternalDisplayProjection(
         frame = frame,
         frameSeqState = frameSeq,
@@ -564,14 +573,14 @@ private fun RdpViewer(
         pointerX = externalCursorX,
         pointerY = externalCursorY,
         showCursor = effectiveInputMode != "TOUCHSCREEN",
-        showFallbackCursor = pointerActive && !hasReceivedCursorShape && !fallbackExpired,
+        showFallbackCursor = !relativeMouseOnly && pointerActive && !hasReceivedCursorShape && !fallbackExpired,
         sessionKey = sessionKey,
     )
 
     RemoteDesktopCameraFollowEffect(
         state = viewportState,
         cursorPos = viewportState.virtualCursor,
-        enabled = effectiveInputMode == "TOUCHPAD",
+        enabled = effectiveInputMode == "TOUCHPAD" && !relativeMouseOnly,
         fbWidth = frame.width,
         fbHeight = frame.height,
     )
@@ -779,8 +788,8 @@ private fun RdpViewer(
             cursor = cursor,
             pointerPos = pointerPos,
             showCursor = effectiveInputMode != "TOUCHSCREEN",
-            showFallbackCursor = pointerActive && !hasReceivedCursorShape && !fallbackExpired,
-            useVirtualCursorPositionForOverlay = effectiveInputMode == "TOUCHPAD",
+            showFallbackCursor = !relativeMouseOnly && pointerActive && !hasReceivedCursorShape && !fallbackExpired,
+            useVirtualCursorPositionForOverlay = effectiveInputMode == "TOUCHPAD" && !relativeMouseOnly,
             hardwareKeyFocus = hardwareKeyFocus,
             onCanvasFocusChanged = { canvasFocused = it },
             shouldReclaimHardwareKeyFocusOnTap = {
@@ -793,6 +802,7 @@ private fun RdpViewer(
             onRightClick = onRightClick,
             onDragStart = onDragStart,
             onDrag = onDrag,
+            onDragDelta = if (relativeMouseOnly) onDragDelta else null,
             onDragEnd = onDragEnd,
             onScrollUp = onScrollUp,
             onScrollDown = onScrollDown,
@@ -1346,8 +1356,15 @@ private fun RdpViewer(
     }
 }
 
-internal fun effectiveRdpInputMode(inputMode: String, touchscreenCapable: Boolean): String =
-    if (inputMode == "TOUCHSCREEN" && !touchscreenCapable) "DIRECT" else inputMode
+internal fun effectiveRdpInputMode(
+    inputMode: String,
+    touchscreenCapable: Boolean,
+    relativeMouseOnly: Boolean = false,
+): String = when {
+    relativeMouseOnly -> "TOUCHPAD"
+    inputMode == "TOUCHSCREEN" && !touchscreenCapable -> "DIRECT"
+    else -> inputMode
+}
 
 internal fun nextRdpInputMode(inputMode: String, touchscreenCapable: Boolean): String = when {
     inputMode == "TOUCHPAD" && touchscreenCapable -> "TOUCHSCREEN"

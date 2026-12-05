@@ -504,6 +504,7 @@ fun DesktopScreen(
                                 desktopViewModel.pressButton(1)
                             },
                             onDrag = { x, y -> desktopViewModel.sendPointer(x, y) },
+                            onDragDelta = { dx, dy -> desktopViewModel.sendPointerDelta(dx, dy) },
                             onDragEnd = { desktopViewModel.releaseButton(1) },
                             onScrollUp = { desktopViewModel.scrollUp() },
                             onScrollDown = { desktopViewModel.scrollDown() },
@@ -524,6 +525,7 @@ fun DesktopScreen(
                             onFullscreenChanged = onFullscreenChanged,
                             cursor = tab.cursor,
                             pointerPos = tab.pointerPos,
+                            relativeMouseOnly = tab.serverMouseMode,
                             inputMode = inputMode,
                             onSetInputMode = onSetInputMode,
                             touchpadSensitivity = touchpadSensitivity,
@@ -571,6 +573,7 @@ fun DesktopScreen(
                                 desktopViewModel.pressButton(1)
                             },
                             onDrag = { x, y -> desktopViewModel.sendPointer(x, y) },
+                            onDragDelta = { dx, dy -> desktopViewModel.sendPointerDelta(dx, dy) },
                             onDragEnd = { desktopViewModel.releaseButton(1) },
                             onScrollUp = { desktopViewModel.scrollUp() },
                             onScrollDown = { desktopViewModel.scrollDown() },

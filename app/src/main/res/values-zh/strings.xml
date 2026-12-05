@@ -432,11 +432,14 @@
     <string name="agent_sign_deny">拒绝</string>
     <string name="agent_sign_prompt_subtitle">%1$s，密钥 %2$s</string>
     <string name="agent_sign_channel_name">SSH 密钥使用请求</string>
-    <string name="agent_sign_channel_desc">在转发的 SSH 代理密钥签名前询问。如果 %1$d 秒内未回答，则拒绝。</string>
+    <string name="agent_sign_channel_desc">在转发的 SSH 代理密钥签名前询问。如果在设置中选择的等待时间内未回答，则拒绝。</string>
     <string name="agent_sign_notif_title">SSH 密钥使用：%1$s</string>
     <string name="agent_sign_notif_tap">密钥 %1$s 请求签名。允许吗？</string>
     <string name="agent_sign_notif_verify">密钥 %1$s 请求签名。点按以在 Haven 中验证。</string>
     <string name="agent_sign_notif_timeout">如果您未回答，将在 %1$d 秒后自动拒绝。</string>
     <string name="agent_sign_notif_public_title">SSH 密钥使用请求</string>
     <string name="agent_sign_notif_public_text">解锁以回答。</string>
+    <string name="agent_sign_purpose_login">用途：以 %1$s 身份登录</string>
+    <string name="agent_sign_purpose_sshsig">用途：签名数据（标签 %1$s）</string>
+    <string name="agent_sign_purpose_unknown">用途：无法识别</string>
 </resources>

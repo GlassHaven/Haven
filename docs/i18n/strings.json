@@ -8215,24 +8215,22 @@
     },
     {
      "name": "agent_sign_channel_desc",
-     "en": "Asks before a forwarded SSH agent key signs. Refused if not answered within %1$d seconds.",
+     "en": "Asks before a forwarded SSH agent key signs. Refused if not answered within the wait time set in Settings.",
      "comment": "Forwarded SSH agent: ask before each signature",
-     "args": [
-      "%1$d"
-     ],
+     "args": [],
      "t": {
-      "ar": "يسأل قبل أن يوقّع مفتاح وكيل SSH المُمرَّر. يُرفض الطلب إذا لم تتم الإجابة خلال %1$d ثانية.",
-      "bn": "ফরোয়ার্ড করা SSH এজেন্ট কী স্বাক্ষর করার আগে জিজ্ঞাসা করে। %1$d সেকেন্ডের মধ্যে উত্তর না দিলে প্রত্যাখ্যাত হয়।",
-      "de": "Fragt nach, bevor ein weitergeleiteter SSH-Agent-Schlüssel signiert. Abgelehnt, wenn innerhalb von %1$d Sekunden keine Antwort kommt.",
-      "es": "Pregunta antes de que una clave del agente SSH reenviado firme. Se rechaza si no se responde en %1$d segundos.",
-      "fr": "Demande avant qu\\'une clé d\\'agent SSH transférée ne signe. Refusé sans réponse sous %1$d secondes.",
-      "hi": "फ़ॉरवर्ड की गई SSH एजेंट कुंजी के हस्ताक्षर करने से पहले पूछता है। %1$d सेकंड में उत्तर न मिलने पर अस्वीकार।",
-      "ja": "転送されたSSHエージェントの鍵が署名する前に確認します。%1$d秒以内に応答がない場合は拒否されます。",
-      "ko": "전달된 SSH 에이전트 키가 서명하기 전에 묻습니다. %1$d초 안에 응답하지 않으면 거부됩니다.",
-      "pt": "Pergunta antes que uma chave do agente SSH encaminhado assine. Recusado se não houver resposta em %1$d segundos.",
-      "ru": "Спрашивает перед подписью перенаправленным ключом SSH-агента. Запрос отклоняется, если нет ответа в течение %1$d секунд.",
-      "sr": "Пита пре него што кључ прослеђеног SSH агента потпише. Одбија се ако нема одговора у року од %1$d секунди.",
-      "zh": "在转发的 SSH 代理密钥签名前询问。如果 %1$d 秒内未回答，则拒绝。"
+      "ar": "يسأل قبل أن يوقّع مفتاح وكيل SSH المُمرَّر. يُرفض الطلب إذا لم تتم الإجابة خلال مدة الانتظار المحددة في الإعدادات.",
+      "bn": "ফরোয়ার্ড করা SSH এজেন্ট কী স্বাক্ষর করার আগে জিজ্ঞাসা করে। সেটিংসে বেছে নেওয়া অপেক্ষার সময়ের মধ্যে উত্তর না দিলে প্রত্যাখ্যাত হয়।",
+      "de": "Fragt nach, bevor ein weitergeleiteter SSH-Agent-Schlüssel signiert. Abgelehnt, wenn innerhalb der in den Einstellungen gewählten Wartezeit keine Antwort kommt.",
+      "es": "Pregunta antes de que una clave del agente SSH reenviado firme. Se rechaza si no se responde dentro del tiempo de espera elegido en Ajustes.",
+      "fr": "Demande avant qu\\'une clé d\\'agent SSH transférée ne signe. Refusé sans réponse dans le délai choisi dans les paramètres.",
+      "hi": "फ़ॉरवर्ड की गई SSH एजेंट कुंजी के हस्ताक्षर करने से पहले पूछता है। सेटिंग्स में चुने गए प्रतीक्षा समय में उत्तर न मिलने पर अस्वीकार।",
+      "ja": "転送されたSSHエージェントの鍵が署名する前に確認します。設定で選んだ待ち時間内に応答がない場合は拒否されます。",
+      "ko": "전달된 SSH 에이전트 키가 서명하기 전에 묻습니다. 설정에서 정한 대기 시간 안에 응답하지 않으면 거부됩니다.",
+      "pt": "Pergunta antes que uma chave do agente SSH encaminhado assine. Recusado se não houver resposta dentro do tempo de espera definido nas Configurações.",
+      "ru": "Спрашивает перед подписью перенаправленным ключом SSH-агента. Запрос отклоняется, если нет ответа за время ожидания, заданное в настройках.",
+      "sr": "Пита пре него што кључ прослеђеног SSH агента потпише. Одбија се ако нема одговора у року изабраном у подешавањима.",
+      "zh": "在转发的 SSH 代理密钥签名前询问。如果在设置中选择的等待时间内未回答，则拒绝。"
      }
     },
     {
@@ -8361,6 +8359,70 @@
       "ru": "Разблокируйте, чтобы ответить.",
       "sr": "Откључајте да бисте одговорили.",
       "zh": "解锁以回答。"
+     }
+    },
+    {
+     "name": "agent_sign_purpose_login",
+     "en": "Purpose: log in as %1$s",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "الغرض: تسجيل الدخول باسم %1$s",
+      "bn": "উদ্দেশ্য: %1$s হিসেবে লগ ইন",
+      "de": "Zweck: Anmeldung als %1$s",
+      "es": "Propósito: iniciar sesión como %1$s",
+      "fr": "But : connexion en tant que %1$s",
+      "hi": "उद्देश्य: %1$s के रूप में लॉग इन",
+      "ja": "目的: %1$s としてログイン",
+      "ko": "목적: %1$s(으)로 로그인",
+      "pt": "Finalidade: entrar como %1$s",
+      "ru": "Цель: вход как %1$s",
+      "sr": "Сврха: пријава као %1$s",
+      "zh": "用途：以 %1$s 身份登录"
+     }
+    },
+    {
+     "name": "agent_sign_purpose_sshsig",
+     "en": "Purpose: sign data (label %1$s)",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "الغرض: توقيع بيانات (التسمية %1$s)",
+      "bn": "উদ্দেশ্য: ডেটা স্বাক্ষর (লেবেল %1$s)",
+      "de": "Zweck: Daten signieren (Bezeichnung %1$s)",
+      "es": "Propósito: firmar datos (etiqueta %1$s)",
+      "fr": "But : signer des données (étiquette %1$s)",
+      "hi": "उद्देश्य: डेटा पर हस्ताक्षर (लेबल %1$s)",
+      "ja": "目的: データへの署名（ラベル %1$s）",
+      "ko": "목적: 데이터 서명(레이블 %1$s)",
+      "pt": "Finalidade: assinar dados (rótulo %1$s)",
+      "ru": "Цель: подпись данных (метка %1$s)",
+      "sr": "Сврха: потписивање података (ознака %1$s)",
+      "zh": "用途：签名数据（标签 %1$s）"
+     }
+    },
+    {
+     "name": "agent_sign_purpose_unknown",
+     "en": "Purpose: not recognised",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "الغرض: غير معروف",
+      "bn": "উদ্দেশ্য: শনাক্ত হয়নি",
+      "de": "Zweck: nicht erkannt",
+      "es": "Propósito: no reconocido",
+      "fr": "But : non reconnu",
+      "hi": "उद्देश्य: पहचाना नहीं गया",
+      "ja": "目的: 不明",
+      "ko": "목적: 알 수 없음",
+      "pt": "Finalidade: não reconhecida",
+      "ru": "Цель: не распознана",
+      "sr": "Сврха: није препозната",
+      "zh": "用途：无法识别"
      }
     }
    ]
@@ -44277,22 +44339,64 @@
     },
     {
      "name": "settings_agent_sign_explain",
-     "en": "Each time a server asks a forwarded key (Forward agent) to sign, Haven asks you first and shows which connection asked. In the background a notification asks. No answer within 60 seconds refuses the request.",
+     "en": "Each time a server asks a forwarded key (Forward agent) to sign, Haven asks you first and shows which connection asked. In the background a notification asks. If you do not answer within the wait time, the request is refused.",
      "comment": "Offline user guide (#833)",
      "args": [],
      "t": {
-      "ar": "في كل مرة يطلب فيها خادم من مفتاح مُمرَّر (تمرير الوكيل) التوقيع، يسألك Haven أولًا ويعرض الاتصال الذي طلب ذلك. في الخلفية يسأل إشعار. إذا لم تتم الإجابة خلال 60 ثانية يُرفض الطلب.",
-      "bn": "যখনই কোনো সার্ভার ফরোয়ার্ড করা কী (এজেন্ট ফরোয়ার্ডিং) দিয়ে স্বাক্ষর করতে বলে, Haven আগে আপনাকে জিজ্ঞাসা করে এবং কোন সংযোগ থেকে অনুরোধ এসেছে তা দেখায়। ব্যাকগ্রাউন্ডে একটি বিজ্ঞপ্তি জিজ্ঞাসা করে। 60 সেকেন্ডের মধ্যে উত্তর না দিলে অনুরোধ প্রত্যাখ্যাত হয়।",
-      "de": "Jedes Mal, wenn ein Server einen weitergeleiteten Schlüssel (Agent-Weiterleitung) zum Signieren auffordert, fragt Haven zuerst und zeigt, welche Verbindung gefragt hat. Im Hintergrund fragt eine Benachrichtigung. Ohne Antwort innerhalb von 60 Sekunden wird die Anfrage abgelehnt.",
-      "es": "Cada vez que un servidor pide a una clave reenviada (reenvío del agente) que firme, Haven te pregunta primero y muestra qué conexión lo pidió. En segundo plano pregunta una notificación. Sin respuesta en 60 segundos, la solicitud se rechaza.",
-      "fr": "Chaque fois qu\\'un serveur demande à une clé transférée (transfert d\\'agent) de signer, Haven vous demande d\\'abord et indique quelle connexion a demandé. En arrière-plan, une notification demande. Sans réponse sous 60 secondes, la demande est refusée.",
-      "hi": "जब भी कोई सर्वर फ़ॉरवर्ड की गई कुंजी (एजेंट फ़ॉरवर्डिंग) से हस्ताक्षर करने को कहता है, Haven पहले आपसे पूछता है और दिखाता है कि किस कनेक्शन ने पूछा। बैकग्राउंड में एक सूचना पूछती है। 60 सेकंड में उत्तर न मिलने पर अनुरोध अस्वीकार हो जाता है।",
-      "ja": "サーバーが転送された鍵（エージェント転送）に署名を求めるたびに、Havenはまず確認し、どの接続から求められたかを表示します。バックグラウンドでは通知で確認します。60秒以内に応答がない場合、リクエストは拒否されます。",
-      "ko": "서버가 전달된 키(에이전트 전달)에 서명을 요청할 때마다 Haven이 먼저 묻고 어느 연결에서 요청했는지 보여 줍니다. 백그라운드에서는 알림으로 묻습니다. 60초 안에 응답하지 않으면 요청이 거부됩니다.",
-      "pt": "Sempre que um servidor pede a uma chave encaminhada (encaminhamento do agente) para assinar, o Haven pergunta primeiro e mostra qual conexão pediu. Em segundo plano, uma notificação pergunta. Sem resposta em 60 segundos, o pedido é recusado.",
-      "ru": "Каждый раз, когда сервер просит перенаправленный ключ (перенаправление агента) подписать, Haven сначала спрашивает вас и показывает, какое подключение запросило. В фоне спрашивает уведомление. Без ответа в течение 60 секунд запрос отклоняется.",
-      "sr": "Сваки пут када сервер затражи од прослеђеног кључа (прослеђивање агента) да потпише, Haven вас прво пита и приказује која веза је затражила. У позадини пита обавештење. Ако нема одговора у року од 60 секунди, захтев се одбија.",
-      "zh": "每当服务器请求转发的密钥（代理转发）签名时，Haven 会先询问您，并显示是哪个连接发出的请求。在后台时由通知询问。60 秒内未回答则拒绝请求。"
+      "ar": "في كل مرة يطلب فيها خادم من مفتاح مُمرَّر (تمرير الوكيل) التوقيع، يسألك Haven أولًا ويعرض الاتصال الذي طلب ذلك. في الخلفية يسأل إشعار. إذا لم تتم الإجابة خلال مدة الانتظار يُرفض الطلب.",
+      "bn": "যখনই কোনো সার্ভার ফরোয়ার্ড করা কী (এজেন্ট ফরোয়ার্ডিং) দিয়ে স্বাক্ষর করতে বলে, Haven আগে আপনাকে জিজ্ঞাসা করে এবং কোন সংযোগ থেকে অনুরোধ এসেছে তা দেখায়। ব্যাকগ্রাউন্ডে একটি বিজ্ঞপ্তি জিজ্ঞাসা করে। অপেক্ষার সময়ের মধ্যে উত্তর না দিলে অনুরোধ প্রত্যাখ্যাত হয়।",
+      "de": "Jedes Mal, wenn ein Server einen weitergeleiteten Schlüssel (Agent-Weiterleitung) zum Signieren auffordert, fragt Haven zuerst und zeigt, welche Verbindung gefragt hat. Im Hintergrund fragt eine Benachrichtigung. Ohne Antwort innerhalb der Wartezeit wird die Anfrage abgelehnt.",
+      "es": "Cada vez que un servidor pide a una clave reenviada (reenvío del agente) que firme, Haven te pregunta primero y muestra qué conexión lo pidió. En segundo plano pregunta una notificación. Sin respuesta dentro del tiempo de espera, la solicitud se rechaza.",
+      "fr": "Chaque fois qu\\'un serveur demande à une clé transférée (transfert d\\'agent) de signer, Haven vous demande d\\'abord et indique quelle connexion a demandé. En arrière-plan, une notification demande. Sans réponse dans le délai d\\'attente, la demande est refusée.",
+      "hi": "जब भी कोई सर्वर फ़ॉरवर्ड की गई कुंजी (एजेंट फ़ॉरवर्डिंग) से हस्ताक्षर करने को कहता है, Haven पहले आपसे पूछता है और दिखाता है कि किस कनेक्शन ने पूछा। बैकग्राउंड में एक सूचना पूछती है। प्रतीक्षा समय में उत्तर न मिलने पर अनुरोध अस्वीकार हो जाता है।",
+      "ja": "サーバーが転送された鍵（エージェント転送）に署名を求めるたびに、Havenはまず確認し、どの接続から求められたかを表示します。バックグラウンドでは通知で確認します。待ち時間内に応答がない場合、リクエストは拒否されます。",
+      "ko": "서버가 전달된 키(에이전트 전달)에 서명을 요청할 때마다 Haven이 먼저 묻고 어느 연결에서 요청했는지 보여 줍니다. 백그라운드에서는 알림으로 묻습니다. 대기 시간 안에 응답하지 않으면 요청이 거부됩니다.",
+      "pt": "Sempre que um servidor pede a uma chave encaminhada (encaminhamento do agente) para assinar, o Haven pergunta primeiro e mostra qual conexão pediu. Em segundo plano, uma notificação pergunta. Sem resposta dentro do tempo de espera, o pedido é recusado.",
+      "ru": "Каждый раз, когда сервер просит перенаправленный ключ (перенаправление агента) подписать, Haven сначала спрашивает вас и показывает, какое подключение запросило. В фоне спрашивает уведомление. Без ответа в течение времени ожидания запрос отклоняется.",
+      "sr": "Сваки пут када сервер затражи од прослеђеног кључа (прослеђивање агента) да потпише, Haven вас прво пита и приказује која веза је затражила. У позадини пита обавештење. Ако нема одговора у току времена чекања, захтев се одбија.",
+      "zh": "每当服务器请求转发的密钥（代理转发）签名时，Haven 会先询问您，并显示是哪个连接发出的请求。在后台时由通知询问。在等待时间内未回答则拒绝请求。"
+     }
+    },
+    {
+     "name": "settings_agent_sign_timeout_title",
+     "en": "Wait time before refusing",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "مدة الانتظار قبل الرفض",
+      "bn": "প্রত্যাখ্যানের আগে অপেক্ষার সময়",
+      "de": "Wartezeit bis zur Ablehnung",
+      "es": "Tiempo de espera antes de rechazar",
+      "fr": "Délai avant refus",
+      "hi": "अस्वीकार करने से पहले प्रतीक्षा समय",
+      "ja": "拒否までの待ち時間",
+      "ko": "거부 전 대기 시간",
+      "pt": "Tempo de espera antes de recusar",
+      "ru": "Время ожидания до отказа",
+      "sr": "Време чекања пре одбијања",
+      "zh": "拒绝前的等待时间"
+     }
+    },
+    {
+     "name": "settings_agent_sign_timeout_value",
+     "en": "%1$d seconds",
+     "comment": "Offline user guide (#833)",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "%1$d ثانية",
+      "bn": "%1$d সেকেন্ড",
+      "de": "%1$d Sekunden",
+      "es": "%1$d segundos",
+      "fr": "%1$d secondes",
+      "hi": "%1$d सेकंड",
+      "ja": "%1$d秒",
+      "ko": "%1$d초",
+      "pt": "%1$d segundos",
+      "ru": "%1$d секунд",
+      "sr": "%1$d секунди",
+      "zh": "%1$d 秒"
      }
     },
     {

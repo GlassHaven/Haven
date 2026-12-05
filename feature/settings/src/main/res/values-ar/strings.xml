@@ -666,7 +666,9 @@
     <string name="settings_desktop_scroll_inertia_title">زخم التمرير في سطح المكتب</string>
     <string name="settings_desktop_scroll_inertia_subtitle">النقر السريع بإصبعين يواصل التمرير البعيد ثم يتباطأ حتى يتوقف، مثل لوحة لمس الحاسوب المحمول</string>
     <string name="settings_agent_sign_title">السؤال قبل استخدام مفتاح مُمرَّر</string>
-    <string name="settings_agent_sign_explain">في كل مرة يطلب فيها خادم من مفتاح مُمرَّر (تمرير الوكيل) التوقيع، يسألك Haven أولًا ويعرض الاتصال الذي طلب ذلك. في الخلفية يسأل إشعار. إذا لم تتم الإجابة خلال 60 ثانية يُرفض الطلب.</string>
+    <string name="settings_agent_sign_explain">في كل مرة يطلب فيها خادم من مفتاح مُمرَّر (تمرير الوكيل) التوقيع، يسألك Haven أولًا ويعرض الاتصال الذي طلب ذلك. في الخلفية يسأل إشعار. إذا لم تتم الإجابة خلال مدة الانتظار يُرفض الطلب.</string>
+    <string name="settings_agent_sign_timeout_title">مدة الانتظار قبل الرفض</string>
+    <string name="settings_agent_sign_timeout_value">%1$d ثانية</string>
     <string name="settings_agent_sign_off">إيقاف (التوقيع دون سؤال)</string>
     <string name="settings_agent_sign_tap">النقر على سماح أو رفض</string>
     <string name="settings_agent_sign_biometric">بصمة الإصبع أو قفل الشاشة</string>

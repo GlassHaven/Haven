@@ -45,6 +45,7 @@ import sh.haven.core.data.preferences.UserPreferencesRepository
 import sh.haven.core.data.preferences.UserPreferencesRepository.AgentSignConfirm
 import sh.haven.core.security.BiometricAuthenticator
 import sh.haven.core.ssh.AgentSignConfirmer
+import sh.haven.core.ssh.AgentSignPurpose
 import sh.haven.core.ssh.AgentSignRequest
 import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
@@ -62,9 +63,9 @@ private const val TAG = "AgentSignApprover"
  *
  * Each forwarded-agent signature blocks the JSch session thread here until
  * the user answers in [AgentSignHost] (foreground) or on the notification
- * (background), or until [TIMEOUT_SECONDS] pass, which refuses. The mode is
- * read from preferences on every request, so a fresh process can never sign
- * before the setting is known.
+ * (background), or until the chosen wait time passes, which refuses. Mode
+ * and wait time are read from preferences on every request, so a fresh
+ * process can never sign before the setting is known.
  */
 @Singleton
 class AgentSignApprover @Inject constructor(
@@ -72,7 +73,12 @@ class AgentSignApprover @Inject constructor(
     private val preferences: UserPreferencesRepository,
 ) : AgentSignConfirmer {
 
-    data class Pending(val id: Long, val request: AgentSignRequest, val mode: AgentSignConfirm)
+    data class Pending(
+        val id: Long,
+        val request: AgentSignRequest,
+        val mode: AgentSignConfirm,
+        val timeoutSeconds: Int,
+    )
 
     private val nextId = AtomicLong(1)
     private val waiters = ConcurrentHashMap<Long, CompletableFuture<Boolean>>()
@@ -90,20 +96,27 @@ class AgentSignApprover @Inject constructor(
         AgentSignConfirm.BIOMETRIC
     }
 
+    private fun currentTimeoutSeconds(): Int = try {
+        runBlocking { withTimeout(5_000) { preferences.agentSignTimeoutSeconds.first() } }
+    } catch (e: Exception) {
+        UserPreferencesRepository.AGENT_SIGN_TIMEOUT_DEFAULT
+    }
+
     override fun confirm(request: AgentSignRequest): Boolean {
         val mode = currentMode()
         if (mode == AgentSignConfirm.OFF) return true
+        val timeoutSeconds = currentTimeoutSeconds()
 
         val id = nextId.getAndIncrement()
         val future = CompletableFuture<Boolean>()
         waiters[id] = future
-        val item = Pending(id, request, mode)
+        val item = Pending(id, request, mode, timeoutSeconds)
         _pending.update { it + item }
         if (!foreground) postNotification(item)
         Log.i(TAG, "Sign request #$id: ${request.keyName} on ${request.sessionLabel} ($mode)")
 
         val allowed = try {
-            future.get(TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            future.get(timeoutSeconds.toLong(), TimeUnit.SECONDS)
         } catch (_: TimeoutException) {
             Log.i(TAG, "Sign request #$id timed out, refused")
             false
@@ -148,7 +161,7 @@ class AgentSignApprover @Inject constructor(
                     context.getString(R.string.agent_sign_channel_name),
                     NotificationManager.IMPORTANCE_HIGH,
                 ).apply {
-                    description = context.getString(R.string.agent_sign_channel_desc, TIMEOUT_SECONDS.toInt())
+                    description = context.getString(R.string.agent_sign_channel_desc)
                     enableVibration(true)
                     lockscreenVisibility = android.app.Notification.VISIBILITY_PRIVATE
                 },
@@ -180,9 +193,10 @@ class AgentSignApprover @Inject constructor(
             if (item.mode == AgentSignConfirm.TAP) R.string.agent_sign_notif_tap else R.string.agent_sign_notif_verify,
             r.keyName,
         )
-        val body = context.getString(R.string.agent_sign_from, r.sessionLabel) + "\n" +
+        val body = purposeText(context, r.purpose) + "\n" +
+            context.getString(R.string.agent_sign_from, r.sessionLabel) + "\n" +
             context.getString(R.string.agent_sign_key, r.keyName) + "\n" + r.fingerprint + "\n\n" +
-            context.getString(R.string.agent_sign_notif_timeout, TIMEOUT_SECONDS.toInt())
+            context.getString(R.string.agent_sign_notif_timeout, item.timeoutSeconds)
         val builder = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_lock_lock)
             .setContentTitle(context.getString(R.string.agent_sign_notif_title, r.sessionLabel))
@@ -201,7 +215,7 @@ class AgentSignApprover @Inject constructor(
             )
             .setAutoCancel(true)
             .setOngoing(true)
-            .setTimeoutAfter(TIMEOUT_SECONDS * 1000)
+            .setTimeoutAfter(item.timeoutSeconds * 1000L)
             .setContentIntent(contentPi)
         if (item.mode == AgentSignConfirm.TAP) {
             // Allow needs the phone unlocked (API 31+), so nobody can approve from the lock screen.
@@ -222,7 +236,6 @@ class AgentSignApprover @Inject constructor(
     }
 
     companion object {
-        const val TIMEOUT_SECONDS = 60L
         const val CHANNEL_ID = "haven-agent-sign"
         fun notifId(requestId: Long): Int = 0x5A60000 + (requestId % 0xFFFF).toInt()
     }
@@ -272,6 +285,8 @@ internal fun AgentSignHost(viewModel: AgentSignHostViewModel = hiltViewModel()) 
 
     val promptTitle = stringResource(R.string.agent_sign_title)
     val promptSubtitle = stringResource(R.string.agent_sign_prompt_subtitle, r.sessionLabel, r.keyName)
+    val purpose = purposeText(r.purpose)
+    val promptDescription = purpose + "\n" + r.fingerprint
     // Fingerprint mode needs a screen lock or enrolled biometric. If it was
     // removed after the setting was chosen, ask with the Tap dialog instead
     // of refusing every signature with nothing on screen.
@@ -284,7 +299,7 @@ internal fun AgentSignHost(viewModel: AgentSignHostViewModel = hiltViewModel()) 
                 activity = activity,
                 title = promptTitle,
                 subtitle = promptSubtitle,
-                description = r.fingerprint,
+                description = promptDescription,
             )
             viewModel.respond(current.id, result is BiometricAuthenticator.AuthResult.Success)
         }
@@ -298,6 +313,7 @@ internal fun AgentSignHost(viewModel: AgentSignHostViewModel = hiltViewModel()) 
         text = {
             Column {
                 Text(stringResource(R.string.agent_sign_from, r.sessionLabel))
+                Text(purpose)
                 Text(stringResource(R.string.agent_sign_key, r.keyName))
                 Text(r.fingerprint)
                 Spacer(Modifier.height(12.dp))
@@ -315,4 +331,19 @@ internal fun AgentSignHost(viewModel: AgentSignHostViewModel = hiltViewModel()) 
             }
         },
     )
+}
+
+/** "Purpose: log in as git" etc., for the notification. */
+private fun purposeText(context: Context, purpose: AgentSignPurpose): String = when (purpose) {
+    is AgentSignPurpose.Login -> context.getString(R.string.agent_sign_purpose_login, purpose.user)
+    is AgentSignPurpose.SshSig -> context.getString(R.string.agent_sign_purpose_sshsig, purpose.namespace)
+    AgentSignPurpose.Unknown -> context.getString(R.string.agent_sign_purpose_unknown)
+}
+
+/** Same text inside Compose. */
+@Composable
+private fun purposeText(purpose: AgentSignPurpose): String = when (purpose) {
+    is AgentSignPurpose.Login -> stringResource(R.string.agent_sign_purpose_login, purpose.user)
+    is AgentSignPurpose.SshSig -> stringResource(R.string.agent_sign_purpose_sshsig, purpose.namespace)
+    AgentSignPurpose.Unknown -> stringResource(R.string.agent_sign_purpose_unknown)
 }

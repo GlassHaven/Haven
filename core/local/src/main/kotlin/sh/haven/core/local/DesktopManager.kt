@@ -1326,7 +1326,7 @@ class DesktopManager @Inject constructor(
             // real Android app uid owns the rootfs, so the guest can write.
             append("grep -q ':x:${guestUser.uid}:' /etc/passwd 2>/dev/null || echo '${guestUser.username}:x:${guestUser.uid}:${guestUser.gid}:Haven:${guestUser.home}:/bin/bash' >> /etc/passwd ; ")
             append("grep -q ':x:${guestUser.gid}:' /etc/group 2>/dev/null || echo '${guestUser.username}:x:${guestUser.gid}:' >> /etc/group ; ")
-            append("mkdir -p $xdgInProot ; chmod 700 $xdgInProot ; ")
+            append("mkdir -p $xdgInProot ${guestUser.home}/.cache ${guestUser.home}/.config ; chmod 700 $xdgInProot ; ")
             append("export XDG_RUNTIME_DIR=$xdgInProot ; ")
             append("export HOME=${guestUser.home} ; ")
             append("export USER=${guestUser.username} ; ")
@@ -1458,6 +1458,7 @@ class DesktopManager @Inject constructor(
 
         val prootArgs = mutableListOf(
             prootBin, "-i", "${guestUser.uid}:${guestUser.gid}", "--kernel-release=6.2.1", "--link2symlink", "--sysvipc",
+            "--kill-on-exit",
             // #325: foreign-arch rootfs runs through the bundled qemu-user loader.
             *prootManager.qemuUserArgs(prootManager.activeDistroId).toTypedArray(),
             *netPolicy.toTypedArray(),

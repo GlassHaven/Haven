@@ -203,7 +203,7 @@ jobs:
       - name: Run link2symlink and net-policy tests
         run: |
           cd build-proot/proot-termux/tests
-          for t in test-l2s-refcount.sh test-l2s-dir.sh test-l2s-broken-chain.sh test-l2s-guest-dir.sh test-net-policy.sh; do
+          for t in test-l2s-refcount.sh test-l2s-dir.sh test-l2s-broken-chain.sh test-l2s-guest-dir.sh test-net-policy.sh test-sysvipc-shmat-remap.sh; do
             echo "=== $t"
             env PROOT="$PWD/../src/proot" sh -e "$t"
           done

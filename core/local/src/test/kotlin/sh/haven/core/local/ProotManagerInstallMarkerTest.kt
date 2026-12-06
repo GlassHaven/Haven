@@ -354,4 +354,42 @@ class ProotManagerInstallMarkerTest {
             forceDeleteRecursively(tmpDir)
         }
     }
+
+    @Test
+    fun `migrateDesktopConfigs seeds Sway and fuzzel configs into non-root guest user home (#840)`() = runBlocking {
+        val tmpBase = Files.createTempDirectory("proot-sway-nonroot").toFile()
+        val filesDir = File(tmpBase, "files").apply { mkdirs() }
+        val cacheDir = File(tmpBase, "cache").apply { mkdirs() }
+        val ctx = testContext(filesDir, cacheDir)
+        try {
+            val mgr = ProotManager(
+                context = ctx,
+                installLogRepository = noOpInstallLogRepo(),
+            )
+            mgr.startupInitJob.join()
+            mgr.setGuestUsername("amber")
+            val rootfs = mgr.activeRootfsDir.apply {
+                File(this, "bin").mkdirs()
+                File(this, "bin/sh").writeText("#!/bin/sh\n")
+                File(this, "etc").mkdirs()
+                File(this, "etc/passwd").writeText("root:x:0:0:root:/root:/bin/sh\n")
+                File(this, "etc/group").writeText("root:x:0:\n")
+                File(this, ROOTFS_READY_MARKER).writeText("ready\n")
+            }
+
+            mgr.migrateDesktopConfigs(ProotManager.DesktopEnvironment.SWAY)
+
+            val userSwayCfg = File(rootfs, "home/amber/.config/sway/config")
+            val userFuzzelCfg = File(rootfs, "home/amber/.config/fuzzel/fuzzel.ini")
+            val userFootCfg = File(rootfs, "home/amber/.config/foot/foot.ini")
+            val userCacheDir = File(rootfs, "home/amber/.cache")
+            assertTrue("non-root Sway config seeded", userSwayCfg.exists())
+            assertTrue("HEADLESS-1 output enabled", userSwayCfg.readText().contains("output HEADLESS-1 enable"))
+            assertTrue("non-root fuzzel config seeded", userFuzzelCfg.exists())
+            assertTrue("non-root foot config seeded", userFootCfg.exists())
+            assertTrue("non-root .cache directory created", userCacheDir.isDirectory)
+        } finally {
+            forceDeleteRecursively(tmpBase)
+        }
+    }
 }

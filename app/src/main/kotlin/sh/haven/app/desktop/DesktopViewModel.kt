@@ -574,7 +574,7 @@ class DesktopViewModel @Inject constructor(
         addons: Set<ProotManager.DesktopAddon> = emptySet(),
         vncPort: Int? = null,
     ) {
-        viewModelScope.launch {
+        prootManager.launchInstall {
             // Capture the port preference BEFORE the install kicks off
             // so the eventual startDesktop reads it on its first launch.
             // Port 0 from the dialog (e.g. user cleared the field) means
@@ -722,10 +722,17 @@ class DesktopViewModel @Inject constructor(
                     return@launch
                 }
             }
-            val pwd = prootManager.storedVncPassword
-                ?: connectionRepository.getAll()
-                    .firstOrNull { it.isVnc && it.host == "localhost" }
-                    ?.vncPassword
+            // Phase-4 nested-Wayland compositors (Sway / Hyprland / niri / cage)
+            // always launch wayvnc without authentication; sending a stored X11
+            // VNC password or localhost profile password would fail VNC auth (#840).
+            val pwd = if (de.spec.launch is sh.haven.core.local.proot.LaunchSpec.NestedWayland) {
+                null
+            } else {
+                prootManager.storedVncPassword
+                    ?: connectionRepository.getAll()
+                        .firstOrNull { it.isVnc && it.host == "localhost" }
+                        ?.vncPassword
+            }
             addVncSession(
                 host = "localhost",
                 port = port,
@@ -1414,12 +1421,18 @@ class DesktopViewModel @Inject constructor(
      */
     fun connectRunningDesktopViewers() {
         viewModelScope.launch {
-            val pwd = prootManager.storedVncPassword
+            val x11Pwd = prootManager.storedVncPassword
                 ?: connectionRepository.getAll()
                     .firstOrNull { it.isVnc && it.host == "localhost" }
                     ?.vncPassword
             desktopManager.desktops.value.forEach { (de, inst) ->
                 if (inst.state == DesktopManager.DesktopState.RUNNING && !de.isNative) {
+                    // Phase-4 nested-Wayland compositors always launch wayvnc without auth (#840).
+                    val pwd = if (de.spec.launch is sh.haven.core.local.proot.LaunchSpec.NestedWayland) {
+                        null
+                    } else {
+                        x11Pwd
+                    }
                     addVncSession(
                         host = "localhost",
                         port = inst.vncPort,

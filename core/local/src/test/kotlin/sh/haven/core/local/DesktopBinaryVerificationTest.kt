@@ -77,4 +77,12 @@ class DesktopBinaryVerificationTest {
         assertTrue("usr/bin/xterm" in openbox.extraBinaries)
         assertTrue("usr/bin/xsetroot" in openbox.extraBinaries)
     }
+
+    @Test
+    fun `sway extraBinaries name swaybg wayvnc and foot`() {
+        val sway = ProotManager.DesktopEnvironment.SWAY
+        assertTrue("usr/bin/swaybg" in sway.extraBinaries)
+        assertTrue("usr/bin/wayvnc" in sway.extraBinaries)
+        assertTrue("usr/bin/foot" in sway.extraBinaries)
+    }
 }

@@ -1588,6 +1588,7 @@ class ProotManager constructor(
             verifyBinary = "usr/bin/sway",
             startCommands = "",
             sizeEstimate = "~60MB",
+            extraBinaries = listOf("usr/bin/swaybg", "usr/bin/wayvnc", "usr/bin/foot"),
             isWayland = true,
         ),
         HYPRLAND(
@@ -4509,9 +4510,9 @@ class ProotManager constructor(
             val missingComponents = missingDesktopBinaries(activeRootfsDir, de.extraBinaries)
             if (missingComponents.isNotEmpty()) {
                 val names = missingComponents.joinToString(", ") { it.substringAfterLast('/') }
-                val message = "${de.label} installed but these components are missing: " +
-                    "$names. The package install may have been interrupted — uninstall " +
-                    "the desktop and install it again."
+                val message = "${de.label} installed ${de.verifyBinary.substringAfterLast('/')} " +
+                    "but these components are missing: $names. The package install may have been " +
+                    "interrupted — tap Install again to resume from cached packages."
                 installLogRepository.logEvent(
                     distroId = distro.id,
                     phase = "DePackage:${de.spec.id}",
@@ -4566,9 +4567,10 @@ class ProotManager constructor(
                     // Store encrypted for the VNC viewer to use on subsequent starts
                     storedVncPassword = vncPassword
                 } else {
-                    // No password — remove any existing passwd file so server uses None
+                    // No password — remove any existing passwd file and stored VNC secret so server + viewer agree on None
                     File(activeRootfsDir, "root/.vnc/passwd").delete()
                     File(activeRootfsDir, "root/.haven-vnc-password").delete()
+                    storedVncPassword = null
                     Log.d(TAG, "No VNC password set, using SecurityTypes None")
                 }
 
@@ -4585,17 +4587,22 @@ chmod +x /root/.vnc/xstartup""")
             // Seed minimum-viable config files (Phase 4 nested wlroots
             // compositors need at least a headless output declaration to
             // render anything). Write-if-absent so user edits survive a
-            // re-install. NativeCompositor and X11Vnc DEs declare an
-            // empty configSeed map today and skip this loop unchanged.
+            // re-install, and mirror `root/...` entries into a configured
+            // non-root guest user's `$HOME/...` (#718, #840) so Sway/Hyprland/niri
+            // read the headless config instead of `/etc/sway/config` (which
+            // leaves HEADLESS-1 DPMS-off on wlroots 0.19+).
+            val guestUser = ensureGuestUser(activeRootfsDir, activeDistroId)
             for ((relPath, content) in de.spec.configSeed) {
-                val target = File(activeRootfsDir, relPath)
-                if (target.exists()) {
-                    Log.d(TAG, "[de-config ${de.spec.id}] keeping existing $relPath")
-                    continue
+                for (seedPath in configSeedPathsForGuestUser(relPath, guestUser)) {
+                    val target = File(activeRootfsDir, seedPath)
+                    if (target.exists()) {
+                        Log.d(TAG, "[de-config ${de.spec.id}] keeping existing $seedPath")
+                        continue
+                    }
+                    target.parentFile?.mkdirs()
+                    target.writeText(content)
+                    Log.d(TAG, "[de-config ${de.spec.id}] seeded $seedPath (${content.length} bytes)")
                 }
-                target.parentFile?.mkdirs()
-                target.writeText(content)
-                Log.d(TAG, "[de-config ${de.spec.id}] seeded $relPath (${content.length} bytes)")
             }
 
             // Nested-Wayland DEs (Sway / Hyprland / Niri) need the
@@ -4777,7 +4784,7 @@ chmod +x /root/.vnc/xstartup""")
         rootfsArch?.abi?.let { abi ->
             if (abi == "arm64-v8a" || abi == "x86_64" || abi == "armeabi-v7a") return abi
         }
-        return android.os.Build.SUPPORTED_ABIS.firstOrNull {
+        return (android.os.Build.SUPPORTED_ABIS ?: emptyArray()).firstOrNull {
             it == "arm64-v8a" || it == "x86_64" || it == "armeabi-v7a"
         }
     }
@@ -4786,7 +4793,7 @@ chmod +x /root/.vnc/xstartup""")
         if (de.spec.launch !is LaunchSpec.NestedWayland) return
         val abi = guestAbiFor(activeRootfsDir)
         if (abi == null) {
-            Log.w(TAG, "[de-config ${de.spec.id}] no wayvnc shim asset for ABI ${android.os.Build.SUPPORTED_ABIS.toList()}")
+            Log.w(TAG, "[de-config ${de.spec.id}] no wayvnc shim asset for ABI ${android.os.Build.SUPPORTED_ABIS?.toList().orEmpty()}")
             return
         }
         val asset = "wayvnc-shim/$abi/libhaven_wayvnc_shim.so"
@@ -5031,25 +5038,38 @@ chmod +x /root/.vnc/xstartup""")
         // the staged script themselves.
         stageWayvncBuildScript()
         stageQemu11BuildScript()
+        val guestUser = ensureGuestUser(activeRootfsDir, activeDistroId)
         for ((relPath, content) in de.spec.configSeed) {
-            val target = File(activeRootfsDir, relPath)
-            val existing = if (target.exists()) {
-                runCatching { target.readText() }.getOrNull()
-            } else null
-            if (existing == content) continue
-            val migrate = existing != null &&
-                de.spec.legacyConfigMarkers.any { existing.contains(it) }
-            if (existing == null || migrate) {
-                target.parentFile?.mkdirs()
-                target.writeText(content)
-                Log.d(
-                    TAG,
-                    "[de-config ${de.spec.id}] ${if (migrate) "migrated" else "seeded"} " +
-                        "$relPath (${content.length} bytes)",
-                )
+            for (seedPath in configSeedPathsForGuestUser(relPath, guestUser)) {
+                val target = File(activeRootfsDir, seedPath)
+                val existing = if (target.exists()) {
+                    runCatching { target.readText() }.getOrNull()
+                } else null
+                if (existing == content) continue
+                val migrate = existing != null &&
+                    de.spec.legacyConfigMarkers.any { existing.contains(it) }
+                if (existing == null || migrate) {
+                    target.parentFile?.mkdirs()
+                    target.writeText(content)
+                    Log.d(
+                        TAG,
+                        "[de-config ${de.spec.id}] ${if (migrate) "migrated" else "seeded"} " +
+                            "$seedPath (${content.length} bytes)",
+                    )
+                }
             }
         }
+        if (de.spec.launch is LaunchSpec.NestedWayland) {
+            writeNestedWaylandFuzzelConfig(overwriteExisting = false)
+        }
     }
+
+    private fun configSeedPathsForGuestUser(relPath: String, guestUser: GuestUserSpec): List<String> =
+        if (!guestUser.isRoot && relPath.startsWith("root/")) {
+            listOf(relPath, "${guestUser.home.trimStart('/')}/${relPath.removePrefix("root/")}")
+        } else {
+            listOf(relPath)
+        }
 
     suspend fun uninstallDesktop(de: DesktopEnvironment) {
         try {
@@ -5115,16 +5135,17 @@ chmod +x /root/.vnc/xstartup""")
      * thunar, mousepad, imv-wayland, mpv if those binaries are
      * present in the rootfs at config time.
      */
-    private fun writeNestedWaylandFuzzelConfig() {
+    private fun writeNestedWaylandFuzzelConfig(overwriteExisting: Boolean = true) {
         val rootfsDir = activeRootfsDir
-        val root = File(rootfsDir, "root")
+        val guestUser = ensureGuestUser(rootfsDir, activeDistroId)
+        val homeDirs = buildList {
+            add(File(rootfsDir, "root"))
+            if (!guestUser.isRoot) {
+                add(File(rootfsDir, guestUser.home.trimStart('/')))
+            }
+        }
 
-        // fuzzel — large enough text for VNC at 1280x720; no
-        // launch-prefix because the labwc /usr/local/bin/launch hook
-        // isn't shipped (would crash on every selection).
-        File(root, ".config/fuzzel").mkdirs()
-        File(root, ".config/fuzzel/fuzzel.ini").writeText(
-            """
+        val fuzzelIni = """
             |[main]
             |font=Noto Sans:size=14
             |width=30
@@ -5132,12 +5153,7 @@ chmod +x /root/.vnc/xstartup""")
             |prompt=>
             |layer=overlay
             """.trimMargin()
-        )
-
-        // foot — borderless, mobile-friendly font size.
-        File(root, ".config/foot").mkdirs()
-        File(root, ".config/foot/foot.ini").writeText(
-            """
+        val footIni = """
             |[main]
             |font=monospace:size=11
             |pad=2x2
@@ -5145,11 +5161,28 @@ chmod +x /root/.vnc/xstartup""")
             |[csd]
             |preferred=none
             """.trimMargin()
-        )
+
+        for (homeDir in homeDirs) {
+            File(homeDir, ".cache").mkdirs()
+            // fuzzel — large enough text for VNC at 1280x720; no
+            // launch-prefix because the labwc /usr/local/bin/launch hook
+            // isn't shipped (would crash on every selection).
+            val fuzzelFile = File(homeDir, ".config/fuzzel/fuzzel.ini")
+            if (overwriteExisting || !fuzzelFile.exists()) {
+                fuzzelFile.parentFile?.mkdirs()
+                fuzzelFile.writeText(fuzzelIni)
+            }
+            // foot — borderless, mobile-friendly font size.
+            val footFile = File(homeDir, ".config/foot/foot.ini")
+            if (overwriteExisting || !footFile.exists()) {
+                footFile.parentFile?.mkdirs()
+                footFile.writeText(footIni)
+            }
+        }
 
         // .desktop entries — write to both user and system dirs so
         // fuzzel finds them regardless of $XDG_DATA_HOME / $XDG_DATA_DIRS.
-        val appsDir = File(root, ".local/share/applications").apply { mkdirs() }
+        val userAppsDirs = homeDirs.map { File(it, ".local/share/applications").apply { mkdirs() } }
         val sysAppsDir = File(rootfsDir, "usr/share/applications").apply { mkdirs() }
         val entries = mutableMapOf(
             "foot.desktop" to """
@@ -5208,7 +5241,7 @@ chmod +x /root/.vnc/xstartup""")
             if (File(rootfsDir, app.binary).exists()) entries[app.file] = app.content
         }
         for ((name, content) in entries) {
-            File(appsDir, name).writeText(content)
+            userAppsDirs.forEach { dir -> File(dir, name).writeText(content) }
             File(sysAppsDir, name).writeText(content)
         }
         Log.d(TAG, "Seeded fuzzel + ${entries.size} .desktop entries for nested-Wayland")

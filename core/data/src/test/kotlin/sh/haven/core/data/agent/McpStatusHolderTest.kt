@@ -86,4 +86,52 @@ class McpStatusHolderTest {
         assertNull(a.lastError)
         assertEquals(0, a.callCount)
     }
+
+    @Test
+    fun `resolveActiveMcpEndpoint prefers active SSH forward over local HTTP and device-local HTTPS (#926)`() {
+        val resolved = resolveActiveMcpEndpoint(
+            nearCarrier = NearCarrierStatus(
+                active = true,
+                profileId = "p1",
+                profileLabel = "prod-box",
+                remotePort = 8731,
+            ),
+            tunnelUrl = null,
+            lanUrl = null,
+            httpsUrl = "https://127.0.0.1:8751/mcp",
+            localUrl = "http://127.0.0.1:8730/mcp",
+        )
+        assertEquals("http://127.0.0.1:8731/mcp", resolved.url)
+        assertEquals(McpClientTransport.SSH_FORWARD, resolved.transport)
+        assertEquals("prod-box", resolved.sshProfileLabel)
+        assertFalse(resolved.isDeviceLocal)
+        assertTrue(buildMcpClientConfigJson(resolved.url).contains("\"url\": \"http://127.0.0.1:8731/mcp\""))
+    }
+
+    @Test
+    fun `resolveActiveMcpEndpoint marks loopback endpoints device-local and honors bound ports (#926)`() {
+        // Configured SSH profile is disconnected: falls through to device-local HTTPS when enabled.
+        val httpsLocal = resolveActiveMcpEndpoint(
+            nearCarrier = NearCarrierStatus(active = false, profileId = "p1", profileLabel = "prod-box", remotePort = 8731),
+            tunnelUrl = null,
+            lanUrl = null,
+            httpsUrl = "https://127.0.0.1:8751/mcp",
+            localUrl = "http://127.0.0.1:8732/mcp",
+        )
+        assertEquals("https://127.0.0.1:8751/mcp", httpsLocal.url)
+        assertEquals(McpClientTransport.DEVICE_LOCAL_HTTPS, httpsLocal.transport)
+        assertTrue(httpsLocal.isDeviceLocal)
+
+        // Plain HTTP loopback uses actual bound port (8732) rather than hardcoded 8730.
+        val httpLocal = resolveActiveMcpEndpoint(
+            nearCarrier = NearCarrierStatus(active = false),
+            tunnelUrl = null,
+            lanUrl = null,
+            httpsUrl = null,
+            localUrl = "http://127.0.0.1:8732/mcp",
+        )
+        assertEquals("http://127.0.0.1:8732/mcp", httpLocal.url)
+        assertEquals(McpClientTransport.DEVICE_LOCAL_HTTP, httpLocal.transport)
+        assertTrue(httpLocal.isDeviceLocal)
+    }
 }

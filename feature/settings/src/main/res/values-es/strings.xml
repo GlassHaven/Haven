@@ -363,6 +363,8 @@
     <string name="settings_mcp_lan_subtitle_on">Activado — también accesible en &lt;device-lan-ip&gt;:8730 en la red local</string>
     <string name="settings_mcp_lan_subtitle_off">Desactivado — activa para alcanzar directamente desde un dispositivo en el mismo Wi-Fi/LAN</string>
     <string name="settings_mcp_copy_url_title">Copiar URL del endpoint del agente</string>
+    <string name="settings_mcp_endpoint_scope_ssh">%1$s (reenviado en %2$s)</string>
+    <string name="settings_mcp_endpoint_scope_local">%1$s (solo local en el dispositivo)</string>
     <string name="settings_mcp_url_copied_toast">Endpoint copiado</string>
     <string name="settings_mcp_copy_config_title">Copiar configuración del cliente MCP</string>
     <string name="settings_mcp_copy_config_subtitle">Fragmento JSON estándar para pegar en cualquier cliente MCP</string>
@@ -605,7 +607,7 @@ Cada clave privada ya almacenada en Haven deberá importarse o generarse de nuev
     <string name="settings_desktop_gesture_left_click">Clic izquierdo</string>
     <string name="settings_desktop_gesture_disabled">Desactivado</string>
     <string name="settings_mcp_https_title">Exponer escucha HTTPS local</string>
-    <string name="settings_mcp_https_subtitle_on">Activado — también accesible en %1$s por loopback</string>
+    <string name="settings_mcp_https_subtitle_on">Activado — accesible en %1$s solo en loopback del dispositivo (no se reenvía por MCP over SSH)</string>
     <string name="settings_mcp_https_subtitle_off">Desactivado — actívalo para clientes MCP en el dispositivo que requieran https://127.0.0.1</string>
     <string name="settings_mcp_https_copy_url_title">Copiar URL HTTPS del punto de enlace del agente</string>
     <string name="settings_mcp_https_export_ca_title">Exportar CA raíz HTTPS local (.crt)</string>

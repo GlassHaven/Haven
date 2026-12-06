@@ -40481,24 +40481,24 @@
     },
     {
      "name": "settings_mcp_https_subtitle_on",
-     "en": "Enabled — also reachable at %1$s on loopback",
+     "en": "Enabled — reachable at %1$s on device loopback only (not forwarded over MCP over SSH)",
      "comment": "MCP agent endpoint",
      "args": [
       "%1$s"
      ],
      "t": {
-      "ar": "مُفعَّل — يمكن الوصول إليه أيضًا عبر %1$s على الواجهة المحلية",
-      "bn": "চালু — লুপব্যাকে %1$s ঠিকানাতেও পৌঁছানো যাবে",
-      "de": "Aktiviert — auch unter %1$s auf Loopback erreichbar",
-      "es": "Activado — también accesible en %1$s por loopback",
-      "fr": "Activé — également joignable sur %1$s en boucle locale",
-      "hi": "सक्रिय — लूपबैक पर %1$s पर भी उपलब्ध",
-      "ja": "有効 — ループバック上の %1$s でも接続可能",
-      "ko": "사용 중 — 루프백의 %1$s 주소로도 연결 가능",
-      "pt": "Ativado — também acessível em %1$s no loopback",
-      "ru": "Включено — также доступен по адресу %1$s на loopback",
-      "sr": "Укључено — доступно и на %1$s на локалној петљи",
-      "zh": "已启用 — 同时可通过回环地址 %1$s 访问"
+      "ar": "مُفعَّل — متاح عبر %1$s على الواجهة المحلية للجهاز فقط (لا يُعاد توجيهه عبر MCP over SSH)",
+      "bn": "চালু — শুধু ডিভাইস লুপব্যাকে %1$s ঠিকানায় পৌঁছানো যাবে (MCP over SSH-এ ফরোয়ার্ড হয় না)",
+      "de": "Aktiviert — nur gerätelokal unter %1$s erreichbar (nicht über MCP over SSH weitergeleitet)",
+      "es": "Activado — accesible en %1$s solo en loopback del dispositivo (no se reenvía por MCP over SSH)",
+      "fr": "Activé — joignable sur %1$s uniquement en boucle locale de l’appareil (non transféré via MCP over SSH)",
+      "hi": "सक्रिय — केवल डिवाइस लूपबैक पर %1$s पर उपलब्ध (MCP over SSH से फ़ॉरवर्ड नहीं होता)",
+      "ja": "有効 — 端末内ループバックの %1$s のみで接続可能（MCP over SSH では転送されません）",
+      "ko": "사용 중 — 기기 루프백 %1$s 에서만 연결 가능 (MCP over SSH로 전달되지 않음)",
+      "pt": "Ativado — acessível em %1$s apenas no loopback do dispositivo (não reencaminhado via MCP over SSH)",
+      "ru": "Включено — доступен по адресу %1$s только локально на устройстве (не пробрасывается через MCP over SSH)",
+      "sr": "Укључено — доступно на %1$s само локално на уређају (не прослеђује се преко MCP over SSH)",
+      "zh": "已启用 — 仅可通过本机回环地址 %1$s 访问（不经由 MCP over SSH 转发）"
      }
     },
     {
@@ -40845,6 +40845,51 @@
       "ru": "Скопировать URL конечной точки агента",
       "sr": "Копирај URL крајње тачке агента",
       "zh": "复制代理端点 URL"
+     }
+    },
+    {
+     "name": "settings_mcp_endpoint_scope_ssh",
+     "en": "%1$s (forwarded on %2$s)",
+     "comment": "MCP agent endpoint",
+     "args": [
+      "%1$s",
+      "%2$s"
+     ],
+     "t": {
+      "ar": "%1$s (مُعاد توجيهه على %2$s)",
+      "bn": "%1$s (%2$s-এ ফরোয়ার্ড করা)",
+      "de": "%1$s (weitergeleitet auf %2$s)",
+      "es": "%1$s (reenviado en %2$s)",
+      "fr": "%1$s (transféré sur %2$s)",
+      "hi": "%1$s (%2$s पर फ़ॉरवर्ड किया गया)",
+      "ja": "%1$s（%2$s へ転送中）",
+      "ko": "%1$s (%2$s 포워딩됨)",
+      "pt": "%1$s (reencaminhado em %2$s)",
+      "ru": "%1$s (проброшен на %2$s)",
+      "sr": "%1$s (прослеђено на %2$s)",
+      "zh": "%1$s（已转发至 %2$s）"
+     }
+    },
+    {
+     "name": "settings_mcp_endpoint_scope_local",
+     "en": "%1$s (device-local)",
+     "comment": "MCP agent endpoint",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "%1$s (محلي على الجهاز)",
+      "bn": "%1$s (শুধু ডিভাইস-লোকাল)",
+      "de": "%1$s (nur gerätelokal)",
+      "es": "%1$s (solo local en el dispositivo)",
+      "fr": "%1$s (local à l’appareil)",
+      "hi": "%1$s (केवल डिवाइस-लोकल)",
+      "ja": "%1$s（端末内ローカル）",
+      "ko": "%1$s (기기 로컬 전용)",
+      "pt": "%1$s (apenas local no dispositivo)",
+      "ru": "%1$s (локально на устройстве)",
+      "sr": "%1$s (локално на уређају)",
+      "zh": "%1$s（仅限本机）"
      }
     },
     {

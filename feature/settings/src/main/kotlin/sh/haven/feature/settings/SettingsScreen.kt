@@ -1698,23 +1698,35 @@ fun SettingsScreen(
             )
             McpPairingLockAndMutinyPeersSection(viewModel = viewModel)
 
-            // Endpoint URL is always the canonical port range start —
-            // the server binds to the first free port in 8730..8739
-            val endpointUrl = "http://127.0.0.1:8730/mcp"
-            val mcpConfigJson = """
-                {
-                  "mcpServers": {
-                    "haven": {
-                      "type": "http",
-                      "url": "$endpointUrl"
-                    }
-                  }
-                }
-            """.trimIndent()
+            // Resolve the active reachable MCP endpoint (#926): SSH reverse
+            // forward (actual remotePort) -> WireGuard/tunnel -> Wi-Fi/LAN ->
+            // device-local HTTPS -> bound device-local HTTP loopback.
+            val mcpTunnelEndpointUrl by viewModel.mcpTunnelEndpointUrl.collectAsState()
+            val mcpLanEndpointUrl by viewModel.mcpLanEndpointUrl.collectAsState()
+            val mcpLocalEndpointUrl by viewModel.mcpLocalEndpointUrl.collectAsState()
+            val activeMcpEndpoint = sh.haven.core.data.agent.resolveActiveMcpEndpoint(
+                nearCarrier = nearCarrierStatus,
+                tunnelUrl = mcpTunnelEndpointUrl.takeIf { mcpWireguardEnabled },
+                lanUrl = mcpLanEndpointUrl.takeIf { mcpLanBindEnabled },
+                httpsUrl = effectiveHttpsUrl.takeIf { mcpHttpsEnabled },
+                localUrl = mcpLocalEndpointUrl,
+            )
+            val endpointUrl = activeMcpEndpoint.url
+            val endpointSubtitle = when (activeMcpEndpoint.transport) {
+                sh.haven.core.data.agent.McpClientTransport.SSH_FORWARD ->
+                    activeMcpEndpoint.sshProfileLabel?.let {
+                        stringResource(R.string.settings_mcp_endpoint_scope_ssh, endpointUrl, it)
+                    } ?: endpointUrl
+                sh.haven.core.data.agent.McpClientTransport.DEVICE_LOCAL_HTTP,
+                sh.haven.core.data.agent.McpClientTransport.DEVICE_LOCAL_HTTPS ->
+                    stringResource(R.string.settings_mcp_endpoint_scope_local, endpointUrl)
+                else -> endpointUrl
+            }
+            val mcpConfigJson = sh.haven.core.data.agent.buildMcpClientConfigJson(endpointUrl)
             SettingsItem(
                 icon = Icons.Filled.ContentCopy,
                 title = stringResource(R.string.settings_mcp_copy_url_title),
-                subtitle = endpointUrl,
+                subtitle = endpointSubtitle,
                 onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
                         as? android.content.ClipboardManager
@@ -1727,7 +1739,7 @@ fun SettingsScreen(
             SettingsItem(
                 icon = Icons.Filled.ContentCopy,
                 title = stringResource(R.string.settings_mcp_copy_config_title),
-                subtitle = stringResource(R.string.settings_mcp_copy_config_subtitle),
+                subtitle = "${stringResource(R.string.settings_mcp_copy_config_subtitle)} ($endpointSubtitle)",
                 onClick = {
                     val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE)
                         as? android.content.ClipboardManager

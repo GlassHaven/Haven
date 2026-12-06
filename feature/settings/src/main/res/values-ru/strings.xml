@@ -363,6 +363,8 @@
     <string name="settings_mcp_lan_subtitle_on">Включено — также доступно по адресу &lt;device-lan-ip&gt;:8730 в локальной сети</string>
     <string name="settings_mcp_lan_subtitle_off">Отключено — включите для прямого доступа с устройства в той же Wi-Fi/LAN-сети</string>
     <string name="settings_mcp_copy_url_title">Скопировать URL конечной точки агента</string>
+    <string name="settings_mcp_endpoint_scope_ssh">%1$s (проброшен на %2$s)</string>
+    <string name="settings_mcp_endpoint_scope_local">%1$s (локально на устройстве)</string>
     <string name="settings_mcp_url_copied_toast">Конечная точка скопирована</string>
     <string name="settings_mcp_copy_config_title">Скопировать конфигурацию MCP-клиента</string>
     <string name="settings_mcp_copy_config_subtitle">Стандартный JSON-фрагмент для вставки в любой MCP-клиент</string>
@@ -607,7 +609,7 @@
     <string name="settings_desktop_gesture_left_click">Левый клик</string>
     <string name="settings_desktop_gesture_disabled">Отключено</string>
     <string name="settings_mcp_https_title">Локальный HTTPS-слушатель</string>
-    <string name="settings_mcp_https_subtitle_on">Включено — также доступен по адресу %1$s на loopback</string>
+    <string name="settings_mcp_https_subtitle_on">Включено — доступен по адресу %1$s только локально на устройстве (не пробрасывается через MCP over SSH)</string>
     <string name="settings_mcp_https_subtitle_off">Выключено — включите для локальных MCP-клиентов на устройстве, требующих https://127.0.0.1</string>
     <string name="settings_mcp_https_copy_url_title">Скопировать HTTPS URL конечной точки агента</string>
     <string name="settings_mcp_https_export_ca_title">Экспортировать локальный корневой сертификат CA для HTTPS (.crt)</string>

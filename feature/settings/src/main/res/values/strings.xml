@@ -472,7 +472,7 @@
     <string name="settings_mcp_lan_subtitle_on">Enabled — also reachable at &lt;device-lan-ip&gt;:8730 on the local network</string>
     <string name="settings_mcp_lan_subtitle_off">Disabled — turn on for direct reach from a device on the same Wi-Fi/LAN</string>
     <string name="settings_mcp_https_title">Expose local HTTPS listener</string>
-    <string name="settings_mcp_https_subtitle_on">Enabled — also reachable at %1$s on loopback</string>
+    <string name="settings_mcp_https_subtitle_on">Enabled — reachable at %1$s on device loopback only (not forwarded over MCP over SSH)</string>
     <string name="settings_mcp_https_subtitle_off">Disabled — turn on for on-device MCP clients that require https://127.0.0.1</string>
     <string name="settings_mcp_https_copy_url_title">Copy HTTPS agent endpoint URL</string>
     <string name="settings_mcp_https_export_ca_title">Export local HTTPS root CA (.crt)</string>
@@ -490,6 +490,8 @@
     <string name="settings_mcp_trust_loopback_subtitle_on">Enabled — local clients (127.0.0.1) connect without pairing or approval prompts. Wi-Fi/LAN and WireGuard clients still prompt.</string>
     <string name="settings_mcp_trust_loopback_subtitle_off">Disabled — even local clients must be paired and approve each request</string>
     <string name="settings_mcp_copy_url_title">Copy agent endpoint URL</string>
+    <string name="settings_mcp_endpoint_scope_ssh">%1$s (forwarded on %2$s)</string>
+    <string name="settings_mcp_endpoint_scope_local">%1$s (device-local)</string>
     <string name="settings_mcp_url_copied_toast">Endpoint copied</string>
     <string name="settings_mcp_copy_config_title">Copy MCP client config</string>
     <string name="settings_mcp_copy_config_subtitle">Standard JSON snippet to paste into any MCP client</string>

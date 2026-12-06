@@ -363,6 +363,8 @@
     <string name="settings_mcp_lan_subtitle_on">활성화됨 — 로컬 네트워크의 &lt;device-lan-ip&gt;:8730에서도 접근 가능</string>
     <string name="settings_mcp_lan_subtitle_off">비활성화됨 — 켜면 같은 Wi-Fi/LAN의 기기에서 직접 접근할 수 있습니다</string>
     <string name="settings_mcp_copy_url_title">에이전트 엔드포인트 URL 복사</string>
+    <string name="settings_mcp_endpoint_scope_ssh">%1$s (%2$s 포워딩됨)</string>
+    <string name="settings_mcp_endpoint_scope_local">%1$s (기기 로컬 전용)</string>
     <string name="settings_mcp_url_copied_toast">엔드포인트 복사됨</string>
     <string name="settings_mcp_copy_config_title">MCP 클라이언트 설정 복사</string>
     <string name="settings_mcp_copy_config_subtitle">모든 MCP 클라이언트에 붙여넣을 수 있는 표준 JSON 스니펫</string>
@@ -604,7 +606,7 @@ Haven에 이미 저장된 모든 개인 키는 다시 가져오거나 생성해�
     <string name="settings_desktop_gesture_left_click">왼쪽 클릭</string>
     <string name="settings_desktop_gesture_disabled">사용 안 함</string>
     <string name="settings_mcp_https_title">로컬 HTTPS 리스너 노출</string>
-    <string name="settings_mcp_https_subtitle_on">사용 중 — 루프백의 %1$s 주소로도 연결 가능</string>
+    <string name="settings_mcp_https_subtitle_on">사용 중 — 기기 루프백 %1$s 에서만 연결 가능 (MCP over SSH로 전달되지 않음)</string>
     <string name="settings_mcp_https_subtitle_off">사용 안 함 — https://127.0.0.1 연결이 필요한 기기 내 MCP 클라이언트를 위해 켜세요</string>
     <string name="settings_mcp_https_copy_url_title">HTTPS 에이전트 엔드포인트 URL 복사</string>
     <string name="settings_mcp_https_export_ca_title">로컬 HTTPS 루트 CA 내보내기 (.crt)</string>

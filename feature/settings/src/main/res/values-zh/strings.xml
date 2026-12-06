@@ -362,6 +362,8 @@
     <string name="settings_mcp_lan_subtitle_on">已启用——也可通过本地网络的 &lt;device-lan-ip&gt;:8730 访问</string>
     <string name="settings_mcp_lan_subtitle_off">已禁用——开启后可从同一 Wi-Fi/LAN 上的设备直接访问</string>
     <string name="settings_mcp_copy_url_title">复制代理端点 URL</string>
+    <string name="settings_mcp_endpoint_scope_ssh">%1$s（已转发至 %2$s）</string>
+    <string name="settings_mcp_endpoint_scope_local">%1$s（仅限本机）</string>
     <string name="settings_mcp_url_copied_toast">端点已复制</string>
     <string name="settings_mcp_copy_config_title">复制 MCP 客户端配置</string>
     <string name="settings_mcp_copy_config_subtitle">可粘贴到任意 MCP 客户端的标准 JSON 片段</string>
@@ -603,7 +605,7 @@ Haven 中已存储的每一个私钥都需要重新导入或生成。它们已�
     <string name="settings_desktop_gesture_left_click">左键点击</string>
     <string name="settings_desktop_gesture_disabled">已禁用</string>
     <string name="settings_mcp_https_title">开放本地 HTTPS 监听端口</string>
-    <string name="settings_mcp_https_subtitle_on">已启用 — 同时可通过回环地址 %1$s 访问</string>
+    <string name="settings_mcp_https_subtitle_on">已启用 — 仅可通过本机回环地址 %1$s 访问（不经由 MCP over SSH 转发）</string>
     <string name="settings_mcp_https_subtitle_off">已禁用 — 为要求使用 https://127.0.0.1 的本机 MCP 客户端开启</string>
     <string name="settings_mcp_https_copy_url_title">复制 HTTPS 代理端点 URL</string>
     <string name="settings_mcp_https_export_ca_title">导出本地 HTTPS 根证书 (.crt)</string>

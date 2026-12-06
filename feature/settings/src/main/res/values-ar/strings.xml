@@ -363,6 +363,8 @@
     <string name="settings_mcp_lan_subtitle_on">مفعّل — قابل للوصول أيضًا عبر &lt;device-lan-ip&gt;:8730 على الشبكة المحلية</string>
     <string name="settings_mcp_lan_subtitle_off">معطّل — فعّله للوصول المباشر من جهاز على نفس Wi-Fi/LAN</string>
     <string name="settings_mcp_copy_url_title">نسخ رابط نقطة نهاية الوكيل</string>
+    <string name="settings_mcp_endpoint_scope_ssh">%1$s (مُعاد توجيهه على %2$s)</string>
+    <string name="settings_mcp_endpoint_scope_local">%1$s (محلي على الجهاز)</string>
     <string name="settings_mcp_url_copied_toast">تم نسخ نقطة النهاية</string>
     <string name="settings_mcp_copy_config_title">نسخ إعداد عميل MCP</string>
     <string name="settings_mcp_copy_config_subtitle">مقتطف JSON قياسي للصقه في أي عميل MCP</string>
@@ -609,7 +611,7 @@
     <string name="settings_desktop_gesture_left_click">نقر أيسر</string>
     <string name="settings_desktop_gesture_disabled">معطّل</string>
     <string name="settings_mcp_https_title">إتاحة مستمع HTTPS محلي</string>
-    <string name="settings_mcp_https_subtitle_on">مُفعَّل — يمكن الوصول إليه أيضًا عبر %1$s على الواجهة المحلية</string>
+    <string name="settings_mcp_https_subtitle_on">مُفعَّل — متاح عبر %1$s على الواجهة المحلية للجهاز فقط (لا يُعاد توجيهه عبر MCP over SSH)</string>
     <string name="settings_mcp_https_subtitle_off">مُعطَّل — فعِّله لعملاء MCP على الجهاز الذين يتطلبون https://127.0.0.1</string>
     <string name="settings_mcp_https_copy_url_title">نسخ عنوان URL لنقطة نهاية HTTPS للوكيل</string>
     <string name="settings_mcp_https_export_ca_title">تصدير شهادة الجذر CA المحلية لـ HTTPS (.crt)</string>

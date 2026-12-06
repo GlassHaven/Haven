@@ -680,6 +680,12 @@ class SettingsViewModel @Inject constructor(
     /** Live tunnel MCP URL published by [McpServer] when bound (e.g. `http://100.64.0.5:8730/mcp` or `https://10.8.0.6:8730/mcp`). */
     val mcpTunnelEndpointUrl: StateFlow<String?> = mcpStatusHolder.tunnelEndpointUrl
 
+    /** Live bound device-local HTTP loopback MCP URL (e.g. `http://127.0.0.1:8730/mcp`, #926). */
+    val mcpLocalEndpointUrl: StateFlow<String?> = mcpStatusHolder.localEndpointUrl
+
+    /** Live bound Wi-Fi/LAN MCP URL when `mcpLanBindEnabled` is active (#926). */
+    val mcpLanEndpointUrl: StateFlow<String?> = mcpStatusHolder.lanEndpointUrl
+
     /** Standalone tunnels capable of hosting inbound `listenTcp` for MCP. */
     val inboundCapableTunnels: StateFlow<List<McpTunnelEndpointOption>> =
         tunnelConfigRepository.observeStandalone()

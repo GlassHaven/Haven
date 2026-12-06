@@ -604,7 +604,9 @@ class McpServer @Inject constructor(
         port = ss.localPort
         isRunning = true
         mcpStatusHolder.setRunning(true)
-        _endpointUrl.value = "http://127.0.0.1:$port/mcp"
+        val localUrl = "http://127.0.0.1:$port/mcp"
+        _endpointUrl.value = localUrl
+        mcpStatusHolder.setLocalEndpointUrl(localUrl)
         // Seed the in-memory allowlist mirror from DataStore. Subsequent
         // pairing approvals append to this on the dispatch thread.
         allowedClients = runBlocking { preferencesRepository.mcpAllowedClients.firstOrNull() ?: emptySet() }
@@ -783,7 +785,9 @@ class McpServer @Inject constructor(
             return
         }
         lanServerSocket = lanSs
-        _lanEndpointUrl.value = "http://${lanSs.inetAddress.hostAddress}:$boundPort/mcp"
+        val lanUrl = "http://${lanSs.inetAddress.hostAddress}:$boundPort/mcp"
+        _lanEndpointUrl.value = lanUrl
+        mcpStatusHolder.setLanEndpointUrl(lanUrl)
         Log.i(TAG, "MCP also listening on LAN ${_lanEndpointUrl.value}")
         lanServerThread = acceptThread(lanSs, "mcp-http-lan", McpOrigin.LAN)
     }
@@ -855,6 +859,7 @@ class McpServer @Inject constructor(
         lanServerSocket = null
         lanServerThread = null
         _lanEndpointUrl.value = null
+        mcpStatusHolder.setLanEndpointUrl(null)
     }
 
     /** Must hold [lifecycleLock]. Idempotent. */
@@ -1189,6 +1194,7 @@ class McpServer @Inject constructor(
         tunneledPort = 0
         port = 0
         _endpointUrl.value = null
+        mcpStatusHolder.setLocalEndpointUrl(null)
     }
 
     /**

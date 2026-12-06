@@ -363,6 +363,8 @@
     <string name="settings_mcp_lan_subtitle_on">चालू — local network पर भी &lt;device-lan-ip&gt;:8730 पर पहुँचा जा सकता है</string>
     <string name="settings_mcp_lan_subtitle_off">बंद — एक ही Wi-Fi/LAN पर device से सीधे पहुँचने के लिए चालू करें</string>
     <string name="settings_mcp_copy_url_title">Agent endpoint URL कॉपी करें</string>
+    <string name="settings_mcp_endpoint_scope_ssh">%1$s (%2$s पर फ़ॉरवर्ड किया गया)</string>
+    <string name="settings_mcp_endpoint_scope_local">%1$s (केवल डिवाइस-लोकल)</string>
     <string name="settings_mcp_url_copied_toast">Endpoint कॉपी हुआ</string>
     <string name="settings_mcp_copy_config_title">MCP client config कॉपी करें</string>
     <string name="settings_mcp_copy_config_subtitle">किसी भी MCP client में paste करने के लिए standard JSON snippet</string>
@@ -605,7 +607,7 @@ Haven में पहले से संग्रहीत प्रत्य�
     <string name="settings_desktop_gesture_left_click">लेफ्ट-क्लिक</string>
     <string name="settings_desktop_gesture_disabled">अक्षम</string>
     <string name="settings_mcp_https_title">लोकल HTTPS लिसनर चालू करें</string>
-    <string name="settings_mcp_https_subtitle_on">सक्रिय — लूपबैक पर %1$s पर भी उपलब्ध</string>
+    <string name="settings_mcp_https_subtitle_on">सक्रिय — केवल डिवाइस लूपबैक पर %1$s पर उपलब्ध (MCP over SSH से फ़ॉरवर्ड नहीं होता)</string>
     <string name="settings_mcp_https_subtitle_off">निष्क्रिय — डिवाइस के उन MCP क्लाइंट के लिए चालू करें जिन्हें https://127.0.0.1 चाहिए</string>
     <string name="settings_mcp_https_copy_url_title">HTTPS एजेंट एंडपॉइंट URL कॉपी करें</string>
     <string name="settings_mcp_https_export_ca_title">लोकल HTTPS रूट CA निर्यात करें (.crt)</string>

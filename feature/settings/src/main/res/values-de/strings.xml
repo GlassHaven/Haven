@@ -363,6 +363,8 @@
     <string name="settings_mcp_lan_subtitle_on">Aktiviert — auch erreichbar unter &lt;device-lan-ip&gt;:8730 im lokalen Netzwerk</string>
     <string name="settings_mcp_lan_subtitle_off">Deaktiviert — einschalten für direkten Zugriff von einem Gerät im selben WLAN/LAN</string>
     <string name="settings_mcp_copy_url_title">Agent-Endpunkt-URL kopieren</string>
+    <string name="settings_mcp_endpoint_scope_ssh">%1$s (weitergeleitet auf %2$s)</string>
+    <string name="settings_mcp_endpoint_scope_local">%1$s (nur gerätelokal)</string>
     <string name="settings_mcp_url_copied_toast">Endpunkt kopiert</string>
     <string name="settings_mcp_copy_config_title">MCP-Client-Konfiguration kopieren</string>
     <string name="settings_mcp_copy_config_subtitle">Standard-JSON-Snippet zum Einfügen in jeden MCP-Client</string>
@@ -605,7 +607,7 @@ Jeder bereits in Haven gespeicherte private Schlüssel muss erneut importiert od
     <string name="settings_desktop_gesture_left_click">Linksklick</string>
     <string name="settings_desktop_gesture_disabled">Deaktiviert</string>
     <string name="settings_mcp_https_title">Lokalen HTTPS-Listener bereitstellen</string>
-    <string name="settings_mcp_https_subtitle_on">Aktiviert — auch unter %1$s auf Loopback erreichbar</string>
+    <string name="settings_mcp_https_subtitle_on">Aktiviert — nur gerätelokal unter %1$s erreichbar (nicht über MCP over SSH weitergeleitet)</string>
     <string name="settings_mcp_https_subtitle_off">Deaktiviert — einschalten für lokale MCP-Clients, die https://127.0.0.1 verlangen</string>
     <string name="settings_mcp_https_copy_url_title">HTTPS-Agent-Endpunkt-URL kopieren</string>
     <string name="settings_mcp_https_export_ca_title">Lokale HTTPS-Stamm-CA exportieren (.crt)</string>

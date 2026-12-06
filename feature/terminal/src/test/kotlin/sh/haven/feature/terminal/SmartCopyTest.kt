@@ -612,5 +612,97 @@ class SmartCopyTest {
         verify { ctrl.updateSelectionStart(0, 4) }
         verify { ctrl.updateSelectionEnd(0, 19) }
     }
+
+    @Test
+    fun `expandSelectionToWord spans soft-wrapped file path across multiple rows (#928)`() {
+        val visible = listOf(
+            "ls /var/cache/pacman",
+            "/pkg/xfce4-terminal-",
+            "1.1.4-1-x86_64.zst  ",
+        )
+        // Long-press on row 0 col 10 ("cache") where row 0 and row 1 are softWrapped.
+        val ctrlFromRow0 = mockk<SelectionController>(relaxed = true) {
+            every { getSelectionRange() } returns SelectionRange(0, 10, 0, 10)
+            every { scrollbackPosition } returns 0
+            every { getVisibleLineTexts() } returns visible
+            every { isRowSoftWrapped(0) } returns true
+            every { isRowSoftWrapped(1) } returns true
+            every { isRowSoftWrapped(2) } returns false
+        }
+        expandSelectionToWord(ctrlFromRow0, emulator(visible))
+        verify { ctrlFromRow0.updateSelectionStart(0, 3) }
+        verify { ctrlFromRow0.updateSelectionEnd(2, 17) }
+
+        // Long-press on continuation row 2 col 4 (".4-1") -> walks backward across rows 1 and 0.
+        val ctrlFromRow2 = mockk<SelectionController>(relaxed = true) {
+            every { getSelectionRange() } returns SelectionRange(2, 4, 2, 4)
+            every { scrollbackPosition } returns 0
+            every { getVisibleLineTexts() } returns visible
+            every { isRowSoftWrapped(0) } returns true
+            every { isRowSoftWrapped(1) } returns true
+            every { isRowSoftWrapped(2) } returns false
+        }
+        expandSelectionToWord(ctrlFromRow2, emulator(visible))
+        verify { ctrlFromRow2.updateSelectionStart(0, 3) }
+        verify { ctrlFromRow2.updateSelectionEnd(2, 17) }
+
+        // Hard-broken non-URL rows (isRowSoftWrapped = false) stay confined to the tapped row.
+        val ctrlHardBreak = mockk<SelectionController>(relaxed = true) {
+            every { getSelectionRange() } returns SelectionRange(0, 10, 0, 10)
+            every { scrollbackPosition } returns 0
+            every { getVisibleLineTexts() } returns visible
+            every { isRowSoftWrapped(any()) } returns false
+        }
+        expandSelectionToWord(ctrlHardBreak, emulator(visible))
+        verify { ctrlHardBreak.updateSelectionStart(0, 3) }
+        verify { ctrlHardBreak.updateSelectionEnd(0, 19) }
+    }
+
+    @Test
+    fun `expandSelectionToWord and smartCopy keep 15-row padded TUI OAuth URL intact from any row`() {
+        val ceefaxRows = listOf(
+            " ─────────────────────────────────────────────── ",
+            " https://accounts.google.com/o/oauth2/auth?acces ",
+            " s_type=offline&client_id=1071006060591-tmhssin2 ",
+            " h21lcre235vtolojh4g403ep.apps.googleusercontent ",
+            " .com&code_challenge=HWzHe69nhm5Y6jykHKMAY4PBt4v ",
+            " 7pqoXBazmIdEY8Dc&code_challenge_method=S256&pro ",
+            " mpt=consent&redirect_uri=https%3A%2F%2Fantigrav ",
+            " ity.google%2Foauth-callback&response_type=code& ",
+            " scope=https%3A%2F%2Fwww.googleapis.com%2Fauth%2 ",
+            " Fcloud-platform+https%3A%2F%2Fwww.googleapis.co ",
+            " m%2Fauth%2Fuserinfo.email+https%3A%2F%2Fwww.goo ",
+            " gleapis.com%2Fauth%2Fuserinfo.profile+https%3A% ",
+            " 2F%2Fwww.googleapis.com%2Fauth%2Fcclog+https%3A ",
+            " %2F%2Fwww.googleapis.com%2Fauth%2Fexperimentsan ",
+            " dconfigs+https%3A%2F%2Fwww.googleapis.com%2Faut ",
+            " h%2Faicode+openid&state=y4reLZmWzes34syIVr_kVA  ",
+            " ─────────────────────────────────────────────── ",
+        )
+        val expectedUrl = ceefaxRows.subList(1, 16).joinToString("") { it.trim() }
+        val emu = emulator(ceefaxRows).also {
+            every { it.dimensions } returns org.connectbot.terminal.TerminalDimensions(columns = 49, rows = ceefaxRows.size)
+        }
+
+        for (tapRow in 1..15) {
+            var currentRange = SelectionRange(tapRow, 10, tapRow, 10)
+            val ctrl = mockk<SelectionController>(relaxed = true) {
+                every { getSelectionRange() } answers { currentRange }
+                every { updateSelectionStart(any(), any()) } answers {
+                    currentRange = currentRange.copy(startRow = firstArg(), startCol = secondArg())
+                }
+                every { updateSelectionEnd(any(), any()) } answers {
+                    currentRange = currentRange.copy(endRow = firstArg(), endCol = secondArg())
+                }
+                every { scrollbackPosition } returns 0
+                every { getVisibleLineTexts() } returns ceefaxRows
+                every { isRowSoftWrapped(any()) } returns false
+            }
+            expandSelectionToWord(ctrl, emu)
+            assertEquals("tapRow=$tapRow start", 1 to 1, currentRange.startRow to currentRange.startCol)
+            assertEquals("tapRow=$tapRow end", 15 to 46, currentRange.endRow to currentRange.endCol)
+            assertEquals("tapRow=$tapRow smartCopy", expectedUrl, smartCopy(ctrl, emu, scrollbackPosition = 0))
+        }
+    }
 }
 

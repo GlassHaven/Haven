@@ -1,2 +1,4 @@
-- Forward the local HTTPS MCP listener over MCP over SSH onto a dedicated TUNNELED TLS loopback binder when Expose local HTTPS listener is enabled, and prefer the forwarded HTTPS URL in Copy MCP client config when bound (#926, thanks arslandevpk).
-- Replace the oversized 5-option Address family segmented button row in the connection profile editor with a compact dropdown (#927, thanks Az-1-2).
+- Keep multi-row TUI-padded OAuth URLs intact on tap, underline, and long-press copy.
+- Frame-pace local PTY output with 256 KiB backpressure to prevent cat/jq ANRs, and span soft-wrapped rows on word/line selection (#928, thanks DragonXen).
+- Forward the local HTTPS MCP listener over MCP over SSH onto a dedicated TUNNELED TLS binder (#926, thanks arslandevpk).
+- Replace the oversized Address family segmented button row with a compact dropdown (#927, thanks Az-1-2).

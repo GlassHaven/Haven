@@ -7,6 +7,8 @@ compare link is appended automatically — don't add it here.
 
 ## v6.0.24
 
+- Keep multi-row URLs wrapped inside TUI left/right padding margins (such as 15-row OAuth URLs in `agy` / `tmux` panes) intact on tap, underline, and long-press copy by recognising margin-saturated URL rows and column-aligned box wraps across rows without false mid-token bare-domain matches (`GlassHaven/termlib` `94bd5733`).
+- Drain PTY/SSH output into `TerminalEmulator.writeInput` in frame-budgeted slices (`64 KiB` / `6 ms` per `16 ms` interval) with `256 KiB` high-water backpressure on background reader threads so instantaneous local `cat` / `jq` bursts render progressively without triggering ANRs, and expand long-press / `WORD` / `LINE` selections across `libvterm` soft-wrapped rows (#928, thanks DragonXen).
 - Forward the local HTTPS MCP listener (`127.0.0.1:8750..8759`) over `MCP over SSH` onto a dedicated `McpOrigin.TUNNELED` TLS loopback binder (`8760..8769`) when `Expose local HTTPS listener` is enabled so remote SSH clients can use `https://127.0.0.1:<httpsPort>/mcp` verified against Haven's local CA without inheriting loopback auto-trust, and prefer the forwarded HTTPS URL in `Copy MCP client config` and `Copy endpoint URL` when bound (#926, thanks arslandevpk).
 - Replace the oversized 5-option `Address family` segmented button row in the connection profile editor with a compact dropdown matching `Identity` and `Bind local address` (#927, thanks Az-1-2).
 

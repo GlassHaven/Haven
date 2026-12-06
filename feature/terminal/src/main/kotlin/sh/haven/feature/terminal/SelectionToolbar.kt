@@ -101,13 +101,42 @@ fun expandSelectionToWord(
         if (text[col].isWhitespace()) return
 
         // Expand to contiguous non-whitespace (selects full tokens: paths, URLs, etc.)
+        var startRow = row
         var startCol = col
         while (startCol > 0 && !text[startCol - 1].isWhitespace()) startCol--
+        var endRow = row
         var endCol = col
         while (endCol < text.length - 1 && !text[endCol + 1].isWhitespace()) endCol++
 
-        // Try to extend across URL wrap boundaries when the token reaches a
-        // row edge and joins into a URL-looking string on neighbouring rows.
+        // Walk authoritative soft-wrap boundaries (`libvterm` continuation flag) so
+        // wrapped file paths, identifiers, and long non-whitespace tokens select
+        // across their full logical line (#928).
+        while (startCol == 0 && startRow > 0 && controller.isRowSoftWrapped(startRow - 1)) {
+            val prev = lines[startRow - 1].trimTerminalPadding()
+            if (prev.isEmpty() || prev.last().isWhitespace()) break
+            var s = prev.length - 1
+            while (s > 0 && !prev[s - 1].isWhitespace()) s--
+            startRow -= 1
+            startCol = s
+        }
+        while (endRow < lines.size - 1 && controller.isRowSoftWrapped(endRow)) {
+            val curTrimmedLen = lines[endRow].trimTerminalPadding().length
+            if (endCol < curTrimmedLen - 1) break
+            val next = lines[endRow + 1]
+            if (next.isEmpty() || next[0].isWhitespace() || next[0] == '\u0000') break
+            var e = 0
+            while (e < next.length - 1 && !next[e + 1].isWhitespace() && next[e + 1] != '\u0000') e++
+            endRow += 1
+            endCol = e
+        }
+        if (startRow != row || endRow != row) {
+            controller.updateSelectionStart(startRow, startCol)
+            controller.updateSelectionEnd(endRow, endCol)
+            return
+        }
+
+        // Fallback: try to extend across hard/indented URL wrap boundaries when the
+        // token reaches a row edge and joins into a URL-looking string on neighbouring rows.
         val columns = try { emulator.dimensions.columns } catch (_: Exception) { 0 }
         val urlRange = expandAcrossUrlWrap(lines, row, startCol, endCol, columns)
         if (urlRange != null) {
@@ -182,20 +211,25 @@ internal fun expandAcrossUrlWrap(
     // single short run on an otherwise-blank line — the shape of a
     // hanging-indent wrap, as opposed to indented prose (a line full of
     // words) or a table cell (owned by the border/panel path).
-    while (endCol >= trimmedLen - 1 && endRow < lines.size - 1) {
+    val wrapEdge = lines[startRow].trimTerminalPadding().length
+    while (endRow < lines.size - 1) {
+        val curTrimmedLen = lines[endRow].trimTerminalPadding().length
+        if (endCol < curTrimmedLen - 1 || (endRow != row && curTrimmedLen < wrapEdge)) break
         val next = lines[endRow + 1]
-        val t0 = next.indexOfFirst { !it.isWhitespace() }
+        val t0 = next.indexOfFirst { !it.isWhitespace() && it != '\u0000' }
         if (t0 < 0 || !next[t0].isUrlSafe()) break
         // Find where the URL-safe run ends on `next`.
         var e = t0
-        while (e < next.length && !next[e].isWhitespace() && next[e].isUrlSafe()) e++
+        while (e < next.length && !next[e].isWhitespace() && next[e] != '\u0000' && next[e].isUrlSafe()) e++
         if (t0 > 0) {
-            val afterRun = next.substring(e)
+            val afterRun = next.substring(e).trimTerminalPadding()
             val runLen = e - t0
             val width = if (columns > 0) columns else next.length
-            // More content after the run (prose), or a run that fills much of
-            // the line, means this isn't a hanging-indent wrap tail.
-            if (afterRun.isNotBlank() || runLen > (width / 2).coerceAtLeast(1)) break
+            // More content after the run means indented prose. A single unbroken
+            // URL-safe run alone on the line is valid either when column-aligned
+            // with `startCol` (TUI margin box wrap, e.g. cols 1..47) or when
+            // short (`<= width / 2`, hanging-indent tail).
+            if (afterRun.isNotEmpty() || (t0 != startCol && runLen > (width / 2).coerceAtLeast(1))) break
         }
         endRow += 1
         endCol = (e - 1).coerceAtLeast(t0)

@@ -84,6 +84,7 @@ class SshTerminalEmulatorOwner @Inject constructor(
 
         @Volatile var session: TerminalSession? = null
         @Volatile var closed: Boolean = false
+        internal var writeBuffer: EmulatorWriteBuffer? = null
 
         /** Swapped between connect-default (→session) and UI-adopt (→VM) routing. */
         @Volatile var inputSink: (ByteArray) -> Unit = {}
@@ -231,6 +232,7 @@ class SshTerminalEmulatorOwner @Inject constructor(
             recorder,
         )
         val writeBuffer = EmulatorWriteBuffer({ bundle.emulatorOrNull() }, recorder)
+        bundle.writeBuffer = writeBuffer
         // OSC scan → mouse-mode scan → emulator. Same pipeline the agent's
         // feed_terminal_output goes through; synchronized on the OSC handler
         // because its scanner state is not thread-safe.
@@ -332,6 +334,7 @@ class SshTerminalEmulatorOwner @Inject constructor(
             bundles.remove(sessionId) ?: return
         }
         b.closed = true
+        b.writeBuffer?.close()
         b.recorder?.close()
         registry.unregister(sessionId, b.profileId, b.label)
         // Deny + free the consent state: a prompt parked on this emulator's
@@ -347,6 +350,7 @@ class SshTerminalEmulatorOwner @Inject constructor(
 
     private fun closeBundleResources(b: Bundle) {
         b.closed = true
+        b.writeBuffer?.close()
         b.recorder?.close()
         closeEmulatorSafely(b)
     }

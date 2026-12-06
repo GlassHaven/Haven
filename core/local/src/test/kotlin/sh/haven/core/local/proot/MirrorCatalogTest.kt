@@ -147,6 +147,7 @@ class MirrorCatalogTest {
         assertEquals(3, resolute.rootfsSources.size)
         assertTrue(resolute.rootfsSources.values.all { it.sha256.length == 64 && it.stripComponents == 0 })
         assertTrue("locales" in resolute.baselinePackages)
+        assertTrue("whiptail" in resolute.baselinePackages)
     }
 
     // --- Arch: ASIA falls back to the geo-redirect default ----------------

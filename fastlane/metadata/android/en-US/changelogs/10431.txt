@@ -1,0 +1,3 @@
+- Fix Ubuntu 26.04 (ubuntu-resolute) coreutils and hardlinked binaries breaking after apt upgrade across proot and chroot-ng (#929, thanks ich0x).
+- Canonicalise /data/user/0 rootfs symlink paths for chroot-ng and preserve guest-relative /.l2s/ symlinks.
+- Include whiptail in APT distro baseline packages so debconf does not warn about missing Dialog/DISPLAY frontends during apt and dkms runs (#929).

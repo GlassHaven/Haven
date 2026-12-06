@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.25
+
+- Preserve Ubuntu 26.04 (`ubuntu-resolute`) `rust-coreutils 0.10.0` utilities and other hardlinked binaries across `apt upgrade` when `proot` and `chroot-ng` share a guest rootfs: support `chroot-ng` 1-hop `.l2s.<ino>` link groups and `/proc/self/exe` resolution in `proot`, normalise `/data/user/0` symlink aliases against `/data/data` in both `proot` and `buildChrootNgCommand`, keep guest-relative `/.l2s/` symlinks intact on `chroot-ng` lookups, restore `04755` setuid bits on Ubuntu 26.04's `/usr/bin/sudo.ws` and `/usr/lib/cargo/bin/sudo`, and install `whiptail` during APT distro baseline setup so `debconf` does not complain about missing `Dialog` / `DISPLAY` frontends during `apt` and `dkms` runs (#929, thanks ich0x).
+
 ## v6.0.24
 
 - Keep multi-row and TUI-viewport-clipped URLs intact on tap, underline, and smart copy: recognise margin-saturated URL rows (including hostname-dot wraps) across narrow TUI padding, and briefly widen active alternate-screen sessions (`tmux`, `agy`, `claude`, `opencode`) off-screen to unwrap truncated links onto a single line before restoring the original terminal dimensions.

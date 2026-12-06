@@ -5942,7 +5942,18 @@ chmod +x /root/.vnc/xstartup""")
 
             // Ensure S_ISUID (04755) is set on su/sudo binaries so PRoot's fake_id0
             // extension grants euid=0 + fake CAP_SETUID on execve (#721).
-            for (relBin in listOf("bin/su", "usr/bin/su", "usr/bin/sudo", "bin/busybox")) {
+            // Ubuntu 26.04 routes /usr/bin/sudo via /etc/alternatives/sudo to
+            // /usr/bin/sudo.ws or /usr/lib/cargo/bin/sudo (#929).
+            for (
+                relBin in listOf(
+                    "bin/su",
+                    "usr/bin/su",
+                    "usr/bin/sudo",
+                    "usr/bin/sudo.ws",
+                    "usr/lib/cargo/bin/sudo",
+                    "bin/busybox",
+                )
+            ) {
                 val bin = File(rootfsDir, relBin)
                 if (bin.isFile && !java.nio.file.Files.isSymbolicLink(bin.toPath())) {
                     runCatching { android.system.Os.chmod(bin.absolutePath, 0b100_111_101_101) } // 04755
@@ -6272,7 +6283,8 @@ internal fun buildChrootNgCommand(
             add("-E")
             add(envSpec)
         }
-        add(rootfsDir.absolutePath)
+        val canonicalRootfsPath = runCatching { rootfsDir.canonicalFile }.getOrDefault(rootfsDir).absolutePath
+        add(canonicalRootfsPath)
         addAll(effectiveProgram)
     }
 

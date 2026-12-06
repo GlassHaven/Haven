@@ -146,6 +146,41 @@ class ChrootNgCommandBuilderTest {
     }
 
     @Test
+    fun `buildChrootNgCommand canonicalizes symlinked rootfs path to match proot realpath`() {
+        val tempRoot = Files.createTempDirectory("cng-symlink-test-").toFile()
+        try {
+            val dataDataRootfs = tempRoot.resolve("data/data/sh.haven.app/files/proot/rootfs/ubuntu-resolute").apply {
+                mkdirs()
+            }
+            val dataUserParent = tempRoot.resolve("data/user").apply { mkdirs() }
+            val userZeroAlias = Files.createSymbolicLink(
+                dataUserParent.resolve("0").toPath(),
+                tempRoot.resolve("data/data").toPath(),
+            ).toFile()
+            val aliasRootfs = userZeroAlias.resolve("sh.haven.app/files/proot/rootfs/ubuntu-resolute")
+            val cngTmp = tempRoot.resolve("cng-tmp").apply { mkdirs() }
+
+            val inv = buildChrootNgCommand(
+                chrootNgBinary = "/data/app/lib/arm64/libchrootng.so",
+                rootfsDir = aliasRootfs,
+                guestUser = ProotManager.GuestUserSpec.ROOT,
+                workdir = "/root",
+                rawBindSpecs = emptyList(),
+                guestEnv = listOf("TERM=xterm-256color"),
+                programAndArgs = listOf("/usr/bin/ls", "--version"),
+                cngTmpDir = cngTmp,
+            )
+
+            assertFalse("un-canonicalized /data/user/0 rootfs must not be passed to chroot-ng", aliasRootfs.absolutePath in inv.args)
+            val rootfsIdx = inv.args.indexOf(dataDataRootfs.canonicalPath)
+            assertTrue("canonical /data/data rootfs must precede guest command", rootfsIdx > 0)
+            assertEquals(listOf("/usr/bin/ls", "--version"), inv.args.subList(rootfsIdx + 1, inv.args.size))
+        } finally {
+            tempRoot.deleteRecursively()
+        }
+    }
+
+    @Test
     fun `xvncMatches recognizes chroot-ng host processes and enforces whole display token`() {
         val cngCmdline =
             "/data/app/~~abc/sh.haven.app/lib/arm64/libchrootng.so -u --setuid-root --setgid-root -l " +

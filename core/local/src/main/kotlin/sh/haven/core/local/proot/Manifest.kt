@@ -295,7 +295,7 @@ object DistroCatalog {
                 stripComponents = 1,
             ),
         ),
-        baselinePackages = listOf("bash", "curl", "ca-certificates", "openssh-client", "tmux", "sudo"),
+        baselinePackages = listOf("bash", "curl", "ca-certificates", "openssh-client", "tmux", "sudo", "whiptail"),
         postExtractHooks = listOf(
             RootfsHook(
                 id = "locale-gen en_US.UTF-8",
@@ -340,7 +340,7 @@ object DistroCatalog {
                 stripComponents = 1,
             ),
         ),
-        baselinePackages = listOf("bash", "curl", "ca-certificates", "openssh-client", "tmux", "sudo"),
+        baselinePackages = listOf("bash", "curl", "ca-certificates", "openssh-client", "tmux", "sudo", "whiptail"),
         postExtractHooks = listOf(
             RootfsHook(
                 id = "locale-gen en_US.UTF-8",
@@ -386,7 +386,7 @@ object DistroCatalog {
                 stripComponents = 0,
             ),
         ),
-        baselinePackages = listOf("bash", "curl", "ca-certificates", "openssh-client", "tmux", "sudo", "locales"),
+        baselinePackages = listOf("bash", "curl", "ca-certificates", "openssh-client", "tmux", "sudo", "locales", "whiptail"),
         postExtractHooks = listOf(
             RootfsHook(
                 id = "locale-gen en_US.UTF-8",
@@ -442,7 +442,7 @@ object DistroCatalog {
                 stripComponents = 1,
             ),
         ),
-        baselinePackages = listOf("bash", "curl", "ca-certificates", "openssh-client", "tmux", "sudo"),
+        baselinePackages = listOf("bash", "curl", "ca-certificates", "openssh-client", "tmux", "sudo", "whiptail"),
         postExtractHooks = listOf(
             RootfsHook(
                 id = "locale-gen en_US.UTF-8",

@@ -1,0 +1,43 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Haven Maintainers <maintainers@haven.sh>
+Date: Sun, 6 Dec 2026 21:15:00 +0000
+Subject: [PATCH 4/4] l2s: preserve guest-relative /.l2s/ symlinks on lookup
+
+When proot runs with guest-relative `PROOT_L2S_DIR=/.l2s`, link2symlink
+writes portable guest-root-relative targets (`/.l2s/.l2s.<name>`) instead
+of host-absolute paths. `l2s_store_heal` rightly resolves those targets
+onto `<rootfs>/.l2s/<name>` in memory, but setting `heal = 1` rewrote the
+symlink on disk to `chroot-ng`'s host `<rootfs>` spelling (e.g. an
+un-canonicalized `/data/user/0/...` alias on Android), breaking subsequent
+proot sessions whose `realpath()` rootfs resolved to `/data/data/...`.
+
+Only rewrite `tgt` on disk when it carries a stale host prefix outside
+`/.l2s/`; preserve portable `/.l2s/...` targets in place.
+---
+ src/monitor/l2s.c | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/src/monitor/l2s.c b/src/monitor/l2s.c
+index dd662eb..8f4a21c 100644
+--- a/src/monitor/l2s.c
++++ b/src/monitor/l2s.c
+@@ -590,7 +590,7 @@ static int l2s_locate(const char *host, const char *tgt, char *data,
+         return k;
+     if (l2s_lstat(data, st) != 0 || !is_data(st))
+         return 0; /* dangling: just an ordinary symlink */
+-    *heal = 1;
++    *heal = strncmp(tgt, "/.l2s/", 6) != 0;
+     return 1;
+ }
+ 
+@@ -889,7 +889,7 @@ static int pr_member(const char *host, const char *tgt, struct pr_group *g) {
+     if (r == 0) {
+         if (l2s_store_heal(tgt, g->ind, sizeof g->ind) != 1)
+             return 0;
+-        heal = 1;
++        heal = strncmp(tgt, "/.l2s/", 6) != 0;
+         r = pr_chain_look(g);
+     }
+     if (r != 1 && r != -ENOENT)
+-- 
+2.47.0

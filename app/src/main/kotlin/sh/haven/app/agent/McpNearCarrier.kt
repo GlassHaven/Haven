@@ -285,6 +285,25 @@ internal fun nearForwardIsActive(
     ruleId: String,
 ): Boolean = appliedOk && session?.activeForwards?.any { it.ruleId == ruleId } == true
 
+internal fun buildMcpCarriersJson(
+    mcpStatusHolder: McpStatusHolder,
+    currentOrigin: String?,
+): org.json.JSONObject = org.json.JSONObject().apply {
+    put("servedVia", currentOrigin ?: org.json.JSONObject.NULL)
+    put("tunnelEndpointUrl", mcpStatusHolder.tunnelEndpointUrl.value ?: org.json.JSONObject.NULL)
+    put("httpsEndpointUrl", mcpStatusHolder.httpsEndpointUrl.value ?: org.json.JSONObject.NULL)
+    val collision = mcpStatusHolder.wireguardCollision.value
+    put("wireguardCollision", collision?.let { "${it.vpnInterface} @ ${it.address}" } ?: org.json.JSONObject.NULL)
+    val near = mcpStatusHolder.nearCarrier.value
+    put("near", org.json.JSONObject().apply {
+        put("active", near.active)
+        put("profileId", near.profileId ?: org.json.JSONObject.NULL)
+        put("profileLabel", near.profileLabel ?: org.json.JSONObject.NULL)
+        put("remotePort", if (near.active) near.remotePort else org.json.JSONObject.NULL)
+        put("remoteHttpsPort", near.remoteHttpsPort ?: org.json.JSONObject.NULL)
+    })
+}
+
 /** [McpNearCarrier.reconcile]'s decision, given the current [SshSessionManager] state — pure, so it's unit-testable without a coroutine scope. */
 internal sealed interface NearCarrierDecision {
     data object NoProfileConfigured : NearCarrierDecision

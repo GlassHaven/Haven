@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.24
+
+- Forward the local HTTPS MCP listener (`127.0.0.1:8750..8759`) over `MCP over SSH` onto a dedicated `McpOrigin.TUNNELED` TLS loopback binder (`8760..8769`) when `Expose local HTTPS listener` is enabled so remote SSH clients can use `https://127.0.0.1:<httpsPort>/mcp` verified against Haven's local CA without inheriting loopback auto-trust, and prefer the forwarded HTTPS URL in `Copy MCP client config` and `Copy endpoint URL` when bound (#926, thanks arslandevpk).
+- Replace the oversized 5-option `Address family` segmented button row in the connection profile editor with a compact dropdown matching `Identity` and `Bind local address` (#927, thanks Az-1-2).
+
 ## v6.0.23
 
 - Add opt-in one-finger mouse drag for remote TUI mouse modes (`Settings > Terminal > One-finger mouse drag in apps`, off by default so one-finger swipe continues scrolling scrollback unless enabled; `GlassHaven/termlib#3`, thanks esuslik).

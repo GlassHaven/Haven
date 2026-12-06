@@ -1,0 +1,2 @@
+- Forward the local HTTPS MCP listener over MCP over SSH onto a dedicated TUNNELED TLS loopback binder when Expose local HTTPS listener is enabled, and prefer the forwarded HTTPS URL in Copy MCP client config when bound (#926, thanks arslandevpk).
+- Replace the oversized 5-option Address family segmented button row in the connection profile editor with a compact dropdown (#927, thanks Az-1-2).

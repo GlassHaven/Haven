@@ -4,10 +4,13 @@ import io.mockk.coEvery
 import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceUntilIdle
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -85,6 +88,12 @@ class DesktopViewModelDistroAddConfirmTest {
         every { prootManager.state } returns MutableStateFlow(ProotManager.SetupState.Ready)
         coEvery { prootManager.installRootfs() } returns Unit
         coEvery { prootManager.importRootfs(any(), any(), any(), any(), any(), any(), any()) } returns Unit
+        coEvery { prootManager.installForeignCatalogDistro(any(), any()) } coAnswers { callOriginal() }
+        every { prootManager.launchInstall(any()) } answers {
+            CoroutineScope(UnconfinedTestDispatcher()).launch {
+                firstArg<suspend () -> Unit>().invoke()
+            }
+        }
         // foreignDistroId is pure logic on the real manager; a relaxed mock
         // returns "" so the derived-id verify below would never match.
         every { prootManager.foreignDistroId(testDistro, Arch.ARM) } returns "test-distro-armv7"

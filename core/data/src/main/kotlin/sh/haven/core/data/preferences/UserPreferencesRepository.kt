@@ -139,6 +139,7 @@ class UserPreferencesRepository @Inject constructor(
     private val mouseInputEnabledKey = booleanPreferencesKey("mouse_input_enabled")
     private val swipeArrowsModeKey = booleanPreferencesKey("swipe_arrows_mode")
     private val terminalRightClickKey = booleanPreferencesKey("terminal_right_click")
+    private val terminalMouseDragKey = booleanPreferencesKey("terminal_mouse_drag")
     private val allowStandardKeyboardKey = booleanPreferencesKey("allow_standard_keyboard")
     private val rawKeyboardModeKey = booleanPreferencesKey("raw_keyboard_mode")
     // Custom keyboard mode (#115 follow-up) — when on, overrides the
@@ -1023,6 +1024,17 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setTerminalRightClick(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[terminalRightClickKey] = enabled
+        }
+    }
+
+    /** Forward one-finger drags immediately as SGR mouse drags to TUI apps (termlib#3). */
+    val terminalMouseDrag: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[terminalMouseDragKey] ?: false
+    }
+
+    suspend fun setTerminalMouseDrag(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[terminalMouseDragKey] = enabled
         }
     }
 

@@ -73,6 +73,8 @@
     <string name="settings_mouse_input_subtitle">تمرير اللمسات كنقرات والضغط المطوّل كنقرة يمين عندما تفعّل تطبيقات مثل htop و mc و vim تتبع الماوس</string>
     <string name="settings_right_click_title">الضغط المطوّل يرسل نقرة يمين</string>
     <string name="settings_right_click_subtitle">إرسال نقرة يمين للطرفية بدلاً من بدء تحديد النص. مفيد لقوائم tmux السياقية</string>
+    <string name="settings_mouse_drag_title">السحب بإصبع واحد يمرّر سحب الفأرة</string>
+    <string name="settings_mouse_drag_subtitle">تمرير السحب بإصبع واحد لتطبيقات TUI بدلاً من التمرير؛ استخدم إصبعين للتمرير المحلي</string>
     <string name="settings_standard_keyboard_title">الإدخال الصوتي والإكمال التلقائي</string>
     <string name="settings_standard_keyboard_subtitle">يعطّل أعلام لوحة المفاتيح الآمنة (وضع كلمة المرور، بدون اقتراحات). يتيح الإدخال الصوتي والكتابة بالسحب والتنبؤ بالكلمات — لكن لوحة المفاتيح قد تتعلم كلمات المرور المكتوبة</string>
 

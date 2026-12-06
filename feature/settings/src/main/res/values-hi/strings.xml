@@ -73,6 +73,8 @@
     <string name="settings_mouse_input_subtitle">जब htop, mc या vim जैसे ऐप माउस ट्रैकिंग सक्षम करें तो टैप को क्लिक और लॉन्ग-प्रेस को राइट-क्लिक के रूप में भेजें</string>
     <string name="settings_right_click_title">लॉन्ग-प्रेस राइट-क्लिक भेजे</string>
     <string name="settings_right_click_subtitle">टेक्स्ट चयन शुरू करने के बजाय टर्मिनल को राइट-क्लिक भेजें। tmux संदर्भ मेनू के लिए उपयोगी</string>
+    <string name="settings_mouse_drag_title">एक उंगली से ड्रैग माउस ड्रैग भेजे</string>
+    <string name="settings_mouse_drag_subtitle">स्क्रॉल के बजाय माउस-मोड TUI ऐप्स को एक उंगली का ड्रैग भेजें; लोकल स्क्रॉलबैक के लिए दो उंगलियां इस्तेमाल करें</string>
     <string name="settings_standard_keyboard_title">वॉइस इनपुट और ऑटोकंप्लीट</string>
     <string name="settings_standard_keyboard_subtitle">सुरक्षित कीबोर्ड फ़्लैग अक्षम करता है (पासवर्ड मोड, कोई सुझाव नहीं)। वॉइस इनपुट, स्वाइप टाइपिंग और शब्द भविष्यवाणी सक्षम करता है — लेकिन IME टाइप किए गए पासवर्ड सीख सकता है</string>
 

@@ -254,6 +254,7 @@ fun SettingsScreen(
     val gpuUseVenus by viewModel.gpuUseVenus.collectAsState()
     val bandwidthAutoSuggest by viewModel.bandwidthAutoSuggest.collectAsState()
     val terminalRightClick by viewModel.terminalRightClick.collectAsState()
+    val terminalMouseDrag by viewModel.terminalMouseDrag.collectAsState()
     val terminalSwipeArrows by viewModel.terminalSwipeArrows.collectAsState()
     val swipeArrowsExitHintVisible by viewModel.swipeArrowsExitHintVisible.collectAsState()
     val tapToPositionCursorOnPrompt by viewModel.terminalTapToPositionCursor.collectAsState()
@@ -949,6 +950,13 @@ fun SettingsScreen(
             subtitle = stringResource(R.string.settings_right_click_subtitle),
             checked = terminalRightClick,
             onCheckedChange = viewModel::setTerminalRightClick,
+        )
+        SettingsToggleItem(
+            icon = Icons.Filled.Terminal,
+            title = stringResource(R.string.settings_mouse_drag_title),
+            subtitle = stringResource(R.string.settings_mouse_drag_subtitle),
+            checked = terminalMouseDrag,
+            onCheckedChange = viewModel::setTerminalMouseDrag,
         )
         SettingsToggleItem(
             icon = Icons.Filled.Terminal,

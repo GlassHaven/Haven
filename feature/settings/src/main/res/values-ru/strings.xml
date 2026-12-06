@@ -73,6 +73,8 @@
     <string name="settings_mouse_input_subtitle">Передавать нажатия как клики и удержание как правый клик, когда приложения типа htop, mc или vim включают отслеживание мыши</string>
     <string name="settings_right_click_title">Удержание — правый клик</string>
     <string name="settings_right_click_subtitle">Отправлять правый клик в терминал вместо выделения текста. Полезно для контекстного меню tmux</string>
+    <string name="settings_mouse_drag_title">Перетаскивание мышью одним пальцем</string>
+    <string name="settings_mouse_drag_subtitle">Передавать перетаскивание одним пальцем в TUI-приложения вместо прокрутки; локальная прокрутка остаётся на двух пальцах</string>
     <string name="settings_standard_keyboard_title">Голосовой ввод и автодополнение</string>
     <string name="settings_standard_keyboard_subtitle">Отключает флаги защищённой клавиатуры (режим пароля, без подсказок). Включает голосовой ввод, свайп-набор и предсказание слов — но клавиатура может запоминать введённые пароли</string>
 

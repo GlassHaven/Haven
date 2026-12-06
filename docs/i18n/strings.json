@@ -34768,6 +34768,46 @@
      }
     },
     {
+     "name": "settings_mouse_drag_title",
+     "en": "One-finger drag forwards mouse drag",
+     "comment": "Terminal section",
+     "args": [],
+     "t": {
+      "ar": "السحب بإصبع واحد يمرّر سحب الفأرة",
+      "bn": "এক আঙুলে টেনে মাউস ড্র্যাগ পাঠান",
+      "de": "Ein-Finger-Ziehen sendet Maus-Drag",
+      "es": "Arrastrar con un dedo envía arrastre de ratón",
+      "fr": "Glisser à un doigt envoie un glisser souris",
+      "hi": "एक उंगली से ड्रैग माउस ड्रैग भेजे",
+      "ja": "1本指ドラッグでマウスドラッグを送信",
+      "ko": "한 손가락 드래그로 마우스 드래그 전송",
+      "pt": "Arrastar com um dedo envia arrasto do rato",
+      "ru": "Перетаскивание мышью одним пальцем",
+      "sr": "Превлачење једним прстом шаље превлачење миша",
+      "zh": "单指拖动转发鼠标拖拽"
+     }
+    },
+    {
+     "name": "settings_mouse_drag_subtitle",
+     "en": "Forward one-finger drags to mouse-mode TUI apps instead of scrolling; use two fingers for local scrollback",
+     "comment": "Terminal section",
+     "args": [],
+     "t": {
+      "ar": "تمرير السحب بإصبع واحد لتطبيقات TUI بدلاً من التمرير؛ استخدم إصبعين للتمرير المحلي",
+      "bn": "স্ক্রল করার বদলে মাউস-মোড TUI অ্যাপে এক আঙুলের ড্র্যাগ পাঠান; লোকাল স্ক্রলব্যাকের জন্য দুই আঙুল ব্যবহার করুন",
+      "de": "Ein-Finger-Ziehen an Maus-Modus-TUIs weiterleiten statt zu scrollen; zwei Finger scrollen lokal",
+      "es": "Reenviar el arrastre con un dedo a apps TUI con ratón en vez de desplazar; usa dos dedos para el historial local",
+      "fr": "Transmettre le glisser à un doigt aux apps TUI au lieu de défiler ; utilisez deux doigts pour l’historique local",
+      "hi": "स्क्रॉल के बजाय माउस-मोड TUI ऐप्स को एक उंगली का ड्रैग भेजें; लोकल स्क्रॉलबैक के लिए दो उंगलियां इस्तेमाल करें",
+      "ja": "スクロールの代わりにマウス対応TUIアプリへ1本指ドラッグを転送します。ローカルスクロールバックは2本指で行えます",
+      "ko": "스크롤 대신 마우스 모드 TUI 앱에 한 손가락 드래그를 전달합니다. 로컬 스크롤백은 두 손가락을 사용하세요",
+      "pt": "Reencaminhar arrastos com um dedo para apps TUI em vez de deslocar; use dois dedos para o histórico local",
+      "ru": "Передавать перетаскивание одним пальцем в TUI-приложения вместо прокрутки; локальная прокрутка остаётся на двух пальцах",
+      "sr": "Прослеђује превлачење једним прстом TUI програмима уместо скроловања; користите два прста за локалну историју",
+      "zh": "在鼠标模式 TUI 应用中将单指拖动转发为鼠标拖拽而非滚动；双指仍可滚动本地历史"
+     }
+    },
+    {
      "name": "settings_standard_keyboard_title",
      "en": "Voice input and autocomplete",
      "comment": "Terminal section",

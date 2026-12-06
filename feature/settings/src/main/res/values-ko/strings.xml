@@ -79,6 +79,8 @@
     <string name="settings_mouse_input_subtitle">htop, mc, vim 같은 앱에서 마우스 추적을 활성화하면 탭은 클릭으로, 길게 누르기는 우클릭으로 전달합니다</string>
     <string name="settings_right_click_title">길게 누르면 우클릭 전송</string>
     <string name="settings_right_click_subtitle">텍스트 선택을 시작하는 대신 터미널에 우클릭을 보냅니다. tmux 컨텍스트 메뉴에 유용합니다</string>
+    <string name="settings_mouse_drag_title">한 손가락 드래그로 마우스 드래그 전송</string>
+    <string name="settings_mouse_drag_subtitle">스크롤 대신 마우스 모드 TUI 앱에 한 손가락 드래그를 전달합니다. 로컬 스크롤백은 두 손가락을 사용하세요</string>
     <string name="settings_standard_keyboard_title">음성 입력 및 자동 완성</string>
     <string name="settings_standard_keyboard_subtitle">보안 키보드 플래그(비밀번호 모드, 추천 없음)를 비활성화합니다. 음성 입력, 스와이프 입력, 단어 예측을 활성화하지만 IME가 입력한 비밀번호를 학습할 수 있습니다</string>
 

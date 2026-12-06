@@ -73,6 +73,8 @@
     <string name="settings_mouse_input_subtitle">htop、mc、vimなどのアプリがマウストラッキングを有効にしている場合、タップをクリック、長押しを右クリックとして転送</string>
     <string name="settings_right_click_title">長押しで右クリック</string>
     <string name="settings_right_click_subtitle">テキスト選択の代わりにターミナルに右クリックを送信。tmuxコンテキストメニューに便利</string>
+    <string name="settings_mouse_drag_title">1本指ドラッグでマウスドラッグを送信</string>
+    <string name="settings_mouse_drag_subtitle">スクロールの代わりにマウス対応TUIアプリへ1本指ドラッグを転送します。ローカルスクロールバックは2本指で行えます</string>
     <string name="settings_standard_keyboard_title">音声入力とオートコンプリート</string>
     <string name="settings_standard_keyboard_subtitle">セキュアキーボードフラグを無効にします（パスワードモード、候補なし）。音声入力、スワイプ入力、単語予測を有効にしますが、IMEが入力したパスワードを学習する可能性があります</string>
 

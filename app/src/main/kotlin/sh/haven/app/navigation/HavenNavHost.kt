@@ -518,6 +518,8 @@ fun HavenNavHost(
         .collectAsState(initial = true)
     val terminalRightClick by preferencesRepository.terminalRightClick
         .collectAsState(initial = false)
+    val terminalMouseDrag by preferencesRepository.terminalMouseDrag
+        .collectAsState(initial = false)
     val tapToPositionCursorOnPrompt by preferencesRepository.terminalTapToPositionCursor
         .collectAsState(initial = false)
     val allowStandardKeyboard by preferencesRepository.allowStandardKeyboard
@@ -828,6 +830,7 @@ fun HavenNavHost(
                         defaultComposeMode = defaultComposeMode,
                         mouseInputEnabled = mouseInputEnabled,
                         terminalRightClick = terminalRightClick,
+                        terminalMouseDrag = terminalMouseDrag,
                         tapToPositionCursorOnPrompt = tapToPositionCursorOnPrompt,
                         allowStandardKeyboard = allowStandardKeyboard,
                         onToggleStandardKeyboard = {

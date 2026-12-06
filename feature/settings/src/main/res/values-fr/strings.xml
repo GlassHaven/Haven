@@ -73,6 +73,8 @@
     <string name="settings_mouse_input_subtitle">Transmettre les taps comme clics et l\'appui long comme clic droit quand des applis comme htop, mc ou vim activent le suivi de la souris</string>
     <string name="settings_right_click_title">Appui long = clic droit</string>
     <string name="settings_right_click_subtitle">Envoyer un clic droit au terminal au lieu de sélectionner du texte. Utile pour les menus contextuels tmux</string>
+    <string name="settings_mouse_drag_title">Glisser à un doigt envoie un glisser souris</string>
+    <string name="settings_mouse_drag_subtitle">Transmettre le glisser à un doigt aux apps TUI au lieu de défiler ; utilisez deux doigts pour l’historique local</string>
     <string name="settings_standard_keyboard_title">Saisie vocale et saisie automatique</string>
     <string name="settings_standard_keyboard_subtitle">Désactive les indicateurs de clavier sécurisé (mode mot de passe, pas de suggestions). Active la saisie vocale, la saisie par glissement et la prédiction de mots — mais le clavier peut mémoriser les mots de passe saisis</string>
 

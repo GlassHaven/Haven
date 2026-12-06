@@ -73,6 +73,8 @@
     <string name="settings_mouse_input_subtitle">当 htop、mc 或 vim 等应用启用鼠标跟踪时，将点击转发为鼠标点击，长按转发为右键点击</string>
     <string name="settings_right_click_title">长按发送右键点击</string>
     <string name="settings_right_click_subtitle">向终端发送右键点击而不是开始文本选择。适用于 tmux 上下文菜单</string>
+    <string name="settings_mouse_drag_title">单指拖动转发鼠标拖拽</string>
+    <string name="settings_mouse_drag_subtitle">在鼠标模式 TUI 应用中将单指拖动转发为鼠标拖拽而非滚动；双指仍可滚动本地历史</string>
     <string name="settings_standard_keyboard_title">语音输入和自动补全</string>
     <string name="settings_standard_keyboard_subtitle">禁用安全键盘标志（密码模式、无建议）。启用语音输入、滑动输入和词语预测——但输入法可能会学习输入的密码</string>
 

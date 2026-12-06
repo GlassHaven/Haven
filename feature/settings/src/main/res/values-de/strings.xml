@@ -73,6 +73,8 @@
     <string name="settings_mouse_input_subtitle">Taps als Klicks und langes Drücken als Rechtsklick weiterleiten, wenn Apps wie htop, mc oder vim Mausverfolgung aktivieren</string>
     <string name="settings_right_click_title">Langes Drücken = Rechtsklick</string>
     <string name="settings_right_click_subtitle">Rechtsklick ans Terminal senden statt Textauswahl. Nützlich für tmux-Kontextmenüs</string>
+    <string name="settings_mouse_drag_title">Ein-Finger-Ziehen sendet Maus-Drag</string>
+    <string name="settings_mouse_drag_subtitle">Ein-Finger-Ziehen an Maus-Modus-TUIs weiterleiten statt zu scrollen; zwei Finger scrollen lokal</string>
     <string name="settings_standard_keyboard_title">Spracheingabe und Autovervollständigung</string>
     <string name="settings_standard_keyboard_subtitle">Deaktiviert sichere Tastaturflags (Passwortmodus, keine Vorschläge). Aktiviert Spracheingabe, Wischtippen und Wortvorhersagen — die Tastatur kann jedoch eingegebene Passwörter lernen</string>
 

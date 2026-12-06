@@ -68,6 +68,8 @@ fun HavenTerminal(
     keyboardHiddenHeightPx: Int = 0,
     /** True while the remote app has mouse tracking on — see Terminal. (#435) */
     mouseModeActive: Boolean = false,
+    /** Forward one-finger drags immediately to remote TUI apps (termlib#3). */
+    immediateMouseDrag: Boolean = false,
 ) {
     Terminal(
         terminalEmulator = terminalEmulator,
@@ -96,6 +98,7 @@ fun HavenTerminal(
         gestureCallback = gestureCallback,
         scrollQuantumMultiplier = scrollQuantumMultiplier,
         mouseModeActive = mouseModeActive,
+        immediateMouseDrag = immediateMouseDrag,
         allowStandardKeyboard = keyboardMode is HavenKeyboardMode.Standard,
         rawKeyboardMode = keyboardMode is HavenKeyboardMode.Raw,
         customImeFlags = (keyboardMode as? HavenKeyboardMode.Custom)?.let {

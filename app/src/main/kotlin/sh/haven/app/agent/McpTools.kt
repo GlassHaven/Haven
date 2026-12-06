@@ -3117,6 +3117,7 @@ class McpTools private constructor(
         "terminal_horizontal_padding",
         "mouse_input_enabled",
         "terminal_right_click",
+        "terminal_mouse_drag",
         // Resize the terminal (reflow/SIGWINCH) to fit above the soft keyboard
         // instead of render-shifting (#206/#242). MCP-drivable so the reflow
         // path is testable without driving the Settings UI.
@@ -3274,6 +3275,7 @@ class McpTools private constructor(
             "terminal_horizontal_padding" -> preferencesRepository.terminalHorizontalPadding.first()
             "mouse_input_enabled" -> preferencesRepository.mouseInputEnabled.first()
             "terminal_right_click" -> preferencesRepository.terminalRightClick.first()
+            "terminal_mouse_drag" -> preferencesRepository.terminalMouseDrag.first()
             "reflow_terminal_on_keyboard" -> preferencesRepository.reflowTerminalOnKeyboard.first()
             "terminal_keyboard_reflow_mode" -> preferencesRepository.terminalKeyboardReflowMode.first().name
             "terminal_tab_titles_follow_session" -> preferencesRepository.terminalTabTitlesFollowSession.first()
@@ -3386,6 +3388,7 @@ class McpTools private constructor(
             "terminal_bell_notification" -> preferencesRepository.setTerminalBellNotification(coerceBool())
             "mouse_input_enabled" -> preferencesRepository.setMouseInputEnabled(coerceBool())
             "terminal_right_click" -> preferencesRepository.setTerminalRightClick(coerceBool())
+            "terminal_mouse_drag" -> preferencesRepository.setTerminalMouseDrag(coerceBool())
             "reflow_terminal_on_keyboard" -> preferencesRepository.setReflowTerminalOnKeyboard(coerceBool())
             "terminal_keyboard_reflow_mode" -> preferencesRepository.setTerminalKeyboardReflowMode(
                 (rawValue as? String)?.trim()?.uppercase()?.let { n ->

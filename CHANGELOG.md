@@ -5,6 +5,14 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.23
+
+- Add opt-in one-finger mouse drag for remote TUI mouse modes (`Settings > Terminal > One-finger mouse drag in apps`, off by default so one-finger swipe continues scrolling scrollback unless enabled; `GlassHaven/termlib#3`, thanks esuslik).
+- Keep bottom-anchored DECSTBM scroll regions (`1..rows`) anchored when the terminal grows, fix `libvterm` `lineinfos` reallocation on resize without a callback, and preserve default foreground and background attributes across backfilled scrollback rows so RouterOS and similar status-bar TUIs do not lose or miscolour output on resize (`GlassHaven/termlib#4`, thanks mskvortsov).
+- Honour `shmaddr` and `SHM_REMAP` / `SHM_RND` / `SHM_RDONLY` in `proot --sysvipc` `shmat()` so Xfce4 (`xfwm4`, `xfce4-panel`, `xfdesktop`, `xfce4-terminal`) and X11 MIT-SHM clients no longer abort on `qemu-user` `target_shmat: Assertion 'test == want' failed` in foreign-arch distros like `Arch Linux x86_64`, seed Sway/fuzzel/foot configs into non-root guest homes, avoid sending stored X11 VNC passwords to unauthenticated `wayvnc` sessions, verify `swaybg`/`wayvnc`/`foot` before marking Sway installed, and run desktop installs on the background scope (#840, thanks ambergnulinux).
+- Resume interrupted guest Linux rootfs downloads via HTTP `Range` `.part` files, retain SHA-256-verified cached tarballs until `ROOTFS_READY_MARKER` completes, resume incomplete rootfs setup and desktop package installs in place without wiping `/var/cache/pacman/pkg`, and add `DisableSandbox` to `/etc/pacman.conf` under PRoot (#840, thanks ambergnulinux).
+- Resolve `Copy MCP client config` and `Copy endpoint URL` in Settings from the live active endpoint (`MCP over SSH` remote forward, reverse tunnel, LAN listener, device-local HTTPS, or bound device-local HTTP port) instead of a hardcoded `http://127.0.0.1:8730/mcp` URL, and clarify in Settings that the HTTPS listener stays device-local rather than forwarding over SSH (#926, thanks arslandevpk).
+
 ## v6.0.22
 
 - Cut RDP AVC420 (`KRDP` / `EGFX`) chroma plane packing overhead in `Avc420MediaCodecDecoder` by copying each source `DirectByteBuffer` row in a single bulk transfer before de-interleaving `NV12` / `NV21` chroma in memory instead of issuing per-sample JNI `ByteBuffer.get(int)` calls (`~124 ms` down to single-digit milliseconds per `4480x1754` frame).

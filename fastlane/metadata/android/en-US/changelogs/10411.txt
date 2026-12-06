@@ -1,0 +1,4 @@
+- Add opt-in one-finger mouse drag for TUI mouse modes (termlib#3, thanks esuslik).
+- Keep bottom-anchored scroll regions anchored on terminal grow and preserve default cell colours on backfill (termlib#4, thanks mskvortsov).
+- Resume Linux rootfs downloads/setup without wiping cache, fix Xfce4/X11 shmat SHM_REMAP crashes under qemu-user, and fix Sway non-root config + VNC auth (#840, thanks ambergnulinux).
+- Use active endpoint in copied MCP configs (#926, thanks arslandevpk).

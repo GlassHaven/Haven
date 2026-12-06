@@ -1,4 +1,5 @@
-- Keep multi-row TUI-padded OAuth URLs intact on tap, underline, and long-press copy.
-- Frame-pace local PTY output with 256 KiB backpressure to prevent cat/jq ANRs, and span soft-wrapped rows on word/line selection (#928, thanks DragonXen).
-- Forward the local HTTPS MCP listener over MCP over SSH onto a dedicated TUNNELED TLS binder (#926, thanks arslandevpk).
-- Replace the oversized Address family segmented button row with a compact dropdown (#927, thanks Az-1-2).
+- Unwrap multi-row and TUI-clipped URLs via brief off-screen alt-screen rescale on tap/copy.
+- Rotate .prev on remote backup push and block auto-sync from clobbering newer backups.
+- Frame-pace local PTY output with backpressure to stop cat/jq ANRs, and span soft-wrapped rows on selection (#928, thanks DragonXen).
+- Forward local HTTPS MCP over SSH onto a dedicated TUNNELED TLS binder (#926, thanks arslandevpk).
+- Replace Address family buttons with a compact dropdown (#927, thanks Az-1-2).

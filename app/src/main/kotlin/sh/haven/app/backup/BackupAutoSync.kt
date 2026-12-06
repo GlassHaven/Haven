@@ -24,6 +24,7 @@ import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import sh.haven.core.data.backup.BackupSyncManager
+import sh.haven.core.data.backup.NewerRemoteBackupException
 import sh.haven.core.data.db.entities.ConnectionLog
 import sh.haven.core.data.preferences.UserPreferencesRepository
 import sh.haven.core.data.repository.ConnectionLogRepository
@@ -66,11 +67,18 @@ class BackupAutoSyncWorker @AssistedInject constructor(
         val path = preferencesRepository.backupSyncPath.first()
         return try {
             val started = System.currentTimeMillis()
-            backupSyncManager.push(profileId, path, passphrase)
+            backupSyncManager.push(profileId, path, passphrase, allowClobberNewerRemote = false)
             connectionLogRepository.logEvent(
                 profileId, ConnectionLog.Status.SYNC_OK,
                 durationMs = System.currentTimeMillis() - started,
                 details = "Auto-push backup → $path",
+            )
+            Result.success()
+        } catch (e: NewerRemoteBackupException) {
+            Log.w(TAG, "auto-push skipped: remote backup is newer than imported local backup", e)
+            connectionLogRepository.logEvent(
+                profileId, ConnectionLog.Status.SYNC_FAILED,
+                details = "Auto-push skipped: remote backup ($path) is newer than the restored local backup; pull first or push manually to overwrite",
             )
             Result.success()
         } catch (e: Exception) {
@@ -108,9 +116,10 @@ class BackupAutoSyncWorker @AssistedInject constructor(
                 .enqueueUniqueWork(UNIQUE_PUSH, ExistingWorkPolicy.REPLACE, request)
         }
 
-        /** Daily catch-up push. Idempotent (KEEP). */
+        /** Daily catch-up push. Idempotent (KEEP); delayed by one period so enabling on restore never races at T=0. */
         fun schedulePeriodic(context: Context) {
             val request = PeriodicWorkRequestBuilder<BackupAutoSyncWorker>(24, TimeUnit.HOURS)
+                .setInitialDelay(24, TimeUnit.HOURS)
                 .setConstraints(networked)
                 .build()
             WorkManager.getInstance(context)

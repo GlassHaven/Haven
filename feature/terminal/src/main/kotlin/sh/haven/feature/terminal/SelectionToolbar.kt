@@ -35,7 +35,9 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.launch
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
@@ -512,6 +514,36 @@ class SmartTerminalClipboard(
         val source = processed?.takeUnless { it.isBlank() } ?: fallback
         delegate.setText(AnnotatedString(joinWrappedLines(source)))
     }
+
+    /**
+     * Resolves [candidateUrl] via a brief alternate-screen wide resize when it
+     * spans or approaches the viewport width (catching TUI-clipped URLs like
+     * `(1-20 of 30 lines)` when the keyboard shrinks height).
+     */
+    suspend fun resolveUrlWithProbe(candidateUrl: String): String {
+        val emulator = getEmulator()
+        if (!emulator.isAltScreenActive() || getScrollbackPosition() != 0) return candidateUrl
+        val cols = emulator.dimensions.columns
+        if (candidateUrl.length < (cols - 8).coerceAtLeast(16)) return candidateUrl
+        return emulator.probeUnwrappedUrlViaTemporaryResize(candidateUrl)
+    }
+
+    /**
+     * Smart-copy with temporary-resize URL unwrapping when the selection is a
+     * wrapped/clipped URL on the active alternate screen.
+     */
+    suspend fun copyWithUrlProbe(fallback: String) {
+        val controller = getController()
+        val emulator = getEmulator()
+        val processed = controller?.let { smartCopy(it, emulator, getScrollbackPosition()) }
+            ?.takeUnless { it.isBlank() } ?: fallback
+        val finalCopy = if (looksLikeFullUrl(processed)) {
+            resolveUrlWithProbe(processed)
+        } else {
+            processed
+        }
+        delegate.setText(AnnotatedString(finalCopy))
+    }
 }
 
 /**
@@ -604,6 +636,7 @@ fun SelectionToolbarContent(
 ) {
     val clipboardManager = LocalClipboardManager.current
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     val anchorMover = remember(controller) { AnchorMover(controller) }
     var anchorTarget by remember { mutableStateOf(AnchorTarget.END) }
 
@@ -626,13 +659,22 @@ fun SelectionToolbarContent(
         val rightLabel = stringResource(R.string.terminal_selection_right)
         val cancelLabel = stringResource(R.string.terminal_selection_cancel)
 
-        // Copy — smart processing happens in SmartTerminalClipboard interceptor
+        // Copy — smart processing + alt-screen URL unwrap probe
         SelectionIconButton(Icons.Filled.ContentCopy, copyLabel) {
             val text = controller.copySelection()
             if (!text.isNullOrEmpty()) {
-                clipboardManager.setText(AnnotatedString(text))
-                controller.clearSelection()
-                Toast.makeText(context, copiedMsg, Toast.LENGTH_SHORT).show()
+                val smart = clipboardManager as? SmartTerminalClipboard
+                if (smart != null) {
+                    scope.launch {
+                        smart.copyWithUrlProbe(text)
+                        controller.clearSelection()
+                        Toast.makeText(context, copiedMsg, Toast.LENGTH_SHORT).show()
+                    }
+                } else {
+                    clipboardManager.setText(AnnotatedString(text))
+                    controller.clearSelection()
+                    Toast.makeText(context, copiedMsg, Toast.LENGTH_SHORT).show()
+                }
             }
         }
 
@@ -673,10 +715,21 @@ fun SelectionToolbarContent(
             val joined = raw?.replace(Regex("\\s*\\n\\s*"), "")
             val url = detectUrl(raw) ?: detectUrl(joined) ?: hyperlinkUri
             if (url != null) {
-                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(
-                    if (url.contains("://")) url else "https://$url"
-                )))
-                controller.clearSelection()
+                val smart = clipboardManager as? SmartTerminalClipboard
+                scope.launch {
+                    val resolved = if (smart != null && hyperlinkUri == null) {
+                        smart.resolveUrlWithProbe(url)
+                    } else {
+                        url
+                    }
+                    context.startActivity(
+                        Intent(
+                            Intent.ACTION_VIEW,
+                            Uri.parse(if (resolved.contains("://")) resolved else "https://$resolved"),
+                        ),
+                    )
+                    controller.clearSelection()
+                }
             } else {
                 Toast.makeText(context, noUrlMsg, Toast.LENGTH_SHORT).show()
             }

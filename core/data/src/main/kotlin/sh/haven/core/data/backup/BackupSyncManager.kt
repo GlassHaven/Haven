@@ -34,20 +34,60 @@ interface RemoteBackupIo {
  * failure to resolve surfaces as the exception the caller maps to "connect the
  * destination first".
  */
+/**
+ * Thrown by [BackupSyncManager.push] when `allowClobberNewerRemote = false`
+ * (automatic background push) and the remote destination holds a backup whose
+ * `created` timestamp is newer than a local backup file that was just imported.
+ */
+class NewerRemoteBackupException(
+    val remoteCreatedAtMs: Long,
+    val importedCreatedAtMs: Long,
+) : IllegalStateException(
+    "Remote backup ($remoteCreatedAtMs) is newer than the imported local backup ($importedCreatedAtMs)",
+)
+
 @Singleton
 class BackupSyncManager @Inject constructor(
     private val backupService: BackupService,
     private val remoteBackupIo: RemoteBackupIo,
 ) {
-    /** Encrypt the current config and write it to [remotePath] on [profileId]. */
-    suspend fun push(profileId: String, remotePath: String, password: String) {
+    /**
+     * Encrypt the current config and write it to [remotePath] on [profileId].
+     *
+     * Before overwriting an existing remote backup, rotates the previous bytes
+     * to `"$remotePath.prev"`. When [allowClobberNewerRemote] is false (used by
+     * automatic background sync), refuses to overwrite a remote backup whose
+     * `created` timestamp is newer than a recently imported local backup file.
+     */
+    suspend fun push(
+        profileId: String,
+        remotePath: String,
+        password: String,
+        allowClobberNewerRemote: Boolean = true,
+    ) {
+        val existing = runCatching { remoteBackupIo.readBackup(profileId, remotePath) }.getOrNull()
+        if (existing != null && existing.isNotEmpty() && !allowClobberNewerRemote) {
+            val floor = backupService.getLastImportedBackupCreatedAt()
+            if (floor != null) {
+                val remoteCreated = backupService.readCreatedTimestamp(existing, password)
+                if (remoteCreated != null && remoteCreated > floor) {
+                    throw NewerRemoteBackupException(remoteCreated, floor)
+                }
+            }
+        }
         val data = backupService.export(password)
+        if (existing != null && existing.isNotEmpty() && !existing.contentEquals(data)) {
+            runCatching { remoteBackupIo.writeBackup(profileId, "$remotePath.prev", existing) }
+        }
         remoteBackupIo.writeBackup(profileId, remotePath, data)
+        backupService.clearLastImportedBackupCreatedAt()
     }
 
     /** Read [remotePath] from [profileId], decrypt, and restore it. */
     suspend fun pull(profileId: String, remotePath: String, password: String): BackupService.BackupResult {
         val data = remoteBackupIo.readBackup(profileId, remotePath)
-        return backupService.import(data, password)
+        val result = backupService.import(data, password)
+        backupService.clearLastImportedBackupCreatedAt()
+        return result
     }
 }

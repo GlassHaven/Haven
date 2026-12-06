@@ -1506,8 +1506,13 @@ fun SettingsScreen(
             // says what's actually open, so "why isn't MCP reaching my
             // laptop" has an answer without checking logs.
             val nearCarrierStatus by viewModel.mcpNearCarrierStatus.collectAsState()
+            val mcpHttpsEnabled by viewModel.mcpHttpsEnabled.collectAsState()
             nearCarrierStatus.profileLabel?.let { label ->
-                val nearUrl = "http://127.0.0.1:${nearCarrierStatus.remotePort}/mcp"
+                val nearUrl = if (mcpHttpsEnabled && nearCarrierStatus.remoteHttpsPort != null) {
+                    "https://127.0.0.1:${nearCarrierStatus.remoteHttpsPort}/mcp"
+                } else {
+                    "http://127.0.0.1:${nearCarrierStatus.remotePort}/mcp"
+                }
                 Text(
                     text = if (nearCarrierStatus.active) {
                         "${stringResource(R.string.settings_reverse_tunnel_status_active, label)} ($nearUrl)"
@@ -1609,9 +1614,9 @@ fun SettingsScreen(
                 onCheckedChange = viewModel::setMcpLanBindEnabled,
             )
 
-            // Local HTTPS loopback listener (#735): for on-device MCP clients
-            // (e.g. OPPO XiaoBu Next) that reject plain HTTP even on 127.0.0.1.
-            val mcpHttpsEnabled by viewModel.mcpHttpsEnabled.collectAsState()
+            // Local HTTPS loopback listener (#735, #926): for on-device MCP
+            // clients (e.g. OPPO XiaoBu Next) that reject plain HTTP even on
+            // 127.0.0.1, and forwarded over MCP over SSH when connected.
             val mcpHttpsEndpointUrl by viewModel.mcpHttpsEndpointUrl.collectAsState()
             val mcpTlsSummary by viewModel.mcpTlsSummary.collectAsState()
             LaunchedEffect(mcpHttpsEnabled) {

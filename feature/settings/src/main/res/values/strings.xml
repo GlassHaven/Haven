@@ -472,7 +472,7 @@
     <string name="settings_mcp_lan_subtitle_on">Enabled — also reachable at &lt;device-lan-ip&gt;:8730 on the local network</string>
     <string name="settings_mcp_lan_subtitle_off">Disabled — turn on for direct reach from a device on the same Wi-Fi/LAN</string>
     <string name="settings_mcp_https_title">Expose local HTTPS listener</string>
-    <string name="settings_mcp_https_subtitle_on">Enabled — reachable at %1$s on device loopback only (not forwarded over MCP over SSH)</string>
+    <string name="settings_mcp_https_subtitle_on">Enabled — reachable at %1$s locally (and forwarded over MCP over SSH when connected)</string>
     <string name="settings_mcp_https_subtitle_off">Disabled — turn on for on-device MCP clients that require https://127.0.0.1</string>
     <string name="settings_mcp_https_copy_url_title">Copy HTTPS agent endpoint URL</string>
     <string name="settings_mcp_https_export_ca_title">Export local HTTPS root CA (.crt)</string>

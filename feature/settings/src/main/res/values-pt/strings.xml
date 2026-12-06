@@ -607,7 +607,7 @@ Cada chave privada já armazenada no Haven precisará ser importada ou gerada no
     <string name="settings_desktop_gesture_left_click">Clique esquerdo</string>
     <string name="settings_desktop_gesture_disabled">Desativado</string>
     <string name="settings_mcp_https_title">Expor ouvinte HTTPS local</string>
-    <string name="settings_mcp_https_subtitle_on">Ativado — acessível em %1$s apenas no loopback do dispositivo (não reencaminhado via MCP over SSH)</string>
+    <string name="settings_mcp_https_subtitle_on">Ativado — acessível localmente em %1$s (e reencaminhado via MCP over SSH quando ligado)</string>
     <string name="settings_mcp_https_subtitle_off">Desativado — ative para clientes MCP no dispositivo que exigem https://127.0.0.1</string>
     <string name="settings_mcp_https_copy_url_title">Copiar URL HTTPS do endpoint do agente</string>
     <string name="settings_mcp_https_export_ca_title">Exportar CA raiz HTTPS local (.crt)</string>

@@ -520,7 +520,7 @@
     <string name="settings_desktop_gesture_left_click">Леви клик</string>
     <string name="settings_desktop_gesture_disabled">Онемогућено</string>
     <string name="settings_mcp_https_title">Изложи локални HTTPS слушач</string>
-    <string name="settings_mcp_https_subtitle_on">Укључено — доступно на %1$s само локално на уређају (не прослеђује се преко MCP over SSH)</string>
+    <string name="settings_mcp_https_subtitle_on">Укључено — доступно локално на %1$s (и прослеђује се преко MCP over SSH када је повезано)</string>
     <string name="settings_mcp_https_subtitle_off">Искључено — укључите за MCP клијенте на уређају који захтевају https://127.0.0.1</string>
     <string name="settings_mcp_https_copy_url_title">Копирај HTTPS URL крајње тачке агента</string>
     <string name="settings_mcp_https_export_ca_title">Извези локални HTTPS корени CA (.crt)</string>

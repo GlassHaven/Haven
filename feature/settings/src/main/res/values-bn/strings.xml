@@ -607,7 +607,7 @@ Haven-এ ইম্মদ্য সংরক্ষিত প্রত্যে�
     <string name="settings_desktop_gesture_left_click">লেফট-ক্লিক</string>
     <string name="settings_desktop_gesture_disabled">নিষ্ক্রিয়</string>
     <string name="settings_mcp_https_title">লোকাল HTTPS লিসেনার চালু করুন</string>
-    <string name="settings_mcp_https_subtitle_on">চালু — শুধু ডিভাইস লুপব্যাকে %1$s ঠিকানায় পৌঁছানো যাবে (MCP over SSH-এ ফরোয়ার্ড হয় না)</string>
+    <string name="settings_mcp_https_subtitle_on">চালু — স্থানীয়ভাবে %1$s ঠিকানায় উপলব্ধ (এবং সংযুক্ত থাকলে MCP over SSH-এ ফরোয়ার্ড হয়)</string>
     <string name="settings_mcp_https_subtitle_off">বন্ধ — ডিভাইসের যে MCP ক্লায়েন্টগুলোর https://127.0.0.1 প্রয়োজন তাদের জন্য চালু করুন</string>
     <string name="settings_mcp_https_copy_url_title">HTTPS এজেন্ট এন্ডপয়েন্ট URL কপি করুন</string>
     <string name="settings_mcp_https_export_ca_title">লোকাল HTTPS রুট CA এক্সপোর্ট করুন (.crt)</string>

@@ -607,7 +607,7 @@ Jeder bereits in Haven gespeicherte private Schlüssel muss erneut importiert od
     <string name="settings_desktop_gesture_left_click">Linksklick</string>
     <string name="settings_desktop_gesture_disabled">Deaktiviert</string>
     <string name="settings_mcp_https_title">Lokalen HTTPS-Listener bereitstellen</string>
-    <string name="settings_mcp_https_subtitle_on">Aktiviert — nur gerätelokal unter %1$s erreichbar (nicht über MCP over SSH weitergeleitet)</string>
+    <string name="settings_mcp_https_subtitle_on">Aktiviert — lokal unter %1$s erreichbar (und bei aktiver Verbindung über MCP over SSH weitergeleitet)</string>
     <string name="settings_mcp_https_subtitle_off">Deaktiviert — einschalten für lokale MCP-Clients, die https://127.0.0.1 verlangen</string>
     <string name="settings_mcp_https_copy_url_title">HTTPS-Agent-Endpunkt-URL kopieren</string>
     <string name="settings_mcp_https_export_ca_title">Lokale HTTPS-Stamm-CA exportieren (.crt)</string>

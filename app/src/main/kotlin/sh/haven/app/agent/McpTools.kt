@@ -1892,6 +1892,8 @@ class McpTools private constructor(
                 put("active", near.active)
                 put("profileId", near.profileId ?: JSONObject.NULL)
                 put("profileLabel", near.profileLabel ?: JSONObject.NULL)
+                put("remotePort", if (near.active) near.remotePort else JSONObject.NULL)
+                put("remoteHttpsPort", near.remoteHttpsPort ?: JSONObject.NULL)
             })
         })
     }

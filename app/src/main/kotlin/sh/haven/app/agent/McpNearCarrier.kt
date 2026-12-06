@@ -5,6 +5,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.distinctUntilChanged
@@ -53,10 +54,13 @@ class McpNearCarrier @Inject constructor(
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
     private var job: Job? = null
 
+    private val httpsPorts = MutableStateFlow(0 to 0)
+
     // The session a forward was last successfully applied to — avoids
     // re-applying (a cheap no-op on the SSH side, but noisy) on every
     // unrelated `sessions` emission once already up for the live session.
     private var appliedSessionId: String? = null
+    private var appliedHttpsPorts: Pair<Int, Int> = 0 to 0
 
     /**
      * Start (or restart) watching for the configured endpoint's interactive
@@ -65,20 +69,47 @@ class McpNearCarrier @Inject constructor(
      * phone-side target: the MCP server's dedicated tunneled-origin listener,
      * NOT the device-trusted loopback binder, so traffic arriving through the
      * `-R` forward can never inherit loopback auto-trust (#mcp-backbone
-     * Stage 2).
+     * Stage 2). When `Expose local HTTPS listener` is enabled (#926),
+     * [httpsPort] (`8750..8759`) is also forwarded to [tunneledHttpsPort]
+     * (`8760..8769`, `McpOrigin.TUNNELED`).
      */
-    fun start(mcpPort: Int, tunneledPort: Int) {
+    fun start(
+        mcpPort: Int,
+        tunneledPort: Int,
+        httpsPort: Int = 0,
+        tunneledHttpsPort: Int = 0,
+    ) {
         job?.cancel()
         appliedSessionId = null
+        appliedHttpsPorts = 0 to 0
+        httpsPorts.value = if (httpsPort > 0 && tunneledHttpsPort > 0) {
+            httpsPort to tunneledHttpsPort
+        } else {
+            0 to 0
+        }
         job = scope.launch {
             combine(
                 preferencesRepository.mcpTunnelEndpointProfileId,
                 sshSessionManager.sessions,
-            ) { profileId, sessions -> profileId to sessions }
+                httpsPorts,
+            ) { profileId, sessions, https -> Triple(profileId, sessions, https) }
                 .distinctUntilChanged()
-                .collectLatest { (profileId, sessions) ->
-                    reconcile(profileId, sessions, mcpPort, tunneledPort)
+                .collectLatest { (profileId, sessions, https) ->
+                    reconcile(profileId, sessions, mcpPort, tunneledPort, https.first, https.second)
                 }
+        }
+    }
+
+    /**
+     * Hot-update the optional HTTPS reverse-forward ports when the user toggles
+     * `Expose local HTTPS listener` or rotates TLS credentials while MCP is
+     * running (#926).
+     */
+    fun updateHttpsPorts(httpsPort: Int, tunneledHttpsPort: Int) {
+        httpsPorts.value = if (httpsPort > 0 && tunneledHttpsPort > 0) {
+            httpsPort to tunneledHttpsPort
+        } else {
+            0 to 0
         }
     }
 
@@ -86,6 +117,8 @@ class McpNearCarrier @Inject constructor(
         job?.cancel()
         job = null
         appliedSessionId = null
+        appliedHttpsPorts = 0 to 0
+        httpsPorts.value = 0 to 0
         mcpStatusHolder.setNearCarrier(NearCarrierStatus())
     }
 
@@ -94,67 +127,120 @@ class McpNearCarrier @Inject constructor(
         sessions: Map<String, SshSessionManager.SessionState>,
         mcpPort: Int,
         tunneledPort: Int,
+        httpsPort: Int,
+        tunneledHttpsPort: Int,
     ) {
         val prevId = appliedSessionId
+        val desiredHttps = if (httpsPort > 0 && tunneledHttpsPort > 0) {
+            httpsPort to tunneledHttpsPort
+        } else {
+            0 to 0
+        }
         when (val decision = decideNearCarrier(profileId, sessions, prevId)) {
             is NearCarrierDecision.NoProfileConfigured -> {
                 if (prevId != null) {
                     sshSessionManager.forgetPortForward(prevId, MCP_REVERSE_TUNNEL_RULE_ID)
+                    sshSessionManager.forgetPortForward(prevId, MCP_HTTPS_REVERSE_TUNNEL_RULE_ID)
                 }
                 appliedSessionId = null
+                appliedHttpsPorts = 0 to 0
                 mcpStatusHolder.setNearCarrier(NearCarrierStatus())
             }
             is NearCarrierDecision.NoInteractiveSession -> {
                 if (prevId != null) {
                     sshSessionManager.forgetPortForward(prevId, MCP_REVERSE_TUNNEL_RULE_ID)
+                    sshSessionManager.forgetPortForward(prevId, MCP_HTTPS_REVERSE_TUNNEL_RULE_ID)
                 }
                 appliedSessionId = null
+                appliedHttpsPorts = 0 to 0
                 val label = connectionRepository.getById(decision.profileId)?.label
                 mcpStatusHolder.setNearCarrier(
                     NearCarrierStatus(active = false, profileId = decision.profileId, profileLabel = label),
                 )
             }
-            is NearCarrierDecision.AlreadyRiding -> { /* nothing to do */ }
-            is NearCarrierDecision.ShouldApplyTo -> {
+            is NearCarrierDecision.AlreadyRiding -> {
                 val session = decision.session
-                if (prevId != null && prevId != session.sessionId) {
-                    sshSessionManager.forgetPortForward(prevId, MCP_REVERSE_TUNNEL_RULE_ID)
-                }
-                val forward = SshSessionManager.PortForwardInfo(
-                    ruleId = MCP_REVERSE_TUNNEL_RULE_ID,
-                    type = SshSessionManager.PortForwardType.REMOTE,
-                    bindAddress = "127.0.0.1",
-                    bindPort = mcpPort,
-                    targetHost = "127.0.0.1",
-                    // The tunneled-origin listener, NOT the device-trusted
-                    // loopback binder (#mcp-backbone Stage 2).
-                    targetPort = tunneledPort,
-                    critical = true,
-                    selfHealOnBindFailure = true,
-                )
-                // Mark appliedSessionId before applyPortForwards mutates _sessions
-                // via recordActiveForward; otherwise collectLatest cancels reconcile
-                // while recordTunnelSshPid is still running and re-invokes
-                // applyPortForwards on the same session a second time.
-                appliedSessionId = session.sessionId
-                val ok = try {
-                    sshSessionManager.applyPortForwards(session.sessionId, listOf(forward))
-                } catch (t: Throwable) {
-                    appliedSessionId = null
-                    throw t
-                }
-                if (nearForwardIsActive(ok, sshSessionManager.getSession(session.sessionId), MCP_REVERSE_TUNNEL_RULE_ID)) {
-                    Log.i(TAG, "MCP now riding the interactive session for ${LogRedact.of(session.label)} (-R $mcpPort)")
+                if (appliedHttpsPorts != desiredHttps) {
+                    appliedHttpsPorts = desiredHttps
+                    if (session.activeForwards.any { it.ruleId == MCP_HTTPS_REVERSE_TUNNEL_RULE_ID }) {
+                        sshSessionManager.forgetPortForward(session.sessionId, MCP_HTTPS_REVERSE_TUNNEL_RULE_ID)
+                    }
+                    val httpsActive = if (desiredHttps.first > 0) {
+                        sshSessionManager.applyPortForwards(
+                            session.sessionId,
+                            listOf(httpsForwardInfo(desiredHttps.first, desiredHttps.second)),
+                        )
+                        nearForwardIsActive(
+                            true,
+                            sshSessionManager.getSession(session.sessionId),
+                            MCP_HTTPS_REVERSE_TUNNEL_RULE_ID,
+                        )
+                    } else {
+                        false
+                    }
+                    if (desiredHttps.first > 0 && !httpsActive) {
+                        appliedHttpsPorts = 0 to 0
+                    }
                     mcpStatusHolder.setNearCarrier(
                         NearCarrierStatus(
                             active = true,
                             profileId = session.profileId,
                             profileLabel = session.label,
                             remotePort = mcpPort,
+                            remoteHttpsPort = desiredHttps.first.takeIf { httpsActive },
+                        ),
+                    )
+                }
+            }
+            is NearCarrierDecision.ShouldApplyTo -> {
+                val session = decision.session
+                if (prevId != null && prevId != session.sessionId) {
+                    sshSessionManager.forgetPortForward(prevId, MCP_REVERSE_TUNNEL_RULE_ID)
+                    sshSessionManager.forgetPortForward(prevId, MCP_HTTPS_REVERSE_TUNNEL_RULE_ID)
+                }
+                val forwards = buildList {
+                    add(httpForwardInfo(mcpPort, tunneledPort))
+                    if (desiredHttps.first > 0) {
+                        add(httpsForwardInfo(desiredHttps.first, desiredHttps.second))
+                    }
+                }
+                // Mark appliedSessionId + appliedHttpsPorts before applyPortForwards
+                // mutates _sessions via recordActiveForward; otherwise collectLatest
+                // cancels reconcile while recordTunnelSshPid is still running and
+                // re-invokes applyPortForwards on the same session a second time.
+                appliedSessionId = session.sessionId
+                appliedHttpsPorts = desiredHttps
+                val ok = try {
+                    sshSessionManager.applyPortForwards(session.sessionId, forwards)
+                } catch (t: Throwable) {
+                    appliedSessionId = null
+                    appliedHttpsPorts = 0 to 0
+                    throw t
+                }
+                val updated = sshSessionManager.getSession(session.sessionId)
+                if (nearForwardIsActive(ok, updated, MCP_REVERSE_TUNNEL_RULE_ID)) {
+                    val httpsActive = desiredHttps.first > 0 &&
+                        nearForwardIsActive(true, updated, MCP_HTTPS_REVERSE_TUNNEL_RULE_ID)
+                    if (!httpsActive) {
+                        appliedHttpsPorts = 0 to 0
+                    }
+                    Log.i(
+                        TAG,
+                        "MCP now riding the interactive session for ${LogRedact.of(session.label)} " +
+                            "(-R $mcpPort${if (httpsActive) ", HTTPS -R ${desiredHttps.first}" else ""})",
+                    )
+                    mcpStatusHolder.setNearCarrier(
+                        NearCarrierStatus(
+                            active = true,
+                            profileId = session.profileId,
+                            profileLabel = session.label,
+                            remotePort = mcpPort,
+                            remoteHttpsPort = desiredHttps.first.takeIf { httpsActive },
                         ),
                     )
                 } else {
                     appliedSessionId = null
+                    appliedHttpsPorts = 0 to 0
                     Log.w(TAG, "MCP forward failed to bind on the interactive session for ${LogRedact.of(session.label)} — leaving MCP-over-near down")
                     mcpStatusHolder.setNearCarrier(
                         NearCarrierStatus(active = false, profileId = session.profileId, profileLabel = session.label),
@@ -164,8 +250,32 @@ class McpNearCarrier @Inject constructor(
         }
     }
 
+    private fun httpForwardInfo(mcpPort: Int, tunneledPort: Int) = SshSessionManager.PortForwardInfo(
+        ruleId = MCP_REVERSE_TUNNEL_RULE_ID,
+        type = SshSessionManager.PortForwardType.REMOTE,
+        bindAddress = "127.0.0.1",
+        bindPort = mcpPort,
+        targetHost = "127.0.0.1",
+        // The tunneled-origin listener, NOT the device-trusted loopback binder (#mcp-backbone Stage 2).
+        targetPort = tunneledPort,
+        critical = true,
+        selfHealOnBindFailure = true,
+    )
+
+    private fun httpsForwardInfo(httpsPort: Int, tunneledHttpsPort: Int) = SshSessionManager.PortForwardInfo(
+        ruleId = MCP_HTTPS_REVERSE_TUNNEL_RULE_ID,
+        type = SshSessionManager.PortForwardType.REMOTE,
+        bindAddress = "127.0.0.1",
+        bindPort = httpsPort,
+        targetHost = "127.0.0.1",
+        targetPort = tunneledHttpsPort,
+        critical = false,
+        selfHealOnBindFailure = true,
+    )
+
     private companion object {
         const val MCP_REVERSE_TUNNEL_RULE_ID = "mcp-reverse-tunnel"
+        const val MCP_HTTPS_REVERSE_TUNNEL_RULE_ID = "mcp-https-reverse-tunnel"
     }
 }
 

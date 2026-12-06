@@ -178,7 +178,12 @@ class HavenApp : Application(), Configuration.Provider {
                     // Watch for the same endpoint profile's *interactive*
                     // session and ride it for MCP instead of a separate
                     // authenticated connection — see McpNearCarrier's kdoc.
-                    mcpNearCarrier.get().start(server.port, server.tunneledPort)
+                    mcpNearCarrier.get().start(
+                        server.port,
+                        server.tunneledPort,
+                        server.httpsPort,
+                        server.tunneledHttpsPort,
+                    )
                     // Bind the MCP HTTP listener to the foreground
                     // service's lifecycle. Without this, the OS reclaims
                     // the app process within seconds of backgrounding
@@ -270,13 +275,25 @@ class HavenApp : Application(), Configuration.Provider {
         preferencesRepository.mcpHttpsEnabled
             .drop(1)
             .distinctUntilChanged()
-            .onEach { if (mcpWasStarted) mcpServer.get().setHttpsEnabled(it) }
+            .onEach {
+                if (mcpWasStarted) {
+                    val s = mcpServer.get()
+                    s.setHttpsEnabled(it)
+                    mcpNearCarrier.get().updateHttpsPorts(s.httpsPort, s.tunneledHttpsPort)
+                }
+            }
             .launchIn(appScope)
 
         preferencesRepository.mcpHttpsCertGeneration
             .drop(1)
             .distinctUntilChanged()
-            .onEach { if (mcpWasStarted) mcpServer.get().reloadHttpsCredentials() }
+            .onEach {
+                if (mcpWasStarted) {
+                    val s = mcpServer.get()
+                    s.reloadHttpsCredentials()
+                    mcpNearCarrier.get().updateHttpsPorts(s.httpsPort, s.tunneledHttpsPort)
+                }
+            }
             .launchIn(appScope)
 
         // Toggle loopback auto-trust live. drop(1): start() reads the

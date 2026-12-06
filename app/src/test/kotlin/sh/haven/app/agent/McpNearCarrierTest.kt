@@ -134,4 +134,80 @@ class McpNearCarrierTest {
         val decision = decideNearCarrier("p1", sessions, currentAppliedSessionId = s2.sessionId)
         assertEquals(NearCarrierDecision.AlreadyRiding(s2), decision)
     }
+
+    @Test
+    fun `McpNearCarrier forwards optional HTTPS listener alongside HTTP and hot-toggles cleanly (#926)`() {
+        val sessionsFlow = kotlinx.coroutines.flow.MutableStateFlow<Map<String, SshSessionManager.SessionState>>(emptyMap())
+        val profileIdFlow = kotlinx.coroutines.flow.MutableStateFlow<String?>("p1")
+        val sshSessionManager = mockk<SshSessionManager>(relaxed = true)
+        val connectionRepository = mockk<sh.haven.core.data.repository.ConnectionRepository>(relaxed = true)
+        val prefs = mockk<sh.haven.core.data.preferences.UserPreferencesRepository>(relaxed = true)
+        val statusHolder = sh.haven.core.data.agent.McpStatusHolder()
+
+        io.mockk.every { sshSessionManager.sessions } returns sessionsFlow
+        io.mockk.every { sshSessionManager.getSession(any()) } answers { sessionsFlow.value[firstArg()] }
+        io.mockk.every { prefs.mcpTunnelEndpointProfileId } returns profileIdFlow
+        io.mockk.every { sshSessionManager.applyPortForwards(any(), any()) } answers {
+            val sid = firstArg<String>()
+            val rules = secondArg<List<SshSessionManager.PortForwardInfo>>()
+            sessionsFlow.value[sid]?.let { existing ->
+                val deduped = existing.activeForwards.filterNot { prev -> rules.any { it.ruleId == prev.ruleId } }
+                sessionsFlow.value = sessionsFlow.value + (sid to existing.copy(activeForwards = deduped + rules))
+            }
+            true
+        }
+        io.mockk.every { sshSessionManager.forgetPortForward(any(), any()) } answers {
+            val sid = firstArg<String>()
+            val ruleId = secondArg<String>()
+            sessionsFlow.value[sid]?.let { existing ->
+                sessionsFlow.value = sessionsFlow.value + (
+                    sid to existing.copy(activeForwards = existing.activeForwards.filterNot { it.ruleId == ruleId })
+                )
+            }
+        }
+
+        val s1 = session(sessionId = "s1", profileId = "p1", label = "workstation")
+        sessionsFlow.value = mapOf("s1" to s1)
+
+        val carrier = McpNearCarrier(sshSessionManager, connectionRepository, prefs, statusHolder)
+        try {
+            // 1. Start with HTTP (8731 -> 8741) + HTTPS (8751 -> 8761) enabled
+            carrier.start(mcpPort = 8731, tunneledPort = 8741, httpsPort = 8751, tunneledHttpsPort = 8761)
+            val deadline1 = System.currentTimeMillis() + 3_000
+            while (statusHolder.nearCarrier.value.remoteHttpsPort != 8751 && System.currentTimeMillis() < deadline1) {
+                Thread.sleep(20)
+            }
+            val activeBoth = statusHolder.nearCarrier.value
+            assertTrue(activeBoth.active)
+            assertEquals(8731, activeBoth.remotePort)
+            assertEquals(8751, activeBoth.remoteHttpsPort)
+            val forwards1 = sessionsFlow.value.getValue("s1").activeForwards
+            assertEquals(8741, forwards1.first { it.ruleId == "mcp-reverse-tunnel" }.targetPort)
+            assertEquals(8761, forwards1.first { it.ruleId == "mcp-https-reverse-tunnel" }.targetPort)
+
+            // 2. Hot-disable HTTPS: removes HTTPS forward while keeping HTTP forward riding
+            carrier.updateHttpsPorts(0, 0)
+            val deadline2 = System.currentTimeMillis() + 3_000
+            while (statusHolder.nearCarrier.value.remoteHttpsPort != null && System.currentTimeMillis() < deadline2) {
+                Thread.sleep(20)
+            }
+            val activeHttpOnly = statusHolder.nearCarrier.value
+            assertTrue(activeHttpOnly.active)
+            assertEquals(8731, activeHttpOnly.remotePort)
+            assertNull(activeHttpOnly.remoteHttpsPort)
+            assertFalse(sessionsFlow.value.getValue("s1").activeForwards.any { it.ruleId == "mcp-https-reverse-tunnel" })
+            assertTrue(sessionsFlow.value.getValue("s1").activeForwards.any { it.ruleId == "mcp-reverse-tunnel" })
+
+            // 3. Hot-enable HTTPS on a new port (8752 -> 8762): adds HTTPS forward onto live session
+            carrier.updateHttpsPorts(8752, 8762)
+            val deadline3 = System.currentTimeMillis() + 3_000
+            while (statusHolder.nearCarrier.value.remoteHttpsPort != 8752 && System.currentTimeMillis() < deadline3) {
+                Thread.sleep(20)
+            }
+            assertEquals(8752, statusHolder.nearCarrier.value.remoteHttpsPort)
+            assertEquals(8762, sessionsFlow.value.getValue("s1").activeForwards.first { it.ruleId == "mcp-https-reverse-tunnel" }.targetPort)
+        } finally {
+            carrier.stop()
+        }
+    }
 }

@@ -212,9 +212,158 @@ class McpHttpsServerTest {
 
             server.setHttpsEnabled(false)
             assertEquals(0, server.httpsPort)
+            assertEquals(0, server.tunneledHttpsPort)
             assertNull(server.httpsEndpointUrl.value)
             assertNull(statusHolder.httpsEndpointUrl.value)
             assertTrue("Plain HTTP listener must remain running", server.isRunning && server.port > 0)
+        }
+    }
+
+    @Test
+    fun `tunneled HTTPS listener enforces TUNNELED origin gate while serving paired clients over TLS (#926)`() {
+        val tlsManager = McpLocalTlsManager(tempFolder.newFolder("mcp-tls-tunneled"), testProtector)
+        val statusHolder = McpStatusHolder()
+        val token = "paired-ssh-https-secret-token"
+        val tokenHash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(token.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+        val prefs = mockk<UserPreferencesRepository>(relaxed = true)
+        every { prefs.mcpAllowedClients } returns flowOf(setOf("Remote SSH Client"))
+        every { prefs.mcpClientTokenHashes } returns flowOf(mapOf("Remote SSH Client" to tokenHash))
+        // Even with loopback auto-trust ON, tunneledHttpsPort MUST NOT auto-trust (#mcp-backbone Stage 2).
+        every { prefs.trustLoopbackMcpClients } returns flowOf(true)
+        every { prefs.mcpAllowNewPairings } returns flowOf(false)
+        every { prefs.mcpWireguardEnabled } returns flowOf(false)
+        every { prefs.mcpLanBindEnabled } returns flowOf(false)
+        every { prefs.mcpHttpsEnabled } returns flowOf(true)
+
+        val server = McpServer(
+            context = mockk<Context>(relaxed = true),
+            connectionRepository = mockk<ConnectionRepository>(relaxed = true),
+            portForwardRepository = mockk<PortForwardRepository>(relaxed = true),
+            sshSessionManager = mockk<SshSessionManager>(relaxed = true),
+            sessionManagerRegistry = mockk<SessionManagerRegistry>(relaxed = true),
+            reticulumSessionManager = mockk(relaxed = true),
+            reticulumForwardServer = mockk(relaxed = true),
+            rcloneClient = mockk<RcloneClient>(relaxed = true),
+            mailSessionManager = mockk(relaxed = true),
+            sftpStreamServer = mockk<SftpStreamServer>(relaxed = true),
+            hlsStreamServer = mockk<HlsStreamServer>(relaxed = true),
+            ffmpegExecutor = mockk<FfmpegExecutor>(relaxed = true),
+            preferencesRepository = prefs,
+            terminalFontInstaller = mockk<TerminalFontInstaller>(relaxed = true),
+            localSessionManager = mockk<LocalSessionManager>(relaxed = true),
+            auditRecorder = mockk<AgentAuditRecorder>(relaxed = true),
+            consentManager = AgentConsentManager(),
+            agentUiCommandBus = sh.haven.core.data.agent.AgentUiCommandBus(),
+            transportSelector = mockk(relaxed = true),
+            workspaceRepository = mockk(relaxed = true),
+            workspaceLauncher = mockk(relaxed = true),
+            tunnelConfigRepository = mockk(relaxed = true),
+            tunnelManager = mockk(relaxed = true),
+            terminalSessionRegistry = sh.haven.feature.terminal.agent.TerminalSessionRegistry(),
+            portKnocker = mockk(relaxed = true),
+            spaSender = mockk(relaxed = true),
+            connectionLogRepository = mockk(relaxed = true),
+            servedFileTracker = mockk(relaxed = true),
+            syncProfileRepository = mockk(relaxed = true),
+            mailRuleRepository = mockk(relaxed = true),
+            mailWatchManager = mockk(relaxed = true),
+            agentActivityHolder = mockk(relaxed = true),
+            terminalInputQueue = mockk(relaxed = true),
+            prootInstallLogRepository = mockk(relaxed = true),
+            sshKeyRepository = mockk(relaxed = true),
+            knownHostDao = mockk(relaxed = true),
+            stepCaConfigRepository = mockk(relaxed = true),
+            totpSecretRepository = mockk(relaxed = true),
+            ageIdentityRepository = mockk(relaxed = true),
+            desktopSessionRegistry = mockk(relaxed = true),
+            aiRouteRegistry = sh.haven.core.openai.AiRouteRegistry(),
+            usbBroker = mockk(relaxed = true),
+            usbIpServer = mockk(relaxed = true),
+            usbRedirServer = mockk(relaxed = true),
+            usbDriveVmManager = mockk(relaxed = true),
+            umlRecoveryManager = mockk(relaxed = true),
+            presentationManager = sh.haven.core.data.agent.AgentPresentationManager(),
+            mcpStatusHolder = statusHolder,
+            mcpTunnelManager = mockk(relaxed = true),
+            havenUiBridge = mockk(relaxed = true),
+            standingPolicyEnforcer = StandingPolicyEnforcer(mockk(relaxed = true)),
+            standingPolicyRepository = mockk(relaxed = true),
+            mcpLocalTlsManager = tlsManager,
+        )
+
+        server.use {
+            server.start()
+            assertTrue(server.httpsPort > 0)
+            assertTrue("Expected tunneledHttpsPort > 0", server.tunneledHttpsPort > 0)
+            assertTrue(server.httpsPort != server.tunneledHttpsPort)
+
+            val clientSsl = sslContextForCaPem(tlsManager.exportLocalCaPem())
+            val initBody = """
+                {
+                  "jsonrpc": "2.0",
+                  "id": 1,
+                  "method": "initialize",
+                  "params": {
+                    "protocolVersion": "2025-06-18",
+                    "capabilities": {},
+                    "clientInfo": { "name": "Unpaired Remote", "version": "1.0.0" }
+                  }
+                }
+            """.trimIndent()
+
+            // 1. Unauthenticated initialize on tunneledHttpsPort must NOT inherit loopback auto-trust
+            // (with mcpAllowNewPairings = false, unauthenticated remote initialize returns HTTP 401).
+            val unauthConn = (URL("https://127.0.0.1:${server.tunneledHttpsPort}/mcp").openConnection() as HttpsURLConnection).apply {
+                sslSocketFactory = clientSsl.socketFactory
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+            }
+            unauthConn.outputStream.use { it.write(initBody.toByteArray(Charsets.UTF_8)) }
+            assertEquals(401, unauthConn.responseCode)
+            unauthConn.disconnect()
+
+            // 2. Loopback-auto-trusted session minted on device httpsPort cannot be replayed on tunneledHttpsPort.
+            val deviceInitConn = (URL("https://127.0.0.1:${server.httpsPort}/mcp").openConnection() as HttpsURLConnection).apply {
+                sslSocketFactory = clientSsl.socketFactory
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+            }
+            deviceInitConn.outputStream.use { it.write(initBody.toByteArray(Charsets.UTF_8)) }
+            assertEquals(200, deviceInitConn.responseCode)
+            val deviceSid = deviceInitConn.getHeaderField("Mcp-Session-Id")
+            assertNotNull(deviceSid)
+            deviceInitConn.disconnect()
+
+            val listBody = """{"jsonrpc":"2.0","id":2,"method":"tools/list","params":{}}"""
+            val replayConn = (URL("https://127.0.0.1:${server.tunneledHttpsPort}/mcp").openConnection() as HttpsURLConnection).apply {
+                sslSocketFactory = clientSsl.socketFactory
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Mcp-Session-Id", deviceSid)
+            }
+            replayConn.outputStream.use { it.write(listBody.toByteArray(Charsets.UTF_8)) }
+            assertEquals(404, replayConn.responseCode)
+            replayConn.disconnect()
+
+            // 3. Paired remote client with Bearer token succeeds over tunneledHttpsPort TLS.
+            val authConn = (URL("https://127.0.0.1:${server.tunneledHttpsPort}/mcp").openConnection() as HttpsURLConnection).apply {
+                sslSocketFactory = clientSsl.socketFactory
+                requestMethod = "POST"
+                doOutput = true
+                setRequestProperty("Content-Type", "application/json")
+                setRequestProperty("Authorization", "Bearer $token")
+            }
+            authConn.outputStream.use { it.write(initBody.toByteArray(Charsets.UTF_8)) }
+            assertEquals(200, authConn.responseCode)
+            val remoteSid = authConn.getHeaderField("Mcp-Session-Id")
+            assertNotNull(remoteSid)
+            authConn.disconnect()
         }
     }
 }

@@ -535,8 +535,20 @@ class McpServer @Inject constructor(
     var httpsPort: Int = 0
         private set
 
+    /**
+     * Port of the dedicated tunneled-origin TLS loopback listener targeted by
+     * [McpNearCarrier] when `mcpHttpsEnabled` is on (`8760..8769`), or `0` when
+     * HTTPS is off (#926). Separate from [httpsPort] so SSH `-R` TLS traffic is
+     * tagged [McpOrigin.TUNNELED] and never inherits loopback auto-trust.
+     */
+    @Volatile
+    var tunneledHttpsPort: Int = 0
+        private set
+
     private var httpsServerSocket: ServerSocket? = null
     private var httpsServerThread: Thread? = null
+    private var tunneledHttpsServerSocket: ServerSocket? = null
+    private var tunneledHttpsServerThread: Thread? = null
 
     /**
      * Standard MCP server registration JSON for the Haven endpoint.
@@ -864,9 +876,16 @@ class McpServer @Inject constructor(
 
     /** Must hold [lifecycleLock]. Idempotent. */
     private fun startHttpsBinderLocked() {
-        if (httpsServerThread?.isAlive == true && httpsServerSocket?.isClosed == false) return
+        if (httpsServerThread?.isAlive == true &&
+            httpsServerSocket?.isClosed == false &&
+            tunneledHttpsServerThread?.isAlive == true &&
+            tunneledHttpsServerSocket?.isClosed == false
+        ) {
+            return
+        }
+        stopHttpsBinderLocked()
         val tlsSocket = try {
-            bindHttpsLoopback()
+            bindHttpsLoopback(8750..8759)
         } catch (e: Exception) {
             Log.e(TAG, "MCP HTTPS loopback bind failed: ${e.message}", e)
             return
@@ -878,6 +897,16 @@ class McpServer @Inject constructor(
         mcpStatusHolder.setHttpsEndpointUrl(url)
         Log.i(TAG, "MCP HTTPS listener on $url")
         httpsServerThread = acceptThread(tlsSocket, "mcp-https", McpOrigin.DEVICE)
+
+        try {
+            val tunneledTls = bindHttpsLoopback(8760..8769)
+            tunneledHttpsServerSocket = tunneledTls
+            tunneledHttpsPort = tunneledTls.localPort
+            tunneledHttpsServerThread = acceptThread(tunneledTls, "mcp-https-tunneled", McpOrigin.TUNNELED)
+            Log.i(TAG, "MCP tunneled-origin HTTPS listener on 127.0.0.1:$tunneledHttpsPort")
+        } catch (e: Exception) {
+            Log.w(TAG, "MCP tunneled HTTPS loopback bind failed: ${e.message}", e)
+        }
     }
 
     /** Must hold [lifecycleLock]. Idempotent. */
@@ -886,6 +915,10 @@ class McpServer @Inject constructor(
         httpsServerSocket = null
         httpsServerThread = null
         httpsPort = 0
+        try { tunneledHttpsServerSocket?.close() } catch (_: Exception) {}
+        tunneledHttpsServerSocket = null
+        tunneledHttpsServerThread = null
+        tunneledHttpsPort = 0
         _httpsEndpointUrl.value = null
         mcpStatusHolder.setHttpsEndpointUrl(null)
     }
@@ -1254,15 +1287,15 @@ class McpServer @Inject constructor(
     }
 
     /**
-     * Bind the optional HTTPS loopback listener on the first free port in
-     * [8750..8759] (OS-assigned fallback if all are busy), restricted to
-     * TLSv1.2 / TLSv1.3 (#735).
+     * Bind an optional HTTPS loopback listener on the first free port in
+     * [preferredPorts] (OS-assigned fallback if all are busy), restricted to
+     * TLSv1.2 / TLSv1.3 (#735, #926).
      */
-    private fun bindHttpsLoopback(): javax.net.ssl.SSLServerSocket {
+    private fun bindHttpsLoopback(preferredPorts: IntRange = 8750..8759): javax.net.ssl.SSLServerSocket {
         val ssf = mcpLocalTlsManager.buildServerSocketFactory()
         val loopback = InetAddress.getByName("127.0.0.1")
         val sock = run {
-            for (p in 8750..8759) {
+            for (p in preferredPorts) {
                 try {
                     return@run ssf.createServerSocket(p, 10, loopback) as javax.net.ssl.SSLServerSocket
                 } catch (_: IOException) {

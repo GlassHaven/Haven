@@ -88,13 +88,36 @@ class McpStatusHolderTest {
     }
 
     @Test
-    fun `resolveActiveMcpEndpoint prefers active SSH forward over local HTTP and device-local HTTPS (#926)`() {
+    fun `resolveActiveMcpEndpoint prefers forwarded HTTPS over SSH when both HTTPS and SSH forward are active (#926)`() {
         val resolved = resolveActiveMcpEndpoint(
             nearCarrier = NearCarrierStatus(
                 active = true,
                 profileId = "p1",
                 profileLabel = "prod-box",
                 remotePort = 8731,
+                remoteHttpsPort = 8751,
+            ),
+            tunnelUrl = null,
+            lanUrl = null,
+            httpsUrl = "https://127.0.0.1:8751/mcp",
+            localUrl = "http://127.0.0.1:8731/mcp",
+        )
+        assertEquals("https://127.0.0.1:8751/mcp", resolved.url)
+        assertEquals(McpClientTransport.SSH_FORWARD, resolved.transport)
+        assertEquals("prod-box", resolved.sshProfileLabel)
+        assertFalse(resolved.isDeviceLocal)
+        assertTrue(buildMcpClientConfigJson(resolved.url).contains("\"url\": \"https://127.0.0.1:8751/mcp\""))
+    }
+
+    @Test
+    fun `resolveActiveMcpEndpoint falls back to active HTTP SSH forward when HTTPS forward is not bound (#926)`() {
+        val resolved = resolveActiveMcpEndpoint(
+            nearCarrier = NearCarrierStatus(
+                active = true,
+                profileId = "p1",
+                profileLabel = "prod-box",
+                remotePort = 8731,
+                remoteHttpsPort = null,
             ),
             tunnelUrl = null,
             lanUrl = null,

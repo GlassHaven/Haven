@@ -606,7 +606,7 @@ Haven にすでに保存されているすべての秘密鍶は、再びイン�
     <string name="settings_desktop_gesture_left_click">左クリック</string>
     <string name="settings_desktop_gesture_disabled">無効</string>
     <string name="settings_mcp_https_title">ローカル HTTPS リスナーを公開</string>
-    <string name="settings_mcp_https_subtitle_on">有効 — 端末内ループバックの %1$s のみで接続可能（MCP over SSH では転送されません）</string>
+    <string name="settings_mcp_https_subtitle_on">有効 — ローカルの %1$s で接続可能（接続時は MCP over SSH でも転送されます）</string>
     <string name="settings_mcp_https_subtitle_off">無効 — https://127.0.0.1 を要求する端末内 MCP クライアント向けに有効化します</string>
     <string name="settings_mcp_https_copy_url_title">HTTPS エージェントエンドポイント URL をコピー</string>
     <string name="settings_mcp_https_export_ca_title">ローカル HTTPS ルート CA をエクスポート (.crt)</string>

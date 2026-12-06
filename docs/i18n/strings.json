@@ -40481,24 +40481,24 @@
     },
     {
      "name": "settings_mcp_https_subtitle_on",
-     "en": "Enabled — reachable at %1$s on device loopback only (not forwarded over MCP over SSH)",
+     "en": "Enabled — reachable at %1$s locally (and forwarded over MCP over SSH when connected)",
      "comment": "MCP agent endpoint",
      "args": [
       "%1$s"
      ],
      "t": {
-      "ar": "مُفعَّل — متاح عبر %1$s على الواجهة المحلية للجهاز فقط (لا يُعاد توجيهه عبر MCP over SSH)",
-      "bn": "চালু — শুধু ডিভাইস লুপব্যাকে %1$s ঠিকানায় পৌঁছানো যাবে (MCP over SSH-এ ফরোয়ার্ড হয় না)",
-      "de": "Aktiviert — nur gerätelokal unter %1$s erreichbar (nicht über MCP over SSH weitergeleitet)",
-      "es": "Activado — accesible en %1$s solo en loopback del dispositivo (no se reenvía por MCP over SSH)",
-      "fr": "Activé — joignable sur %1$s uniquement en boucle locale de l’appareil (non transféré via MCP over SSH)",
-      "hi": "सक्रिय — केवल डिवाइस लूपबैक पर %1$s पर उपलब्ध (MCP over SSH से फ़ॉरवर्ड नहीं होता)",
-      "ja": "有効 — 端末内ループバックの %1$s のみで接続可能（MCP over SSH では転送されません）",
-      "ko": "사용 중 — 기기 루프백 %1$s 에서만 연결 가능 (MCP over SSH로 전달되지 않음)",
-      "pt": "Ativado — acessível em %1$s apenas no loopback do dispositivo (não reencaminhado via MCP over SSH)",
-      "ru": "Включено — доступен по адресу %1$s только локально на устройстве (не пробрасывается через MCP over SSH)",
-      "sr": "Укључено — доступно на %1$s само локално на уређају (не прослеђује се преко MCP over SSH)",
-      "zh": "已启用 — 仅可通过本机回环地址 %1$s 访问（不经由 MCP over SSH 转发）"
+      "ar": "مُفعَّل — متاح عبر %1$s محليًا (ويُعاد توجيهه عبر MCP over SSH عند الاتصال)",
+      "bn": "চালু — স্থানীয়ভাবে %1$s ঠিকানায় উপলব্ধ (এবং সংযুক্ত থাকলে MCP over SSH-এ ফরোয়ার্ড হয়)",
+      "de": "Aktiviert — lokal unter %1$s erreichbar (und bei aktiver Verbindung über MCP over SSH weitergeleitet)",
+      "es": "Activado — accesible en %1$s localmente (y reenviado por MCP over SSH al conectar)",
+      "fr": "Activé — joignable sur %1$s en local (et transféré via MCP over SSH une fois connecté)",
+      "hi": "सक्रिय — स्थानीय रूप से %1$s पर उपलब्ध (और कनेक्ट होने पर MCP over SSH से फ़ॉरवर्ड किया जाता है)",
+      "ja": "有効 — ローカルの %1$s で接続可能（接続時は MCP over SSH でも転送されます）",
+      "ko": "사용 중 — 로컬 %1$s 에서 연결 가능 (연결 시 MCP over SSH로도 전달됨)",
+      "pt": "Ativado — acessível localmente em %1$s (e reencaminhado via MCP over SSH quando ligado)",
+      "ru": "Включено — доступен локально по адресу %1$s (и пробрасывается через MCP over SSH при подключении)",
+      "sr": "Укључено — доступно локално на %1$s (и прослеђује се преко MCP over SSH када је повезано)",
+      "zh": "已启用 — 可通过本地 %1$s 访问（连接时也会经由 MCP over SSH 转发）"
      }
     },
     {

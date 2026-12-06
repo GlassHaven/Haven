@@ -3790,14 +3790,12 @@ fun ConnectionEditDialog(
                         description = stringResource(R.string.connections_helper_forward_agent),
                     )
 
-                    // Address family (#137) — for networks where one of A or
-                    // AAAA resolves but doesn't route. Per-connection.
+                    // Address family (#137, #927) — for networks where one of A
+                    // or AAAA resolves but doesn't route. Per-connection;
+                    // rendered as a dropdown matching adjacent fields so 5
+                    // labels ("IPv6 preferred") don't wrap into a tall 2-line
+                    // segmented row.
                     Spacer(Modifier.height(8.dp))
-                    Text(
-                        stringResource(R.string.connection_address_family_label),
-                        style = MaterialTheme.typography.bodyMedium,
-                    )
-                    Spacer(Modifier.height(4.dp))
                     val addressFamilyOptions = listOf(
                         "AUTO" to stringResource(R.string.connection_address_family_auto),
                         "IPV4_ONLY" to stringResource(R.string.connection_address_family_ipv4_only),
@@ -3805,34 +3803,46 @@ fun ConnectionEditDialog(
                         "IPV6_PREFERRED" to stringResource(R.string.connection_address_family_ipv6_preferred),
                         "IPV4_PREFERRED" to stringResource(R.string.connection_address_family_ipv4_preferred),
                     )
-                    // Five options can exceed a portrait width; scroll rather than clip.
-                    SingleChoiceSegmentedButtonRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .horizontalScroll(rememberScrollState()),
-                    ) {
-                        addressFamilyOptions.forEachIndexed { index, (key, label) ->
-                            SegmentedButton(
-                                selected = addressFamily == key,
-                                onClick = { addressFamily = key },
-                                shape = SegmentedButtonDefaults.itemShape(
-                                    index = index,
-                                    count = addressFamilyOptions.size,
-                                ),
-                            ) { Text(label) }
-                        }
-                    }
+                    val selectedFamilyLabel = addressFamilyOptions
+                        .firstOrNull { it.first == addressFamily }
+                        ?.second
+                        ?: stringResource(R.string.connection_address_family_auto)
                     val familyHint = when (addressFamily) {
                         "IPV4_ONLY" -> stringResource(R.string.connection_address_family_ipv4_hint)
                         "IPV6_ONLY" -> stringResource(R.string.connection_address_family_ipv6_hint)
                         else -> null
                     }
-                    if (familyHint != null) {
-                        Text(
-                            familyHint,
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    var addressFamilyExpanded by remember { mutableStateOf(false) }
+                    ExposedDropdownMenuBox(
+                        expanded = addressFamilyExpanded,
+                        onExpandedChange = { addressFamilyExpanded = it },
+                    ) {
+                        OutlinedTextField(
+                            value = selectedFamilyLabel,
+                            onValueChange = {},
+                            readOnly = true,
+                            label = { Text(stringResource(R.string.connection_address_family_label)) },
+                            supportingText = familyHint?.let { hint -> { Text(hint) } },
+                            trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(addressFamilyExpanded) },
+                            singleLine = true,
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .menuAnchor(MenuAnchorType.PrimaryNotEditable),
                         )
+                        ExposedDropdownMenu(
+                            expanded = addressFamilyExpanded,
+                            onDismissRequest = { addressFamilyExpanded = false },
+                        ) {
+                            addressFamilyOptions.forEach { (key, label) ->
+                                DropdownMenuItem(
+                                    text = { Text(label) },
+                                    onClick = {
+                                        addressFamily = key
+                                        addressFamilyExpanded = false
+                                    },
+                                )
+                            }
+                        }
                     }
 
                     // Local bind address (#636, ssh -b) — pin multi-homed

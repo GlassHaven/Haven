@@ -5,6 +5,7 @@ import java.io.File
 import java.io.FileOutputStream
 import java.io.IOException
 import java.io.InputStream
+import java.net.HttpURLConnection
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.URI
@@ -13,23 +14,84 @@ import java.net.URL
 // #284: cleartext-import fallback (see downloadCleartextFallback).
 private const val CLEARTEXT_CONNECT_TIMEOUT_MS = 10_000
 private const val CLEARTEXT_READ_TIMEOUT_MS = 30_000
+private const val PLATFORM_CONNECT_TIMEOUT_MS = 15_000
+private const val PLATFORM_READ_TIMEOUT_MS = 30_000
 private const val MAX_CLEARTEXT_BYTES = 4L * 1024 * 1024 * 1024 // 4 GB — generous for a rootfs tarball
 
-/** Ordinary platform download (HttpURLConnection) — subject to the app's cleartext policy. */
+/**
+ * Platform download ([HttpURLConnection]) with `.part` byte-range resumption
+ * (#840) and connect/read timeouts so an interrupted multi-hundred-MB rootfs
+ * fetch resumes from the already-downloaded prefix on retry instead of
+ * restarting from byte 0. Subject to the app's cleartext policy.
+ */
 fun downloadViaPlatform(url: String, dest: File, onProgress: (Int) -> Unit) {
-    val conn = URL(url).openConnection()
-    val totalSize = conn.contentLength
+    dest.parentFile?.mkdirs()
+    val partFile = File(dest.parentFile, "${dest.name}.part")
+    downloadViaPlatformAttempt(url, dest, partFile, allowRange = true, onProgress = onProgress)
+}
+
+private fun downloadViaPlatformAttempt(
+    url: String,
+    dest: File,
+    partFile: File,
+    allowRange: Boolean,
+    onProgress: (Int) -> Unit,
+) {
+    val existingBytes = if (allowRange && partFile.isFile) partFile.length().coerceAtLeast(0L) else 0L
+    val conn = URL(url).openConnection().apply {
+        connectTimeout = PLATFORM_CONNECT_TIMEOUT_MS
+        readTimeout = PLATFORM_READ_TIMEOUT_MS
+        if (this is HttpURLConnection && existingBytes > 0L) {
+            setRequestProperty("Range", "bytes=$existingBytes-")
+        }
+    }
+
+    val http = conn as? HttpURLConnection
+    val status = http?.responseCode ?: HttpURLConnection.HTTP_OK
+    if (status == 416 && allowRange) {
+        http?.disconnect()
+        partFile.delete()
+        downloadViaPlatformAttempt(url, dest, partFile, allowRange = false, onProgress = onProgress)
+        return
+    }
+    if (http != null && status !in 200..299) {
+        http.disconnect()
+        throw IOException("HTTP $status downloading $url")
+    }
+
+    val append = status == HttpURLConnection.HTTP_PARTIAL && existingBytes > 0L
+    val startOffset = if (append) existingBytes else 0L
+    val contentLen = conn.contentLengthLong
+    val totalBytes = when {
+        append && contentLen > 0L -> existingBytes + contentLen
+        contentLen > 0L -> contentLen
+        else -> -1L
+    }
+
     BufferedInputStream(conn.getInputStream()).use { input ->
-        FileOutputStream(dest).use { output ->
+        FileOutputStream(partFile, append).use { output ->
             val buf = ByteArray(8192)
-            var downloaded = 0L
+            var downloaded = startOffset
+            if (totalBytes > 0L && downloaded > 0L) {
+                onProgress(((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100))
+            }
             var n: Int
             while (input.read(buf).also { n = it } != -1) {
                 output.write(buf, 0, n)
                 downloaded += n
-                if (totalSize > 0) onProgress((downloaded * 100 / totalSize).toInt())
+                if (totalBytes > 0L) {
+                    onProgress(((downloaded * 100L) / totalBytes).toInt().coerceIn(0, 100))
+                }
             }
         }
+    }
+
+    if (dest.exists() && !dest.delete()) {
+        throw IOException("Failed to replace existing file ${dest.absolutePath}")
+    }
+    if (!partFile.renameTo(dest)) {
+        partFile.copyTo(dest, overwrite = true)
+        partFile.delete()
     }
 }
 

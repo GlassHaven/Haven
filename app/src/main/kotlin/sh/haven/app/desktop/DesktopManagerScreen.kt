@@ -2896,8 +2896,8 @@ private fun DesktopManagerSection(
                         // rootfs. Label reflects which path Retry
                         // will take.
                         val retryLabel = when (s.phase) {
-                            ProotManager.Phase.RootfsDownload,
                             ProotManager.Phase.RootfsExtract -> stringResource(AppR.string.app_desktop_retry_wipe)
+                            ProotManager.Phase.RootfsDownload,
                             ProotManager.Phase.BootstrapHook,
                             ProotManager.Phase.Baseline -> stringResource(AppR.string.app_desktop_retry_step)
                         }

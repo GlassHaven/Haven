@@ -770,13 +770,17 @@ class ProotManager constructor(
      * Setting this to a distro that has no rootfs installed yet is
      * fine — the next [installRootfs] call will download it.
      */
-    fun setActiveDistroId(id: String) {
+    fun setActiveDistroId(id: String, preserveErrorState: Boolean = false) {
         require(DistroCatalog.lookup(id) != null) { "Unknown distro id: $id" }
         if (id == _activeDistroId.value) return
         prefs.edit().putString(PREF_ACTIVE_DISTRO_ID, id).apply()
         _activeDistroId.value = id
-        // Re-evaluate ready state for the new active rootfs
-        _state.value = if (isReady) SetupState.Ready else SetupState.NotInstalled
+        // Re-evaluate ready state for the new active rootfs unless reverting
+        // activeDistroId after an install failure so the Error banner + Retry
+        // button remain visible (#840).
+        if (!(preserveErrorState && _state.value is SetupState.Error)) {
+            _state.value = if (isReady) SetupState.Ready else SetupState.NotInstalled
+        }
         Log.d(TAG, "Active distro switched to $id")
     }
 
@@ -1763,6 +1767,21 @@ class ProotManager constructor(
 
     private val initScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
+    /**
+     * Distro id of the most recent failed [installRootfs] or [importRootfs]
+     * attempt (#840), so [retry] targets the failed distro even when the UI
+     * reverted [activeDistroId] back to an already-ready fallback distro.
+     */
+    @Volatile
+    private var lastFailedDistroId: String? = null
+
+    /**
+     * Run a long-lived distro install/import/retry on [ProotManager]'s
+     * singleton scope so navigating away from DesktopManagerScreen mid-install
+     * (e.g. during a multi-minute QEMU `pacman -Syu`) does not cancel it (#840).
+     */
+    fun launchInstall(block: suspend () -> Unit): Job = initScope.launch { block() }
+
     // Register imported distros (#284) FIRST: reconcileActiveDistro and the
     // ready check below resolve the active distro through DistroCatalog, so a
     // custom distro that was active must be known before they run. Offloaded
@@ -1946,7 +1965,37 @@ class ProotManager constructor(
 
         val installStartedAt = System.currentTimeMillis()
         var currentPhase: Phase = Phase.RootfsDownload
+        val targetDir = File(context.filesDir, "proot/rootfs/$slug")
+        val foreignSpec = DistroCatalog.foreignCatalogSpec(slug)
         try {
+            // #840: When retrying an incomplete catalog foreign-arch install
+            // (e.g. `archlinux-x86_64` whose post-extract `pacman -Syu` hook
+            // failed mid-way), reuse the already-extracted rootfs in place
+            // instead of re-downloading the tarball and wiping `/var/cache`
+            // or user files inside the rootfs.
+            if (expectedSha256 != null && foreignSpec != null && canResumeExtractedRootfs(targetDir, foreignSpec.second)) {
+                Log.i(TAG, "[import $slug] resuming post-extract setup on existing incomplete rootfs")
+                withContext(Dispatchers.IO) {
+                    applyResolvConf(targetDir)
+                    seedRootHome(targetDir)
+                    runCatching { File(targetDir, ROOTFS_ARCH_MARKER).writeText("${foreignSpec.second.abi}\n") }
+                }
+                val sizeMb = runCatching { (folderSize(targetDir) / (1024 * 1024)).toInt() }.getOrDefault(0)
+                val distro = DistroCatalog.customDistro(slug, label.ifBlank { slug }, family, sizeMb).also { custom ->
+                    persistCustomDistros((customDistros.filter { it.id != slug }) + custom)
+                }
+                setActiveDistroId(slug)
+                installLogRepository.logEvent(
+                    distroId = slug,
+                    phase = "RootfsExtract",
+                    exit = 0,
+                    ok = true,
+                    message = "Reusing existing extracted rootfs at ${targetDir.absolutePath}",
+                )
+                if (!runPostExtractSetup(distro, installStartedAt)) return
+                return
+            }
+
             _state.value = SetupState.Downloading(0)
             installLogRepository.logEvent(distroId = slug, phase = "RootfsDownload", message = "Import: $source")
 
@@ -1959,30 +2008,36 @@ class ProotManager constructor(
                 throw IllegalArgumentException(resolved.reason)
             }
             val isUrl = resolved is ImportSource.Remote
+            var reusedVerifiedCache = false
             if (isUrl) {
                 tarball = File(context.cacheDir, "$slug-import.tar")
-                withContext(Dispatchers.IO) {
-                    try {
-                        downloadViaPlatform(source, tarball) { pct -> _state.value = SetupState.Downloading(pct) }
-                    } catch (e: java.io.IOException) {
-                        // A user-typed http:// mirror (e.g. a self-hosted LAN
-                        // rootfs server) is blocked by Haven's app-wide
-                        // cleartext policy (#284) — the declarative
-                        // network-security-config can only allowlist literal
-                        // domains, not arbitrary private-network IPs. This
-                        // ONE explicit, user-typed URL is the informed
-                        // consent; fall back to a raw-socket GET, which isn't
-                        // intercepted by the platform's cleartext check
-                        // (that check lives in HttpURLConnection/OkHttp, not
-                        // java.net.Socket). Never used for https:// — those
-                        // don't hit this exception.
-                        if (source.startsWith("http://") && e.message?.contains("Cleartext", ignoreCase = true) == true) {
-                            Log.i(TAG, "[import $slug] cleartext blocked by platform policy, retrying via raw socket")
-                            downloadCleartextFallback(source, tarball) { pct -> _state.value = SetupState.Downloading(pct) }
-                        } else {
-                            throw e
+                reusedVerifiedCache = withContext(Dispatchers.IO) { isCachedTarballValid(tarball, expectedSha256) }
+                if (!reusedVerifiedCache) {
+                    withContext(Dispatchers.IO) {
+                        try {
+                            downloadViaPlatform(source, tarball) { pct -> _state.value = SetupState.Downloading(pct) }
+                        } catch (e: java.io.IOException) {
+                            // A user-typed http:// mirror (e.g. a self-hosted LAN
+                            // rootfs server) is blocked by Haven's app-wide
+                            // cleartext policy (#284) — the declarative
+                            // network-security-config can only allowlist literal
+                            // domains, not arbitrary private-network IPs. This
+                            // ONE explicit, user-typed URL is the informed
+                            // consent; fall back to a raw-socket GET, which isn't
+                            // intercepted by the platform's cleartext check
+                            // (that check lives in HttpURLConnection/OkHttp, not
+                            // java.net.Socket). Never used for https:// — those
+                            // don't hit this exception.
+                            if (source.startsWith("http://") && e.message?.contains("Cleartext", ignoreCase = true) == true) {
+                                Log.i(TAG, "[import $slug] cleartext blocked by platform policy, retrying via raw socket")
+                                downloadCleartextFallback(source, tarball) { pct -> _state.value = SetupState.Downloading(pct) }
+                            } else {
+                                throw e
+                            }
                         }
                     }
+                } else {
+                    Log.i(TAG, "[import $slug] reusing sha256-verified cached tarball (${tarball.length()} bytes)")
                 }
             } else {
                 val path = (resolved as ImportSource.LocalFile).path
@@ -1990,25 +2045,21 @@ class ProotManager constructor(
                 if (!tarball.isFile) throw IllegalArgumentException("Local rootfs not found: $path")
             }
 
-            if (expectedSha256 != null) {
-                withContext(Dispatchers.IO) {
-                    val digest = java.security.MessageDigest.getInstance("SHA-256")
-                    tarball.inputStream().buffered().use { input ->
-                        val buf = ByteArray(8192)
-                        var n: Int
-                        while (input.read(buf).also { n = it } != -1) digest.update(buf, 0, n)
-                    }
-                    val actual = digest.digest().joinToString("") { "%02x".format(it) }
-                    if (!actual.equals(expectedSha256.trim(), ignoreCase = true)) {
-                        if (isUrl) tarball.delete()
-                        throw SecurityException("Rootfs checksum mismatch — expected $expectedSha256 but got $actual.")
+                if (expectedSha256 != null && !reusedVerifiedCache) {
+                    withContext(Dispatchers.IO) {
+                        val actual = fileSha256Hex(tarball)
+                        if (!actual.equals(expectedSha256.trim(), ignoreCase = true)) {
+                            if (isUrl) {
+                                tarball.delete()
+                                File(tarball.parentFile, "${tarball.name}.part").delete()
+                            }
+                            throw SecurityException("Rootfs checksum mismatch — expected $expectedSha256 but got $actual.")
+                        }
                     }
                 }
-            }
 
             currentPhase = Phase.RootfsExtract
             _state.value = SetupState.Extracting
-            val targetDir = File(context.filesDir, "proot/rootfs/$slug")
             withContext(Dispatchers.IO) {
                 if (targetDir.exists()) {
                     forceDeleteRecursively(targetDir)
@@ -2028,7 +2079,6 @@ class ProotManager constructor(
                         throw e
                     }
                 }
-                if (isUrl) tarball.delete()
 
                 applyResolvConf(targetDir)
                 seedRootHome(targetDir)
@@ -2080,17 +2130,79 @@ class ProotManager constructor(
 
             runCatching { File(targetDir, ROOTFS_READY_MARKER).writeText("ready\n") }
                 .onFailure { Log.w(TAG, "import marker write failed for $slug: ${it.message}") }
+            cleanupCachedRootfsArchives(slug)
 
+            lastFailedDistroId = null
             _state.value = SetupState.Ready
             installLogRepository.logEvent(
                 distroId = slug, phase = "Ready", exit = 0, ok = true,
                 message = "Imported rootfs ($sizeMb MB, ${System.currentTimeMillis() - installStartedAt}ms)",
             )
             Log.d(TAG, "[import $slug] complete ($sizeMb MB)")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
+            lastFailedDistroId = slug
             Log.e(TAG, "[import $currentPhase] failed", e)
             installLogRepository.logEvent(distroId = slug, phase = currentPhase.name, ok = false, message = e.message ?: "Import failed")
             _state.value = SetupState.Error(phase = currentPhase, message = e.message ?: "Import failed", logTail = "")
+        }
+    }
+
+    /**
+     * Install or resume a foreign-arch catalog distro (e.g. `archlinux-x86_64`,
+     * #325 / #840) via [importRootfs] using its pinned catalog [RootfsSource].
+     */
+    suspend fun installForeignCatalogDistro(distro: Distro, arch: Arch) {
+        val source = distro.rootfsSources[arch]
+            ?: throw IllegalStateException("${distro.label} has no rootfs for $arch — supported: ${distro.rootfsSources.keys}")
+        importRootfs(
+            id = foreignDistroId(distro, arch),
+            label = "${distro.label} (${arch.slug})",
+            family = distro.family,
+            source = source.url,
+            format = source.format,
+            stripComponents = source.stripComponents,
+            expectedSha256 = source.sha256,
+        )
+    }
+
+    private fun fileSha256Hex(file: File): String {
+        val digest = java.security.MessageDigest.getInstance("SHA-256")
+        file.inputStream().buffered().use { input ->
+            val buf = ByteArray(8192)
+            var n: Int
+            while (input.read(buf).also { n = it } != -1) {
+                digest.update(buf, 0, n)
+            }
+        }
+        return digest.digest().joinToString("") { "%02x".format(it) }
+    }
+
+    private fun isCachedTarballValid(tarball: File, expectedSha256: String?): Boolean {
+        if (expectedSha256.isNullOrBlank() || !tarball.isFile || tarball.length() <= 0L) return false
+        return runCatching { fileSha256Hex(tarball).equals(expectedSha256.trim(), ignoreCase = true) }.getOrDefault(false)
+    }
+
+    private fun cleanupCachedRootfsArchives(distroId: String) {
+        listOf(
+            "${distroId}-rootfs.tar",
+            "${distroId}-rootfs.tar.part",
+            "${distroId}-import.tar",
+            "${distroId}-import.tar.part",
+        ).forEach { name ->
+            runCatching { File(context.cacheDir, name).delete() }
+        }
+    }
+
+    private fun canResumeExtractedRootfs(targetDir: File, expectedForeignArch: Arch?): Boolean {
+        if (!rootfsFilesPresent(targetDir) || File(targetDir, ROOTFS_READY_MARKER).exists()) return false
+        val markerAbi = runCatching { File(targetDir, ROOTFS_ARCH_MARKER).readText().trim() }.getOrNull().orEmpty()
+        return if (expectedForeignArch != null) {
+            val actualAbi = markerAbi.ifEmpty { detectRootfsArch(targetDir)?.abi.orEmpty() }
+            actualAbi == expectedForeignArch.abi
+        } else {
+            markerAbi.isEmpty() || markerAbi == Arch.current()?.abi
         }
     }
 
@@ -2280,10 +2392,31 @@ class ProotManager constructor(
         // through download → extract → hooks → baseline.
         var currentPhase: Phase = Phase.RootfsDownload
         val installStartedAt = System.currentTimeMillis()
+        val distro = activeDistro
+        val targetDir = File(context.filesDir, "proot/rootfs/${distro.id}")
         try {
+            // #840: If a previous built-in install extracted cleanly and then
+            // failed during post-extract hooks, resume post-extract setup on
+            // the existing rootfs instead of re-downloading and overwriting it.
+            if (canResumeExtractedRootfs(targetDir, expectedForeignArch = null)) {
+                Log.i(TAG, "[install ${distro.id}] resuming post-extract setup on existing incomplete rootfs")
+                withContext(Dispatchers.IO) {
+                    applyResolvConf(targetDir)
+                    seedRootHome(targetDir)
+                }
+                installLogRepository.logEvent(
+                    distroId = distro.id,
+                    phase = "RootfsExtract",
+                    exit = 0,
+                    ok = true,
+                    message = "Reusing existing extracted rootfs at ${targetDir.absolutePath}",
+                )
+                if (!runPostExtractSetup(distro, installStartedAt)) return
+                return
+            }
+
             _state.value = SetupState.Downloading(0)
 
-            val distro = activeDistro
             installLogRepository.logEvent(
                 distroId = distro.id,
                 phase = "RootfsDownload",
@@ -2299,49 +2432,32 @@ class ProotManager constructor(
             val expectedSha256 = source.sha256
             val tarball = File(context.cacheDir, "${distro.id}-rootfs.tar")
 
-            // Download
-            withContext(Dispatchers.IO) {
-                Log.d(TAG, "[download ${distro.id}] start url=$url")
-                val conn = URL(url).openConnection()
-                val totalSize = conn.contentLength
-                BufferedInputStream(conn.getInputStream()).use { input ->
-                    FileOutputStream(tarball).use { output ->
-                        val buf = ByteArray(8192)
-                        var downloaded = 0L
-                        var n: Int
-                        while (input.read(buf).also { n = it } != -1) {
-                            output.write(buf, 0, n)
-                            downloaded += n
-                            if (totalSize > 0) {
-                                _state.value = SetupState.Downloading(
-                                    (downloaded * 100 / totalSize).toInt()
-                                )
-                            }
-                        }
+            val reusedVerifiedCache = withContext(Dispatchers.IO) { isCachedTarballValid(tarball, expectedSha256) }
+            if (!reusedVerifiedCache) {
+                // Download (with .part byte-range resumption on retry, #840)
+                withContext(Dispatchers.IO) {
+                    Log.d(TAG, "[download ${distro.id}] start url=$url")
+                    downloadViaPlatform(url, tarball) { pct ->
+                        _state.value = SetupState.Downloading(pct)
                     }
+                    Log.d(TAG, "[download ${distro.id}] done bytes=${tarball.length()}")
                 }
-                Log.d(TAG, "[download ${distro.id}] done bytes=${tarball.length()}")
-            }
 
-            // Verify SHA-256 checksum
-            withContext(Dispatchers.IO) {
-                val digest = java.security.MessageDigest.getInstance("SHA-256")
-                tarball.inputStream().buffered().use { input ->
-                    val buf = ByteArray(8192)
-                    var n: Int
-                    while (input.read(buf).also { n = it } != -1) {
-                        digest.update(buf, 0, n)
+                // Verify SHA-256 checksum
+                withContext(Dispatchers.IO) {
+                    val actualSha256 = fileSha256Hex(tarball)
+                    if (actualSha256 != expectedSha256) {
+                        tarball.delete()
+                        File(tarball.parentFile, "${tarball.name}.part").delete()
+                        throw SecurityException(
+                            "Rootfs checksum mismatch — expected $expectedSha256 but got $actualSha256. " +
+                                "Download deleted. This may indicate a corrupted download or tampered file."
+                        )
                     }
+                    Log.d(TAG, "[download ${distro.id}] sha256-ok $actualSha256")
                 }
-                val actualSha256 = digest.digest().joinToString("") { "%02x".format(it) }
-                if (actualSha256 != expectedSha256) {
-                    tarball.delete()
-                    throw SecurityException(
-                        "Rootfs checksum mismatch — expected $expectedSha256 but got $actualSha256. " +
-                            "Download deleted. This may indicate a corrupted download or tampered file."
-                    )
-                }
-                Log.d(TAG, "[download ${distro.id}] sha256-ok $actualSha256")
+            } else {
+                Log.i(TAG, "[download ${distro.id}] reusing sha256-verified cached tarball (${tarball.length()} bytes)")
             }
 
             installLogRepository.logEvent(
@@ -2360,7 +2476,6 @@ class ProotManager constructor(
                 phase = "RootfsExtract",
                 message = "Starting extract",
             )
-            val targetDir = File(context.filesDir, "proot/rootfs/${distro.id}")
             withContext(Dispatchers.IO) {
                 // Clear any stale completion marker before (re-)extracting,
                 // so the rootfs can't read as complete until this install
@@ -2368,7 +2483,6 @@ class ProotManager constructor(
                 File(targetDir, ROOTFS_READY_MARKER).delete()
                 Log.d(TAG, "[extract ${distro.id}] start")
                 extractTarball(tarball, targetDir, source)
-                tarball.delete()
                 Log.d(TAG, "[extract ${distro.id}] done dir=${targetDir.absolutePath}")
 
                 // Android has no /etc/resolv.conf, so write one from the user's DNS
@@ -2413,10 +2527,13 @@ class ProotManager constructor(
             // defaults to true; documented contract). On hook failure,
             // SetupState.Error is set and we return early.
             if (!runPostExtractSetup(distro, installStartedAt)) return
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
         } catch (e: Exception) {
+            lastFailedDistroId = distro.id
             Log.e(TAG, "[install ${currentPhase}] failed", e)
             installLogRepository.logEvent(
-                distroId = activeDistro.id,
+                distroId = distro.id,
                 phase = currentPhase.name,
                 ok = false,
                 message = e.message ?: "Installation failed",
@@ -2490,6 +2607,7 @@ class ProotManager constructor(
                     message = "Hook failed (exit $code)",
                     logTail = output.takeLast(1500),
                 )
+                lastFailedDistroId = distro.id
                 _state.value = SetupState.Error(
                     phase = Phase.BootstrapHook,
                     message = "Bootstrap hook '${hook.id}' failed (exit $code). " +
@@ -2524,7 +2642,9 @@ class ProotManager constructor(
         // for ready (#262).
         runCatching { File(rootfsDirFor(distro.id), ROOTFS_READY_MARKER).writeText("ready\n") }
             .onFailure { Log.w(TAG, "Failed to write rootfs ready marker for ${distro.id}: ${it.message}") }
+        cleanupCachedRootfsArchives(distro.id)
 
+        lastFailedDistroId = null
         _state.value = SetupState.Ready
         installLogRepository.logEvent(
             distroId = distro.id,
@@ -2540,28 +2660,37 @@ class ProotManager constructor(
      * Retry the failed phase of the most recent install attempt.
      *
      * Behaviour by phase:
-     *  - [Phase.RootfsDownload], [Phase.RootfsExtract] — wipes the
-     *    partial rootfs (the extract may have left a half-state) then
-     *    re-runs the full install. Network-side retries can land in
-     *    either bucket; in both cases the safest move is to start over
-     *    from the tarball.
+     *  - [Phase.RootfsDownload], [Phase.RootfsExtract] — wipes an incomplete
+     *    half-extracted tree if `bin/sh` never landed, then re-runs the
+     *    appropriate native ([installRootfs]) or foreign-arch
+     *    ([installForeignCatalogDistro]) install while reusing any
+     *    SHA-256-verified cached tarball (#840).
      *  - [Phase.BootstrapHook], [Phase.Baseline] — the rootfs is on
      *    disk, hooks are idempotent (see [RootfsHook.idempotent] —
      *    every shipped hook today qualifies). Re-runs hooks + baseline
-     *    without touching the rootfs files.
+     *    without touching the rootfs files or cached packages.
      *
      * No-op if current state isn't Error (already Ready, or in-flight).
-     * Issue #162 Phase 3d.
+     * Issue #162 Phase 3d, #840.
      */
     suspend fun retry() {
         val err = _state.value as? SetupState.Error ?: return
+        val targetId = lastFailedDistroId ?: activeDistro.id
+        setActiveDistroId(targetId)
         val distro = activeDistro
+        val foreignSpec = DistroCatalog.foreignCatalogSpec(distro.id)
         when (err.phase) {
             Phase.RootfsDownload, Phase.RootfsExtract -> {
-                Log.d(TAG, "[retry] wipe + reinstall for phase=${err.phase}")
-                deleteDistro(distro.id)
-                setActiveDistroId(distro.id)
-                installRootfs()
+                Log.d(TAG, "[retry] reinstall $targetId for phase=${err.phase}")
+                if (!rootfsFilesPresent(rootfsDirFor(distro.id))) {
+                    deleteDistro(distro.id)
+                }
+                if (foreignSpec != null) {
+                    installForeignCatalogDistro(foreignSpec.first, foreignSpec.second)
+                } else {
+                    setActiveDistroId(distro.id)
+                    installRootfs()
+                }
             }
             Phase.BootstrapHook, Phase.Baseline -> {
                 // Files-present (not isRootfsComplete): a hook/baseline
@@ -2569,11 +2698,15 @@ class ProotManager constructor(
                 // completion marker, so re-run just the idempotent
                 // post-extract setup, which writes the marker on success.
                 if (!rootfsFilesPresent(activeRootfsDir)) {
-                    Log.d(TAG, "[retry] rootfs missing; falling through to full install")
-                    installRootfs()
+                    Log.d(TAG, "[retry] rootfs missing for $targetId; falling through to full install")
+                    if (foreignSpec != null) {
+                        installForeignCatalogDistro(foreignSpec.first, foreignSpec.second)
+                    } else {
+                        installRootfs()
+                    }
                     return
                 }
-                Log.d(TAG, "[retry] re-running post-extract setup for phase=${err.phase}")
+                Log.d(TAG, "[retry] re-running post-extract setup for $targetId phase=${err.phase}")
                 val started = System.currentTimeMillis()
                 runPostExtractSetup(distro, started)
             }
@@ -3775,12 +3908,20 @@ class ProotManager constructor(
      * [timeoutMs] is null, each line of combined output is streamed to
      * [onLine] as it arrives (#814).
      */
+    /**
+     * Optional test seam for [runCommandInProot] so JVM unit tests can exercise
+     * post-extract hooks and retry flows without `spyk(ProotManager)` JVMTI
+     * retransformation of this class (#840).
+     */
+    internal var commandRunnerOverride: (suspend (String, Long?, ((String) -> Unit)?) -> Pair<String, Int>)? = null
+
     suspend fun runCommandInProot(
         command: String,
         timeoutMs: Long? = null,
         onLine: ((String) -> Unit)? = null,
-    ): Pair<String, Int> =
-        withContext(Dispatchers.IO) {
+    ): Pair<String, Int> {
+        commandRunnerOverride?.let { return it(command, timeoutMs, onLine) }
+        return withContext(Dispatchers.IO) {
             val process = startCommandInProot(command)
             if (timeoutMs == null) {
                 // Unbounded, as every caller but one still is. Bounding a
@@ -3813,6 +3954,7 @@ class ProotManager constructor(
                 Pair(run.output, run.exitCode)
             }
         }
+    }
 
     /**
      * Ensure a writable host dir to overlay at the guest's `/dev/shm`. Android's

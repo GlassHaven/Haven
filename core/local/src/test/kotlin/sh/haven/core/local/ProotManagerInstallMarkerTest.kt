@@ -1,18 +1,29 @@
 package sh.haven.core.local
 
 import android.content.Context
+import android.content.pm.ApplicationInfo
+import com.sun.net.httpserver.HttpServer
 import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import sh.haven.core.data.preferences.UserPreferencesRepository
 import sh.haven.core.data.repository.ProotInstallLogRepository
 import sh.haven.core.local.proot.Arch
 import sh.haven.core.local.proot.DistroCatalog
 import sh.haven.core.local.proot.PackageFamily
+import sh.haven.core.local.proot.RootfsFormat
+import sh.haven.core.local.proot.downloadViaPlatform
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.net.InetSocketAddress
 import java.nio.file.Files
+import java.security.MessageDigest
+import java.util.zip.GZIPOutputStream
 
 /**
  * Regression coverage for #262: an extract interrupted partway (app killed
@@ -22,6 +33,24 @@ import java.nio.file.Files
  * also present.
  */
 class ProotManagerInstallMarkerTest {
+
+    private fun noOpInstallLogRepo(): ProotInstallLogRepository = ProotInstallLogRepository(
+        dao = mockk(relaxed = true),
+        preferencesRepository = mockk<UserPreferencesRepository> {
+            every { connectionLoggingEnabled } returns flowOf(false)
+        },
+    )
+
+    private fun testContext(filesDir: File, cacheDir: File): Context {
+        val appInfo = ApplicationInfo().apply { nativeLibraryDir = filesDir.absolutePath }
+        return mockk<Context>(relaxed = true) {
+            every { this@mockk.filesDir } returns filesDir
+            every { this@mockk.cacheDir } returns cacheDir
+            every { this@mockk.applicationInfo } returns appInfo
+            every { this@mockk.assets.open(any()) } throws java.io.FileNotFoundException("unit test")
+            every { this@mockk.assets.list(any()) } returns emptyArray()
+        }
+    }
 
     private fun rootfsWithBinSh(): File {
         val root = Files.createTempDirectory("proot-marker-test").toFile()
@@ -73,14 +102,11 @@ class ProotManagerInstallMarkerTest {
         val tmpBase = Files.createTempDirectory("proot-foreign-avail").toFile()
         val filesDir = File(tmpBase, "files").apply { mkdirs() }
         val cacheDir = File(tmpBase, "cache").apply { mkdirs() }
-        val ctx = mockk<Context>(relaxed = true) {
-            every { this@mockk.filesDir } returns filesDir
-            every { this@mockk.cacheDir } returns cacheDir
-        }
+        val ctx = testContext(filesDir, cacheDir)
         try {
             val mgr = ProotManager(
                 context = ctx,
-                installLogRepository = mockk<ProotInstallLogRepository>(relaxed = true),
+                installLogRepository = noOpInstallLogRepo(),
             )
             // Wait for ProotManager's async startupInitJob (Dispatchers.IO) before
             // mutating DistroCatalog; a relaxed mock SharedPreferences returns ""
@@ -128,6 +154,204 @@ class ProotManagerInstallMarkerTest {
         } finally {
             DistroCatalog.registerCustomDistros(emptyList())
             forceDeleteRecursively(tmpBase)
+        }
+    }
+
+    @Test
+    fun `retrying incomplete foreign-arch catalog install skips redownload and preserves cached packages and user files (#840)`() = runBlocking {
+        val tmpBase = Files.createTempDirectory("proot-foreign-resume").toFile()
+        val filesDir = File(tmpBase, "files").apply { mkdirs() }
+        val cacheDir = File(tmpBase, "cache").apply { mkdirs() }
+        val ctx = testContext(filesDir, cacheDir)
+        try {
+            val mgr = ProotManager(
+                context = ctx,
+                installLogRepository = noOpInstallLogRepo(),
+            )
+            mgr.startupInitJob.join()
+            mgr.commandRunnerOverride = { _, _, _ -> "Total Installed Size: 10.0 MiB\n" to 0 }
+
+            val foreignId = mgr.foreignDistroId(DistroCatalog.ARCH_LINUX, Arch.X86_64)
+            val rootfs = File(filesDir, "proot/rootfs/$foreignId")
+            File(rootfs, "bin").mkdirs()
+            File(rootfs, "bin/sh").writeText("#!/bin/sh\n")
+            File(rootfs, ROOTFS_ARCH_MARKER).writeText("${Arch.X86_64.abi}\n")
+            val cachedPkg = File(rootfs, "var/cache/pacman/pkg/sway-1.11-1-x86_64.pkg.tar.zst").apply {
+                parentFile?.mkdirs()
+                writeText("cached-pkg-payload")
+            }
+            val userNote = File(rootfs, "root/notes.txt").apply {
+                parentFile?.mkdirs()
+                writeText("keep my work")
+            }
+
+            // Source points to an unreachable port: must NOT re-download or wipe rootfs.
+            val archSource = DistroCatalog.ARCH_LINUX.rootfsSources.getValue(Arch.X86_64)
+            mgr.importRootfs(
+                id = foreignId,
+                label = "Arch Linux (x86_64)",
+                family = PackageFamily.PACMAN,
+                source = "https://127.0.0.1:1/archlinux-x86_64.tar.xz",
+                format = RootfsFormat.TAR_XZ,
+                stripComponents = 1,
+                expectedSha256 = archSource.sha256,
+            )
+
+            assertEquals(ProotManager.SetupState.Ready, mgr.state.value)
+            assertTrue("ready marker written after resumed post-extract setup", isRootfsComplete(rootfs))
+            assertEquals("cached-pkg-payload", cachedPkg.readText())
+            assertEquals("keep my work", userNote.readText())
+        } finally {
+            DistroCatalog.registerCustomDistros(emptyList())
+            forceDeleteRecursively(tmpBase)
+        }
+    }
+
+    @Test
+    fun `retry after failed foreign-arch hook targets failed distro even if activeDistroId reverted (#840)`() = runBlocking {
+        val tmpBase = Files.createTempDirectory("proot-foreign-retry").toFile()
+        val filesDir = File(tmpBase, "files").apply { mkdirs() }
+        val cacheDir = File(tmpBase, "cache").apply { mkdirs() }
+        val ctx = testContext(filesDir, cacheDir)
+        try {
+            val mgr = ProotManager(
+                context = ctx,
+                installLogRepository = noOpInstallLogRepo(),
+            )
+            mgr.startupInitJob.join()
+
+            // Completed default Alpine install is active.
+            val alpineRoot = File(filesDir, "proot/rootfs/${DistroCatalog.DEFAULT_ID}").apply {
+                File(this, "bin").mkdirs()
+                File(this, "bin/sh").writeText("#!/bin/sh\n")
+                File(this, ROOTFS_READY_MARKER).writeText("ready\n")
+            }
+            assertTrue(isRootfsComplete(alpineRoot))
+
+            // Incomplete Arch x86_64 install fails on first hook attempt, then succeeds on retry().
+            val foreignId = mgr.foreignDistroId(DistroCatalog.ARCH_LINUX, Arch.X86_64)
+            val archRoot = File(filesDir, "proot/rootfs/$foreignId").apply {
+                File(this, "bin").mkdirs()
+                File(this, "bin/sh").writeText("#!/bin/sh\n")
+                File(this, ROOTFS_ARCH_MARKER).writeText("${Arch.X86_64.abi}\n")
+            }
+            var attempt = 0
+            mgr.commandRunnerOverride = { _, _, _ ->
+                attempt++
+                if (attempt == 1) "mirror timeout" to 1 else "Total Installed Size: 5.0 MiB\n" to 0
+            }
+
+            val archSource = DistroCatalog.ARCH_LINUX.rootfsSources.getValue(Arch.X86_64)
+            mgr.importRootfs(
+                id = foreignId,
+                label = "Arch Linux (x86_64)",
+                family = PackageFamily.PACMAN,
+                source = "https://127.0.0.1:1/archlinux-x86_64.tar.xz",
+                format = RootfsFormat.TAR_XZ,
+                stripComponents = 1,
+                expectedSha256 = archSource.sha256,
+            )
+            assertTrue("first attempt fails in BootstrapHook", mgr.state.value is ProotManager.SetupState.Error)
+
+            // Simulate UI reverting activeDistroId back to Alpine while preserving the Error banner (#840).
+            mgr.setActiveDistroId(DistroCatalog.DEFAULT_ID, preserveErrorState = true)
+            assertTrue("Error banner preserved across activeDistroId revert", mgr.state.value is ProotManager.SetupState.Error)
+            mgr.retry()
+
+            assertEquals(ProotManager.SetupState.Ready, mgr.state.value)
+            assertEquals(foreignId, mgr.activeDistroId)
+            assertTrue("Arch x86_64 completed on retry()", isRootfsComplete(archRoot))
+        } finally {
+            DistroCatalog.registerCustomDistros(emptyList())
+            forceDeleteRecursively(tmpBase)
+        }
+    }
+
+    @Test
+    fun `importRootfs reuses sha256-verified cached tarball without redownloading (#840)`() = runBlocking {
+        val tmpBase = Files.createTempDirectory("proot-cached-tar").toFile()
+        val filesDir = File(tmpBase, "files").apply { mkdirs() }
+        val cacheDir = File(tmpBase, "cache").apply { mkdirs() }
+        val ctx = testContext(filesDir, cacheDir)
+        try {
+            val mgr = ProotManager(
+                context = ctx,
+                installLogRepository = noOpInstallLogRepo(),
+            )
+            mgr.startupInitJob.join()
+            mgr.commandRunnerOverride = { _, _, _ -> "Total Installed Size: 1.0 MiB\n" to 0 }
+
+            // Build a valid minimal tar.gz in cacheDir/$slug-import.tar via exportTarball.
+            val seedDir = File(tmpBase, "seed").apply {
+                File(this, "bin").mkdirs()
+                File(this, "bin/sh").writeText("#!/bin/sh\n")
+            }
+            val gzBytes = ByteArrayOutputStream().also { raw ->
+                mgr.exportTarball(seedDir, raw)
+            }.toByteArray()
+            val sha256 = MessageDigest.getInstance("SHA-256").digest(gzBytes).joinToString("") { "%02x".format(it) }
+
+            val slug = "custom-cached"
+            File(cacheDir, "$slug-import.tar").writeBytes(gzBytes)
+
+            mgr.importRootfs(
+                id = slug,
+                label = "Custom Cached",
+                family = PackageFamily.APK,
+                source = "https://127.0.0.1:1/unreachable.tar.gz",
+                format = RootfsFormat.TAR_GZ,
+                stripComponents = 0,
+                expectedSha256 = sha256,
+            )
+
+            assertEquals(ProotManager.SetupState.Ready, mgr.state.value)
+            assertTrue(isRootfsComplete(File(filesDir, "proot/rootfs/$slug")))
+            assertFalse("completed install cleans up cached archive", File(cacheDir, "$slug-import.tar").exists())
+        } finally {
+            DistroCatalog.registerCustomDistros(emptyList())
+            forceDeleteRecursively(tmpBase)
+        }
+    }
+
+    @Test
+    fun `downloadViaPlatform resumes from partial file using HTTP Range (#840)`() {
+        val tmpDir = Files.createTempDirectory("proot-range-resume").toFile()
+        val fullPayload = ByteArray(32_768) { idx -> ((idx * 31 + 7) and 0xFF).toByte() }
+        val splitOffset = 12_345
+        var receivedRangeHeader: String? = null
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0)
+        server.createContext("/rootfs.tar.xz") { exchange ->
+            val range = exchange.requestHeaders.getFirst("Range")
+            receivedRangeHeader = range
+            if (range != null && range.startsWith("bytes=")) {
+                val start = range.removePrefix("bytes=").substringBefore('-').toInt()
+                val tail = fullPayload.copyOfRange(start, fullPayload.size)
+                exchange.responseHeaders.add("Content-Range", "bytes $start-${fullPayload.size - 1}/${fullPayload.size}")
+                exchange.sendResponseHeaders(206, tail.size.toLong())
+                exchange.responseBody.use { it.write(tail) }
+            } else {
+                exchange.sendResponseHeaders(200, fullPayload.size.toLong())
+                exchange.responseBody.use { it.write(fullPayload) }
+            }
+        }
+        server.start()
+        try {
+            val dest = File(tmpDir, "archlinux-x86_64.tar.xz")
+            val part = File(tmpDir, "archlinux-x86_64.tar.xz.part")
+            part.writeBytes(fullPayload.copyOfRange(0, splitOffset))
+
+            val progressSeen = mutableListOf<Int>()
+            val url = "http://127.0.0.1:${server.address.port}/rootfs.tar.xz"
+            downloadViaPlatform(url, dest) { pct -> progressSeen.add(pct) }
+
+            assertEquals("bytes=$splitOffset-", receivedRangeHeader)
+            assertTrue("final file assembled", dest.isFile)
+            assertFalse("part file moved into place", part.exists())
+            assertTrue("assembled payload matches byte-for-byte", fullPayload.contentEquals(dest.readBytes()))
+            assertEquals(100, progressSeen.last())
+        } finally {
+            server.stop(0)
+            forceDeleteRecursively(tmpDir)
         }
     }
 }

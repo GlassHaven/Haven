@@ -198,7 +198,11 @@ object Pacman : PackageOps {
      *    so it does not hold proot open.
      */
     internal const val ENSURE_KEYRING =
-        "mkdir -p /etc/pacman.d/gnupg; " +
+        "if [ -w /etc/pacman.conf ] && grep -q '^[[:space:]]*DownloadUser' /etc/pacman.conf 2>/dev/null && " +
+            "! grep -q '^[[:space:]]*DisableSandbox' /etc/pacman.conf 2>/dev/null; then " +
+            "sed -i '/^\\[options\\]/a DisableSandbox' /etc/pacman.conf 2>/dev/null || true; " +
+            "fi; " +
+            "mkdir -p /etc/pacman.d/gnupg; " +
             "grep -q '^lock-never ' /etc/pacman.d/gnupg/gpg.conf 2>/dev/null || " +
             "printf 'lock-never \\n' >> /etc/pacman.d/gnupg/gpg.conf; " +
             "if [ ! -f /etc/pacman.d/gnupg/.haven-keyring-ready ]; then " +

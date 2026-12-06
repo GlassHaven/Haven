@@ -707,9 +707,23 @@ object DistroCatalog {
      * custom rootfses.
      */
     fun builtinForForeignId(id: String): Distro? =
-        builtins.firstOrNull { builtin ->
-            Arch.entries.any { arch -> id == "${builtin.id}-${arch.slug}" }
+        foreignCatalogSpec(id)?.first
+
+    /**
+     * Resolve `<builtin.id>-<arch.slug>` (e.g. `"archlinux-x86_64"`) to its
+     * `(builtin, arch)` pair when the built-in catalog defines a rootfs source
+     * for that [Arch] (#840). Returns `null` for built-in IDs and user imports.
+     */
+    fun foreignCatalogSpec(id: String): Pair<Distro, Arch>? {
+        for (builtin in builtins) {
+            for (arch in Arch.entries) {
+                if (id == "${builtin.id}-${arch.slug}" && builtin.rootfsSources.containsKey(arch)) {
+                    return builtin to arch
+                }
+            }
         }
+        return null
+    }
 
     /**
      * A [Distro] entry for an imported or foreign-arch rootfs (#284, #718):

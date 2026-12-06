@@ -320,41 +320,47 @@ class DesktopViewModel @Inject constructor(
     fun addDistro(distro: Distro) {
         val previousActive = prootManager.activeDistroId
         prootManager.setActiveDistroId(distro.id)
-        viewModelScope.launch {
+        prootManager.launchInstall {
             try {
                 prootManager.installRootfs()
-                if (prootManager.state.value is ProotManager.SetupState.Error) {
-                    Log.w(TAG, "addDistro: ${distro.id} install failed, reverting to $previousActive")
-                    prootManager.setActiveDistroId(previousActive)
+                if (prootManager.state.value is ProotManager.SetupState.Error && previousActive != distro.id) {
+                    Log.w(TAG, "addDistro: ${distro.id} install failed, reverting active to $previousActive")
+                    prootManager.setActiveDistroId(previousActive, preserveErrorState = true)
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "addDistro: ${distro.id} install threw", e)
-                prootManager.setActiveDistroId(previousActive)
+                if (previousActive != distro.id) {
+                    prootManager.setActiveDistroId(previousActive, preserveErrorState = true)
+                }
             }
         }
     }
 
     /**
      * Install a catalog distro for a NON-host arch — runs under qemu-user
-     * emulation (#325). Routed through the import path, which downloads the
-     * foreign tarball, auto-detects its arch, and writes the marker that
-     * arms qemu at launch; registers under the derived "<id>-<arch>" id.
+     * emulation (#325). Routed through [ProotManager.installForeignCatalogDistro]
+     * on [ProotManager]'s singleton scope so navigating away from Desktop
+     * Manager mid-install does not cancel QEMU `pacman -Syu`, and retries
+     * resume in place without re-downloading or wiping cached packages (#840).
      */
     fun addForeignDistro(distro: Distro, arch: sh.haven.core.local.proot.Arch) {
-        val source = distro.rootfsSources[arch] ?: return
-        viewModelScope.launch {
+        if (distro.rootfsSources[arch] == null) return
+        val previousActive = prootManager.activeDistroId
+        val targetId = prootManager.foreignDistroId(distro, arch)
+        prootManager.launchInstall {
             try {
-                prootManager.importRootfs(
-                    id = prootManager.foreignDistroId(distro, arch),
-                    label = "${distro.label} (${arch.slug})",
-                    family = distro.family,
-                    source = source.url,
-                    format = formatFor(source.url),
-                    stripComponents = source.stripComponents,
-                    expectedSha256 = source.sha256,
-                )
+                prootManager.installForeignCatalogDistro(distro, arch)
+                if (prootManager.state.value is ProotManager.SetupState.Error &&
+                    previousActive != targetId &&
+                    prootManager.isRootfsInstalledFor(previousActive)
+                ) {
+                    prootManager.setActiveDistroId(previousActive, preserveErrorState = true)
+                }
             } catch (e: Exception) {
                 Log.e(TAG, "addForeignDistro: ${distro.id}/${arch.slug} threw", e)
+                if (previousActive != targetId && prootManager.isRootfsInstalledFor(previousActive)) {
+                    prootManager.setActiveDistroId(previousActive, preserveErrorState = true)
+                }
             }
         }
     }
@@ -370,7 +376,7 @@ class DesktopViewModel @Inject constructor(
         family: sh.haven.core.local.proot.PackageFamily,
         source: String,
     ) {
-        viewModelScope.launch {
+        prootManager.launchInstall {
             try {
                 prootManager.importRootfs(id, label, family, source, formatFor(source))
             } catch (e: Exception) {
@@ -1440,7 +1446,7 @@ class DesktopViewModel @Inject constructor(
      * for the destructive Download/Extract phases).
      */
     fun retryRootfsInstall() {
-        viewModelScope.launch { prootManager.retry() }
+        prootManager.launchInstall { prootManager.retry() }
     }
 
     init {

@@ -1,0 +1,1 @@
+- Add daemonless OCI and Docker container image pulling (Docker Hub, GHCR, Quay, and generic OCI v2 registries) in Desktop -> Manage and MCP (pull_oci_distro), extracting ordered tar layers with .wh. whiteout handling, SHA-256 verification, /etc/profile.d/haven-oci-env.sh, /etc/os-release package-family auto-detection, and foreign-arch qemu-user support (#863, thanks DragonXen).

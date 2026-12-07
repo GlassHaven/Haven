@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.30
+
+- Add daemonless OCI Distribution v2 and Docker Registry v2 image pulling (`Pull OCI / Docker image...` in `Desktop -> Manage` and `pull_oci_distro` over MCP) so public container images (`ubuntu:24.04`, `debian:trixie-slim`, `alpine:3.21`, `ghcr.io/owner/app:tag`, or `@sha256:...`) can be downloaded and extracted directly into guest rootfses without a container daemon or user namespaces, including multi-arch OCI index resolution, anonymous `Bearer` token exchange, cross-origin CDN redirect `Authorization` stripping, SHA-256 verification on manifests/config/layers, `.wh.<name>` and `.wh..wh..opq` whiteout handling, `/etc/profile.d/haven-oci-env.sh` environment generation, `/etc/os-release` package-family auto-detection, `.haven-oci.json` metadata (`ociImage` in `list_distros` and `inspect_proot`), and foreign-arch `qemu-user` execution (#863, thanks DragonXen).
+
 ## v6.0.29
 
 - Add configurable loopback TCP port forwarding (`127.0.0.1:<hostPort>-:<guestPort>`, with single-port `5555` shorthand) for local QEMU system VMs (`x86_64` `pc`/`q35` and `aarch64` `virt`), including import-time configuration and a per-image `TCP ports` editor in `Desktop -> Manage`, `.ports` sidecar persistence, VNC port collision avoidance, and `portForwards` support across `list_system_vm_images`, `import_system_vm_image`, `start_system_vm`, and the new `update_system_vm_image` MCP tool (#934, thanks qtgf520).

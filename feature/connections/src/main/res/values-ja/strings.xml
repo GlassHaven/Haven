@@ -675,4 +675,25 @@
     <string name="connections_helper_spice_compression">優先する SPICE 静止画コーデック（Auto、LZ4、QUIC、GLZ、LZ、またはオフ）。virtio-3d ゲストでの部分描画の遅延には LZ4 またはオフが有効です。</string>
     <string name="connections_spice_compression_auto">自動（サーバー既定）</string>
     <string name="connections_spice_compression_off">オフ（非圧縮）</string>
+    <!-- Bulk SSH host import (#933) -->
+    <string name="ssh_import_menu">SSH ホストをインポート…</string>
+    <string name="ssh_import_title">SSH ホストをインポート</string>
+    <string name="ssh_import_intro">OpenSSH 設定 (~/.ssh/config)、CSV ホスト一覧、または JSON エクスポート（Netcatty など）を選択または貼り付けてください。</string>
+    <string name="ssh_import_pick_file">ホストファイルを選択…</string>
+    <string name="ssh_import_paste_label">SSH 設定、CSV、または JSON</string>
+    <string name="ssh_import_parse">ホストをプレビュー</string>
+    <string name="ssh_import_empty">入力内に SSH ホストが見つかりませんでした。</string>
+    <string name="ssh_import_already_saved">保存済み</string>
+    <string name="ssh_import_skip_duplicates">重複をスキップ (%1$d)</string>
+    <string name="ssh_import_dest_group">保存先グループ</string>
+    <string name="ssh_import_group_from_file">ファイルのグループを使用（未作成なら作成）</string>
+    <string name="ssh_import_group_none">なし（グループなし）</string>
+    <string name="ssh_import_group_new">+ 新しいグループ…</string>
+    <string name="ssh_import_select_count">%1$d 件のホストをインポート</string>
+    <string name="ssh_import_done">%1$d 件のホストをインポートしました（%2$d 件スキップ）。</string>
+    <string name="ssh_import_done_with_groups">%1$d 件のホストをインポートし、%2$d 個のグループを作成しました（%3$d 件スキップ）。</string>
+    <string name="ssh_import_skipped_unsupported">非 SSH エントリ %1$d 件をスキップしました。</string>
+    <string name="ssh_import_picker_cancelled">ファイルが選択されませんでした。下にホスト一覧を貼り付けてください。</string>
+    <string name="ssh_import_picker_unavailable">この端末ではファイル選択を利用できません。下にホスト一覧を貼り付けてください。</string>
+    <string name="ssh_import_read_failed">ファイルを読み込めませんでした: %1$s</string>
 </resources>

@@ -67,6 +67,7 @@ import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.DragHandle
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Terminal
+import androidx.compose.material.icons.filled.UploadFile
 import androidx.compose.material.icons.filled.VpnKey
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -348,6 +349,7 @@ fun ConnectionsScreen(
     // later manual "Add" isn't pre-filled.
     var prefillDraft by remember { mutableStateOf<ConnectionProfile?>(null) }
     var showImportRclone by rememberSaveable { mutableStateOf(false) }
+    var showImportSshHosts by rememberSaveable { mutableStateOf(false) }
     var showVmSetup by rememberSaveable { mutableStateOf(false) }
     var editingProfileId by rememberSaveable { mutableStateOf<String?>(null) }
     val editingProfile = editingProfileId?.let { id -> connections.firstOrNull { it.id == id } }
@@ -600,6 +602,11 @@ fun ConnectionsScreen(
                 prefillDraft = null
                 showImportRclone = true
             },
+            onImportSshHosts = {
+                showAddDialog = false
+                prefillDraft = null
+                showImportSshHosts = true
+            },
             onScanSubnet = { viewModel.scanSubnet() },
             onScanSubnetSmb = { viewModel.scanSubnetSmb() },
             jumpScanning = jumpScanning,
@@ -672,6 +679,23 @@ fun ConnectionsScreen(
 
     if (showImportRclone) {
         ImportRcloneConfigDialog(onDismiss = { showImportRclone = false })
+    }
+
+    if (showImportSshHosts) {
+        ImportSshHostsDialog(
+            existingProfiles = connections,
+            groups = groups,
+            onImport = { selected, skipped, destination, onComplete, onError ->
+                viewModel.importSshHosts(
+                    selected = selected,
+                    skippedCount = skipped,
+                    destination = destination,
+                    onComplete = onComplete,
+                    onError = onError,
+                )
+            },
+            onDismiss = { showImportSshHosts = false },
+        )
     }
 
     if (showVmSetup) {
@@ -1147,6 +1171,12 @@ fun ConnectionsScreen(
                     // tunnels are per-connection and managed via Route through
                     // inside ConnectionEditDialog; Import rclone config… now
                     // lives inside New Connection → Cloud Storage (rclone).)
+                    IconButton(onClick = { showImportSshHosts = true }) {
+                        Icon(
+                            Icons.Filled.UploadFile,
+                            contentDescription = stringResource(R.string.ssh_import_menu),
+                        )
+                    }
                     IconButton(onClick = { showNewGroupDialog = true }) {
                         Icon(Icons.Filled.CreateNewFolder, contentDescription = stringResource(R.string.connections_new_group_action))
                     }

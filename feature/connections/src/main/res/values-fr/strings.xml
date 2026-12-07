@@ -675,4 +675,25 @@
     <string name="connections_helper_spice_compression">Codec d\'image fixe SPICE préféré (Auto, LZ4, QUIC, GLZ, LZ ou Désactivé). LZ4 ou Désactivé réduit les lenteurs d\'affichage partiel sur les invités virtio-3d.</string>
     <string name="connections_spice_compression_auto">Auto (défaut du serveur)</string>
     <string name="connections_spice_compression_off">Désactivé (non compressé)</string>
+    <!-- Bulk SSH host import (#933) -->
+    <string name="ssh_import_menu">Importer des hôtes SSH…</string>
+    <string name="ssh_import_title">Importer des hôtes SSH</string>
+    <string name="ssh_import_intro">Choisissez ou collez une configuration OpenSSH (~/.ssh/config), une liste CSV d’hôtes ou un export JSON (tel que Netcatty).</string>
+    <string name="ssh_import_pick_file">Choisir un fichier d’hôtes…</string>
+    <string name="ssh_import_paste_label">Config SSH, CSV ou JSON</string>
+    <string name="ssh_import_parse">Aperçu des hôtes</string>
+    <string name="ssh_import_empty">Aucun hôte SSH trouvé dans cette entrée.</string>
+    <string name="ssh_import_already_saved">déjà enregistré</string>
+    <string name="ssh_import_skip_duplicates">Ignorer les doublons (%1$d)</string>
+    <string name="ssh_import_dest_group">Groupe de destination</string>
+    <string name="ssh_import_group_from_file">Depuis le fichier (créer les groupes manquants)</string>
+    <string name="ssh_import_group_none">Aucun (non groupé)</string>
+    <string name="ssh_import_group_new">+ Nouveau groupe…</string>
+    <string name="ssh_import_select_count">Importer %1$d hôte(s)</string>
+    <string name="ssh_import_done">%1$d hôte(s) importé(s) (%2$d ignoré(s)).</string>
+    <string name="ssh_import_done_with_groups">%1$d hôte(s) importé(s) et %2$d groupe(s) créé(s) (%3$d ignoré(s)).</string>
+    <string name="ssh_import_skipped_unsupported">%1$d entrée non SSH ignorée.</string>
+    <string name="ssh_import_picker_cancelled">Aucun fichier retourné. Collez la liste d’hôtes ci-dessous.</string>
+    <string name="ssh_import_picker_unavailable">Aucun sélecteur de fichiers disponible sur cet appareil. Collez la liste d’hôtes ci-dessous.</string>
+    <string name="ssh_import_read_failed">Impossible de lire le fichier : %1$s</string>
 </resources>

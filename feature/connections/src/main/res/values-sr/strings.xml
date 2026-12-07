@@ -612,5 +612,26 @@
     <string name="connections_helper_spice_compression">Жељени SPICE кодек статичне слике (Auto, LZ4, QUIC, GLZ, LZ или Искључено). LZ4 или Искључено смањује застоје делимичног исцртавања на virtio-3d гостима.</string>
     <string name="connections_spice_compression_auto">Аутоматски (подразумевано сервера)</string>
     <string name="connections_spice_compression_off">Искључено (некомпримовано)</string>
+    <!-- Bulk SSH host import (#933) -->
+    <string name="ssh_import_menu">Увези SSH хостове…</string>
+    <string name="ssh_import_title">Увоз SSH хостова</string>
+    <string name="ssh_import_intro">Изаберите или налепите OpenSSH конфигурацију (~/.ssh/config), CSV листу хостова или JSON извоз (као што је Netcatty).</string>
+    <string name="ssh_import_pick_file">Изабери датотеку хостова…</string>
+    <string name="ssh_import_paste_label">SSH конфиг, CSV или JSON</string>
+    <string name="ssh_import_parse">Преглед хостова</string>
+    <string name="ssh_import_empty">Није пронађен ниједан SSH хост у уносу.</string>
+    <string name="ssh_import_already_saved">већ сачувано</string>
+    <string name="ssh_import_skip_duplicates">Прескочи дупликате (%1$d)</string>
+    <string name="ssh_import_dest_group">Одредишна група</string>
+    <string name="ssh_import_group_from_file">Из датотеке (направи недостајуће групе)</string>
+    <string name="ssh_import_group_none">Ниједна (негруписано)</string>
+    <string name="ssh_import_group_new">+ Нова група…</string>
+    <string name="ssh_import_select_count">Увези хостове (%1$d)</string>
+    <string name="ssh_import_done">Увезено хостова: %1$d (прескочено: %2$d).</string>
+    <string name="ssh_import_done_with_groups">Увезено хостова: %1$d и направљено група: %2$d (прескочено: %3$d).</string>
+    <string name="ssh_import_skipped_unsupported">Прескочен не-SSH унос: %1$d.</string>
+    <string name="ssh_import_picker_cancelled">Ниједна датотека није враћена. Налепите листу хостова испод.</string>
+    <string name="ssh_import_picker_unavailable">Бирач датотека није доступан на овом уређају. Налепите листу хостова испод.</string>
+    <string name="ssh_import_read_failed">Није могуће прочитати датотеку: %1$s</string>
 </resources>
 

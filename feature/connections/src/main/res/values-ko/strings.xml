@@ -667,4 +667,25 @@
     <string name="connections_helper_spice_compression">선호하는 SPICE 정지 이미지 코덱(Auto, LZ4, QUIC, GLZ, LZ 또는 끔). virtio-3d 게스트의 부분 그리기 지연을 줄이려면 LZ4 또는 끔을 선택하세요.</string>
     <string name="connections_spice_compression_auto">자동(서버 기본값)</string>
     <string name="connections_spice_compression_off">끔(비압축)</string>
+    <!-- Bulk SSH host import (#933) -->
+    <string name="ssh_import_menu">SSH 호스트 가져오기…</string>
+    <string name="ssh_import_title">SSH 호스트 가져오기</string>
+    <string name="ssh_import_intro">OpenSSH 설정(~/.ssh/config), CSV 호스트 목록 또는 JSON 내보내기(예: Netcatty)를 선택하거나 붙여넣으세요.</string>
+    <string name="ssh_import_pick_file">호스트 파일 선택…</string>
+    <string name="ssh_import_paste_label">SSH 설정, CSV 또는 JSON</string>
+    <string name="ssh_import_parse">호스트 미리보기</string>
+    <string name="ssh_import_empty">입력에서 SSH 호스트를 찾을 수 없습니다.</string>
+    <string name="ssh_import_already_saved">이미 저장됨</string>
+    <string name="ssh_import_skip_duplicates">중복 건너뛰기 (%1$d)</string>
+    <string name="ssh_import_dest_group">대상 그룹</string>
+    <string name="ssh_import_group_from_file">파일 기준 (없는 그룹 자동 생성)</string>
+    <string name="ssh_import_group_none">없음 (그룹 없음)</string>
+    <string name="ssh_import_group_new">+ 새 그룹…</string>
+    <string name="ssh_import_select_count">호스트 %1$d개 가져오기</string>
+    <string name="ssh_import_done">호스트 %1$d개를 가져왔습니다 (%2$d개 건너뜀).</string>
+    <string name="ssh_import_done_with_groups">호스트 %1$d개를 가져오고 그룹 %2$d개를 생성했습니다 (%3$d개 건너뜀).</string>
+    <string name="ssh_import_skipped_unsupported">비-SSH 항목 %1$d개를 건너뛰었습니다.</string>
+    <string name="ssh_import_picker_cancelled">선택된 파일이 없습니다. 아래에 호스트 목록을 붙여넣으세요.</string>
+    <string name="ssh_import_picker_unavailable">이 기기에서 파일 선택기를 사용할 수 없습니다. 아래에 호스트 목록을 붙여넣으세요.</string>
+    <string name="ssh_import_read_failed">파일을 읽을 수 없습니다: %1$s</string>
 </resources>

@@ -673,4 +673,25 @@
     <string name="connections_helper_spice_compression">首选 SPICE 静态图像编解码器（Auto、LZ4、QUIC、GLZ、LZ 或关闭）。选择 LZ4 或关闭可减少 virtio-3d 客户机局部重绘卡顿。</string>
     <string name="connections_spice_compression_auto">自动（服务器默认）</string>
     <string name="connections_spice_compression_off">关闭（不压缩）</string>
+    <!-- Bulk SSH host import (#933) -->
+    <string name="ssh_import_menu">导入 SSH 主机…</string>
+    <string name="ssh_import_title">导入 SSH 主机</string>
+    <string name="ssh_import_intro">选择或粘贴 OpenSSH 配置 (~/.ssh/config)、CSV 主机列表或 JSON 导出文件（如 Netcatty）。</string>
+    <string name="ssh_import_pick_file">选择主机文件…</string>
+    <string name="ssh_import_paste_label">SSH 配置、CSV 或 JSON</string>
+    <string name="ssh_import_parse">预览主机</string>
+    <string name="ssh_import_empty">未在输入中找到 SSH 主机。</string>
+    <string name="ssh_import_already_saved">已保存</string>
+    <string name="ssh_import_skip_duplicates">跳过重复项 (%1$d)</string>
+    <string name="ssh_import_dest_group">目标分组</string>
+    <string name="ssh_import_group_from_file">按文件分组（自动创建缺失分组）</string>
+    <string name="ssh_import_group_none">无（未分组）</string>
+    <string name="ssh_import_group_new">+ 新建分组…</string>
+    <string name="ssh_import_select_count">导入 %1$d 台主机</string>
+    <string name="ssh_import_done">已导入 %1$d 台主机（跳过 %2$d 台）。</string>
+    <string name="ssh_import_done_with_groups">已导入 %1$d 台主机并创建 %2$d 个分组（跳过 %3$d 台）。</string>
+    <string name="ssh_import_skipped_unsupported">已跳过 %1$d 条非 SSH 记录。</string>
+    <string name="ssh_import_picker_cancelled">未返回文件，请在下方直接粘贴主机列表。</string>
+    <string name="ssh_import_picker_unavailable">此设备无可用文件选择器，请在下方直接粘贴主机列表。</string>
+    <string name="ssh_import_read_failed">无法读取文件：%1$s</string>
 </resources>

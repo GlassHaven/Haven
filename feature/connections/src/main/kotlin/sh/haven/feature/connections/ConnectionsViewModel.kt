@@ -2185,6 +2185,43 @@ class ConnectionsViewModel @Inject constructor(
         }
     }
 
+    sealed class DestinationGroupChoice {
+        data object FromFile : DestinationGroupChoice()
+        data object None : DestinationGroupChoice()
+        data class Existing(val groupId: String) : DestinationGroupChoice()
+        data class NewGroup(val label: String) : DestinationGroupChoice()
+    }
+
+    data class SshImportSummary(
+        val importedCount: Int,
+        val skippedCount: Int,
+        val createdGroupsCount: Int,
+    )
+
+    fun importSshHosts(
+        selected: List<ImportedSshHost>,
+        skippedCount: Int,
+        destination: DestinationGroupChoice,
+        onComplete: (SshImportSummary) -> Unit,
+        onError: (String) -> Unit,
+    ) {
+        viewModelScope.launch {
+            try {
+                val summary = executeSshHostImport(
+                    selected = selected,
+                    skippedCount = skippedCount,
+                    destination = destination,
+                    connectionGroupDao = connectionGroupDao,
+                    repository = repository,
+                )
+                onComplete(summary)
+            } catch (e: Exception) {
+                Log.e(TAG, "importSshHosts failed", e)
+                onError(e.message ?: "Import failed")
+            }
+        }
+    }
+
     fun renameGroup(id: String, label: String) {
         viewModelScope.launch {
             connectionGroupDao.getById(id)?.let {

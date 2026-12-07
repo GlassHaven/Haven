@@ -711,4 +711,25 @@
     <string name="connections_helper_spice_compression">Preferred SPICE still-image codec (Auto, LZ4, QUIC, GLZ, LZ, or Off). LZ4 or Off reduces partial-draw stalls on virtio-3d guests.</string>
     <string name="connections_spice_compression_auto">Auto (server default)</string>
     <string name="connections_spice_compression_off">Off (uncompressed)</string>
+    <!-- Bulk SSH host import (#933) -->
+    <string name="ssh_import_menu">Import SSH hosts…</string>
+    <string name="ssh_import_title">Import SSH hosts</string>
+    <string name="ssh_import_intro">Pick or paste an OpenSSH config (~/.ssh/config), a CSV host list, or a JSON export (such as Netcatty).</string>
+    <string name="ssh_import_pick_file">Pick host file…</string>
+    <string name="ssh_import_paste_label">SSH config, CSV, or JSON</string>
+    <string name="ssh_import_parse">Preview hosts</string>
+    <string name="ssh_import_empty">No SSH hosts found in that input.</string>
+    <string name="ssh_import_already_saved">already saved</string>
+    <string name="ssh_import_skip_duplicates">Skip duplicates (%1$d)</string>
+    <string name="ssh_import_dest_group">Destination group</string>
+    <string name="ssh_import_group_from_file">From file (create missing groups)</string>
+    <string name="ssh_import_group_none">None (ungrouped)</string>
+    <string name="ssh_import_group_new">+ New group…</string>
+    <string name="ssh_import_select_count">Import %1$d host(s)</string>
+    <string name="ssh_import_done">Imported %1$d host(s) (%2$d skipped).</string>
+    <string name="ssh_import_done_with_groups">Imported %1$d host(s) and created %2$d group(s) (%3$d skipped).</string>
+    <string name="ssh_import_skipped_unsupported">%1$d non-SSH entry skipped.</string>
+    <string name="ssh_import_picker_cancelled">No file was returned. Paste the host list below instead.</string>
+    <string name="ssh_import_picker_unavailable">No file picker is available on this device. Paste the host list below instead.</string>
+    <string name="ssh_import_read_failed">Could not read file: %1$s</string>
 </resources>

@@ -675,4 +675,25 @@
     <string name="connections_helper_spice_compression">पसंदीदा SPICE स्थिर-छवि कोडेक (Auto, LZ4, QUIC, GLZ, LZ या Off)। virtio-3d गेस्ट पर आंशिक ड्रॉ की देरी कम करने के लिए LZ4 या Off चुनें।</string>
     <string name="connections_spice_compression_auto">स्वतः (सर्वर डिफ़ॉल्ट)</string>
     <string name="connections_spice_compression_off">बंद (असंपीड़ित)</string>
+    <!-- Bulk SSH host import (#933) -->
+    <string name="ssh_import_menu">SSH होस्ट आयात करें…</string>
+    <string name="ssh_import_title">SSH होस्ट आयात करें</string>
+    <string name="ssh_import_intro">OpenSSH कॉन्फ़िग (~/.ssh/config), CSV होस्ट सूची, या JSON निर्यात (जैसे Netcatty) चुनें या पेस्ट करें।</string>
+    <string name="ssh_import_pick_file">होस्ट फ़ाइल चुनें…</string>
+    <string name="ssh_import_paste_label">SSH कॉन्फ़िग, CSV या JSON</string>
+    <string name="ssh_import_parse">होस्ट पूर्वावलोकन</string>
+    <string name="ssh_import_empty">उस इनपुट में कोई SSH होस्ट नहीं मिला।</string>
+    <string name="ssh_import_already_saved">पहले से सहेजा गया</string>
+    <string name="ssh_import_skip_duplicates">डुप्लिकेट छोड़ें (%1$d)</string>
+    <string name="ssh_import_dest_group">गंतव्य समूह</string>
+    <string name="ssh_import_group_from_file">फ़ाइल से (अनुपलब्ध समूह बनाएँ)</string>
+    <string name="ssh_import_group_none">कोई नहीं (बिना समूह)</string>
+    <string name="ssh_import_group_new">+ नया समूह…</string>
+    <string name="ssh_import_select_count">%1$d होस्ट आयात करें</string>
+    <string name="ssh_import_done">%1$d होस्ट आयात किए गए (%2$d छोड़े गए)।</string>
+    <string name="ssh_import_done_with_groups">%1$d होस्ट आयात किए गए और %2$d समूह बनाए गए (%3$d छोड़े गए)।</string>
+    <string name="ssh_import_skipped_unsupported">%1$d गैर-SSH प्रविष्टि छोड़ी गई।</string>
+    <string name="ssh_import_picker_cancelled">कोई फ़ाइल नहीं मिली। इसके बजाय नीचे होस्ट सूची पेस्ट करें।</string>
+    <string name="ssh_import_picker_unavailable">इस डिवाइस पर फ़ाइल पिकर उपलब्ध नहीं है। इसके बजाय नीचे होस्ट सूची पेस्ट करें।</string>
+    <string name="ssh_import_read_failed">फ़ाइल पढ़ने में विफल: %1$s</string>
 </resources>

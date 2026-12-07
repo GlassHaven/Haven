@@ -675,4 +675,25 @@
     <string name="connections_helper_spice_compression">Предпочтительный кодек статических изображений SPICE (Auto, LZ4, QUIC, GLZ, LZ или Выкл.). LZ4 или Выкл. уменьшает задержки частичной отрисовки в гостях virtio-3d.</string>
     <string name="connections_spice_compression_auto">Авто (по умолчанию сервера)</string>
     <string name="connections_spice_compression_off">Выкл. (без сжатия)</string>
+    <!-- Bulk SSH host import (#933) -->
+    <string name="ssh_import_menu">Импортировать SSH-хосты…</string>
+    <string name="ssh_import_title">Импорт SSH-хостов</string>
+    <string name="ssh_import_intro">Выберите или вставьте конфиг OpenSSH (~/.ssh/config), CSV-список хостов или JSON-экспорт (например, Netcatty).</string>
+    <string name="ssh_import_pick_file">Выбрать файл хостов…</string>
+    <string name="ssh_import_paste_label">Конфиг SSH, CSV или JSON</string>
+    <string name="ssh_import_parse">Предпросмотр хостов</string>
+    <string name="ssh_import_empty">В этих данных не найдено SSH-хостов.</string>
+    <string name="ssh_import_already_saved">уже сохранён</string>
+    <string name="ssh_import_skip_duplicates">Пропускать дубликаты (%1$d)</string>
+    <string name="ssh_import_dest_group">Целевая группа</string>
+    <string name="ssh_import_group_from_file">Из файла (создать недостающие группы)</string>
+    <string name="ssh_import_group_none">Нет (без группы)</string>
+    <string name="ssh_import_group_new">+ Новая группа…</string>
+    <string name="ssh_import_select_count">Импортировать хосты (%1$d)</string>
+    <string name="ssh_import_done">Импортировано хостов: %1$d (пропущено: %2$d).</string>
+    <string name="ssh_import_done_with_groups">Импортировано хостов: %1$d, создано групп: %2$d (пропущено: %3$d).</string>
+    <string name="ssh_import_skipped_unsupported">Пропущено не-SSH записей: %1$d.</string>
+    <string name="ssh_import_picker_cancelled">Файл не выбран. Вставьте список хостов ниже.</string>
+    <string name="ssh_import_picker_unavailable">Выбор файлов недоступен на этом устройстве. Вставьте список хостов ниже.</string>
+    <string name="ssh_import_read_failed">Не удалось прочитать файл: %1$s</string>
 </resources>

@@ -675,4 +675,25 @@
     <string name="connections_helper_spice_compression">ترميز الصور الثابتة المفضل في SPICE ‏(Auto أو LZ4 أو QUIC أو GLZ أو LZ أو Off). يقلل LZ4 أو Off من بطء الرسم الجزئي في ضيوف virtio-3d.</string>
     <string name="connections_spice_compression_auto">تلقائي (افتراضي الخادم)</string>
     <string name="connections_spice_compression_off">إيقاف (بدون ضغط)</string>
+    <!-- Bulk SSH host import (#933) -->
+    <string name="ssh_import_menu">استيراد مضيفي SSH…</string>
+    <string name="ssh_import_title">استيراد مضيفي SSH</string>
+    <string name="ssh_import_intro">اختر أو الصق ملف إعداد OpenSSH (‎~/.ssh/config)، أو قائمة مضيفين CSV، أو تصدير JSON (مثل Netcatty).</string>
+    <string name="ssh_import_pick_file">اختيار ملف المضيفين…</string>
+    <string name="ssh_import_paste_label">إعداد SSH أو CSV أو JSON</string>
+    <string name="ssh_import_parse">معاينة المضيفين</string>
+    <string name="ssh_import_empty">لم يتم العثور على مضيفي SSH في هذا الإدخال.</string>
+    <string name="ssh_import_already_saved">محفوظ بالفعل</string>
+    <string name="ssh_import_skip_duplicates">تخطي المكررات (%1$d)</string>
+    <string name="ssh_import_dest_group">المجموعة الوجهة</string>
+    <string name="ssh_import_group_from_file">من الملف (إنشاء المجموعات المفقودة)</string>
+    <string name="ssh_import_group_none">بدون (غير مجمّع)</string>
+    <string name="ssh_import_group_new">+ مجموعة جديدة…</string>
+    <string name="ssh_import_select_count">استيراد %1$d مضيف</string>
+    <string name="ssh_import_done">تم استيراد %1$d مضيف (تم تخطي %2$d).</string>
+    <string name="ssh_import_done_with_groups">تم استيراد %1$d مضيف وإنشاء %2$d مجموعة (تم تخطي %3$d).</string>
+    <string name="ssh_import_skipped_unsupported">تم تخطي %1$d إدخال غير SSH.</string>
+    <string name="ssh_import_picker_cancelled">لم يتم إرجاع أي ملف. الصق قائمة المضيفين أدناه بدلاً من ذلك.</string>
+    <string name="ssh_import_picker_unavailable">لا يتوفر منتقي ملفات على هذا الجهاز. الصق قائمة المضيفين أدناه بدلاً من ذلك.</string>
+    <string name="ssh_import_read_failed">تعذرت قراءة الملف: %1$s</string>
 </resources>

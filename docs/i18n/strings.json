@@ -23420,6 +23420,421 @@
       "sr": "Искључено (некомпримовано)",
       "zh": "关闭（不压缩）"
      }
+    },
+    {
+     "name": "ssh_import_menu",
+     "en": "Import SSH hosts…",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "استيراد مضيفي SSH…",
+      "bn": "SSH হোস্ট ইমপোর্ট করুন…",
+      "de": "SSH-Hosts importieren…",
+      "es": "Importar hosts SSH…",
+      "fr": "Importer des hôtes SSH…",
+      "hi": "SSH होस्ट आयात करें…",
+      "ja": "SSH ホストをインポート…",
+      "ko": "SSH 호스트 가져오기…",
+      "pt": "Importar hosts SSH…",
+      "ru": "Импортировать SSH-хосты…",
+      "sr": "Увези SSH хостове…",
+      "zh": "导入 SSH 主机…"
+     }
+    },
+    {
+     "name": "ssh_import_title",
+     "en": "Import SSH hosts",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "استيراد مضيفي SSH",
+      "bn": "SSH হোস্ট ইমপোর্ট",
+      "de": "SSH-Hosts importieren",
+      "es": "Importar hosts SSH",
+      "fr": "Importer des hôtes SSH",
+      "hi": "SSH होस्ट आयात करें",
+      "ja": "SSH ホストをインポート",
+      "ko": "SSH 호스트 가져오기",
+      "pt": "Importar hosts SSH",
+      "ru": "Импорт SSH-хостов",
+      "sr": "Увоз SSH хостова",
+      "zh": "导入 SSH 主机"
+     }
+    },
+    {
+     "name": "ssh_import_intro",
+     "en": "Pick or paste an OpenSSH config (~/.ssh/config), a CSV host list, or a JSON export (such as Netcatty).",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "اختر أو الصق ملف إعداد OpenSSH (‎~/.ssh/config)، أو قائمة مضيفين CSV، أو تصدير JSON (مثل Netcatty).",
+      "bn": "OpenSSH কনফিগ (~/.ssh/config), CSV হোস্ট তালিকা, অথবা JSON এক্সপোর্ট (যেমন Netcatty) বেছে নিন বা পেস্ট করুন।",
+      "de": "Wähle oder füge eine OpenSSH-Konfiguration (~/.ssh/config), eine CSV-Hostliste oder einen JSON-Export (z. B. Netcatty) ein.",
+      "es": "Elige o pega un archivo OpenSSH (~/.ssh/config), una lista CSV de hosts o una exportación JSON (como Netcatty).",
+      "fr": "Choisissez ou collez une configuration OpenSSH (~/.ssh/config), une liste CSV d’hôtes ou un export JSON (tel que Netcatty).",
+      "hi": "OpenSSH कॉन्फ़िग (~/.ssh/config), CSV होस्ट सूची, या JSON निर्यात (जैसे Netcatty) चुनें या पेस्ट करें।",
+      "ja": "OpenSSH 設定 (~/.ssh/config)、CSV ホスト一覧、または JSON エクスポート（Netcatty など）を選択または貼り付けてください。",
+      "ko": "OpenSSH 설정(~/.ssh/config), CSV 호스트 목록 또는 JSON 내보내기(예: Netcatty)를 선택하거나 붙여넣으세요.",
+      "pt": "Escolha ou cole uma configuração OpenSSH (~/.ssh/config), uma lista CSV de hosts ou uma exportação JSON (como Netcatty).",
+      "ru": "Выберите или вставьте конфиг OpenSSH (~/.ssh/config), CSV-список хостов или JSON-экспорт (например, Netcatty).",
+      "sr": "Изаберите или налепите OpenSSH конфигурацију (~/.ssh/config), CSV листу хостова или JSON извоз (као што је Netcatty).",
+      "zh": "选择或粘贴 OpenSSH 配置 (~/.ssh/config)、CSV 主机列表或 JSON 导出文件（如 Netcatty）。"
+     }
+    },
+    {
+     "name": "ssh_import_pick_file",
+     "en": "Pick host file…",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "اختيار ملف المضيفين…",
+      "bn": "হোস্ট ফাইল বেছে নিন…",
+      "de": "Host-Datei auswählen…",
+      "es": "Elegir archivo de hosts…",
+      "fr": "Choisir un fichier d’hôtes…",
+      "hi": "होस्ट फ़ाइल चुनें…",
+      "ja": "ホストファイルを選択…",
+      "ko": "호스트 파일 선택…",
+      "pt": "Escolher arquivo de hosts…",
+      "ru": "Выбрать файл хостов…",
+      "sr": "Изабери датотеку хостова…",
+      "zh": "选择主机文件…"
+     }
+    },
+    {
+     "name": "ssh_import_paste_label",
+     "en": "SSH config, CSV, or JSON",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "إعداد SSH أو CSV أو JSON",
+      "bn": "SSH কনফিগ, CSV বা JSON",
+      "de": "SSH-Config, CSV oder JSON",
+      "es": "Config SSH, CSV o JSON",
+      "fr": "Config SSH, CSV ou JSON",
+      "hi": "SSH कॉन्फ़िग, CSV या JSON",
+      "ja": "SSH 設定、CSV、または JSON",
+      "ko": "SSH 설정, CSV 또는 JSON",
+      "pt": "Config SSH, CSV ou JSON",
+      "ru": "Конфиг SSH, CSV или JSON",
+      "sr": "SSH конфиг, CSV или JSON",
+      "zh": "SSH 配置、CSV 或 JSON"
+     }
+    },
+    {
+     "name": "ssh_import_parse",
+     "en": "Preview hosts",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "معاينة المضيفين",
+      "bn": "হোস্ট প্রিভিউ",
+      "de": "Hosts prüfen",
+      "es": "Vista previa de hosts",
+      "fr": "Aperçu des hôtes",
+      "hi": "होस्ट पूर्वावलोकन",
+      "ja": "ホストをプレビュー",
+      "ko": "호스트 미리보기",
+      "pt": "Pré-visualizar hosts",
+      "ru": "Предпросмотр хостов",
+      "sr": "Преглед хостова",
+      "zh": "预览主机"
+     }
+    },
+    {
+     "name": "ssh_import_empty",
+     "en": "No SSH hosts found in that input.",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "لم يتم العثور على مضيفي SSH في هذا الإدخال.",
+      "bn": "এই ইনপুটে কোনো SSH হোস্ট পাওয়া যায়নি।",
+      "de": "Keine SSH-Hosts in dieser Eingabe gefunden.",
+      "es": "No se encontraron hosts SSH en esa entrada.",
+      "fr": "Aucun hôte SSH trouvé dans cette entrée.",
+      "hi": "उस इनपुट में कोई SSH होस्ट नहीं मिला।",
+      "ja": "入力内に SSH ホストが見つかりませんでした。",
+      "ko": "입력에서 SSH 호스트를 찾을 수 없습니다.",
+      "pt": "Nenhum host SSH encontrado nessa entrada.",
+      "ru": "В этих данных не найдено SSH-хостов.",
+      "sr": "Није пронађен ниједан SSH хост у уносу.",
+      "zh": "未在输入中找到 SSH 主机。"
+     }
+    },
+    {
+     "name": "ssh_import_already_saved",
+     "en": "already saved",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "محفوظ بالفعل",
+      "bn": "আগেই সংরক্ষিত",
+      "de": "bereits gespeichert",
+      "es": "ya guardado",
+      "fr": "déjà enregistré",
+      "hi": "पहले से सहेजा गया",
+      "ja": "保存済み",
+      "ko": "이미 저장됨",
+      "pt": "já salvo",
+      "ru": "уже сохранён",
+      "sr": "већ сачувано",
+      "zh": "已保存"
+     }
+    },
+    {
+     "name": "ssh_import_skip_duplicates",
+     "en": "Skip duplicates (%1$d)",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "تخطي المكررات (%1$d)",
+      "bn": "ডুপ্লিকেট বাদ দিন (%1$d)",
+      "de": "Duplikate überspringen (%1$d)",
+      "es": "Omitir duplicados (%1$d)",
+      "fr": "Ignorer les doublons (%1$d)",
+      "hi": "डुप्लिकेट छोड़ें (%1$d)",
+      "ja": "重複をスキップ (%1$d)",
+      "ko": "중복 건너뛰기 (%1$d)",
+      "pt": "Ignorar duplicados (%1$d)",
+      "ru": "Пропускать дубликаты (%1$d)",
+      "sr": "Прескочи дупликате (%1$d)",
+      "zh": "跳过重复项 (%1$d)"
+     }
+    },
+    {
+     "name": "ssh_import_dest_group",
+     "en": "Destination group",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "المجموعة الوجهة",
+      "bn": "গন্তব্য গ্রুপ",
+      "de": "Zielgruppe",
+      "es": "Grupo de destino",
+      "fr": "Groupe de destination",
+      "hi": "गंतव्य समूह",
+      "ja": "保存先グループ",
+      "ko": "대상 그룹",
+      "pt": "Grupo de destino",
+      "ru": "Целевая группа",
+      "sr": "Одредишна група",
+      "zh": "目标分组"
+     }
+    },
+    {
+     "name": "ssh_import_group_from_file",
+     "en": "From file (create missing groups)",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "من الملف (إنشاء المجموعات المفقودة)",
+      "bn": "ফাইল থেকে (অনুপস্থিত গ্রুপ তৈরি করুন)",
+      "de": "Aus Datei (fehlende Gruppen erstellen)",
+      "es": "Desde el archivo (crear grupos faltantes)",
+      "fr": "Depuis le fichier (créer les groupes manquants)",
+      "hi": "फ़ाइल से (अनुपलब्ध समूह बनाएँ)",
+      "ja": "ファイルのグループを使用（未作成なら作成）",
+      "ko": "파일 기준 (없는 그룹 자동 생성)",
+      "pt": "Do arquivo (criar grupos ausentes)",
+      "ru": "Из файла (создать недостающие группы)",
+      "sr": "Из датотеке (направи недостајуће групе)",
+      "zh": "按文件分组（自动创建缺失分组）"
+     }
+    },
+    {
+     "name": "ssh_import_group_none",
+     "en": "None (ungrouped)",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "بدون (غير مجمّع)",
+      "bn": "কোনোটি নয় (গ্রুপবিহীন)",
+      "de": "Keine (ohne Gruppe)",
+      "es": "Ninguno (sin grupo)",
+      "fr": "Aucun (non groupé)",
+      "hi": "कोई नहीं (बिना समूह)",
+      "ja": "なし（グループなし）",
+      "ko": "없음 (그룹 없음)",
+      "pt": "Nenhum (sem grupo)",
+      "ru": "Нет (без группы)",
+      "sr": "Ниједна (негруписано)",
+      "zh": "无（未分组）"
+     }
+    },
+    {
+     "name": "ssh_import_group_new",
+     "en": "+ New group…",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "+ مجموعة جديدة…",
+      "bn": "+ নতুন গ্রুপ…",
+      "de": "+ Neue Gruppe…",
+      "es": "+ Nuevo grupo…",
+      "fr": "+ Nouveau groupe…",
+      "hi": "+ नया समूह…",
+      "ja": "+ 新しいグループ…",
+      "ko": "+ 새 그룹…",
+      "pt": "+ Novo grupo…",
+      "ru": "+ Новая группа…",
+      "sr": "+ Нова група…",
+      "zh": "+ 新建分组…"
+     }
+    },
+    {
+     "name": "ssh_import_select_count",
+     "en": "Import %1$d host(s)",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "استيراد %1$d مضيف",
+      "bn": "%1$dটি হোস্ট ইমপোর্ট করুন",
+      "de": "%1$d Host(s) importieren",
+      "es": "Importar %1$d host(s)",
+      "fr": "Importer %1$d hôte(s)",
+      "hi": "%1$d होस्ट आयात करें",
+      "ja": "%1$d 件のホストをインポート",
+      "ko": "호스트 %1$d개 가져오기",
+      "pt": "Importar %1$d host(s)",
+      "ru": "Импортировать хосты (%1$d)",
+      "sr": "Увези хостове (%1$d)",
+      "zh": "导入 %1$d 台主机"
+     }
+    },
+    {
+     "name": "ssh_import_done",
+     "en": "Imported %1$d host(s) (%2$d skipped).",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [
+      "%1$d",
+      "%2$d"
+     ],
+     "t": {
+      "ar": "تم استيراد %1$d مضيف (تم تخطي %2$d).",
+      "bn": "%1$dটি হোস্ট ইমপোর্ট হয়েছে (%2$dটি বাদ)।",
+      "de": "%1$d Host(s) importiert (%2$d übersprungen).",
+      "es": "Se importaron %1$d host(s) (%2$d omitido(s)).",
+      "fr": "%1$d hôte(s) importé(s) (%2$d ignoré(s)).",
+      "hi": "%1$d होस्ट आयात किए गए (%2$d छोड़े गए)।",
+      "ja": "%1$d 件のホストをインポートしました（%2$d 件スキップ）。",
+      "ko": "호스트 %1$d개를 가져왔습니다 (%2$d개 건너뜀).",
+      "pt": "%1$d host(s) importado(s) (%2$d ignorado(s)).",
+      "ru": "Импортировано хостов: %1$d (пропущено: %2$d).",
+      "sr": "Увезено хостова: %1$d (прескочено: %2$d).",
+      "zh": "已导入 %1$d 台主机（跳过 %2$d 台）。"
+     }
+    },
+    {
+     "name": "ssh_import_done_with_groups",
+     "en": "Imported %1$d host(s) and created %2$d group(s) (%3$d skipped).",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [
+      "%1$d",
+      "%2$d",
+      "%3$d"
+     ],
+     "t": {
+      "ar": "تم استيراد %1$d مضيف وإنشاء %2$d مجموعة (تم تخطي %3$d).",
+      "bn": "%1$dটি হোস্ট ইমপোর্ট এবং %2$dটি গ্রুপ তৈরি হয়েছে (%3$dটি বাদ)।",
+      "de": "%1$d Host(s) importiert und %2$d Gruppe(n) erstellt (%3$d übersprungen).",
+      "es": "Se importaron %1$d host(s) y se crearon %2$d grupo(s) (%3$d omitido(s)).",
+      "fr": "%1$d hôte(s) importé(s) et %2$d groupe(s) créé(s) (%3$d ignoré(s)).",
+      "hi": "%1$d होस्ट आयात किए गए और %2$d समूह बनाए गए (%3$d छोड़े गए)।",
+      "ja": "%1$d 件のホストをインポートし、%2$d 個のグループを作成しました（%3$d 件スキップ）。",
+      "ko": "호스트 %1$d개를 가져오고 그룹 %2$d개를 생성했습니다 (%3$d개 건너뜀).",
+      "pt": "%1$d host(s) importado(s) e %2$d grupo(s) criado(s) (%3$d ignorado(s)).",
+      "ru": "Импортировано хостов: %1$d, создано групп: %2$d (пропущено: %3$d).",
+      "sr": "Увезено хостова: %1$d и направљено група: %2$d (прескочено: %3$d).",
+      "zh": "已导入 %1$d 台主机并创建 %2$d 个分组（跳过 %3$d 台）。"
+     }
+    },
+    {
+     "name": "ssh_import_skipped_unsupported",
+     "en": "%1$d non-SSH entry skipped.",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "تم تخطي %1$d إدخال غير SSH.",
+      "bn": "%1$dটি নন-SSH এন্ট্রি বাদ দেওয়া হয়েছে।",
+      "de": "%1$d Nicht-SSH-Eintrag übersprungen.",
+      "es": "Se omitió %1$d entrada no SSH.",
+      "fr": "%1$d entrée non SSH ignorée.",
+      "hi": "%1$d गैर-SSH प्रविष्टि छोड़ी गई।",
+      "ja": "非 SSH エントリ %1$d 件をスキップしました。",
+      "ko": "비-SSH 항목 %1$d개를 건너뛰었습니다.",
+      "pt": "%1$d entrada não SSH ignorada.",
+      "ru": "Пропущено не-SSH записей: %1$d.",
+      "sr": "Прескочен не-SSH унос: %1$d.",
+      "zh": "已跳过 %1$d 条非 SSH 记录。"
+     }
+    },
+    {
+     "name": "ssh_import_picker_cancelled",
+     "en": "No file was returned. Paste the host list below instead.",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "لم يتم إرجاع أي ملف. الصق قائمة المضيفين أدناه بدلاً من ذلك.",
+      "bn": "কোনো ফাইল পাওয়া যায়নি। নিচে হোস্ট তালিকা পেস্ট করুন।",
+      "de": "Keine Datei zurückgegeben. Füge die Hostliste stattdessen unten ein.",
+      "es": "No se devolvió ningún archivo. Pega la lista de hosts abajo.",
+      "fr": "Aucun fichier retourné. Collez la liste d’hôtes ci-dessous.",
+      "hi": "कोई फ़ाइल नहीं मिली। इसके बजाय नीचे होस्ट सूची पेस्ट करें।",
+      "ja": "ファイルが選択されませんでした。下にホスト一覧を貼り付けてください。",
+      "ko": "선택된 파일이 없습니다. 아래에 호스트 목록을 붙여넣으세요.",
+      "pt": "Nenhum arquivo foi retornado. Cole a lista de hosts abaixo.",
+      "ru": "Файл не выбран. Вставьте список хостов ниже.",
+      "sr": "Ниједна датотека није враћена. Налепите листу хостова испод.",
+      "zh": "未返回文件，请在下方直接粘贴主机列表。"
+     }
+    },
+    {
+     "name": "ssh_import_picker_unavailable",
+     "en": "No file picker is available on this device. Paste the host list below instead.",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "لا يتوفر منتقي ملفات على هذا الجهاز. الصق قائمة المضيفين أدناه بدلاً من ذلك.",
+      "bn": "এই ডিভাইসে ফাইল পিকার নেই। নিচে হোস্ট তালিকা পেস্ট করুন।",
+      "de": "Auf diesem Gerät ist keine Dateiauswahl verfügbar. Füge die Hostliste stattdessen unten ein.",
+      "es": "No hay selector de archivos disponible en este dispositivo. Pega la lista de hosts abajo.",
+      "fr": "Aucun sélecteur de fichiers disponible sur cet appareil. Collez la liste d’hôtes ci-dessous.",
+      "hi": "इस डिवाइस पर फ़ाइल पिकर उपलब्ध नहीं है। इसके बजाय नीचे होस्ट सूची पेस्ट करें।",
+      "ja": "この端末ではファイル選択を利用できません。下にホスト一覧を貼り付けてください。",
+      "ko": "이 기기에서 파일 선택기를 사용할 수 없습니다. 아래에 호스트 목록을 붙여넣으세요.",
+      "pt": "Nenhum seletor de arquivos disponível neste dispositivo. Cole a lista de hosts abaixo.",
+      "ru": "Выбор файлов недоступен на этом устройстве. Вставьте список хостов ниже.",
+      "sr": "Бирач датотека није доступан на овом уређају. Налепите листу хостова испод.",
+      "zh": "此设备无可用文件选择器，请在下方直接粘贴主机列表。"
+     }
+    },
+    {
+     "name": "ssh_import_read_failed",
+     "en": "Could not read file: %1$s",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "تعذرت قراءة الملف: %1$s",
+      "bn": "ফাইল পড়া যায়নি: %1$s",
+      "de": "Datei konnte nicht gelesen werden: %1$s",
+      "es": "No se pudo leer el archivo: %1$s",
+      "fr": "Impossible de lire le fichier : %1$s",
+      "hi": "फ़ाइल पढ़ने में विफल: %1$s",
+      "ja": "ファイルを読み込めませんでした: %1$s",
+      "ko": "파일을 읽을 수 없습니다: %1$s",
+      "pt": "Não foi possível ler o arquivo: %1$s",
+      "ru": "Не удалось прочитать файл: %1$s",
+      "sr": "Није могуће прочитати датотеку: %1$s",
+      "zh": "无法读取文件：%1$s"
+     }
     }
    ]
   },

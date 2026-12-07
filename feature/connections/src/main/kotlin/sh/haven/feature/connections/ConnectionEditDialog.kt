@@ -183,6 +183,8 @@ fun ConnectionEditDialog(
     onImportReticulumIdentity: () -> Unit = {},
     /** Open the Import rclone.conf dialog directly from the rclone editor (#251). */
     onImportRcloneConfig: (() -> Unit)? = null,
+    /** Open the bulk SSH host import dialog directly from the SSH editor (#933). */
+    onImportSshHosts: (() -> Unit)? = null,
     onScanSubnet: () -> Unit = {},
     onScanSubnetSmb: () -> Unit = {},
     /** Scanning the network behind the selected jump host (#NNN). Opt-in. */
@@ -2892,6 +2894,15 @@ fun ConnectionEditDialog(
                     )
                 } else if (connectionType == "SSH") {
                     CollapsibleSection(stringResource(R.string.connections_section_connection), secConnectionExpanded, { secConnectionExpanded = !secConnectionExpanded }) {
+                    if (existing == null && onImportSshHosts != null) {
+                        OutlinedButton(
+                            onClick = onImportSshHosts,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Text(stringResource(R.string.ssh_import_menu))
+                        }
+                        Spacer(Modifier.height(4.dp))
+                    }
                     // Discovered hosts — filter by typed prefix
                     val filteredHosts = remember(discoveredHosts, host) {
                         val prefix = host.lowercase()

@@ -82,9 +82,44 @@ if [ -d "$OPENVPN3_DIR" ] && { \
         bash "$OPENVPN3_DIR/build-android.sh"
 fi
 
+# Retry Go/gomobile commands that touch proxy.golang.org or sum.golang.org.
+# Shared CI/F-Droid runners intermittently hit HTTP/2 stream resets from
+# sum.golang.org ("reading https://sum.golang.org/tile/...: stream error: ...
+# INTERNAL_ERROR; received from peer") during gomobile's synthetic `go mod tidy`.
+# Retrying with GODEBUG=http2client=0 falls back to HTTP/1.1 for the host tool's
+# module fetches without changing compiler flags or the resulting libgojni.so.
+run_go_with_retry() {
+    local max_attempts=3
+    local attempt=1
+    local rc=0
+    while true; do
+        if [ "$attempt" -eq 1 ]; then
+            if "$@"; then
+                return 0
+            else
+                rc=$?
+            fi
+        else
+            if GODEBUG="${GODEBUG:+$GODEBUG,}http2client=0" "$@"; then
+                return 0
+            else
+                rc=$?
+            fi
+        fi
+        if [ "$attempt" -ge "$max_attempts" ]; then
+            echo "ERROR: command failed after ${attempt} attempts (exit ${rc}): $*" >&2
+            return "$rc"
+        fi
+        local delay=$(( attempt * ${HAVEN_GO_RETRY_BASE_SLEEP:-3} ))
+        echo "WARNING: command failed (attempt ${attempt}/${max_attempts}, exit ${rc}); retrying in ${delay}s with HTTP/1.1 (GODEBUG=http2client=0)..." >&2
+        sleep "$delay"
+        attempt=$((attempt + 1))
+    done
+}
+
 # Initialize gomobile (downloads NDK toolchain bindings)
 echo ">>> gomobile init"
-gomobile init
+run_go_with_retry gomobile init
 
 # Build AAR via gomobile bind. Gradle sets HAVEN_GOMOBILE_TARGETS from
 # -PtargetAbi; standalone callers (F-Droid) get every ABI.
@@ -93,7 +128,10 @@ echo ">>> gomobile bind ($GOMOBILE_TARGETS)"
 mkdir -p "$AAR_DIR"
 cd "$GO_DIR"
 
-gomobile bind \
+echo ">>> Pre-warming Go module & sumdb cache"
+run_go_with_retry go mod download
+
+run_go_with_retry gomobile bind \
     -target="$GOMOBILE_TARGETS" \
     -javapkg=sh.haven.rclone.binding \
     -androidapi=26 \
@@ -110,7 +148,7 @@ gomobile bind \
 # terminal build — it just has no native code behind it, which is why
 # callers gate on NativeFeatures.rclone rather than catching a link error.
 echo ">>> gomobile bind (terminal flavour: no rclone)"
-gomobile bind \
+run_go_with_retry gomobile bind \
     -target="$GOMOBILE_TARGETS" \
     -javapkg=sh.haven.rclone.binding \
     -androidapi=26 \

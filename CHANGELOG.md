@@ -5,6 +5,12 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.27
+
+- Stream Arch Linux `pacman` download and install progress live over `stdbuf -oL` and deduplicate `libalpm` detached `.sig` download events so multi-package transactions count `1/N..N/N` instead of flushing in a single 4 KB chunk (#840, thanks ambergnulinux).
+- Suppress PRoot idle reaping while rootfs or desktop setup is running, preserve interrupted foreign-arch catalog setups across background kills with a resumable `Retry this step` banner instead of reverting to `install distro first`, refresh Desktop Manager catalog state via `ProotManager.catalogRev`, and automatically migrate outdated Haven-seeded Sway and `fuzzel.ini` defaults on desktop start (#840, thanks ambergnulinux).
+- Upgrade `github.com/pkg/sftp` from `v1.13.11` to `v1.13.13` in `rclone-android` (`GHSA-xgcg-wgmj-5rw3`).
+
 ## v6.0.26
 
 - Run Kotlin compilation in-process by default in `gradle.properties` (`kotlin.compiler.execution.strategy=in-process`) and cap the default Gradle daemon at `5632m` heap + `1024m` Metaspace (keeping `-Xmx8192m` explicitly on GitHub Actions `.aab` bundle builds) so single-ABI release APK builds in 8 GB containerised environments such as F-Droid's `checkupdates-bot` GitLab CI do not spawn a separate `3 GB` `KotlinCompileDaemon` alongside R8 minification and get OOM-killed.

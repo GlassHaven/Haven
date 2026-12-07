@@ -1,0 +1,3 @@
+- Stream Arch pacman download progress live via stdbuf -oL and deduplicate .sig events (#840, thanks ambergnulinux).
+- Keep active PRoot setup safe from idle reaping, surface resumable Retry after interrupted foreign-arch bootstrap instead of install-distro-first, refresh Desktop Manager catalog state on completion, and auto-migrate stale Sway/fuzzel defaults on start (#840).
+- Upgrade github.com/pkg/sftp to v1.13.13 in rclone-android (GHSA-xgcg-wgmj-5rw3).

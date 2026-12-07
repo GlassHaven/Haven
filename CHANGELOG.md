@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.29
+
+- Add configurable loopback TCP port forwarding (`127.0.0.1:<hostPort>-:<guestPort>`, with single-port `5555` shorthand) for local QEMU system VMs (`x86_64` `pc`/`q35` and `aarch64` `virt`), including import-time configuration and a per-image `TCP ports` editor in `Desktop -> Manage`, `.ports` sidecar persistence, VNC port collision avoidance, and `portForwards` support across `list_system_vm_images`, `import_system_vm_image`, `start_system_vm`, and the new `update_system_vm_image` MCP tool (#934, thanks qtgf520).
+- Upgrade `golang.org/x/crypto` from `v0.59.0` to `v0.60.0` in `rclone-android`, and retry Go / `gomobile` module downloads over HTTP/1.1 (`GODEBUG=http2client=0`) when `sum.golang.org` resets HTTP/2 streams during cold native builds.
+
 ## v6.0.28
 
 - Add bulk SSH host import (reachable from the Connections top bar and `New Connection -> SSH`) supporting OpenSSH `~/.ssh/config` (`Host` aliases, first-match-wins wildcard defaults, `%h` hostname token expansion, `ProxyJump`, and `# group:` comments), `netcatty-mobile-export.json` / host-list JSON exports (`customGroups`, `mosh` protocol, and `hostChain` jump links), and headered or headerless CSV files, with preview checkboxes, duplicate skipping, and destination group selection (#933, thanks sysoncloud).

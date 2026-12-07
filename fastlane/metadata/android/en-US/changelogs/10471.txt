@@ -1,0 +1,2 @@
+- Add configurable loopback TCP port forwarding (127.0.0.1:<hostPort>-:<guestPort>) for local QEMU system VMs in Desktop -> Manage and MCP tools (import_system_vm_image, update_system_vm_image, start_system_vm, list_system_vm_images) so guest ADB or SSH ports can be reached from Android (#934, thanks qtgf520).
+- Upgrade golang.org/x/crypto to v0.60.0 in rclone-android and retry Go/gomobile module fetches over HTTP/1.1 on sum.golang.org stream resets.

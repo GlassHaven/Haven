@@ -121,17 +121,28 @@ import sh.haven.app.R as AppR
  */
 @Composable
 fun DesktopManagerScreen(viewModel: DesktopViewModel = hiltViewModel()) {
-    val installedDesktops = viewModel.installedDesktops
+    val catalogRev by viewModel.catalogRev.collectAsState()
     val desktopStates by viewModel.desktopStates.collectAsState()
     val desktopSetupState by viewModel.desktopSetupState.collectAsState()
     val activeDistroId by viewModel.activeDistroId.collectAsState()
     val rootfsSetupState by viewModel.rootfsSetupState.collectAsState()
-    val installedDistros = viewModel.installedDistros
-    val availableDistros = viewModel.availableDistros
-    val availableForeignDistros = viewModel.availableForeignDistros
+    val installedDesktops = remember(catalogRev, activeDistroId, rootfsSetupState, desktopSetupState) {
+        viewModel.installedDesktops
+    }
+    val installedDistros = remember(catalogRev, activeDistroId, rootfsSetupState) {
+        viewModel.installedDistros
+    }
+    val availableDistros = remember(catalogRev, activeDistroId, rootfsSetupState) {
+        viewModel.availableDistros
+    }
+    val availableForeignDistros = remember(catalogRev, activeDistroId, rootfsSetupState) {
+        viewModel.availableForeignDistros
+    }
     val usbDrivePicker by viewModel.usbDrivePicker.collectAsState()
     val usbRouteChoice by viewModel.usbRouteChoice.collectAsState()
-    val isRootfsReady = rootfsSetupState is ProotManager.SetupState.Ready
+    val isRootfsReady = remember(catalogRev, activeDistroId, rootfsSetupState) {
+        rootfsSetupState is ProotManager.SetupState.Ready || viewModel.isRootfsReady
+    }
     val mirrorRegion by viewModel.mirrorRegion.collectAsState()
     val dnsMode by viewModel.dnsMode.collectAsState()
     val dnsServers by viewModel.dnsServers.collectAsState()
@@ -191,6 +202,7 @@ fun DesktopManagerScreen(viewModel: DesktopViewModel = hiltViewModel()) {
             viewModel = viewModel,
             umlState = umlDesktopState,
             prootStates = desktopStates,
+            installedDesktops = installedDesktops,
         )
 
         // Show only the selected backend's detailed controls so the Manage view
@@ -502,6 +514,14 @@ fun DesktopManagerScreen(viewModel: DesktopViewModel = hiltViewModel()) {
             },
             onDismiss = { viewModel.dismissAppWindowDialog() },
         )
+    }
+
+    // Clear background desktop setup completion even if the user closed the
+    // dialog while `setupDesktop` was still running on ProotManager's scope (#840).
+    androidx.compose.runtime.LaunchedEffect(desktopSetupState, setupDesktopDe) {
+        if (desktopSetupState is ProotManager.DesktopSetupState.Complete && setupDesktopDe == null) {
+            viewModel.resetDesktopSetupState()
+        }
     }
 
     setupDesktopDe?.let { de ->
@@ -1134,6 +1154,7 @@ private fun PrimaryDesktopSection(
     viewModel: DesktopViewModel,
     umlState: Map<UmlDesktopManager.Kind, UmlDesktopManager.DesktopState>,
     prootStates: Map<ProotManager.DesktopEnvironment, DesktopManager.DesktopInstance>,
+    installedDesktops: Set<ProotManager.DesktopEnvironment>,
 ) {
     // Collected, not read through the ViewModel's plain getter: the switch
     // link only writes the preference, and nothing else on this screen
@@ -1142,7 +1163,6 @@ private fun PrimaryDesktopSection(
     val backendPref by viewModel.primaryDesktopBackendPref.collectAsState()
     val umlAvailable = viewModel.umlAvailable
     val quick = (backendPref.ifEmpty { if (umlAvailable) "quick" else "full" }) == "quick"
-    val installedDesktops = viewModel.installedDesktops
     // Quick is ready whenever the UML payload is present (startDesktop auto-installs
     // the requested kind in the same guest boot on first run); Full can start
     // when a proot DE is installed.
@@ -2451,7 +2471,10 @@ private fun DesktopManagerSection(
     val baseDistroLabel = installedDistros.firstOrNull { it.id == activeDistroId }?.label
         ?: DistroCatalog.lookup(activeDistroId)?.label
         ?: activeDistroId
-    val activeDistroLabel = if (installedDistros.isEmpty()) {
+    val rootfsSetupInFlight = rootfsSetupState is ProotManager.SetupState.Downloading ||
+        rootfsSetupState is ProotManager.SetupState.Extracting ||
+        rootfsSetupState is ProotManager.SetupState.Initializing
+    val activeDistroLabel = if (installedDistros.isEmpty() && !isRootfsReady && !rootfsSetupInFlight && rootfsSetupState !is ProotManager.SetupState.Error) {
         baseDistroLabel + stringResource(AppR.string.app_desktop_install_distro_first)
     } else {
         baseDistroLabel

@@ -134,6 +134,9 @@ class DesktopViewModel @Inject constructor(
     val desktopStates: StateFlow<Map<ProotManager.DesktopEnvironment, DesktopManager.DesktopInstance>>
         get() = desktopManager.desktops
 
+    /** Bumped whenever installed distros, custom distros, or installed desktop markers change (#840). */
+    val catalogRev: StateFlow<Int> get() = prootManager.catalogRev
+
     val installedDistros: List<Distro> get() = prootManager.installedDistros
     val availableDistros: List<Distro> get() = prootManager.availableDistros
     val availableForeignDistros: List<Pair<Distro, sh.haven.core.local.proot.Arch>>

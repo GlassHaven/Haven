@@ -181,6 +181,18 @@ object Pacman : PackageOps {
         "rm -f /var/lib/pacman/db.lck /etc/pacman.d/gnupg/*.lock /etc/pacman.d/gnupg/.#lk* 2>/dev/null;"
 
     /**
+     * Force line-buffered stdout on `pacman` when `stdbuf` (`coreutils`) is
+     * available (#840). Under non-TTY pipes (`runCommandInProot`), `glibc`
+     * buffers stdout in 4096-byte `_IOFBF` chunks and `pacman`'s non-TTY
+     * `dload_init_event` (`printf(" %s downloading...\n")`) does not `fflush`,
+     * holding ~118 download lines in memory until the 4 KB buffer fills and
+     * flushing them all at once. Falls back to plain `pacman` if `stdbuf` is
+     * absent.
+     */
+    internal const val LINE_BUFFERED_PACMAN_INIT =
+        "HAVEN_STDBUF=''; command -v stdbuf >/dev/null 2>&1 && HAVEN_STDBUF='stdbuf -oL';"
+
+    /**
      * Prepare `/etc/pacman.d/gnupg` for `proot --link2symlink` (#814):
      * 1. GnuPG's `dotlock_take_unix` creates `.#lk0x...`, hardlinks it, and
      *    stats the temp file to check `st_nlink == 2`. Under `proot --link2symlink`
@@ -239,8 +251,8 @@ object Pacman : PackageOps {
      * are already current.
      */
     override fun updateCmd(): String =
-        "$CLEAR_LOCK $ENSURE_KEYRING pacman -Sy --noconfirm --needed archlinux-keyring && " +
-            "{ $CLEAR_LOCK pacman -S --noconfirm --needed glibc gcc-libs; }"
+        "$CLEAR_LOCK $LINE_BUFFERED_PACMAN_INIT $ENSURE_KEYRING \$HAVEN_STDBUF pacman -Sy --noconfirm --needed archlinux-keyring && " +
+            "{ $CLEAR_LOCK \$HAVEN_STDBUF pacman -S --noconfirm --needed glibc gcc-libs; }"
 
     /**
      * Full system upgrade — the canonical Arch fix for the
@@ -256,14 +268,14 @@ object Pacman : PackageOps {
      * populated before the full transaction verifies signatures.
      */
     override fun upgradeCmd(): String =
-        "$CLEAR_LOCK $ENSURE_KEYRING pacman -Syy --noconfirm --needed archlinux-keyring && " +
-            "{ $CLEAR_LOCK pacman -Su --noconfirm; }"
+        "$CLEAR_LOCK $LINE_BUFFERED_PACMAN_INIT $ENSURE_KEYRING \$HAVEN_STDBUF pacman -Syy --noconfirm --needed archlinux-keyring && " +
+            "{ $CLEAR_LOCK \$HAVEN_STDBUF pacman -Su --noconfirm; }"
 
     override fun installCmd(pkgs: List<String>): String =
-        "$CLEAR_LOCK pacman -S --noconfirm --needed ${pkgs.joinToString(" ")}"
+        "$CLEAR_LOCK $LINE_BUFFERED_PACMAN_INIT \$HAVEN_STDBUF pacman -S --noconfirm --needed ${pkgs.joinToString(" ")}"
 
     override fun removeCmd(pkgs: List<String>): String =
-        "$CLEAR_LOCK pacman -Rsu --noconfirm ${pkgs.joinToString(" ")}"
+        "$CLEAR_LOCK $LINE_BUFFERED_PACMAN_INIT \$HAVEN_STDBUF pacman -Rsu --noconfirm ${pkgs.joinToString(" ")}"
 
     override fun installSucceeded(output: String): Boolean =
         output.contains("Total Installed Size:") || output.contains("installing ")

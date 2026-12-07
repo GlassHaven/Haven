@@ -392,4 +392,125 @@ class ProotManagerInstallMarkerTest {
             forceDeleteRecursively(tmpBase)
         }
     }
+
+    @Test
+    fun `interrupted foreign-arch bootstrap surfaces resumable Error on cold start instead of install-distro-first (#840)`() = runBlocking {
+        val tmpBase = Files.createTempDirectory("proot-coldstart-resume").toFile()
+        val filesDir = File(tmpBase, "files").apply { mkdirs() }
+        val cacheDir = File(tmpBase, "cache").apply { mkdirs() }
+        val prefsMap = java.util.concurrent.ConcurrentHashMap<String, Any?>()
+        val prefs = mockk<android.content.SharedPreferences>(relaxed = true) {
+            every { getString(any(), any()) } answers { prefsMap[firstArg<String>()] as? String ?: secondArg() }
+            every { getBoolean(any(), any()) } answers { prefsMap[firstArg<String>()] as? Boolean ?: secondArg() }
+            every { edit() } answers {
+                val editor = mockk<android.content.SharedPreferences.Editor>(relaxed = true)
+                every { editor.putString(any(), any()) } answers {
+                    val v = secondArg<String?>()
+                    if (v == null) prefsMap.remove(firstArg()) else prefsMap[firstArg()] = v
+                    editor
+                }
+                every { editor.putBoolean(any(), any()) } answers {
+                    prefsMap[firstArg()] = secondArg<Boolean>()
+                    editor
+                }
+                every { editor.remove(any()) } answers {
+                    prefsMap.remove(firstArg())
+                    editor
+                }
+                editor
+            }
+        }
+        // Provide a dummy executable libproot.so so `prootManager.isReady` reflects rootfs readiness.
+        File(filesDir, "libproot.so").apply {
+            writeText("#!/bin/sh\n")
+            setExecutable(true)
+        }
+        val appInfo = ApplicationInfo().apply { nativeLibraryDir = filesDir.absolutePath }
+        val ctx = mockk<Context>(relaxed = true) {
+            every { this@mockk.filesDir } returns filesDir
+            every { this@mockk.cacheDir } returns cacheDir
+            every { this@mockk.applicationInfo } returns appInfo
+            every { getSharedPreferences("proot-manager", Context.MODE_PRIVATE) } returns prefs
+            every { this@mockk.assets.open(any()) } throws java.io.FileNotFoundException("unit test")
+            every { this@mockk.assets.list(any()) } returns emptyArray()
+        }
+        try {
+            val foreignId = "archlinux-x86_64"
+            prefsMap["active_distro_id"] = foreignId
+            prefsMap["custom_distros_json"] =
+                """[{"id":"$foreignId","label":"Arch Linux (x86_64)","family":"PACMAN","sizeMb":250}]"""
+            val archRoot = File(filesDir, "proot/rootfs/$foreignId").apply {
+                File(this, "usr/bin").mkdirs()
+                File(this, "usr/bin/sh").writeText("#!/bin/sh\n")
+                File(this, ROOTFS_ARCH_MARKER).writeText("${Arch.X86_64.abi}\n")
+                File(this, ROOTFS_INSTALLING_MARKER).writeText("installing\n")
+            }
+
+            // Simulate relaunch after Android killed the app mid-`pacman -Syu`.
+            val mgr = ProotManager(
+                context = ctx,
+                installLogRepository = noOpInstallLogRepo(),
+            )
+            mgr.startupInitJob.join()
+
+            assertEquals("interrupted foreign distro stays active instead of reverting to Alpine", foreignId, mgr.activeDistroId)
+            val err = mgr.state.value as? ProotManager.SetupState.Error
+            assertTrue("cold start surfaces resumable SetupState.Error, got ${mgr.state.value}", err != null)
+            assertEquals(ProotManager.Phase.BootstrapHook, err!!.phase)
+            assertFalse("marker backfill must not falsely mark interrupted install complete", File(archRoot, ROOTFS_READY_MARKER).exists())
+
+            val revBeforeRetry = mgr.catalogRev.value
+            mgr.commandRunnerOverride = { _, _, _ -> "Total Installed Size: 12.0 MiB\n" to 0 }
+            mgr.retry()
+
+            assertEquals(ProotManager.SetupState.Ready, mgr.state.value)
+            assertTrue(mgr.isReady)
+            assertTrue(isRootfsComplete(archRoot))
+            assertFalse(File(archRoot, ROOTFS_INSTALLING_MARKER).exists())
+            assertTrue("catalogRev increments on completion so Compose UI recomposes", mgr.catalogRev.value > revBeforeRetry)
+        } finally {
+            DistroCatalog.registerCustomDistros(emptyList())
+            forceDeleteRecursively(tmpBase)
+        }
+    }
+
+    @Test
+    fun `migrateDesktopConfigs upgrades stale Haven Sway and fuzzel defaults on start (#840)`() = runBlocking {
+        val tmpBase = Files.createTempDirectory("proot-sway-migrate").toFile()
+        val filesDir = File(tmpBase, "files").apply { mkdirs() }
+        val cacheDir = File(tmpBase, "cache").apply { mkdirs() }
+        val ctx = testContext(filesDir, cacheDir)
+        try {
+            val mgr = ProotManager(
+                context = ctx,
+                installLogRepository = noOpInstallLogRepo(),
+            )
+            mgr.startupInitJob.join()
+            val rootfs = mgr.activeRootfsDir.apply {
+                File(this, "bin").mkdirs()
+                File(this, "bin/sh").writeText("#!/bin/sh\n")
+                File(this, ROOTFS_READY_MARKER).writeText("ready\n")
+            }
+            val swayCfg = File(rootfs, "root/.config/sway/config").apply {
+                parentFile?.mkdirs()
+                writeText("# Haven nested-wayland default config — edit freely.\noutput HEADLESS-1 mode 1280x720@60\n")
+            }
+            val fuzzelCfg = File(rootfs, "root/.config/fuzzel/fuzzel.ini").apply {
+                parentFile?.mkdirs()
+                writeText("[main]\nlaunch-prefix=/usr/local/bin/launch\n")
+            }
+
+            mgr.migrateDesktopConfigs(ProotManager.DesktopEnvironment.SWAY)
+
+            assertTrue(swayCfg.readText().contains("1280x720@60Hz"))
+            assertTrue(swayCfg.readText().contains("output HEADLESS-1 dpms on"))
+            assertFalse(fuzzelCfg.readText().contains("launch-prefix="))
+            assertEquals(
+                "$DESKTOP_CONFIG_SCHEMA_VERSION",
+                File(rootfs, "root/.haven-desktop-config-version").readText().trim(),
+            )
+        } finally {
+            forceDeleteRecursively(tmpBase)
+        }
+    }
 }

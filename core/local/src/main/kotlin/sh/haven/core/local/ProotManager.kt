@@ -11,6 +11,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import sh.haven.core.data.repository.ProotInstallLogRepository
@@ -74,6 +75,17 @@ private const val PREF_MARKERS_BACKFILLED = "install_markers_backfilled_v1"
 internal const val ROOTFS_READY_MARKER = ".haven-rootfs-ready"
 
 /**
+ * Marker written when rootfs extraction/bootstrap begins and removed once
+ * [ROOTFS_READY_MARKER] commits (#840). Lets [ProotManager.startupInitJob]
+ * detect an install killed in the background by Android and surface a
+ * resumable Retry banner instead of silently reverting to "install distro first".
+ */
+internal const val ROOTFS_INSTALLING_MARKER = ".haven-rootfs-installing"
+
+/** Monotonic guest desktop config schema stamp (`root/.haven-desktop-config-version`, #840). */
+internal const val DESKTOP_CONFIG_SCHEMA_VERSION = 2
+
+/**
  * Foreign-arch marker (#325): holds the rootfs ABI (an [Arch.abi] value, e.g.
  * `x86_64`) when the rootfs is a different architecture than the host and its
  * binaries must be run through a host-side qemu-user loader. Absent = host-arch
@@ -108,6 +120,7 @@ internal data class TarEntryAttrs(
 
 private val INTERNAL_ROOTFS_MARKERS = setOf(
     ROOTFS_READY_MARKER,
+    ROOTFS_INSTALLING_MARKER,
     ROOTFS_ARCH_MARKER,
     ROOTFS_TAR_ATTRS_FILE,
     ".l2s",
@@ -278,10 +291,15 @@ internal fun applyLastModifiedMillis(file: File, mtimeMillis: Long) {
  * usable rootfs want [isRootfsComplete] instead.
  */
 internal fun rootfsFilesPresent(rootfsDir: File): Boolean =
-    java.nio.file.Files.exists(
-        File(rootfsDir, "bin/sh").toPath(),
-        java.nio.file.LinkOption.NOFOLLOW_LINKS,
-    ) && (
+    (
+        java.nio.file.Files.exists(
+            File(rootfsDir, "bin/sh").toPath(),
+            java.nio.file.LinkOption.NOFOLLOW_LINKS,
+        ) || java.nio.file.Files.exists(
+            File(rootfsDir, "usr/bin/sh").toPath(),
+            java.nio.file.LinkOption.NOFOLLOW_LINKS,
+        )
+        ) && (
         !java.nio.file.Files.exists(
             File(rootfsDir, "usr/bin/apt").toPath(),
             java.nio.file.LinkOption.NOFOLLOW_LINKS,
@@ -524,6 +542,7 @@ internal class PackageInstallProgressTracker {
         private set
     private var downloadedCount: Int = 0
     private var installedCount: Int = 0
+    private val seenPacmanDownloads = HashSet<String>()
 
     fun onLine(rawLine: String): Pair<String, Float?>? {
         val line = rawLine.trim()
@@ -570,6 +589,7 @@ internal class PackageInstallProgressTracker {
                 totalPackages = count
                 downloadedCount = 0
                 installedCount = 0
+                seenPacmanDownloads.clear()
                 return "Resolving $count packages..." to 0.05f
             }
         }
@@ -577,25 +597,32 @@ internal class PackageInstallProgressTracker {
             return "Downloading packages..." to 0.08f
         }
         if (rawLine.startsWith(" ") && line.endsWith(" downloading...")) {
-            val pkg = line.removeSuffix(" downloading...").trim()
-            downloadedCount++
+            val pkg = line.removeSuffix(" downloading...").trim().removeSuffix(".sig")
+            // libalpm downloads `<pkg>.pkg.tar.zst` and `<pkg>.pkg.tar.zst.sig`
+            // as separate payloads, and pacman's `clean_filename()` strips both
+            // at `.pkg` so each package emits `" <pkg> downloading..."` twice
+            // (#840). Deduplicate per transaction so the counter advances 1..N.
+            if (!seenPacmanDownloads.add(pkg)) return null
+            downloadedCount = seenPacmanDownloads.size
+            val shownCount = if (totalPackages > 0) downloadedCount.coerceAtMost(totalPackages) else downloadedCount
             val frac = if (totalPackages > 0) {
-                (0.08f + 0.42f * (downloadedCount.toFloat() / totalPackages).coerceAtMost(1f))
+                (0.08f + 0.42f * (shownCount.toFloat() / totalPackages).coerceAtMost(1f))
             } else {
                 null
             }
-            val suffix = if (totalPackages > 0) " ($downloadedCount/$totalPackages)" else ""
+            val suffix = if (totalPackages > 0) " ($shownCount/$totalPackages)" else ""
             return "Downloading $pkg$suffix..." to frac
         }
         if (line.startsWith("installing ") || line.startsWith("upgrading ") || line.startsWith("reinstalling ")) {
             val pkg = line.substringAfter(' ').removeSuffix("...").trim()
             installedCount++
+            val shownCount = if (totalPackages > 0) installedCount.coerceAtMost(totalPackages) else installedCount
             val frac = if (totalPackages > 0) {
-                (0.50f + 0.45f * (installedCount.toFloat() / totalPackages).coerceAtMost(1f))
+                (0.50f + 0.45f * (shownCount.toFloat() / totalPackages).coerceAtMost(1f))
             } else {
                 null
             }
-            val suffix = if (totalPackages > 0) " ($installedCount/$totalPackages)" else ""
+            val suffix = if (totalPackages > 0) " ($shownCount/$totalPackages)" else ""
             return "Installing $pkg$suffix..." to frac
         }
         if (line.startsWith(":: Running post-transaction hooks")) {
@@ -611,6 +638,7 @@ internal class PackageInstallProgressTracker {
                 totalPackages = sum
                 downloadedCount = 0
                 installedCount = 0
+                seenPacmanDownloads.clear()
                 return "Downloading $sum packages..." to 0.05f
             }
         }
@@ -745,6 +773,19 @@ class ProotManager constructor(
     private val _state = MutableStateFlow<SetupState>(SetupState.NotInstalled)
     val state: StateFlow<SetupState> = _state.asStateFlow()
 
+    /**
+     * Bumped whenever installed distros, custom distros, active distro, or
+     * installed desktop markers change (#840), so Compose UI reading
+     * [installedDistros] / [availableDistros] / [availableForeignDistros] /
+     * [installedDesktops] recomposes reliably under Strong Skipping.
+     */
+    private val _catalogRev = MutableStateFlow(0)
+    val catalogRev: StateFlow<Int> = _catalogRev.asStateFlow()
+
+    private fun bumpCatalogRev() {
+        _catalogRev.update { it + 1 }
+    }
+
     private val prefs by lazy {
         context.getSharedPreferences("proot-manager", Context.MODE_PRIVATE)
     }
@@ -772,16 +813,25 @@ class ProotManager constructor(
      */
     fun setActiveDistroId(id: String, preserveErrorState: Boolean = false) {
         require(DistroCatalog.lookup(id) != null) { "Unknown distro id: $id" }
-        if (id == _activeDistroId.value) return
-        prefs.edit().putString(PREF_ACTIVE_DISTRO_ID, id).apply()
-        _activeDistroId.value = id
-        // Re-evaluate ready state for the new active rootfs unless reverting
-        // activeDistroId after an install failure so the Error banner + Retry
-        // button remain visible (#840).
-        if (!(preserveErrorState && _state.value is SetupState.Error)) {
+        val changed = id != _activeDistroId.value
+        if (changed) {
+            prefs.edit().putString(PREF_ACTIVE_DISTRO_ID, id).apply()
+            _activeDistroId.value = id
+        }
+        // Re-evaluate ready state even when id == _activeDistroId.value (e.g.
+        // after an install finishes or startupInitJob completes), unless an
+        // install is currently in flight or we are reverting activeDistroId
+        // while preserving an Error banner (#840).
+        val inFlight = _state.value is SetupState.Downloading ||
+            _state.value is SetupState.Extracting ||
+            _state.value is SetupState.Initializing
+        if (!inFlight && !(preserveErrorState && _state.value is SetupState.Error)) {
             _state.value = if (isReady) SetupState.Ready else SetupState.NotInstalled
         }
-        Log.d(TAG, "Active distro switched to $id")
+        bumpCatalogRev()
+        if (changed) {
+            Log.d(TAG, "Active distro switched to $id")
+        }
     }
 
     /** The active [Distro] looked up from [DistroCatalog]. */
@@ -1710,8 +1760,14 @@ class ProotManager constructor(
      */
     fun installedDesktopsFor(distroId: String): Set<DesktopEnvironment> {
         val rootfs = rootfsDirFor(distroId)
-        val binSh = File(rootfs, "bin/sh").toPath()
-        if (!java.nio.file.Files.exists(binSh, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+        val hasShell = java.nio.file.Files.exists(
+            File(rootfs, "bin/sh").toPath(),
+            java.nio.file.LinkOption.NOFOLLOW_LINKS,
+        ) || java.nio.file.Files.exists(
+            File(rootfs, "usr/bin/sh").toPath(),
+            java.nio.file.LinkOption.NOFOLLOW_LINKS,
+        )
+        if (!hasShell) {
             return emptySet()
         }
         return installedDesktopsInRootfs(rootfs)
@@ -1792,9 +1848,50 @@ class ProotManager constructor(
         loadCustomDistros()
         migrateLegacyAlpineDir()
         backfillInstallMarkers()
-        reconcileActiveDistro()
+        val preReconcileActiveId = _activeDistroId.value
+        val interrupted = findInterruptedInstallDistro(preReconcileActiveId)
+        if (interrupted != null && installedDistros.isEmpty()) {
+            // Keep the interrupted distro selected when no completed distro
+            // exists yet, so Desktop Manager shows e.g. "Arch Linux (x86_64)"
+            // with a resumable Retry banner instead of silently reverting to
+            // "Alpine Linux 3.21 · install distro first" (#840).
+            if (_activeDistroId.value != interrupted.id) {
+                prefs.edit().putString(PREF_ACTIVE_DISTRO_ID, interrupted.id).apply()
+                _activeDistroId.value = interrupted.id
+            }
+        } else {
+            reconcileActiveDistro()
+        }
         writeDeviceModelInfo()
-        _state.value = if (isReady) SetupState.Ready else SetupState.NotInstalled
+        if (interrupted != null) {
+            lastFailedDistroId = interrupted.id
+            val phase = if (rootfsFilesPresent(rootfsDirFor(interrupted.id))) {
+                Phase.BootstrapHook
+            } else {
+                Phase.RootfsExtract
+            }
+            _state.value = SetupState.Error(
+                phase = phase,
+                message = "Setup of ${interrupted.label} was interrupted before completion. " +
+                    "Tap Retry to resume.",
+                logTail = "",
+            )
+        } else {
+            _state.value = if (isReady) SetupState.Ready else SetupState.NotInstalled
+        }
+        bumpCatalogRev()
+    }
+
+    private fun findInterruptedInstallDistro(preferredId: String): Distro? {
+        val backfilled = prefs.getBoolean(PREF_MARKERS_BACKFILLED, false)
+        fun isInterrupted(distro: Distro): Boolean {
+            val dir = rootfsDirFor(distro.id)
+            if (!dir.isDirectory || File(dir, ROOTFS_READY_MARKER).exists()) return false
+            return File(dir, ROOTFS_INSTALLING_MARKER).exists() ||
+                (backfilled && rootfsFilesPresent(dir))
+        }
+        DistroCatalog.lookup(preferredId)?.takeIf(::isInterrupted)?.let { return it }
+        return DistroCatalog.all.firstOrNull(::isInterrupted)
     }
 
     /**
@@ -1888,27 +1985,54 @@ class ProotManager constructor(
      * entry (skips it) rather than failing the whole manager init.
      */
     private fun loadCustomDistros() {
-        val raw = prefs.getString(PREF_CUSTOM_DISTROS, null) ?: return
-        val parsed = runCatching {
-            val arr = org.json.JSONArray(raw)
-            (0 until arr.length()).mapNotNull { i ->
-                val o = arr.optJSONObject(i) ?: return@mapNotNull null
-                val id = o.optString("id").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
-                val family = runCatching { PackageFamily.valueOf(o.optString("family")) }.getOrNull()
-                    ?: return@mapNotNull null
-                DistroCatalog.customDistro(
-                    id = id,
-                    label = o.optString("label", id),
-                    family = family,
-                    sizeMb = o.optInt("sizeMb", 0),
-                )
+        val raw = prefs.getString(PREF_CUSTOM_DISTROS, null)
+        val parsed = if (raw != null) {
+            runCatching {
+                val arr = org.json.JSONArray(raw)
+                (0 until arr.length()).mapNotNull { i ->
+                    val o = arr.optJSONObject(i) ?: return@mapNotNull null
+                    val id = o.optString("id").takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                    val family = runCatching { PackageFamily.valueOf(o.optString("family")) }.getOrNull()
+                        ?: return@mapNotNull null
+                    DistroCatalog.customDistro(
+                        id = id,
+                        label = o.optString("label", id),
+                        family = family,
+                        sizeMb = o.optInt("sizeMb", 0),
+                    )
+                }
+            }.getOrElse {
+                Log.w(TAG, "Failed to parse custom distros: ${it.message}")
+                emptyList()
             }
-        }.getOrElse {
-            Log.w(TAG, "Failed to parse custom distros: ${it.message}")
+        } else {
             emptyList()
         }
-        DistroCatalog.registerCustomDistros(parsed)
-        if (parsed.isNotEmpty()) Log.d(TAG, "Registered ${parsed.size} custom distro(s): ${parsed.map { it.id }}")
+        val knownIds = parsed.map { it.id }.toHashSet()
+        // Reconstruct any foreign-arch catalog rootfs directory (`<builtin>-<arch>`,
+        // e.g. `archlinux-x86_64`) found on disk even if the process was killed
+        // before `persistCustomDistros` ran (#840).
+        val discoveredForeign = File(context.filesDir, "proot/rootfs").listFiles()
+            ?.filter { dir ->
+                dir.isDirectory && dir.name !in knownIds && (
+                    rootfsFilesPresent(dir) ||
+                        File(dir, ROOTFS_INSTALLING_MARKER).exists() ||
+                        File(dir, ROOTFS_READY_MARKER).exists()
+                    )
+            }
+            ?.mapNotNull { dir ->
+                val (parent, arch) = DistroCatalog.foreignCatalogSpec(dir.name) ?: return@mapNotNull null
+                DistroCatalog.customDistro(
+                    id = dir.name,
+                    label = "${parent.label} (${arch.slug})",
+                    family = parent.family,
+                    sizeMb = parent.sizeEstimateMb,
+                )
+            }
+            .orEmpty()
+        val combined = parsed + discoveredForeign
+        DistroCatalog.registerCustomDistros(combined)
+        if (combined.isNotEmpty()) Log.d(TAG, "Registered ${combined.size} custom distro(s): ${combined.map { it.id }}")
     }
 
     /** Persist the current custom-distro set and re-register it. */
@@ -1926,6 +2050,7 @@ class ProotManager constructor(
         }
         prefs.edit().putString(PREF_CUSTOM_DISTROS, arr.toString()).apply()
         DistroCatalog.registerCustomDistros(distros)
+        bumpCatalogRev()
     }
 
     /** Custom (user-imported) distros currently registered. */
@@ -1977,6 +2102,7 @@ class ProotManager constructor(
             if (expectedSha256 != null && foreignSpec != null && canResumeExtractedRootfs(targetDir, foreignSpec.second)) {
                 Log.i(TAG, "[import $slug] resuming post-extract setup on existing incomplete rootfs")
                 withContext(Dispatchers.IO) {
+                    runCatching { File(targetDir, ROOTFS_INSTALLING_MARKER).writeText("installing\n") }
                     applyResolvConf(targetDir)
                     seedRootHome(targetDir)
                     runCatching { File(targetDir, ROOTFS_ARCH_MARKER).writeText("${foreignSpec.second.abi}\n") }
@@ -2065,6 +2191,8 @@ class ProotManager constructor(
                 if (targetDir.exists()) {
                     forceDeleteRecursively(targetDir)
                 }
+                targetDir.mkdirs()
+                runCatching { File(targetDir, ROOTFS_INSTALLING_MARKER).writeText("installing\n") }
                 // Try the requested strip first; on a bin/sh-not-found failure
                 // with strip=0, retry with strip=1 (proot-distro tarballs wrap
                 // the rootfs in a single top-level dir). Saves the user from
@@ -2075,6 +2203,8 @@ class ProotManager constructor(
                     if (stripComponents == 0 && (e.message?.contains("bin/sh not found") == true)) {
                         Log.d(TAG, "[import $slug] strip=0 had no bin/sh — retrying with strip=1")
                         forceDeleteRecursively(targetDir)
+                        targetDir.mkdirs()
+                        runCatching { File(targetDir, ROOTFS_INSTALLING_MARKER).writeText("installing\n") }
                         extractTarball(tarball, targetDir, RootfsSource(url = "", sha256 = "", format = format, stripComponents = 1))
                     } else {
                         throw e
@@ -2131,10 +2261,12 @@ class ProotManager constructor(
 
             runCatching { File(targetDir, ROOTFS_READY_MARKER).writeText("ready\n") }
                 .onFailure { Log.w(TAG, "import marker write failed for $slug: ${it.message}") }
+            runCatching { File(targetDir, ROOTFS_INSTALLING_MARKER).delete() }
             cleanupCachedRootfsArchives(slug)
 
             lastFailedDistroId = null
             _state.value = SetupState.Ready
+            bumpCatalogRev()
             installLogRepository.logEvent(
                 distroId = slug, phase = "Ready", exit = 0, ok = true,
                 message = "Imported rootfs ($sizeMb MB, ${System.currentTimeMillis() - installStartedAt}ms)",
@@ -2323,7 +2455,10 @@ class ProotManager constructor(
         if (prefs.getBoolean(PREF_MARKERS_BACKFILLED, false)) return
         for (distro in DistroCatalog.all) {
             val dir = rootfsDirFor(distro.id)
-            if (rootfsFilesPresent(dir) && !File(dir, ROOTFS_READY_MARKER).exists()) {
+            if (rootfsFilesPresent(dir) &&
+                !File(dir, ROOTFS_READY_MARKER).exists() &&
+                !File(dir, ROOTFS_INSTALLING_MARKER).exists()
+            ) {
                 runCatching { File(dir, ROOTFS_READY_MARKER).writeText("legacy\n") }
                     .onFailure { Log.w(TAG, "Backfill marker failed for ${distro.id}: ${it.message}") }
             }
@@ -2402,6 +2537,7 @@ class ProotManager constructor(
             if (canResumeExtractedRootfs(targetDir, expectedForeignArch = null)) {
                 Log.i(TAG, "[install ${distro.id}] resuming post-extract setup on existing incomplete rootfs")
                 withContext(Dispatchers.IO) {
+                    runCatching { File(targetDir, ROOTFS_INSTALLING_MARKER).writeText("installing\n") }
                     applyResolvConf(targetDir)
                     seedRootHome(targetDir)
                 }
@@ -2482,6 +2618,8 @@ class ProotManager constructor(
                 // so the rootfs can't read as complete until this install
                 // finishes (#262).
                 File(targetDir, ROOTFS_READY_MARKER).delete()
+                targetDir.mkdirs()
+                runCatching { File(targetDir, ROOTFS_INSTALLING_MARKER).writeText("installing\n") }
                 Log.d(TAG, "[extract ${distro.id}] start")
                 extractTarball(tarball, targetDir, source)
                 Log.d(TAG, "[extract ${distro.id}] done dir=${targetDir.absolutePath}")
@@ -2643,10 +2781,12 @@ class ProotManager constructor(
         // for ready (#262).
         runCatching { File(rootfsDirFor(distro.id), ROOTFS_READY_MARKER).writeText("ready\n") }
             .onFailure { Log.w(TAG, "Failed to write rootfs ready marker for ${distro.id}: ${it.message}") }
+        runCatching { File(rootfsDirFor(distro.id), ROOTFS_INSTALLING_MARKER).delete() }
         cleanupCachedRootfsArchives(distro.id)
 
         lastFailedDistroId = null
         _state.value = SetupState.Ready
+        bumpCatalogRev()
         installLogRepository.logEvent(
             distroId = distro.id,
             phase = "Ready",
@@ -4680,9 +4820,12 @@ chmod +x /root/.vnc/xstartup""")
             File(activeRootfsDir, "root").mkdirs()
             File(activeRootfsDir, "root/.haven-desktop")
                 .writeText((installedDesktops + de).joinToString("\n") { it.name })
+            File(activeRootfsDir, "root/.haven-desktop-config-version")
+                .writeText("$DESKTOP_CONFIG_SCHEMA_VERSION\n")
             if (de.verifyBinary.startsWith("root/.haven-")) {
                 File(activeRootfsDir, de.verifyBinary).writeText(de.name)
             }
+            bumpCatalogRev()
             installLogRepository.logEvent(
                 distroId = activeDistro.id,
                 phase = "DeConfig:${de.spec.id}",
@@ -5039,6 +5182,16 @@ chmod +x /root/.vnc/xstartup""")
         stageWayvncBuildScript()
         stageQemu11BuildScript()
         val guestUser = ensureGuestUser(activeRootfsDir, activeDistroId)
+        val homeDirs = buildList {
+            add(File(activeRootfsDir, "root"))
+            if (!guestUser.isRoot) {
+                add(File(activeRootfsDir, guestUser.home.trimStart('/')))
+            }
+        }
+        for (homeDir in homeDirs) {
+            File(homeDir, ".cache").mkdirs()
+            File(homeDir, ".config").mkdirs()
+        }
         for ((relPath, content) in de.spec.configSeed) {
             for (seedPath in configSeedPathsForGuestUser(relPath, guestUser)) {
                 val target = File(activeRootfsDir, seedPath)
@@ -5046,8 +5199,12 @@ chmod +x /root/.vnc/xstartup""")
                     runCatching { target.readText() }.getOrNull()
                 } else null
                 if (existing == content) continue
+                val staleHavenSwayDefault = de == DesktopEnvironment.SWAY &&
+                    existing != null &&
+                    existing.startsWith("# Haven nested-wayland default config") &&
+                    (!existing.contains("output HEADLESS-1 dpms on") || !existing.contains("1280x720@60Hz"))
                 val migrate = existing != null &&
-                    de.spec.legacyConfigMarkers.any { existing.contains(it) }
+                    (staleHavenSwayDefault || de.spec.legacyConfigMarkers.any { existing.contains(it) })
                 if (existing == null || migrate) {
                     target.parentFile?.mkdirs()
                     target.writeText(content)
@@ -5060,7 +5217,20 @@ chmod +x /root/.vnc/xstartup""")
             }
         }
         if (de.spec.launch is LaunchSpec.NestedWayland) {
+            for (homeDir in homeDirs) {
+                val fuzzelFile = File(homeDir, ".config/fuzzel/fuzzel.ini")
+                if (fuzzelFile.exists() &&
+                    runCatching { fuzzelFile.readText().contains("launch-prefix=") }.getOrDefault(false)
+                ) {
+                    fuzzelFile.delete()
+                }
+            }
             writeNestedWaylandFuzzelConfig(overwriteExisting = false)
+        }
+        runCatching {
+            val stamp = File(activeRootfsDir, "root/.haven-desktop-config-version")
+            stamp.parentFile?.mkdirs()
+            stamp.writeText("$DESKTOP_CONFIG_SCHEMA_VERSION\n")
         }
     }
 
@@ -5110,6 +5280,7 @@ chmod +x /root/.vnc/xstartup""")
             if (de.verifyBinary.startsWith("root/.haven-")) {
                 File(activeRootfsDir, de.verifyBinary).delete()
             }
+            bumpCatalogRev()
             Log.d(TAG, "${de.label} uninstalled, remaining: ${others.map { it.name }}")
             _desktopState.value = DesktopSetupState.Complete
         } catch (e: Exception) {
@@ -5494,6 +5665,7 @@ chmod +x /root/.vnc/xstartup""")
             forceDeleteRecursively(File(context.filesDir, "proot/rootfs/alpine"))
         }
         _state.value = SetupState.NotInstalled
+        bumpCatalogRev()
     }
 
     /**
@@ -5525,6 +5697,7 @@ chmod +x /root/.vnc/xstartup""")
             reconcileActiveDistro()
         }
         _state.value = if (isReady) SetupState.Ready else SetupState.NotInstalled
+        bumpCatalogRev()
         Log.d(TAG, "Deleted distro: $distroId")
     }
 

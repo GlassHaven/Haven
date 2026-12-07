@@ -242,4 +242,30 @@ class PacmanPackageOpsTest {
             tmpDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `PackageInstallProgressTracker deduplicates detached sig download lines and clamps counter (#840)`() {
+        val tracker = PackageInstallProgressTracker()
+        tracker.onLine("Packages (118) pkg1-1.0-1  pkg2-1.0-1")
+        assertEquals(118, tracker.totalPackages)
+
+        // libalpm emits ALPM_DOWNLOAD_INIT for both `<pkg>.pkg.tar.zst` and
+        // `<pkg>.pkg.tar.zst.sig`, and pacman's clean_filename() strips both at
+        // `.pkg` so each package prints `" <pkg> downloading..."` twice.
+        for (i in 1..118) {
+            val pkg = "pkg$i-1.0-1-x86_64"
+            val first = tracker.onLine(" $pkg downloading...")
+            assertEquals("Downloading $pkg ($i/118)...", first?.first)
+            val dupSig = tracker.onLine(" $pkg downloading...")
+            assertEquals("duplicate .sig download line must not increment counter", null, dupSig)
+        }
+    }
+
+    @Test
+    fun `LINE_BUFFERED_PACMAN_INIT uses stdbuf -oL so non-TTY pipe lines flush immediately (#840)`() {
+        val cmd = pacman.installCmd(listOf("sway"))
+        assertTrue("Expected stdbuf -oL init in Pacman command, got: $cmd", cmd.contains("stdbuf -oL"))
+        val hookCmd = DistroCatalog.ARCH_LINUX.postExtractHooks.first { it.id == "pacman -Syu" }.command
+        assertTrue("Expected stdbuf -oL init in ARCH_LINUX hook, got: $hookCmd", hookCmd.contains("stdbuf -oL"))
+    }
 }

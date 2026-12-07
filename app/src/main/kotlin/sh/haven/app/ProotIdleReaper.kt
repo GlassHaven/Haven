@@ -73,6 +73,17 @@ class ProotIdleReaper @Inject constructor(
         if (serviceRunning) return
         if (localSessionManager.systemVmManager.isRunning) return
         if (localSessionManager.desktopManager.desktops.value.isNotEmpty()) return
+        val proot = localSessionManager.prootManager
+        val rootfsSetupInFlight = when (proot.state.value) {
+            is sh.haven.core.local.ProotManager.SetupState.Downloading,
+            sh.haven.core.local.ProotManager.SetupState.Extracting,
+            is sh.haven.core.local.ProotManager.SetupState.Initializing -> true
+            sh.haven.core.local.ProotManager.SetupState.NotInstalled,
+            sh.haven.core.local.ProotManager.SetupState.Ready,
+            is sh.haven.core.local.ProotManager.SetupState.Error -> false
+        }
+        if (rootfsSetupInFlight) return
+        if (proot.desktopState.value is sh.haven.core.local.ProotManager.DesktopSetupState.Installing) return
         localSessionManager.disconnectAll()
         localSessionManager.killOrphanedGuestProot()
     }

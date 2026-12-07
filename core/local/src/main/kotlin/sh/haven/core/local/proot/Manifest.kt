@@ -507,9 +507,10 @@ object DistroCatalog {
             RootfsHook(
                 id = "pacman -Syu",
                 command = "rm -f /var/lib/pacman/db.lck /etc/pacman.d/gnupg/*.lock /etc/pacman.d/gnupg/.#lk* 2>/dev/null; " +
+                    "${Pacman.LINE_BUFFERED_PACMAN_INIT} " +
                     "${Pacman.ENSURE_KEYRING} " +
-                    "pacman -Sy --noconfirm --needed archlinux-keyring && " +
-                    "{ rm -f /var/lib/pacman/db.lck; pacman -Su --noconfirm; }",
+                    "\$HAVEN_STDBUF pacman -Sy --noconfirm --needed archlinux-keyring && " +
+                    "{ rm -f /var/lib/pacman/db.lck; \$HAVEN_STDBUF pacman -Su --noconfirm; }",
             ),
             RootfsHook(
                 id = "locale-gen en_US.UTF-8",
@@ -978,7 +979,10 @@ object DesktopCatalog {
         // Migrate existing installs off the crashing fuzzel autostart at
         // launch — their write-if-absent config would otherwise stay
         // frozen on the broken default (#162).
-        legacyConfigMarkers = listOf("exec sleep 1 && fuzzel"),
+        legacyConfigMarkers = listOf(
+            "exec sleep 1 && fuzzel",
+            "output HEADLESS-1 mode 1280x720@60\n",
+        ),
     )
 
     val HYPRLAND = DesktopEnvironmentSpec(

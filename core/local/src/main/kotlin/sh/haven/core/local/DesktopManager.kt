@@ -212,13 +212,13 @@ class DesktopManager @Inject constructor(
                 // per-DE process spawner is dispatched on launch type.
                 //
                 // Migrate a superseded Haven config first (e.g. the
-                // fuzzel→foot autostart swap, #162) so existing installs
+                // fuzzel→foot autostart swap, #162 / #840) so existing installs
                 // with a frozen write-if-absent config pick up the fix on
                 // the next start rather than only on a fresh install.
                 prootManager.migrateDesktopConfigs(de)
             }
             is LaunchSpec.X11Vnc -> {
-                // Falls through to the X11/VNC launch below.
+                prootManager.migrateDesktopConfigs(de)
             }
         }
 

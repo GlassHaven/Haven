@@ -26,6 +26,8 @@ class ProotIdleReaperTest {
         serviceRunning: Boolean = false,
         vmRunning: Boolean = false,
         desktopRunning: Boolean = false,
+        rootfsState: sh.haven.core.local.ProotManager.SetupState = sh.haven.core.local.ProotManager.SetupState.Ready,
+        desktopSetupState: sh.haven.core.local.ProotManager.DesktopSetupState = sh.haven.core.local.ProotManager.DesktopSetupState.Idle,
     ): ProotIdleReaper {
         every { prefs.prootIdleTimeoutMinutes } returns flowOf(timeoutMinutes)
         val svcMap = if (serviceRunning) {
@@ -44,6 +46,8 @@ class ProotIdleReaperTest {
                 emptyMap()
             },
         )
+        every { local.prootManager.state } returns MutableStateFlow(rootfsState)
+        every { local.prootManager.desktopState } returns MutableStateFlow(desktopSetupState)
         return ProotIdleReaper(local, services, prefs)
     }
 
@@ -71,6 +75,26 @@ class ProotIdleReaperTest {
     @Test
     fun `reap is suppressed while a desktop is running`() {
         reaper(15, desktopRunning = true).reap()
+        verify(exactly = 0) { local.disconnectAll() }
+        verify(exactly = 0) { local.killOrphanedGuestProot() }
+    }
+
+    @Test
+    fun `reap is suppressed while rootfs setup or desktop package install is in flight (#840)`() {
+        reaper(
+            15,
+            rootfsState = sh.haven.core.local.ProotManager.SetupState.Initializing("pacman -Syu"),
+        ).reap()
+        verify(exactly = 0) { local.disconnectAll() }
+        verify(exactly = 0) { local.killOrphanedGuestProot() }
+
+        reaper(
+            15,
+            desktopSetupState = sh.haven.core.local.ProotManager.DesktopSetupState.Installing(
+                "Installing Sway...",
+                sh.haven.core.local.ProotManager.DesktopEnvironment.SWAY,
+            ),
+        ).reap()
         verify(exactly = 0) { local.disconnectAll() }
         verify(exactly = 0) { local.killOrphanedGuestProot() }
     }

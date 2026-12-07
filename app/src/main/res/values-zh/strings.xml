@@ -450,4 +450,12 @@
     <string name="app_desktop_spice_compression_cd">SPICE 图像压缩</string>
     <string name="app_desktop_spice_compression_auto">自动（服务器默认）</string>
     <string name="app_desktop_spice_compression_off">关闭（不压缩）</string>
+    <string name="app_desktop_pull_oci_image">拉取 OCI / Docker 镜像…</string>
+    <string name="app_desktop_oci_dialog_title">拉取 OCI / Docker 镜像</string>
+    <string name="app_desktop_oci_description">无需容器守护进程，直接从 Docker Hub、GHCR、Quay 或其他 OCI v2 镜像仓库下载公开镜像并将各层解压为客户机 rootfs。</string>
+    <string name="app_desktop_oci_ref_hint">镜像引用（例如 ubuntu:24.04 或 ghcr.io/owner/app:tag）</string>
+    <string name="app_desktop_oci_arch">架构</string>
+    <string name="app_desktop_oci_auto">自动</string>
+    <string name="app_desktop_oci_confirm">拉取</string>
+    <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d MB</string>
 </resources>

@@ -470,4 +470,12 @@
     <string name="app_desktop_spice_compression_cd">ضغط صور SPICE</string>
     <string name="app_desktop_spice_compression_auto">تلقائي (افتراضي الخادم)</string>
     <string name="app_desktop_spice_compression_off">إيقاف (بدون ضغط)</string>
+    <string name="app_desktop_pull_oci_image">سحب صورة OCI / Docker…</string>
+    <string name="app_desktop_oci_dialog_title">سحب صورة OCI / Docker</string>
+    <string name="app_desktop_oci_description">نزّل صورة حاوية عامة مباشرة من Docker Hub أو GHCR أو Quay أو أي سجل OCI v2 واستخرج طبقاتها إلى نظام جذر ضيف بدون خدمة حاويات.</string>
+    <string name="app_desktop_oci_ref_hint">مرجع الصورة (مثل ubuntu:24.04 أو ghcr.io/owner/app:tag)</string>
+    <string name="app_desktop_oci_arch">المعمارية</string>
+    <string name="app_desktop_oci_auto">تلقائي</string>
+    <string name="app_desktop_oci_confirm">سحب</string>
+    <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d م.ب</string>
 </resources>

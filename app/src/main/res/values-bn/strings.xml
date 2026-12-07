@@ -454,4 +454,12 @@
     <string name="app_desktop_spice_compression_cd">SPICE ছবি সংকোচন</string>
     <string name="app_desktop_spice_compression_auto">স্বয়ংক্রিয় (সার্ভার ডিফল্ট)</string>
     <string name="app_desktop_spice_compression_off">বন্ধ (অসংকুচিত)</string>
+    <string name="app_desktop_pull_oci_image">OCI / Docker ইমেজ পুল করুন…</string>
+    <string name="app_desktop_oci_dialog_title">OCI / Docker ইমেজ পুল</string>
+    <string name="app_desktop_oci_description">কনটেইনার ডেমন ছাড়াই সরাসরি Docker Hub, GHCR, Quay বা অন্য OCI v2 রেজিস্ট্রি থেকে পাবলিক ইমেজ ডাউনলোড করে গেস্ট রুটএফএসে এক্সট্র্যাক্ট করুন।</string>
+    <string name="app_desktop_oci_ref_hint">ইমেজ রেফারেন্স (যেমন ubuntu:24.04 বা ghcr.io/owner/app:tag)</string>
+    <string name="app_desktop_oci_arch">আর্কিটেকচার</string>
+    <string name="app_desktop_oci_auto">স্বয়ংক্রিয়</string>
+    <string name="app_desktop_oci_confirm">পুল</string>
+    <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d MB</string>
 </resources>

@@ -8591,6 +8591,169 @@
       "sr": "Искључено (некомпримовано)",
       "zh": "关闭（不压缩）"
      }
+    },
+    {
+     "name": "app_desktop_pull_oci_image",
+     "en": "Pull OCI / Docker image…",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "سحب صورة OCI / Docker…",
+      "bn": "OCI / Docker ইমেজ পুল করুন…",
+      "de": "OCI- / Docker-Image abrufen…",
+      "es": "Descargar imagen OCI / Docker…",
+      "fr": "Télécharger une image OCI / Docker…",
+      "hi": "OCI / Docker इमेज पुल करें…",
+      "ja": "OCI / Docker イメージを取得…",
+      "ko": "OCI / Docker 이미지 가져오기…",
+      "pt": "Baixar imagem OCI / Docker…",
+      "ru": "Скачать образ OCI / Docker…",
+      "sr": "Преузми OCI / Docker слику…",
+      "zh": "拉取 OCI / Docker 镜像…"
+     }
+    },
+    {
+     "name": "app_desktop_oci_dialog_title",
+     "en": "Pull OCI / Docker image",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "سحب صورة OCI / Docker",
+      "bn": "OCI / Docker ইমেজ পুল",
+      "de": "OCI- / Docker-Image abrufen",
+      "es": "Descargar imagen OCI / Docker",
+      "fr": "Télécharger une image OCI / Docker",
+      "hi": "OCI / Docker इमेज पुल करें",
+      "ja": "OCI / Docker イメージを取得",
+      "ko": "OCI / Docker 이미지 가져오기",
+      "pt": "Baixar imagem OCI / Docker",
+      "ru": "Скачать образ OCI / Docker",
+      "sr": "Преузми OCI / Docker слику",
+      "zh": "拉取 OCI / Docker 镜像"
+     }
+    },
+    {
+     "name": "app_desktop_oci_description",
+     "en": "Download a public container image directly from Docker Hub, GHCR, Quay, or another OCI v2 registry and extract its layers into a guest rootfs without a container daemon.",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "نزّل صورة حاوية عامة مباشرة من Docker Hub أو GHCR أو Quay أو أي سجل OCI v2 واستخرج طبقاتها إلى نظام جذر ضيف بدون خدمة حاويات.",
+      "bn": "কনটেইনার ডেমন ছাড়াই সরাসরি Docker Hub, GHCR, Quay বা অন্য OCI v2 রেজিস্ট্রি থেকে পাবলিক ইমেজ ডাউনলোড করে গেস্ট রুটএফএসে এক্সট্র্যাক্ট করুন।",
+      "de": "Öffentliches Container-Image direkt von Docker Hub, GHCR, Quay oder einer anderen OCI-v2-Registry laden und ohne Container-Daemon als Gast-Rootfs entpacken.",
+      "es": "Descarga una imagen pública directamente desde Docker Hub, GHCR, Quay u otro registro OCI v2 y extrae sus capas en un rootfs invitado sin demonio de contenedores.",
+      "fr": "Téléchargez une image publique directement depuis Docker Hub, GHCR, Quay ou un autre registre OCI v2 et extrayez ses couches dans un rootfs invité sans démon de conteneur.",
+      "hi": "कंटेनर डेमन के बिना सीधे Docker Hub, GHCR, Quay या अन्य OCI v2 रजिस्ट्री से सार्वजनिक कंटेनर इमेज डाउनलोड करें और उसकी लेयर्स गेस्ट rootfs में निकालें।",
+      "ja": "コンテナデーモンなしで Docker Hub、GHCR、Quay などの OCI v2 レジストリから公開イメージを直接ダウンロードし、レイヤーをゲスト rootfs に展開します。",
+      "ko": "컨테이너 데몬 없이 Docker Hub, GHCR, Quay 또는 기타 OCI v2 레지스트리에서 공개 이미지를 직접 받아 게스트 rootfs로 레이어를 추출합니다.",
+      "pt": "Baixe uma imagem pública diretamente do Docker Hub, GHCR, Quay ou outro registro OCI v2 e extraia suas camadas para um rootfs convidado sem daemon de contêiner.",
+      "ru": "Загрузите публичный образ контейнера напрямую из Docker Hub, GHCR, Quay или другого реестра OCI v2 и распакуйте его слои в гостевой rootfs без демона контейнеров.",
+      "sr": "Преузмите јавну контејнерску слику директно са Docker Hub, GHCR, Quay или другог OCI v2 регистра и распакујте њене слојеве у гостујући rootfs без контејнерског демона.",
+      "zh": "无需容器守护进程，直接从 Docker Hub、GHCR、Quay 或其他 OCI v2 镜像仓库下载公开镜像并将各层解压为客户机 rootfs。"
+     }
+    },
+    {
+     "name": "app_desktop_oci_ref_hint",
+     "en": "Image reference (e.g. ubuntu:24.04 or ghcr.io/owner/app:tag)",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "مرجع الصورة (مثل ubuntu:24.04 أو ghcr.io/owner/app:tag)",
+      "bn": "ইমেজ রেফারেন্স (যেমন ubuntu:24.04 বা ghcr.io/owner/app:tag)",
+      "de": "Image-Referenz (z. B. ubuntu:24.04 oder ghcr.io/owner/app:tag)",
+      "es": "Referencia de imagen (p. ej. ubuntu:24.04 o ghcr.io/owner/app:tag)",
+      "fr": "Référence d\\'image (ex. ubuntu:24.04 ou ghcr.io/owner/app:tag)",
+      "hi": "इमेज संदर्भ (जैसे ubuntu:24.04 या ghcr.io/owner/app:tag)",
+      "ja": "イメージ参照 (例: ubuntu:24.04 または ghcr.io/owner/app:tag)",
+      "ko": "이미지 참조 (예: ubuntu:24.04 또는 ghcr.io/owner/app:tag)",
+      "pt": "Referência da imagem (ex.: ubuntu:24.04 ou ghcr.io/owner/app:tag)",
+      "ru": "Ссылка на образ (например ubuntu:24.04 или ghcr.io/owner/app:tag)",
+      "sr": "Референца слике (нпр. ubuntu:24.04 или ghcr.io/owner/app:tag)",
+      "zh": "镜像引用（例如 ubuntu:24.04 或 ghcr.io/owner/app:tag）"
+     }
+    },
+    {
+     "name": "app_desktop_oci_arch",
+     "en": "Architecture",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "المعمارية",
+      "bn": "আর্কিটেকচার",
+      "de": "Architektur",
+      "es": "Arquitectura",
+      "fr": "Architecture",
+      "hi": "आर्किटेक्चर",
+      "ja": "アーキテクチャ",
+      "ko": "아키텍처",
+      "pt": "Arquitetura",
+      "ru": "Архитектура",
+      "sr": "Архитектура",
+      "zh": "架构"
+     }
+    },
+    {
+     "name": "app_desktop_oci_auto",
+     "en": "Auto",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "تلقائي",
+      "bn": "স্বয়ংক্রিয়",
+      "de": "Automatisch",
+      "es": "Automático",
+      "fr": "Auto",
+      "hi": "स्वतः",
+      "ja": "自動",
+      "ko": "자동",
+      "pt": "Automático",
+      "ru": "Авто",
+      "sr": "Аутоматски",
+      "zh": "自动"
+     }
+    },
+    {
+     "name": "app_desktop_oci_confirm",
+     "en": "Pull",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "سحب",
+      "bn": "পুল",
+      "de": "Abrufen",
+      "es": "Descargar",
+      "fr": "Télécharger",
+      "hi": "पुल करें",
+      "ja": "取得",
+      "ko": "가져오기",
+      "pt": "Baixar",
+      "ru": "Скачать",
+      "sr": "Преузми",
+      "zh": "拉取"
+     }
+    },
+    {
+     "name": "app_desktop_oci_subtitle",
+     "en": "OCI · %1$s · %2$d MB",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$s",
+      "%2$d"
+     ],
+     "t": {
+      "ar": "OCI · %1$s · %2$d م.ب",
+      "bn": "OCI · %1$s · %2$d MB",
+      "de": "OCI · %1$s · %2$d MB",
+      "es": "OCI · %1$s · %2$d MB",
+      "fr": "OCI · %1$s · %2$d Mo",
+      "hi": "OCI · %1$s · %2$d MB",
+      "ja": "OCI · %1$s · %2$d MB",
+      "ko": "OCI · %1$s · %2$d MB",
+      "pt": "OCI · %1$s · %2$d MB",
+      "ru": "OCI · %1$s · %2$d МБ",
+      "sr": "OCI · %1$s · %2$d MB",
+      "zh": "OCI · %1$s · %2$d MB"
+     }
     }
    ]
   },

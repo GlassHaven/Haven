@@ -27,10 +27,15 @@ import sh.haven.core.local.proot.DistroCatalog
 import sh.haven.core.local.proot.LaunchSpec
 import sh.haven.core.local.proot.MirrorCatalog
 import sh.haven.core.local.proot.MirrorRegion
+import sh.haven.core.local.proot.OciImageClient
+import sh.haven.core.local.proot.OciImageMetadata
+import sh.haven.core.local.proot.OciImageRef
+import sh.haven.core.local.proot.OciRegistryException
 import sh.haven.core.local.proot.PackageFamily
 import sh.haven.core.local.proot.PackageOps
 import sh.haven.core.local.proot.RootfsFormat
 import sh.haven.core.local.proot.RootfsSource
+import sh.haven.core.local.proot.detectRootfsPackageFamily
 import sh.haven.core.security.CredentialEncryption
 import java.io.BufferedInputStream
 import java.io.File
@@ -105,6 +110,9 @@ internal const val ROOTFS_ARCH_MARKER = ".haven-rootfs-arch"
  * link groups — are persisted here and re-applied when the rootfs is exported.
  */
 internal const val ROOTFS_TAR_ATTRS_FILE = ".haven-tar-attrs"
+
+/** OCI / Docker image config & digest sidecar stored at `<rootfs>/.haven-oci.json` (#863). */
+internal const val ROOTFS_OCI_METADATA_FILE = ".haven-oci.json"
 
 internal data class TarEntryAttrs(
     val mode: Int,
@@ -2282,6 +2290,172 @@ class ProotManager constructor(
         }
     }
 
+    /** Read persisted OCI image metadata for [distroId], if it was pulled from an OCI/Docker registry (#863). */
+    fun readOciMetadata(distroId: String): OciImageMetadata? {
+        val metaFile = File(rootfsDirFor(distroId), ROOTFS_OCI_METADATA_FILE)
+        if (!metaFile.isFile) return null
+        return runCatching { OciImageMetadata.fromJson(metaFile.readText(Charsets.UTF_8)) }.getOrNull()
+    }
+
+    /**
+     * Pull an OCI / Docker container image directly from a v2 registry (`ubuntu:24.04`,
+     * `ghcr.io/owner/repo:tag`, `alpine@sha256:...`) and extract its ordered layers
+     * (applying `.wh.<name>` and `.wh..wh..opq` whiteouts) into a Haven guest rootfs (#863).
+     *
+     * Requires no container daemon or user namespaces. Foreign-arch images (e.g. `linux/amd64`
+     * on `arm64`) are marked with [ROOTFS_ARCH_MARKER] so they run transparently under
+     * Haven's bundled `qemu-user` loader (#325).
+     */
+    suspend fun pullOciRootfs(
+        imageReference: String,
+        id: String? = null,
+        label: String? = null,
+        familyOverride: PackageFamily? = null,
+        archOverride: Arch? = null,
+        allowForeignArchFallback: Boolean = true,
+        ociClient: OciImageClient = OciImageClient(),
+    ) {
+        val ref = OciImageRef.parse(imageReference)
+        val slug = id?.trim()?.takeIf { it.isNotEmpty() } ?: ref.suggestedDistroSlug()
+        require(slug.matches(Regex("[a-z0-9][a-z0-9._-]*"))) {
+            "Distro id must be a slug (lowercase letters, digits, ., _, -): got '$slug'"
+        }
+        val displayLabel = label?.trim()?.takeIf { it.isNotEmpty() } ?: ref.suggestedLabel()
+        val targetArch = archOverride ?: Arch.current() ?: Arch.AARCH64
+
+        val installStartedAt = System.currentTimeMillis()
+        var currentPhase: Phase = Phase.RootfsDownload
+        val targetDir = File(context.filesDir, "proot/rootfs/$slug")
+        val blobCacheDir = File(context.cacheDir, "oci-blobs")
+
+        try {
+            _state.value = SetupState.Downloading(0)
+            installLogRepository.logEvent(
+                distroId = slug,
+                phase = "RootfsDownload",
+                message = "OCI pull: ${ref.canonicalDisplay()} (${targetArch.slug})",
+            )
+
+            val (resolved, pulledLayers) = withContext(Dispatchers.IO) {
+                ociClient.resolveAndDownloadLayers(
+                    ref = ref,
+                    targetArch = targetArch,
+                    cacheDir = blobCacheDir,
+                    allowForeignArchFallback = allowForeignArchFallback,
+                ) { pct ->
+                    _state.value = SetupState.Downloading(pct)
+                }
+            }
+
+            currentPhase = Phase.RootfsExtract
+            _state.value = SetupState.Extracting
+            val detectedFamily = withContext(Dispatchers.IO) {
+                if (targetDir.exists()) {
+                    forceDeleteRecursively(targetDir)
+                }
+                targetDir.mkdirs()
+                runCatching { File(targetDir, ROOTFS_INSTALLING_MARKER).writeText("installing\n") }
+
+                for (layer in pulledLayers) {
+                    extractTarball(
+                        tarball = layer.file,
+                        destDir = targetDir,
+                        source = RootfsSource(
+                            url = "",
+                            sha256 = "",
+                            format = layer.descriptor.format,
+                            stripComponents = 0,
+                        ),
+                        applyOciWhiteouts = true,
+                        requireBinSh = false,
+                    )
+                }
+
+                if (!hasGuestShell(targetDir)) {
+                    throw OciRegistryException(
+                        "Image '${ref.canonicalDisplay()}' contains no /bin/sh or /usr/bin/sh " +
+                            "(scratch / distroless container); Haven guest environments require a POSIX shell.",
+                    )
+                }
+
+                runCatching {
+                    File(targetDir, ROOTFS_OCI_METADATA_FILE)
+                        .writeText(resolved.metadata.toJson(), Charsets.UTF_8)
+                }
+                val envScript = resolved.metadata.renderProfileEnvScript()
+                if (envScript.isNotEmpty()) {
+                    runCatching {
+                        val profileDir = File(targetDir, "etc/profile.d")
+                        if (!java.nio.file.Files.isSymbolicLink(profileDir.toPath())) {
+                            profileDir.mkdirs()
+                            val envFile = File(profileDir, "haven-oci-env.sh")
+                            envFile.writeText(envScript, Charsets.UTF_8)
+                            applyPosixMode(envFile, 0b110_100_100)
+                        }
+                    }
+                }
+
+                applyResolvConf(targetDir)
+                seedRootHome(targetDir)
+
+                detectRootfsArch(targetDir)?.let { arch ->
+                    runCatching { File(targetDir, ROOTFS_ARCH_MARKER).writeText("${arch.abi}\n") }
+                    if (arch != Arch.current()) {
+                        Log.i(TAG, "[oci $slug] foreign-arch rootfs (${arch.abi}) — will run under qemu-user")
+                        installLogRepository.logEvent(
+                            distroId = slug,
+                            phase = "RootfsExtract",
+                            message = "Foreign-arch OCI image (${arch.abi}): runs under qemu-user emulation",
+                        )
+                    }
+                }
+
+                pulledLayers.forEach { runCatching { it.file.delete() } }
+                familyOverride ?: detectRootfsPackageFamily(targetDir)
+            }
+
+            val sizeMb = runCatching { (folderSize(targetDir) / (1024 * 1024)).toInt() }.getOrDefault(0)
+            val isBuiltin = DistroCatalog.isBuiltin(slug)
+            if (!isBuiltin) {
+                val custom = DistroCatalog.customDistro(slug, displayLabel, detectedFamily, sizeMb)
+                persistCustomDistros((customDistros.filter { it.id != slug }) + custom)
+            }
+            setActiveDistroId(slug)
+
+            runCatching { File(targetDir, ROOTFS_READY_MARKER).writeText("ready\n") }
+                .onFailure { Log.w(TAG, "oci ready marker write failed for $slug: ${it.message}") }
+            runCatching { File(targetDir, ROOTFS_INSTALLING_MARKER).delete() }
+
+            lastFailedDistroId = null
+            _state.value = SetupState.Ready
+            bumpCatalogRev()
+            installLogRepository.logEvent(
+                distroId = slug,
+                phase = "Ready",
+                exit = 0,
+                ok = true,
+                message = "Pulled OCI image ${ref.canonicalDisplay()} (${pulledLayers.size} layers, $sizeMb MB, ${System.currentTimeMillis() - installStartedAt}ms)",
+            )
+            Log.d(TAG, "[oci $slug] complete (${ref.canonicalDisplay()}, $sizeMb MB)")
+        } catch (e: kotlinx.coroutines.CancellationException) {
+            throw e
+        } catch (e: Exception) {
+            lastFailedDistroId = slug
+            Log.e(TAG, "[oci $currentPhase] failed", e)
+            installLogRepository.logEvent(
+                distroId = slug,
+                phase = currentPhase.name,
+                ok = false,
+                message = e.message ?: "OCI pull failed",
+            )
+            _state.value = SetupState.Error(
+                phase = currentPhase,
+                message = e.message ?: "OCI pull failed",
+                logTail = "",
+            )
+        }
+    }
+
     /**
      * Install or resume a foreign-arch catalog distro (e.g. `archlinux-x86_64`,
      * #325 / #840) via [importRootfs] using its pinned catalog [RootfsSource].
@@ -2424,17 +2598,44 @@ class ProotManager constructor(
      * readable is found; callers treat that as "assume host arch".
      */
     internal fun detectRootfsArch(rootfsDir: File): Arch? {
-        for (rel in listOf("bin/busybox", "usr/bin/env", "bin/ls", "bin/sh")) {
-            var f = File(rootfsDir, rel)
-            var hops = 0
-            while (hops++ < 4 && java.nio.file.Files.isSymbolicLink(f.toPath())) {
-                val target = java.nio.file.Files.readSymbolicLink(f.toPath()).toString()
-                f = if (target.startsWith("/")) File(rootfsDir, target.trimStart('/'))
-                else File(f.parentFile, target)
-            }
+        for (rel in listOf("bin/busybox", "usr/bin/env", "bin/ls", "bin/sh", "usr/bin/sh")) {
+            val f = resolveGuestPathWithinRootfs(rootfsDir, rel) ?: continue
             if (f.isFile) elfArch(f)?.let { return it }
         }
         return null
+    }
+
+    /**
+     * Resolve [rel] within [rootfsDir], following up to 6 symlinks inside the guest root
+     * so absolute guest links like `bin -> /usr/bin` stay confined to [rootfsDir] (#863).
+     */
+    internal fun resolveGuestPathWithinRootfs(rootfsDir: File, rel: String): File? {
+        var f = File(rootfsDir, rel)
+        var hops = 0
+        while (hops++ < 6 && java.nio.file.Files.isSymbolicLink(f.toPath())) {
+            val target = java.nio.file.Files.readSymbolicLink(f.toPath()).toString()
+            f = if (target.startsWith("/")) {
+                File(rootfsDir, target.trimStart('/'))
+            } else {
+                File(f.parentFile, target)
+            }
+            if (!isWithinDir(rootfsDir, f)) return null
+        }
+        return if (isWithinDir(rootfsDir, f)) f else null
+    }
+
+    internal fun hasGuestShell(rootfsDir: File): Boolean {
+        for (candidate in listOf("bin/sh", "usr/bin/sh", "bin/bash", "usr/bin/bash", "bin/ash")) {
+            val direct = File(rootfsDir, candidate).toPath()
+            if (java.nio.file.Files.exists(direct, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                return true
+            }
+            val resolved = resolveGuestPathWithinRootfs(rootfsDir, candidate)
+            if (resolved != null && java.nio.file.Files.exists(resolved.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+                return true
+            }
+        }
+        return false
     }
 
     /**
@@ -2866,7 +3067,13 @@ class ProotManager constructor(
      * (e.g. proot-distro's `debian-bookworm-aarch64/`).
      */
     // internal for the #546 and #793 importer/exporter regression tests (same module).
-    internal fun extractTarball(tarball: File, destDir: File, source: RootfsSource) {
+    internal fun extractTarball(
+        tarball: File,
+        destDir: File,
+        source: RootfsSource,
+        applyOciWhiteouts: Boolean = false,
+        requireBinSh: Boolean = true,
+    ) {
         destDir.mkdirs()
         var fileCount = 0
         var symlinkCount = 0
@@ -2876,6 +3083,7 @@ class ProotManager constructor(
         // directory's mtime (#793).
         val deferredDirs = ArrayList<Triple<File, Int, Long>>()
         val recordedAttrs = loadTarAttrs(destDir)
+        val writtenInCurrentLayer = if (applyOciWhiteouts) HashSet<String>() else null
 
         val rawInput = tarball.inputStream().buffered()
         val decompressed: java.io.InputStream = when (source.format) {
@@ -3001,6 +3209,17 @@ class ProotManager constructor(
                     skipEntryData(gzIn, size)
                     continue
                 }
+                if (applyOciWhiteouts && handleOciWhiteoutEntry(
+                        destDir = destDir,
+                        outFile = outFile,
+                        writtenInCurrentLayer = writtenInCurrentLayer!!,
+                        recordedAttrs = recordedAttrs,
+                    )
+                ) {
+                    skipEntryData(gzIn, size)
+                    continue
+                }
+                writtenInCurrentLayer?.let { markWrittenInCurrentLayer(entryName, it) }
                 val entryIsDir = typeFlag == '5'.code.toByte() || nameMarksDir
                 clearPathIfWrongType(outFile, entryIsDir = entryIsDir)
 
@@ -3166,16 +3385,117 @@ class ProotManager constructor(
 
         saveTarAttrs(destDir, recordedAttrs)
 
-        // Check bin/sh exists — it's a symlink to /bin/busybox so we must
-        // not follow the link (the target is inside the rootfs, not the host)
-        val binSh = File(destDir, "bin/sh").toPath()
-        if (!java.nio.file.Files.exists(binSh, java.nio.file.LinkOption.NOFOLLOW_LINKS)) {
+        if (requireBinSh && !hasGuestShell(destDir)) {
             val binDir = File(destDir, "bin")
             val binContents = if (binDir.isDirectory) binDir.list()?.toList() else null
             throw RuntimeException(
                 "Extracted $fileCount files, $symlinkCount symlinks but bin/sh not found. " +
                     "bin/ contents: $binContents"
             )
+        }
+    }
+
+    private fun markWrittenInCurrentLayer(entryName: String, written: MutableSet<String>) {
+        written.add(entryName)
+        var slash = entryName.indexOf('/')
+        while (slash > 0) {
+            written.add(entryName.substring(0, slash))
+            slash = entryName.indexOf('/', slash + 1)
+        }
+    }
+
+    /**
+     * Apply OCI Image Spec v1 `.wh.<name>` and `.wh..wh..opq` layer whiteout markers (#863).
+     * Returns `true` when [outFile] is a `.wh.*` marker so the caller skips writing the marker itself.
+     */
+    private fun handleOciWhiteoutEntry(
+        destDir: File,
+        outFile: File,
+        writtenInCurrentLayer: Set<String>,
+        recordedAttrs: MutableMap<String, TarEntryAttrs>,
+    ): Boolean {
+        val baseName = outFile.name
+        if (!baseName.startsWith(".wh.")) return false
+
+        val parentDir = outFile.parentFile ?: destDir
+        if (!isWithinDir(destDir, parentDir)) return true
+
+        if (baseName == ".wh..wh..opq") {
+            if (parentDir.isDirectory && !java.nio.file.Files.isSymbolicLink(parentDir.toPath())) {
+                val parentRel = if (parentDir == destDir) "" else parentDir.relativeTo(destDir).invariantSeparatorsPath
+                for (child in parentDir.listFiles().orEmpty()) {
+                    if (parentDir == destDir && (child.name in INTERNAL_ROOTFS_MARKERS || child.name == ROOTFS_OCI_METADATA_FILE)) {
+                        continue
+                    }
+                    val childRel = if (parentRel.isEmpty()) child.name else "$parentRel/${child.name}"
+                    purgeWhiteoutVictim(destDir, child, childRel, writtenInCurrentLayer, recordedAttrs)
+                }
+            }
+            return true
+        }
+
+        if (baseName.startsWith(".wh..wh.")) {
+            // Ignore legacy AUFS metadata markers such as `.wh..wh..plnk`.
+            return true
+        }
+
+        val targetName = baseName.removePrefix(".wh.")
+        if (targetName.isEmpty() || targetName == "." || targetName == ".." || targetName.contains('/')) {
+            return true
+        }
+        if (parentDir == destDir && (targetName in INTERNAL_ROOTFS_MARKERS || targetName == ROOTFS_OCI_METADATA_FILE)) {
+            return true
+        }
+        val victim = File(parentDir, targetName)
+        if (!isWithinDir(destDir, victim)) return true
+        val victimRel = victim.relativeTo(destDir).invariantSeparatorsPath
+        purgeWhiteoutVictim(destDir, victim, victimRel, writtenInCurrentLayer, recordedAttrs)
+        return true
+    }
+
+    private fun purgeWhiteoutVictim(
+        destDir: File,
+        victim: File,
+        victimRel: String,
+        writtenInCurrentLayer: Set<String>,
+        recordedAttrs: MutableMap<String, TarEntryAttrs>,
+    ) {
+        if (!isWithinDir(destDir, victim)) return
+        val existsNoFollow = java.nio.file.Files.exists(victim.toPath(), java.nio.file.LinkOption.NOFOLLOW_LINKS)
+        if (!existsNoFollow) {
+            removeAttrsUnder(victimRel, writtenInCurrentLayer, recordedAttrs)
+            return
+        }
+
+        val isRealDir = victim.isDirectory && !java.nio.file.Files.isSymbolicLink(victim.toPath())
+        val prefix = "$victimRel/"
+        val hasCurrentLayerDescendants = writtenInCurrentLayer.any { it.startsWith(prefix) }
+
+        if (victimRel in writtenInCurrentLayer || hasCurrentLayerDescendants) {
+            if (isRealDir) {
+                for (child in victim.listFiles().orEmpty()) {
+                    purgeWhiteoutVictim(destDir, child, "$victimRel/${child.name}", writtenInCurrentLayer, recordedAttrs)
+                }
+            }
+            return
+        }
+
+        forceDeleteRecursively(victim)
+        removeAttrsUnder(victimRel, writtenInCurrentLayer, recordedAttrs)
+    }
+
+    private fun removeAttrsUnder(
+        victimRel: String,
+        writtenInCurrentLayer: Set<String>,
+        recordedAttrs: MutableMap<String, TarEntryAttrs>,
+    ) {
+        val prefix = "$victimRel/"
+        val iter = recordedAttrs.keys.iterator()
+        while (iter.hasNext()) {
+            val k = iter.next()
+            if ((k == victimRel || k.startsWith(prefix)) && k !in writtenInCurrentLayer) {
+                iter.remove()
+            }
         }
     }
 

@@ -468,4 +468,12 @@
     <string name="app_desktop_spice_compression_cd">Сжатие изображения SPICE</string>
     <string name="app_desktop_spice_compression_auto">Авто (по умолчанию сервера)</string>
     <string name="app_desktop_spice_compression_off">Выкл. (без сжатия)</string>
+    <string name="app_desktop_pull_oci_image">Скачать образ OCI / Docker…</string>
+    <string name="app_desktop_oci_dialog_title">Скачать образ OCI / Docker</string>
+    <string name="app_desktop_oci_description">Загрузите публичный образ контейнера напрямую из Docker Hub, GHCR, Quay или другого реестра OCI v2 и распакуйте его слои в гостевой rootfs без демона контейнеров.</string>
+    <string name="app_desktop_oci_ref_hint">Ссылка на образ (например ubuntu:24.04 или ghcr.io/owner/app:tag)</string>
+    <string name="app_desktop_oci_arch">Архитектура</string>
+    <string name="app_desktop_oci_auto">Авто</string>
+    <string name="app_desktop_oci_confirm">Скачать</string>
+    <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d МБ</string>
 </resources>

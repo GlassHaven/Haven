@@ -135,6 +135,24 @@ internal class ProotAndGuestToolProvider(
             },
         ) { args -> importDistroTool(args) },
 
+        "pull_oci_distro" to ToolHandler(
+            description = "Pull a public OCI / Docker container image (`ubuntu:24.04`, `alpine:3.21`, `ghcr.io/owner/repo:tag`, or `@sha256:<hex>`) directly from an OCI Distribution v2 registry and extract its ordered tar layers (with `.wh.<name>` and `.wh..wh..opq` whiteout handling) into a guest rootfs (`proot/rootfs/<id>`) without a container daemon or user namespaces (#863). Resolves multi-arch manifest lists / OCI indexes for the device CPU (`aarch64` / `x86_64` / `armv7`, or an explicit `arch` override running under `qemu-user`), verifies SHA-256 digests on child manifests, config JSON, and every layer blob, writes `/etc/profile.d/haven-oci-env.sh` from the image's `Env`, auto-detects `family` from `/etc/os-release` unless specified, and records `.haven-oci.json` (exposed as `ociImage` in `list_distros` / `inspect_proot`). Returns immediately; poll `inspect_proot.osSetupState` (Downloading -> Extracting -> Ready/Error), and back up anytime with `export_distro`.",
+            inputSchema = objectSchema {
+                string("image", "OCI / Docker image reference (e.g. \"ubuntu:24.04\", \"alpine:3.21\", \"ghcr.io/owner/app:v1\", or \"debian@sha256:...\").", required = true)
+                string("id", "Optional target distro slug (lowercase letters, digits, . _ -). Defaults to `oci-<name>-<tag>`.")
+                string("label", "Optional human-readable label shown in the picker. Defaults to the canonical image reference.")
+                string("arch", "Optional target architecture override: aarch64 | x86_64 | armv7. Defaults to the host device architecture (with foreign-arch qemu-user fallback unless allowForeignArchFallback=false).", enum = listOf("aarch64", "x86_64", "armv7"))
+                string("family", "Optional package-manager family override: APK | APT | PACMAN | XBPS | NIX. Auto-detected from /etc/os-release if omitted.", enum = listOf("APK", "APT", "PACMAN", "XBPS", "NIX"))
+                boolean("allowForeignArchFallback", "If the image has no manifest for the requested arch, fall back to amd64/arm64 under qemu-user (#325). Default true.")
+            },
+            consentLevel = ConsentLevel.EVERY_CALL,
+            summarise = { args ->
+                val img = args.optString("image")
+                val id = args.optString("id").takeIf { it.isNotBlank() }
+                if (id != null) "Pull OCI image \"$img\" into distro \"$id\"?" else "Pull OCI image \"$img\"?"
+            },
+        ) { args -> pullOciDistroTool(args) },
+
         "export_distro" to ToolHandler(
             description = "Export a proot distro's full rootfs directly from the Android host filesystem to a POSIX.1-2001 PAX/ustar archive (.tar.gz or .tar) with all filesystem attributes preserved (#793): permissions (including setuid/setgid/sticky and read-only directory modes), modification timestamps (including PAX sub-second mtime), ownership (uid/gid/uname/gname), symlinks, hardlinks (including PRoot link2symlink `.l2s.` chains), and PAX extended attributes (`SCHILY.xattr.*`). Runs host-side without invoking `proot` or the guest shell, so a distro whose `/bin/sh` or `libc` broke during an upgrade can still be backed up and rescued.",
             inputSchema = objectSchema {
@@ -899,6 +917,25 @@ internal class ProotAndGuestToolProvider(
             prootManager.installedDesktopsFor(d.id).forEach { put(it.spec.id) }
         })
         put("defaultLoginUser", prootManager.guestUsernameFor(d.id).ifEmpty { "root" })
+        if (installed) {
+            prootManager.readOciMetadata(d.id)?.let { oci ->
+                put(
+                    "ociImage",
+                    JSONObject().apply {
+                        put("imageRef", oci.imageRef)
+                        put("resolvedDigest", oci.resolvedDigest)
+                        put("architecture", oci.architecture)
+                        put("os", oci.os)
+                        if (!oci.variant.isNullOrEmpty()) put("variant", oci.variant)
+                        put("layerCount", oci.layerCount)
+                        if (oci.workingDir.isNotEmpty()) put("workingDir", oci.workingDir)
+                        if (oci.user.isNotEmpty()) put("user", oci.user)
+                        put("entrypoint", JSONArray(oci.entrypoint))
+                        put("cmd", JSONArray(oci.cmd))
+                    },
+                )
+            }
+        }
     }
 
     private fun rootfsBytesOnDisk(distroId: String): Long {
@@ -1178,6 +1215,58 @@ internal class ProotAndGuestToolProvider(
             put("id", id)
             put("label", label)
             put("family", family.name)
+            put("status", "started")
+            put("poll", "inspect_proot.osSetupState")
+        }
+    }
+
+    private fun pullOciDistroTool(args: JSONObject): JSONObject {
+        val rawImage = args.optString("image").trim()
+        if (rawImage.isEmpty()) throw McpError(-32602, "image is required (e.g. \"ubuntu:24.04\")")
+        val ref = try {
+            sh.haven.core.local.proot.OciImageRef.parse(rawImage)
+        } catch (e: IllegalArgumentException) {
+            throw McpError(-32602, e.message ?: "Invalid OCI image reference: $rawImage")
+        }
+        val slug = args.optString("id").trim().ifEmpty { ref.suggestedDistroSlug() }
+        if (!slug.matches(Regex("[a-z0-9][a-z0-9._-]*"))) {
+            throw McpError(-32602, "id must be a slug (lowercase letters, digits, ., _, -): got '$slug'")
+        }
+        val label = args.optString("label").trim().ifEmpty { ref.suggestedLabel() }
+        val archOverride = args.optString("arch").trim().takeIf { it.isNotEmpty() }?.let { rawArch ->
+            sh.haven.core.local.proot.Arch.entries.firstOrNull { it.slug.equals(rawArch, ignoreCase = true) }
+                ?: throw McpError(-32602, "arch must be one of aarch64, x86_64, armv7")
+        }
+        val familyOverride = args.optString("family").trim().takeIf { it.isNotEmpty() }?.let { rawFam ->
+            runCatching { sh.haven.core.local.proot.PackageFamily.valueOf(rawFam.uppercase()) }.getOrNull()
+                ?: throw McpError(-32602, "family must be one of APK, APT, PACMAN, XBPS, NIX")
+        }
+        val allowFallback = if (args.has("allowForeignArchFallback")) {
+            args.optBoolean("allowForeignArchFallback", true)
+        } else {
+            true
+        }
+        ctx.backgroundScope.launch {
+            try {
+                prootManager.pullOciRootfs(
+                    imageReference = ref.rawReference,
+                    id = slug,
+                    label = label,
+                    familyOverride = familyOverride,
+                    archOverride = archOverride,
+                    allowForeignArchFallback = allowFallback,
+                )
+            } catch (_: Exception) {
+                // pullOciRootfs pushes SetupState.Error itself.
+            }
+        }
+        return JSONObject().apply {
+            put("id", slug)
+            put("label", label)
+            put("image", ref.canonicalDisplay())
+            put("registry", ref.displayRegistry)
+            if (archOverride != null) put("arch", archOverride.slug)
+            if (familyOverride != null) put("family", familyOverride.name)
             put("status", "started")
             put("poll", "inspect_proot.osSetupState")
         }

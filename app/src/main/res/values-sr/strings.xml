@@ -420,5 +420,13 @@
     <string name="app_desktop_spice_compression_cd">SPICE компресија слике</string>
     <string name="app_desktop_spice_compression_auto">Аутоматски (подразумевано сервера)</string>
     <string name="app_desktop_spice_compression_off">Искључено (некомпримовано)</string>
+    <string name="app_desktop_pull_oci_image">Преузми OCI / Docker слику…</string>
+    <string name="app_desktop_oci_dialog_title">Преузми OCI / Docker слику</string>
+    <string name="app_desktop_oci_description">Преузмите јавну контејнерску слику директно са Docker Hub, GHCR, Quay или другог OCI v2 регистра и распакујте њене слојеве у гостујући rootfs без контејнерског демона.</string>
+    <string name="app_desktop_oci_ref_hint">Референца слике (нпр. ubuntu:24.04 или ghcr.io/owner/app:tag)</string>
+    <string name="app_desktop_oci_arch">Архитектура</string>
+    <string name="app_desktop_oci_auto">Аутоматски</string>
+    <string name="app_desktop_oci_confirm">Преузми</string>
+    <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d MB</string>
 </resources>
 

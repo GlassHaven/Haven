@@ -41,7 +41,7 @@ Tools are grouped into sections by what they touch, and each tool is collapsed �
 expand one for its description and arguments. The tag after each name is its
 consent level:
 
-- **asks every call** — side-effectful or sensitive; a consent sheet describing the specific action on every call (86 tools).
+- **asks every call** — side-effectful or sensitive; a consent sheet describing the specific action on every call (87 tools).
 - **asks once per session** — reversible actions and screen-reading; prompts the first time each session, then proceeds (73 tools).
 - **no per-call prompt** — read-only queries and tap-equivalent UI actions; still behind the endpoint being enabled and the client paired (99 tools).
 
@@ -54,7 +54,7 @@ consent level:
 - [**Files, media & clipboard**](#sec-files) — 23 tools
 - [**Cloud storage (rclone)**](#sec-rclone) — 15 tools
 - [**Email**](#sec-email) — 15 tools
-- [**Linux guest (proot) & desktops**](#sec-linux) — 60 tools
+- [**Linux guest (proot) & desktops**](#sec-linux) — 61 tools
 - [**Networking — tunnels, port forwarding & egress**](#sec-networking) — 16 tools
 - [**Desktop terminal peering (Mutiny)**](#sec-mutiny) — 6 tools
 - [**USB & host-device brokers**](#sec-usb) — 21 tools
@@ -1308,7 +1308,7 @@ Send a plain-text email from a connected EMAIL profile. Pass profileId (from lis
 
 <a id="sec-linux"></a>
 
-## Linux guest (proot) & desktops (60)
+## Linux guest (proot) & desktops (61)
 
 The on-device Linux distros, their desktop environments and windows, guest services, the audio bridge, and guest-file access.
 
@@ -1677,6 +1677,20 @@ Open an interactive local PRoot shell whose environment JOINS a RUNNING desktop 
 
 - `deId` (string, required) — Desktop environment id of a RUNNING desktop (e.g. "openbox", "xfce4", "sway").
 - `plain` (boolean) — Skip the user's sessionManager preference and exec a bare login shell. Default false.
+
+</details>
+
+<details markdown="1">
+<summary><code>pull_oci_distro</code> · asks every call</summary>
+
+Pull a public OCI / Docker container image (`ubuntu:24.04`, `alpine:3.21`, `ghcr.io/owner/repo:tag`, or `@sha256:<hex>`) directly from an OCI Distribution v2 registry and extract its ordered tar layers (with `.wh.<name>` and `.wh..wh..opq` whiteout handling) into a guest rootfs (`proot/rootfs/<id>`) without a container daemon or user namespaces (#863). Resolves multi-arch manifest lists / OCI indexes for the device CPU (`aarch64` / `x86_64` / `armv7`, or an explicit `arch` override running under `qemu-user`), verifies SHA-256 digests on child manifests, config JSON, and every layer blob, writes `/etc/profile.d/haven-oci-env.sh` from the image's `Env`, auto-detects `family` from `/etc/os-release` unless specified, and records `.haven-oci.json` (exposed as `ociImage` in `list_distros` / `inspect_proot`). Returns immediately; poll `inspect_proot.osSetupState` (Downloading -> Extracting -> Ready/Error), and back up anytime with `export_distro`.
+
+- `image` (string, required) — OCI / Docker image reference (e.g. "ubuntu:24.04", "alpine:3.21", "ghcr.io/owner/app:v1", or "debian@sha256:...").
+- `allowForeignArchFallback` (boolean) — If the image has no manifest for the requested arch, fall back to amd64/arm64 under qemu-user (#325). Default true.
+- `arch` (string, one of: aarch64 | x86_64 | armv7) — Optional target architecture override: aarch64 | x86_64 | armv7. Defaults to the host device architecture (with foreign-arch qemu-user fallback unless allowForeignArchFallback=false).
+- `family` (string, one of: APK | APT | PACMAN | XBPS | NIX) — Optional package-manager family override: APK | APT | PACMAN | XBPS | NIX. Auto-detected from /etc/os-release if omitted.
+- `id` (string) — Optional target distro slug (lowercase letters, digits, . _ -). Defaults to `oci-<name>-<tag>`.
+- `label` (string) — Optional human-readable label shown in the picker. Defaults to the canonical image reference.
 
 </details>
 

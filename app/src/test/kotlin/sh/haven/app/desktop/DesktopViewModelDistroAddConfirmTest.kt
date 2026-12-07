@@ -275,4 +275,53 @@ class DesktopViewModelDistroAddConfirmTest {
             )
         }
     }
+
+    @Test
+    fun `updatePullOciReference auto-fills slug and label and confirmPullOciImage validates before pulling`() = runTest {
+        coEvery { prootManager.pullOciRootfs(any(), any(), any(), any(), any(), any(), any()) } returns Unit
+
+        vm.openPullOciImage()
+        org.junit.Assert.assertTrue(vm.showPullOciImage.value)
+
+        // Malformed uppercase repository is flagged inline and blocked on confirm.
+        vm.updatePullOciReference("Ubuntu:24.04")
+        org.junit.Assert.assertNotNull(vm.pullOciImageDraft.value.error)
+        vm.confirmPullOciImage()
+        advanceUntilIdle()
+        org.junit.Assert.assertTrue(vm.showPullOciImage.value)
+        coVerify(exactly = 0) { prootManager.pullOciRootfs(any(), any(), any(), any(), any(), any(), any()) }
+
+        // Valid reference auto-populates id and label unless manually overridden.
+        vm.updatePullOciReference("ghcr.io/glasshaven/toolchain:v1.2")
+        assertNull(vm.pullOciImageDraft.value.error)
+        assertEquals("oci-toolchain-v1.2", vm.pullOciImageDraft.value.id)
+        assertEquals("ghcr.io/glasshaven/toolchain:v1.2", vm.pullOciImageDraft.value.label)
+
+        vm.setPullOciImageDraft(
+            vm.pullOciImageDraft.value.copy(
+                id = "custom-toolchain",
+                idManuallyEdited = true,
+                archOverride = Arch.X86_64,
+                familyOverride = PackageFamily.APT,
+            ),
+        )
+        vm.updatePullOciReference("ghcr.io/glasshaven/toolchain:v1.3")
+        assertEquals("custom-toolchain", vm.pullOciImageDraft.value.id)
+        assertEquals("ghcr.io/glasshaven/toolchain:v1.3", vm.pullOciImageDraft.value.label)
+
+        vm.confirmPullOciImage()
+        advanceUntilIdle()
+        org.junit.Assert.assertFalse(vm.showPullOciImage.value)
+        coVerify(exactly = 1) {
+            prootManager.pullOciRootfs(
+                imageReference = "ghcr.io/glasshaven/toolchain:v1.3",
+                id = "custom-toolchain",
+                label = "ghcr.io/glasshaven/toolchain:v1.3",
+                familyOverride = PackageFamily.APT,
+                archOverride = Arch.X86_64,
+                allowForeignArchFallback = any(),
+                ociClient = any(),
+            )
+        }
+    }
 }

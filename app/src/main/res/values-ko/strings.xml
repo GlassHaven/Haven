@@ -460,4 +460,12 @@
     <string name="app_desktop_spice_compression_cd">SPICE 이미지 압축</string>
     <string name="app_desktop_spice_compression_auto">자동(서버 기본값)</string>
     <string name="app_desktop_spice_compression_off">끔(비압축)</string>
+    <string name="app_desktop_pull_oci_image">OCI / Docker 이미지 가져오기…</string>
+    <string name="app_desktop_oci_dialog_title">OCI / Docker 이미지 가져오기</string>
+    <string name="app_desktop_oci_description">컨테이너 데몬 없이 Docker Hub, GHCR, Quay 또는 기타 OCI v2 레지스트리에서 공개 이미지를 직접 받아 게스트 rootfs로 레이어를 추출합니다.</string>
+    <string name="app_desktop_oci_ref_hint">이미지 참조 (예: ubuntu:24.04 또는 ghcr.io/owner/app:tag)</string>
+    <string name="app_desktop_oci_arch">아키텍처</string>
+    <string name="app_desktop_oci_auto">자동</string>
+    <string name="app_desktop_oci_confirm">가져오기</string>
+    <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d MB</string>
 </resources>

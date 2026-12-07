@@ -454,4 +454,12 @@
     <string name="app_desktop_spice_compression_cd">Compression d\'image SPICE</string>
     <string name="app_desktop_spice_compression_auto">Auto (défaut du serveur)</string>
     <string name="app_desktop_spice_compression_off">Désactivé (non compressé)</string>
+    <string name="app_desktop_pull_oci_image">Télécharger une image OCI / Docker…</string>
+    <string name="app_desktop_oci_dialog_title">Télécharger une image OCI / Docker</string>
+    <string name="app_desktop_oci_description">Téléchargez une image publique directement depuis Docker Hub, GHCR, Quay ou un autre registre OCI v2 et extrayez ses couches dans un rootfs invité sans démon de conteneur.</string>
+    <string name="app_desktop_oci_ref_hint">Référence d\'image (ex. ubuntu:24.04 ou ghcr.io/owner/app:tag)</string>
+    <string name="app_desktop_oci_arch">Architecture</string>
+    <string name="app_desktop_oci_auto">Auto</string>
+    <string name="app_desktop_oci_confirm">Télécharger</string>
+    <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d Mo</string>
 </resources>

@@ -388,6 +388,9 @@ class DesktopViewModel @Inject constructor(
         }
     }
 
+    fun ociMetadataFor(distroId: String): sh.haven.core.local.proot.OciImageMetadata? =
+        prootManager.readOciMetadata(distroId)
+
     private fun formatFor(source: String): sh.haven.core.local.proot.RootfsFormat {
         val clean = source.substringBefore('?').lowercase()
         return when {
@@ -1970,6 +1973,94 @@ class DesktopViewModel @Inject constructor(
     fun dismissImportRootfs() {
         _showImportRootfs.value = false
         _importRootfsDraft.value = ImportRootfsDraft()
+    }
+
+    /** Draft state for the daemonless OCI / Docker image pull dialog (#863). */
+    data class PullOciImageDraft(
+        val imageReference: String = "",
+        val id: String = "",
+        val label: String = "",
+        val idManuallyEdited: Boolean = false,
+        val labelManuallyEdited: Boolean = false,
+        val archOverride: sh.haven.core.local.proot.Arch? = null,
+        val familyOverride: sh.haven.core.local.proot.PackageFamily? = null,
+        val error: String? = null,
+    )
+
+    private val _showPullOciImage = MutableStateFlow(false)
+    val showPullOciImage: StateFlow<Boolean> = _showPullOciImage.asStateFlow()
+
+    private val _pullOciImageDraft = MutableStateFlow(PullOciImageDraft())
+    val pullOciImageDraft: StateFlow<PullOciImageDraft> = _pullOciImageDraft.asStateFlow()
+
+    fun openPullOciImage() {
+        _pullOciImageDraft.value = PullOciImageDraft()
+        _showPullOciImage.value = true
+    }
+
+    fun setPullOciImageDraft(draft: PullOciImageDraft) {
+        _pullOciImageDraft.value = draft.copy(error = null)
+    }
+
+    fun updatePullOciReference(rawReference: String) {
+        val current = _pullOciImageDraft.value
+        val trimmed = rawReference.trim()
+        if (trimmed.isEmpty()) {
+            _pullOciImageDraft.value = current.copy(
+                imageReference = "",
+                id = if (current.idManuallyEdited) current.id else "",
+                label = if (current.labelManuallyEdited) current.label else "",
+                error = null,
+            )
+            return
+        }
+        val parsed = runCatching { sh.haven.core.local.proot.OciImageRef.parse(trimmed) }
+        val ref = parsed.getOrNull()
+        _pullOciImageDraft.value = current.copy(
+            imageReference = trimmed,
+            id = if (current.idManuallyEdited || ref == null) current.id else ref.suggestedDistroSlug(),
+            label = if (current.labelManuallyEdited || ref == null) current.label else ref.suggestedLabel(),
+            error = parsed.exceptionOrNull()?.message,
+        )
+    }
+
+    fun dismissPullOciImage() {
+        _showPullOciImage.value = false
+        _pullOciImageDraft.value = PullOciImageDraft()
+    }
+
+    fun confirmPullOciImage() {
+        val draft = _pullOciImageDraft.value
+        val ref = try {
+            sh.haven.core.local.proot.OciImageRef.parse(draft.imageReference)
+        } catch (e: IllegalArgumentException) {
+            _pullOciImageDraft.value = draft.copy(error = e.message ?: "Invalid OCI image reference.")
+            return
+        }
+        val slug = draft.id.trim().ifEmpty { ref.suggestedDistroSlug() }
+        if (!slug.matches(Regex("[a-z0-9][a-z0-9._-]*"))) {
+            _pullOciImageDraft.value = draft.copy(
+                error = "Distro id must be lowercase letters, digits, ., _, or -.",
+            )
+            return
+        }
+        val label = draft.label.trim().ifEmpty { ref.suggestedLabel() }
+        val arch = draft.archOverride
+        val family = draft.familyOverride
+        dismissPullOciImage()
+        prootManager.launchInstall {
+            try {
+                prootManager.pullOciRootfs(
+                    imageReference = ref.rawReference,
+                    id = slug,
+                    label = label,
+                    familyOverride = family,
+                    archOverride = arch,
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "pullOciRootfs: $slug threw", e)
+            }
+        }
     }
 
     /** The custom-binds editor's rows as (host, guest) pairs — a plain list, replaced wholesale on each edit. */

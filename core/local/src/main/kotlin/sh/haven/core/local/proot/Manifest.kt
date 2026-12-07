@@ -26,13 +26,16 @@ enum class Arch(val abi: String, val slug: String) {
 
     companion object {
         /** Detect the current device arch, or null if unsupported. */
-        fun current(): Arch? = when {
-            // 64-bit ABIs first: a 64-bit device also lists the 32-bit ABI in
-            // SUPPORTED_ABIS, so ARM must be the last-resort match.
-            Build.SUPPORTED_ABIS.contains("arm64-v8a") -> AARCH64
-            Build.SUPPORTED_ABIS.contains("x86_64") -> X86_64
-            Build.SUPPORTED_ABIS.contains("armeabi-v7a") -> ARM
-            else -> null
+        fun current(): Arch? {
+            val abis = Build.SUPPORTED_ABIS ?: return null
+            return when {
+                // 64-bit ABIs first: a 64-bit device also lists the 32-bit ABI in
+                // SUPPORTED_ABIS, so ARM must be the last-resort match.
+                abis.contains("arm64-v8a") -> AARCH64
+                abis.contains("x86_64") -> X86_64
+                abis.contains("armeabi-v7a") -> ARM
+                else -> null
+            }
         }
     }
 }

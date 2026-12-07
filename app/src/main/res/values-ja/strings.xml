@@ -450,4 +450,12 @@
     <string name="app_desktop_spice_compression_cd">SPICE 画像圧縮</string>
     <string name="app_desktop_spice_compression_auto">自動（サーバー既定）</string>
     <string name="app_desktop_spice_compression_off">オフ（非圧縮）</string>
+    <string name="app_desktop_pull_oci_image">OCI / Docker イメージを取得…</string>
+    <string name="app_desktop_oci_dialog_title">OCI / Docker イメージを取得</string>
+    <string name="app_desktop_oci_description">コンテナデーモンなしで Docker Hub、GHCR、Quay などの OCI v2 レジストリから公開イメージを直接ダウンロードし、レイヤーをゲスト rootfs に展開します。</string>
+    <string name="app_desktop_oci_ref_hint">イメージ参照 (例: ubuntu:24.04 または ghcr.io/owner/app:tag)</string>
+    <string name="app_desktop_oci_arch">アーキテクチャ</string>
+    <string name="app_desktop_oci_auto">自動</string>
+    <string name="app_desktop_oci_confirm">取得</string>
+    <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d MB</string>
 </resources>

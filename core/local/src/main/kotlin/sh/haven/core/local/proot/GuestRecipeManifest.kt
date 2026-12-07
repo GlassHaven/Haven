@@ -762,7 +762,7 @@ data class GuestRecipeManifest(
     }
 }
 
-private sealed interface JsonVal {
+internal sealed interface JsonVal {
     fun asObject(ctx: String): JsonObj =
         this as? JsonObj ?: throw RecipeValidationException("$ctx: expected JSON object")
 
@@ -773,7 +773,7 @@ private sealed interface JsonVal {
         (this as? JsonStr)?.value ?: throw RecipeValidationException("$ctx: expected JSON string")
 }
 
-private class JsonObj(val entries: Map<String, JsonVal>) : JsonVal {
+internal class JsonObj(val entries: Map<String, JsonVal>) : JsonVal {
     fun reqString(key: String, ctx: String): String =
         (entries[key] ?: throw RecipeValidationException("$ctx: missing '$key'")).asString("$ctx.$key")
 
@@ -787,6 +787,12 @@ private class JsonObj(val entries: Map<String, JsonVal>) : JsonVal {
         val num = (entries[key] ?: throw RecipeValidationException("$ctx: missing '$key'")) as? JsonNum
             ?: throw RecipeValidationException("$ctx.$key: expected integer")
         return num.toExactInt("$ctx.$key")
+    }
+
+    fun optLong(key: String, ctx: String): Long? = when (val v = entries[key]) {
+        null, JsonNull -> null
+        is JsonNum -> v.toExactLong("$ctx.$key")
+        else -> throw RecipeValidationException("$ctx.$key: expected integer or null")
     }
 
     fun optNullableDouble(key: String, ctx: String): Double? = when (val v = entries[key]) {
@@ -804,6 +810,12 @@ private class JsonObj(val entries: Map<String, JsonVal>) : JsonVal {
     fun reqObject(key: String, ctx: String): JsonObj =
         (entries[key] ?: throw RecipeValidationException("$ctx: missing '$key'")).asObject("$ctx.$key")
 
+    fun optObject(key: String, ctx: String): JsonObj? = when (val v = entries[key]) {
+        null, JsonNull -> null
+        is JsonObj -> v
+        else -> throw RecipeValidationException("$ctx.$key: expected object or null")
+    }
+
     fun reqArray(key: String, ctx: String): List<JsonVal> =
         (entries[key] ?: throw RecipeValidationException("$ctx: missing '$key'")).asArray("$ctx.$key")
 
@@ -814,12 +826,12 @@ private class JsonObj(val entries: Map<String, JsonVal>) : JsonVal {
     }
 }
 
-private class JsonArr(val items: List<JsonVal>) : JsonVal
-private class JsonStr(val value: String) : JsonVal
-private class JsonBool(val value: Boolean) : JsonVal
-private data object JsonNull : JsonVal
+internal class JsonArr(val items: List<JsonVal>) : JsonVal
+internal class JsonStr(val value: String) : JsonVal
+internal class JsonBool(val value: Boolean) : JsonVal
+internal data object JsonNull : JsonVal
 
-private class JsonNum(val raw: String) : JsonVal {
+internal class JsonNum(val raw: String) : JsonVal {
     fun toExactInt(ctx: String): Int {
         if ('.' in raw || 'e' in raw || 'E' in raw) {
             throw RecipeValidationException("$ctx: expected integer, got '$raw'")
@@ -827,11 +839,21 @@ private class JsonNum(val raw: String) : JsonVal {
         return raw.toIntOrNull() ?: throw RecipeValidationException("$ctx: integer out of range '$raw'")
     }
 
+    fun toExactLong(ctx: String): Long {
+        if ('.' in raw || 'e' in raw || 'E' in raw) {
+            throw RecipeValidationException("$ctx: expected integer, got '$raw'")
+        }
+        return raw.toLongOrNull() ?: throw RecipeValidationException("$ctx: integer out of range '$raw'")
+    }
+
     fun toDouble(ctx: String): Double =
         raw.toDoubleOrNull() ?: throw RecipeValidationException("$ctx: invalid number '$raw'")
 }
 
-private class StrictJsonParser(private val src: String) {
+internal class StrictJsonParser(
+    private val src: String,
+    private val allowDuplicateKeys: Boolean = false,
+) {
     private var pos = 0
 
     fun parseDocument(): JsonVal {
@@ -882,7 +904,7 @@ private class StrictJsonParser(private val src: String) {
                 throw RecipeValidationException("Expected string object key at offset $pos")
             }
             val key = parseString()
-            if (map.containsKey(key)) {
+            if (!allowDuplicateKeys && map.containsKey(key)) {
                 throw RecipeValidationException("Duplicate JSON key '$key' at offset $pos")
             }
             skipWs()
@@ -1013,7 +1035,7 @@ private class StrictJsonParser(private val src: String) {
     }
 }
 
-private class JsonWriter(private val sb: StringBuilder, private val indent: Int = 0) {
+internal class JsonWriter(private val sb: StringBuilder, private val indent: Int = 0) {
     fun obj(block: ObjScope.() -> Unit) {
         sb.append('{')
         val scope = ObjScope(indent + 2)

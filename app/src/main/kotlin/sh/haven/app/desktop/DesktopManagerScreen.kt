@@ -2532,6 +2532,7 @@ private fun DesktopManagerSection(
         }
     }
     val showImportDialog by viewModel.showImportRootfs.collectAsState()
+    val showPullOciDialog by viewModel.showPullOciImage.collectAsState()
     val showCustomBindsDialog by viewModel.showCustomBinds.collectAsState()
     // #361: non-null while the Custom (X11) command dialog is open; true =
     // opened via Start on a blank command, so Save also starts the desktop.
@@ -2617,21 +2618,23 @@ private fun DesktopManagerSection(
                         // open-shell / delete), each a full 48dp IconButton or a
                         // weighted clickable label, hit-tests reliably.
                         installedDistros.forEach { distro ->
+                            val ociMeta = remember(distro.id, distro.sizeEstimateMb) {
+                                viewModel.ociMetadataFor(distro.id)
+                            }
                             Row(
                                 modifier = Modifier
                                     .fillMaxWidth()
-                                    .height(48.dp),
+                                    .padding(vertical = 2.dp),
                                 verticalAlignment = Alignment.CenterVertically,
                             ) {
                                 Row(
                                     modifier = Modifier
                                         .weight(1f)
-                                        .fillMaxHeight()
                                         .clickable {
                                             onSwitchDistro(distro.id)
                                             distroMenuOpen = false
                                         }
-                                        .padding(horizontal = 12.dp),
+                                        .padding(horizontal = 12.dp, vertical = 10.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
                                     if (distro.id == activeDistroId) {
@@ -2642,7 +2645,26 @@ private fun DesktopManagerSection(
                                         )
                                         Spacer(Modifier.width(8.dp))
                                     }
-                                    Text(distro.label)
+                                    Column {
+                                        Text(
+                                            text = distro.label,
+                                            maxLines = 1,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                        if (ociMeta != null) {
+                                            Text(
+                                                text = stringResource(
+                                                    AppR.string.app_desktop_oci_subtitle,
+                                                    ociMeta.imageRef,
+                                                    distro.sizeEstimateMb,
+                                                ),
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
                                 }
                                 // Open a proot shell in this distro (#168). Switches
                                 // the active distro and opens a local-shell tab.
@@ -2707,9 +2729,16 @@ private fun DesktopManagerSection(
                                 },
                             )
                         }
-                        // Import a custom rootfs (#284) — also the path to a
-                        // second instance of a distro you already have (#302).
+                        // Pull an OCI / Docker image directly (#863) or import a custom rootfs (#284).
                         HorizontalDivider()
+                        DropdownMenuItem(
+                            text = { Text(stringResource(AppR.string.app_desktop_pull_oci_image)) },
+                            leadingIcon = { Icon(Icons.Filled.Download, contentDescription = null, modifier = Modifier.size(20.dp)) },
+                            onClick = {
+                                distroMenuOpen = false
+                                viewModel.openPullOciImage()
+                            },
+                        )
                         DropdownMenuItem(
                             text = { Text(stringResource(AppR.string.app_desktop_import_rootfs)) },
                             leadingIcon = { Icon(Icons.Filled.Add, contentDescription = null, modifier = Modifier.size(20.dp)) },
@@ -3275,6 +3304,16 @@ private fun DesktopManagerSection(
             },
         )
     }
+    if (showPullOciDialog) {
+        val ociDraft by viewModel.pullOciImageDraft.collectAsState()
+        PullOciImageDialog(
+            draft = ociDraft,
+            onReferenceChange = { viewModel.updatePullOciReference(it) },
+            onDraftChange = { viewModel.setPullOciImageDraft(it) },
+            onDismiss = { viewModel.dismissPullOciImage() },
+            onConfirm = { viewModel.confirmPullOciImage() },
+        )
+    }
     if (showCustomBindsDialog) {
         val rows by viewModel.customBindsDraft.collectAsState()
         CustomBindsDialog(
@@ -3530,6 +3569,161 @@ private fun ImportRootfsDialog(
         confirmButton = {
             TextButton(onClick = { onImport(id, label, family, source) }, enabled = valid) {
                 Text(stringResource(AppR.string.app_desktop_import_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(AppR.string.app_desktop_cancel)) }
+        },
+    )
+}
+
+private val OCI_PRESET_REFS = listOf(
+    "ubuntu:24.04",
+    "debian:trixie-slim",
+    "alpine:3.21",
+    "archlinux:latest",
+)
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun PullOciImageDialog(
+    draft: DesktopViewModel.PullOciImageDraft,
+    onReferenceChange: (String) -> Unit,
+    onDraftChange: (DesktopViewModel.PullOciImageDraft) -> Unit,
+    onDismiss: () -> Unit,
+    onConfirm: () -> Unit,
+) {
+    var archMenuOpen by remember { mutableStateOf(false) }
+    var familyMenuOpen by remember { mutableStateOf(false) }
+    val autoText = stringResource(AppR.string.app_desktop_oci_auto)
+    val canPull = draft.imageReference.isNotBlank() && draft.error == null
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(AppR.string.app_desktop_oci_dialog_title)) },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    stringResource(AppR.string.app_desktop_oci_description),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    OCI_PRESET_REFS.forEach { preset ->
+                        AssistChip(
+                            onClick = { onReferenceChange(preset) },
+                            label = { Text(preset, style = MaterialTheme.typography.labelSmall) },
+                        )
+                    }
+                }
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = draft.imageReference,
+                    onValueChange = onReferenceChange,
+                    singleLine = true,
+                    isError = draft.error != null,
+                    supportingText = draft.error?.let { err -> { Text(err) } },
+                    label = { Text(stringResource(AppR.string.app_desktop_oci_ref_hint)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = draft.id,
+                    onValueChange = { next ->
+                        val trimmed = next.trim()
+                        onDraftChange(
+                            draft.copy(
+                                id = trimmed,
+                                idManuallyEdited = trimmed.isNotEmpty(),
+                            ),
+                        )
+                    },
+                    singleLine = true,
+                    label = { Text(stringResource(AppR.string.app_desktop_import_id_hint)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = draft.label,
+                    onValueChange = { next ->
+                        onDraftChange(
+                            draft.copy(
+                                label = next,
+                                labelManuallyEdited = next.isNotBlank(),
+                            ),
+                        )
+                    },
+                    singleLine = true,
+                    label = { Text(stringResource(AppR.string.app_desktop_import_label_hint)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(8.dp))
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Box {
+                        val archName = draft.archOverride?.slug ?: autoText
+                        AssistChip(
+                            onClick = { archMenuOpen = true },
+                            label = { Text("${stringResource(AppR.string.app_desktop_oci_arch)}: $archName") },
+                            trailingIcon = { Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        )
+                        DropdownMenu(expanded = archMenuOpen, onDismissRequest = { archMenuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(autoText) },
+                                onClick = {
+                                    onDraftChange(draft.copy(archOverride = null))
+                                    archMenuOpen = false
+                                },
+                            )
+                            sh.haven.core.local.proot.Arch.entries.forEach { a ->
+                                DropdownMenuItem(
+                                    text = { Text(a.slug) },
+                                    onClick = {
+                                        onDraftChange(draft.copy(archOverride = a))
+                                        archMenuOpen = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                    Box {
+                        val familyName = draft.familyOverride?.name ?: autoText
+                        AssistChip(
+                            onClick = { familyMenuOpen = true },
+                            label = { Text("${stringResource(AppR.string.app_desktop_import_family)}: $familyName") },
+                            trailingIcon = { Icon(Icons.Filled.ExpandMore, contentDescription = null, modifier = Modifier.size(16.dp)) },
+                        )
+                        DropdownMenu(expanded = familyMenuOpen, onDismissRequest = { familyMenuOpen = false }) {
+                            DropdownMenuItem(
+                                text = { Text(autoText) },
+                                onClick = {
+                                    onDraftChange(draft.copy(familyOverride = null))
+                                    familyMenuOpen = false
+                                },
+                            )
+                            sh.haven.core.local.proot.PackageFamily.entries.forEach { f ->
+                                DropdownMenuItem(
+                                    text = { Text(f.name) },
+                                    onClick = {
+                                        onDraftChange(draft.copy(familyOverride = f))
+                                        familyMenuOpen = false
+                                    },
+                                )
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = canPull) {
+                Text(stringResource(AppR.string.app_desktop_oci_confirm))
             }
         },
         dismissButton = {

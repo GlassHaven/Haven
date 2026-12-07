@@ -78,7 +78,7 @@ enum class McpToolCategory {
                 "get_audio_bridge_status", "get_custom_binds", "get_proot_install_log",
                 "import_distro", "import_guest_recipes", "inspect_proot", "install_app_pack",
                 "install_distro", "install_service_preset", "list_app_packs", "list_distros",
-                "list_guest_services", "list_service_presets", "read_guest_file",
+                "list_guest_services", "list_service_presets", "pull_oci_distro", "read_guest_file",
                 "register_guest_service", "run_in_proot", "set_active_distro",
                 "set_custom_binds", "start_audio_bridge", "start_guest_service",
                 "stop_audio_bridge", "stop_guest_service", "unregister_guest_service",

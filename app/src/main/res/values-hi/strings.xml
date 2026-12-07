@@ -454,4 +454,12 @@
     <string name="app_desktop_spice_compression_cd">SPICE छवि संपीड़न</string>
     <string name="app_desktop_spice_compression_auto">स्वतः (सर्वर डिफ़ॉल्ट)</string>
     <string name="app_desktop_spice_compression_off">बंद (असंपीड़ित)</string>
+    <string name="app_desktop_pull_oci_image">OCI / Docker इमेज पुल करें…</string>
+    <string name="app_desktop_oci_dialog_title">OCI / Docker इमेज पुल करें</string>
+    <string name="app_desktop_oci_description">कंटेनर डेमन के बिना सीधे Docker Hub, GHCR, Quay या अन्य OCI v2 रजिस्ट्री से सार्वजनिक कंटेनर इमेज डाउनलोड करें और उसकी लेयर्स गेस्ट rootfs में निकालें।</string>
+    <string name="app_desktop_oci_ref_hint">इमेज संदर्भ (जैसे ubuntu:24.04 या ghcr.io/owner/app:tag)</string>
+    <string name="app_desktop_oci_arch">आर्किटेक्चर</string>
+    <string name="app_desktop_oci_auto">स्वतः</string>
+    <string name="app_desktop_oci_confirm">पुल करें</string>
+    <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d MB</string>
 </resources>

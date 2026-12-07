@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.28
+
+- Add bulk SSH host import (reachable from the Connections top bar and `New Connection -> SSH`) supporting OpenSSH `~/.ssh/config` (`Host` aliases, first-match-wins wildcard defaults, `%h` hostname token expansion, `ProxyJump`, and `# group:` comments), `netcatty-mobile-export.json` / host-list JSON exports (`customGroups`, `mosh` protocol, and `hostChain` jump links), and headered or headerless CSV files, with preview checkboxes, duplicate skipping, and destination group selection (#933, thanks sysoncloud).
+- Drain `rustls` decrypted plaintext incrementally inside `SharedTls::read` (preserving unread socket ciphertext across calls, retrying `EINTR` in the RDP session loop, and chunking `SharedTls::write` within `rustls` buffer limits) so high-throughput RDP streams such as `gnome-remote-desktop` H.264/AVC420 do not disconnect with `"received plaintext buffer full"` (#931, #932, thanks xchacha20-poly1305).
+
 ## v6.0.27
 
 - Stream Arch Linux `pacman` download and install progress live over `stdbuf -oL` and deduplicate `libalpm` detached `.sig` download events so multi-package transactions count `1/N..N/N` instead of flushing in a single 4 KB chunk (#840, thanks ambergnulinux).

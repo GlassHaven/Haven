@@ -1,0 +1,2 @@
+- Add bulk SSH host import for OpenSSH ~/.ssh/config, CSV, and Netcatty JSON exports with preview, duplicate skipping, jump-host linking, and destination group selection (#933, thanks sysoncloud).
+- Fix high-throughput RDP disconnects (such as gnome-remote-desktop AVC420) caused by rustls 16 KiB plaintext buffer overflow in SharedTls::read (#931, #932, thanks xchacha20-poly1305).

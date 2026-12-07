@@ -233,6 +233,11 @@
     <string name="app_system_vm_import_gpu">GPU 가속</string>
     <string name="app_system_vm_import_uefi">UEFI 펌웨어 (OVMF)</string>
     <string name="app_system_vm_import_tpm2">TPM 2.0 (swtpm, Windows 11)</string>
+    <string name="app_system_vm_import_ports">루프백 TCP 포트 포워딩</string>
+    <string name="app_system_vm_import_ports_hint">127.0.0.1의 선택적 host:guest 쌍 (예: SSH 또는 ADB용 2222:22, 5555:5555, 호스트 포트 1024–65535).</string>
+    <string name="app_system_vm_edit_ports_cd">%1$s 포트 포워딩</string>
+    <string name="app_system_vm_edit_ports_title">포트 포워딩 · %1$s</string>
+    <string name="app_system_vm_running_with_ports">실행 중 · VNC 127.0.0.1:%1$d · TCP %2$s</string>
 
     <!-- Desktop manager: desktops inside the UML guest (docs/plans/uml-dm.md) -->
     <string name="app_uml_desktop_title">UML 게스트 데스크톱</string>

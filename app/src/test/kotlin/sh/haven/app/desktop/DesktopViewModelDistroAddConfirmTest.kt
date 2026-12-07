@@ -63,6 +63,7 @@ class DesktopViewModelDistroAddConfirmTest {
     // Relaxed mocks can't fabricate the enum inside the manager's map, so the
     // init collector gets a real empty StateFlow — same reason as usbSessions.
     private val umlDesktopManager = mockk<sh.haven.core.local.uml.UmlDesktopManager>(relaxed = true)
+    private val systemVmManager = mockk<SystemVmManager>(relaxed = true)
 
     private val testDistro = Distro(
         id = "test-distro",
@@ -114,7 +115,7 @@ class DesktopViewModelDistroAddConfirmTest {
             appWindowShortcutManager = mockk(relaxed = true),
             usbDriveVmManager = usbDriveVmManager,
             umlRecoveryManager = mockk<sh.haven.app.usb.UmlRecoveryManager>(relaxed = true),
-            systemVmManager = mockk<SystemVmManager>(relaxed = true),
+            systemVmManager = systemVmManager,
             umlDesktopManager = umlDesktopManager,
             tlsCertVerifier = mockk(relaxed = true),
             appContext = mockk(relaxed = true),
@@ -198,5 +199,80 @@ class DesktopViewModelDistroAddConfirmTest {
 
         vm.setGuestEngine(ProotManager.GuestEngine.CHROOT_NG)
         io.mockk.verify(exactly = 1) { prootManager.setGuestEngine(ProotManager.GuestEngine.CHROOT_NG) }
+    }
+
+    @Test
+    fun `confirmSystemVmImport keeps dialog open on invalid port forward and imports on valid rules`() = runTest {
+        vm.openSystemVmImport()
+        vm.setSystemVmImportLabel("Android Guest")
+        vm.setSystemVmImportSource("/sdcard/Download/android.qcow2")
+        vm.setSystemVmImportArch(sh.haven.core.local.VmArch.AARCH64)
+        vm.setSystemVmImportPortForwards("22:22") // privileged hostPort < 1024 -> invalid
+
+        vm.confirmSystemVmImport()
+        advanceUntilIdle()
+        assertEquals("Dialog must stay open so user does not lose draft on typo", true, vm.showSystemVmImport.value)
+        assertEquals("Android Guest", vm.systemVmImportLabel.value)
+        coVerify(exactly = 0) {
+            systemVmManager.importImage(any(), any(), any(), any(), any(), any(), any(), any(), any())
+        }
+
+        vm.setSystemVmImportPortForwards("2222:22, 5555")
+        vm.confirmSystemVmImport()
+        advanceUntilIdle()
+        assertEquals(false, vm.showSystemVmImport.value)
+        assertEquals("", vm.systemVmImportPortForwards.value)
+        coVerify(timeout = 2_000, exactly = 1) {
+            systemVmManager.importImage(
+                id = "android-guest",
+                label = "Android Guest",
+                source = "/sdcard/Download/android.qcow2",
+                expectedSha256 = null,
+                arch = sh.haven.core.local.VmArch.AARCH64,
+                gpuMode = sh.haven.core.local.VmGpuMode.STD,
+                uefi = false,
+                tpm2 = false,
+                portForwards = listOf(
+                    sh.haven.core.local.VmPortForward(2222, 22),
+                    sh.haven.core.local.VmPortForward(5555, 5555),
+                ),
+            )
+        }
+    }
+
+    @Test
+    fun `saveSystemVmPortsDraft validates before updating stored image options`() = runTest {
+        val img = SystemVmManager.VmImage(
+            id = "debian",
+            label = "Debian 13",
+            sizeBytes = 1024L,
+            portForwards = listOf(sh.haven.core.local.VmPortForward(2222, 22)),
+        )
+        vm.openSystemVmPortsDialog(img)
+        assertEquals("2222:22", vm.systemVmPortsDraft.value?.spec)
+
+        vm.updateSystemVmPortsDraft("80:80") // invalid hostPort < 1024
+        vm.saveSystemVmPortsDraft()
+        advanceUntilIdle()
+        assertEquals("80:80", vm.systemVmPortsDraft.value?.spec)
+        io.mockk.verify(exactly = 0) { systemVmManager.updateImageOptions(any(), any(), any(), any(), any()) }
+
+        vm.updateSystemVmPortsDraft("2222:22, 5555:5555")
+        vm.saveSystemVmPortsDraft()
+        // saveSystemVmPortsDraft updates on Dispatchers.IO; wait briefly for completion.
+        val deadline = System.currentTimeMillis() + 2_000L
+        while (vm.systemVmPortsDraft.value != null && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20)
+        }
+        assertNull(vm.systemVmPortsDraft.value)
+        io.mockk.verify(exactly = 1) {
+            systemVmManager.updateImageOptions(
+                id = "debian",
+                portForwards = listOf(
+                    sh.haven.core.local.VmPortForward(2222, 22),
+                    sh.haven.core.local.VmPortForward(5555, 5555),
+                ),
+            )
+        }
     }
 }

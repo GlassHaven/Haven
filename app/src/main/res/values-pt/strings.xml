@@ -223,6 +223,11 @@
     <string name="app_system_vm_import_gpu">Aceleração de GPU</string>
     <string name="app_system_vm_import_uefi">Firmware UEFI (OVMF)</string>
     <string name="app_system_vm_import_tpm2">TPM 2.0 (swtpm, Windows 11)</string>
+    <string name="app_system_vm_import_ports">Redirecionamento de portas TCP locais</string>
+    <string name="app_system_vm_import_ports_hint">Pares host:guest opcionais em 127.0.0.1 (ex.: 2222:22, 5555:5555 para SSH ou ADB; porta do host 1024–65535).</string>
+    <string name="app_system_vm_edit_ports_cd">Redirecionamento de portas para %1$s</string>
+    <string name="app_system_vm_edit_ports_title">Redirecionamento de portas · %1$s</string>
+    <string name="app_system_vm_running_with_ports">Em execução · VNC 127.0.0.1:%1$d · TCP %2$s</string>
 
     <!-- Desktop manager: desktops inside the UML guest (docs/plans/uml-dm.md) -->
     <string name="app_uml_desktop_title">Desktop de convidado UML</string>

@@ -229,6 +229,11 @@
     <string name="app_system_vm_import_gpu">GPU acceleration</string>
     <string name="app_system_vm_import_uefi">UEFI firmware (OVMF)</string>
     <string name="app_system_vm_import_tpm2">TPM 2.0 (swtpm, Windows 11)</string>
+    <string name="app_system_vm_import_ports">Loopback TCP port forwards</string>
+    <string name="app_system_vm_import_ports_hint">Optional host:guest pairs on 127.0.0.1 (e.g. 2222:22, 5555:5555 for SSH or ADB; host port 1024–65535).</string>
+    <string name="app_system_vm_edit_ports_cd">Port forwards for %1$s</string>
+    <string name="app_system_vm_edit_ports_title">Port forwards · %1$s</string>
+    <string name="app_system_vm_running_with_ports">Running · VNC 127.0.0.1:%1$d · TCP %2$s</string>
 
     <!-- Desktop manager: desktops inside the UML guest (docs/plans/uml-dm.md) -->
     <string name="app_uml_desktop_title">UML guest desktop</string>

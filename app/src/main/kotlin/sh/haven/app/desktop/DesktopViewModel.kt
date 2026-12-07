@@ -1836,6 +1836,19 @@ class DesktopViewModel @Inject constructor(
     private val _systemVmImportTpm2 = MutableStateFlow(false)
     val systemVmImportTpm2: StateFlow<Boolean> = _systemVmImportTpm2.asStateFlow()
 
+    private val _systemVmImportPortForwards = MutableStateFlow("")
+    val systemVmImportPortForwards: StateFlow<String> = _systemVmImportPortForwards.asStateFlow()
+
+    /** Hoisted draft for editing loopback TCP port forwards on an existing stored system-VM image (#934). */
+    data class SystemVmPortsDraft(
+        val imageId: String,
+        val label: String,
+        val spec: String,
+    )
+
+    private val _systemVmPortsDraft = MutableStateFlow<SystemVmPortsDraft?>(null)
+    val systemVmPortsDraft: StateFlow<SystemVmPortsDraft?> = _systemVmPortsDraft.asStateFlow()
+
     // --- Desktop-manager dialog drafts -------------------------------------
     //
     // Same reason as the system-VM import draft below, and the same rule: flag
@@ -2034,6 +2047,8 @@ class DesktopViewModel @Inject constructor(
 
     fun setSystemVmImportTpm2(value: Boolean) { _systemVmImportTpm2.value = value }
 
+    fun setSystemVmImportPortForwards(value: String) { _systemVmImportPortForwards.value = value }
+
     /** Closes the dialog and clears the draft, so the next open starts clean rather than resurrecting a cancelled one. */
     fun dismissSystemVmImport() {
         _showSystemVmImport.value = false
@@ -2043,6 +2058,68 @@ class DesktopViewModel @Inject constructor(
         _systemVmImportGpuMode.value = sh.haven.core.local.VmGpuMode.STD
         _systemVmImportUefi.value = false
         _systemVmImportTpm2.value = false
+        _systemVmImportPortForwards.value = ""
+    }
+
+    /** Validates the current import draft (including port forwards) before dismissing and launching the import. */
+    fun confirmSystemVmImport() {
+        val forwards = try {
+            sh.haven.core.local.VmPortForward.parseList(_systemVmImportPortForwards.value)
+        } catch (e: IllegalArgumentException) {
+            viewModelScope.launch { _userMessages.emit(e.message ?: "Invalid port-forwarding rule") }
+            return
+        }
+        val label = _systemVmImportLabel.value.trim()
+        val source = _systemVmImportSource.value.trim()
+        val arch = _systemVmImportArch.value
+        val gpuMode = _systemVmImportGpuMode.value
+        val uefi = _systemVmImportUefi.value
+        val tpm2 = _systemVmImportTpm2.value
+        dismissSystemVmImport()
+        importSystemVmImage(
+            label = label,
+            source = source,
+            arch = arch,
+            gpuMode = gpuMode,
+            uefi = uefi,
+            tpm2 = tpm2,
+            portForwards = forwards,
+        )
+    }
+
+    fun openSystemVmPortsDialog(image: sh.haven.core.local.SystemVmManager.VmImage) {
+        _systemVmPortsDraft.value = SystemVmPortsDraft(
+            imageId = image.id,
+            label = image.label,
+            spec = sh.haven.core.local.VmPortForward.serializeList(image.portForwards),
+        )
+    }
+
+    fun updateSystemVmPortsDraft(spec: String) {
+        _systemVmPortsDraft.value = _systemVmPortsDraft.value?.copy(spec = spec)
+    }
+
+    fun dismissSystemVmPortsDialog() {
+        _systemVmPortsDraft.value = null
+    }
+
+    fun saveSystemVmPortsDraft() {
+        val draft = _systemVmPortsDraft.value ?: return
+        val forwards = try {
+            sh.haven.core.local.VmPortForward.parseList(draft.spec)
+        } catch (e: IllegalArgumentException) {
+            viewModelScope.launch { _userMessages.emit(e.message ?: "Invalid port-forwarding rule") }
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                systemVmManager.updateImageOptions(id = draft.imageId, portForwards = forwards)
+                refreshSystemVmImages()
+                _systemVmPortsDraft.value = null
+            } catch (e: Exception) {
+                _userMessages.emit(e.message ?: "Couldn't save port forwards")
+            }
+        }
     }
 
     init {
@@ -2066,6 +2143,7 @@ class DesktopViewModel @Inject constructor(
         gpuMode: sh.haven.core.local.VmGpuMode = sh.haven.core.local.VmGpuMode.STD,
         uefi: Boolean = false,
         tpm2: Boolean = false,
+        portForwards: List<sh.haven.core.local.VmPortForward> = emptyList(),
     ) {
         val id = label.lowercase().replace(Regex("[^a-z0-9._-]+"), "-").trim('-')
         if (id.isEmpty()) {
@@ -2083,6 +2161,7 @@ class DesktopViewModel @Inject constructor(
                     gpuMode = gpuMode,
                     uefi = uefi,
                     tpm2 = tpm2,
+                    portForwards = portForwards,
                 )
                 refreshSystemVmImages()
                 _userMessages.emit("Imported \"$label\".")

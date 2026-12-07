@@ -148,6 +148,63 @@ class SystemVmImageStoreTest {
         assertTrue("got $error", error is SystemVmException && error.message.orEmpty().contains("no such system-VM image"))
     }
 
+    @Test
+    fun `port forwards round-trip through sidecar, updateImageOptions, startImage, and deleteImage`() {
+        val p = proot()
+        val launched = slot<String>()
+        every { p.startCommandInProot(capture(launched)) } returns mockk<Process>(relaxed = true) {
+            every { isAlive } returns false
+        }
+        val mgr = SystemVmManager(context(), p)
+        val initialForwards = VmPortForward.parseList("2222:22, 5555:5555")
+        val portsSidecar = File(cache, "system-vm/androidvm.ports")
+
+        val imported = runBlocking {
+            mgr.importImage(
+                id = "androidvm",
+                label = "Android VM",
+                source = source.absolutePath,
+                arch = VmArch.AARCH64,
+                portForwards = initialForwards,
+            )
+        }
+        assertEquals(initialForwards, imported.portForwards)
+        assertEquals("2222:22,5555:5555", portsSidecar.readText().trim())
+        assertEquals(initialForwards, mgr.listImages().single { it.id == "androidvm" }.portForwards)
+
+        // Default startImage uses the stored sidecar rules.
+        runCatching { runBlocking { mgr.startImage("androidvm") } }
+        assertTrue(
+            "expected stored hostfwd in command: ${launched.captured}",
+            launched.captured.contains("-netdev user,id=n0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:5555-:5555"),
+        )
+        assertEquals(initialForwards, mgr.state.value?.portForwards)
+
+        // Per-boot override replaces the stored rules for that boot without mutating the sidecar.
+        val bootOverride = listOf(VmPortForward(5556, 5555))
+        runCatching { runBlocking { mgr.startImage("androidvm", portForwards = bootOverride) } }
+        assertTrue(
+            "expected boot-override hostfwd in command: ${launched.captured}",
+            launched.captured.contains("-netdev user,id=n0,hostfwd=tcp:127.0.0.1:5556-:5555 "),
+        )
+        assertEquals(initialForwards, mgr.listImages().single { it.id == "androidvm" }.portForwards)
+
+        // updateImageOptions updates and clears the sidecar cleanly.
+        val updated = mgr.updateImageOptions("androidvm", portForwards = listOf(VmPortForward(8022, 22)))
+        assertEquals(listOf(VmPortForward(8022, 22)), updated.portForwards)
+        assertEquals("8022:22", portsSidecar.readText().trim())
+
+        val cleared = mgr.updateImageOptions("androidvm", portForwards = emptyList())
+        assertEquals(emptyList<VmPortForward>(), cleared.portForwards)
+        assertFalse("clearing port forwards should remove .ports sidecar", portsSidecar.exists())
+
+        // Re-set then deleteImage to verify sidecar cleanup.
+        mgr.updateImageOptions("androidvm", portForwards = initialForwards)
+        assertTrue(portsSidecar.exists())
+        runBlocking { mgr.deleteImage("androidvm") }
+        assertFalse("deleteImage must remove .ports sidecar", portsSidecar.exists())
+    }
+
     private companion object {
         /** Not a real path — it only has to come back out of the probe and into `-bios`. */
         const val PROBED_FIRMWARE = "/usr/share/AAVMF/AAVMF_CODE.fd"

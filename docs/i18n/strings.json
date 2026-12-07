@@ -4007,6 +4007,113 @@
      }
     },
     {
+     "name": "app_system_vm_import_ports",
+     "en": "Loopback TCP port forwards",
+     "comment": "Desktop manager: system VM (#326)",
+     "args": [],
+     "t": {
+      "ar": "توجيه منافذ TCP المحلية",
+      "bn": "লুপব্যাক TCP পোর্ট ফরওয়ার্ড",
+      "de": "Loopback-TCP-Portweiterleitungen",
+      "es": "Reenvío de puertos TCP locales",
+      "fr": "Redirections de ports TCP locaux",
+      "hi": "लूपबैक TCP पोर्ट फ़ॉरवर्ड",
+      "ja": "ループバック TCP ポート転送",
+      "ko": "루프백 TCP 포트 포워딩",
+      "pt": "Redirecionamento de portas TCP locais",
+      "ru": "Локальное перенаправление TCP-портов",
+      "sr": "Локално прослеђивање TCP портова",
+      "zh": "本地回环 TCP 端口转发"
+     }
+    },
+    {
+     "name": "app_system_vm_import_ports_hint",
+     "en": "Optional host:guest pairs on 127.0.0.1 (e.g. 2222:22, 5555:5555 for SSH or ADB; host port 1024–65535).",
+     "comment": "Desktop manager: system VM (#326)",
+     "args": [],
+     "t": {
+      "ar": "أزواج host:guest اختيارية على 127.0.0.1 (مثل 2222:22 أو 5555:5555 لـ SSH أو ADB؛ منفذ المضيف 1024–65535).",
+      "bn": "127.0.0.1-এ ঐচ্ছিক host:guest জোড়া (যেমন SSH বা ADB-এর জন্য 2222:22, 5555:5555; হোস্ট পোর্ট 1024–65535)।",
+      "de": "Optionale host:guest-Paare auf 127.0.0.1 (z. B. 2222:22, 5555:5555 für SSH oder ADB; Host-Port 1024–65535).",
+      "es": "Pares host:guest opcionales en 127.0.0.1 (p. ej. 2222:22, 5555:5555 para SSH o ADB; puerto anfitrión 1024–65535).",
+      "fr": "Paires host:guest facultatives sur 127.0.0.1 (ex. 2222:22, 5555:5555 pour SSH ou ADB ; port hôte 1024–65535).",
+      "hi": "127.0.0.1 पर वैकल्पिक host:guest जोड़े (जैसे SSH या ADB के लिए 2222:22, 5555:5555; होस्ट पोर्ट 1024–65535)।",
+      "ja": "127.0.0.1 上の任意の host:guest ペア（例: SSH や ADB 用に 2222:22, 5555:5555。ホストポート 1024–65535）。",
+      "ko": "127.0.0.1의 선택적 host:guest 쌍 (예: SSH 또는 ADB용 2222:22, 5555:5555, 호스트 포트 1024–65535).",
+      "pt": "Pares host:guest opcionais em 127.0.0.1 (ex.: 2222:22, 5555:5555 para SSH ou ADB; porta do host 1024–65535).",
+      "ru": "Необязательные пары host:guest на 127.0.0.1 (например, 2222:22, 5555:5555 для SSH или ADB; порт хоста 1024–65535).",
+      "sr": "Опциони парови host:guest на 127.0.0.1 (нпр. 2222:22, 5555:5555 за SSH или ADB; порт домаћина 1024–65535).",
+      "zh": "可选的 127.0.0.1 host:guest 映射（例如用于 SSH 或 ADB 的 2222:22, 5555:5555；宿主机端口 1024–65535）。"
+     }
+    },
+    {
+     "name": "app_system_vm_edit_ports_cd",
+     "en": "Port forwards for %1$s",
+     "comment": "Desktop manager: system VM (#326)",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "توجيه المنافذ لـ %1$s",
+      "bn": "%1$s-এর পোর্ট ফরওয়ার্ড",
+      "de": "Portweiterleitungen für %1$s",
+      "es": "Reenvío de puertos para %1$s",
+      "fr": "Redirections de ports pour %1$s",
+      "hi": "%1$s के लिए पोर्ट फ़ॉरवर्ड",
+      "ja": "%1$s のポート転送",
+      "ko": "%1$s 포트 포워딩",
+      "pt": "Redirecionamento de portas para %1$s",
+      "ru": "Перенаправление портов для %1$s",
+      "sr": "Прослеђивање портова за %1$s",
+      "zh": "%1$s 的端口转发"
+     }
+    },
+    {
+     "name": "app_system_vm_edit_ports_title",
+     "en": "Port forwards · %1$s",
+     "comment": "Desktop manager: system VM (#326)",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "توجيه المنافذ · %1$s",
+      "bn": "পোর্ট ফরওয়ার্ড · %1$s",
+      "de": "Portweiterleitungen · %1$s",
+      "es": "Reenvío de puertos · %1$s",
+      "fr": "Redirections de ports · %1$s",
+      "hi": "पोर्ट फ़ॉरवर्ड · %1$s",
+      "ja": "ポート転送 · %1$s",
+      "ko": "포트 포워딩 · %1$s",
+      "pt": "Redirecionamento de portas · %1$s",
+      "ru": "Перенаправление портов · %1$s",
+      "sr": "Прослеђивање портова · %1$s",
+      "zh": "端口转发 · %1$s"
+     }
+    },
+    {
+     "name": "app_system_vm_running_with_ports",
+     "en": "Running · VNC 127.0.0.1:%1$d · TCP %2$s",
+     "comment": "Desktop manager: system VM (#326)",
+     "args": [
+      "%1$d",
+      "%2$s"
+     ],
+     "t": {
+      "ar": "قيد التشغيل · VNC 127.0.0.1:%1$d · TCP %2$s",
+      "bn": "চলছে · VNC 127.0.0.1:%1$d · TCP %2$s",
+      "de": "Läuft · VNC 127.0.0.1:%1$d · TCP %2$s",
+      "es": "En ejecución · VNC 127.0.0.1:%1$d · TCP %2$s",
+      "fr": "En cours · VNC 127.0.0.1:%1$d · TCP %2$s",
+      "hi": "चालू · VNC 127.0.0.1:%1$d · TCP %2$s",
+      "ja": "実行中 · VNC 127.0.0.1:%1$d · TCP %2$s",
+      "ko": "실행 중 · VNC 127.0.0.1:%1$d · TCP %2$s",
+      "pt": "Em execução · VNC 127.0.0.1:%1$d · TCP %2$s",
+      "ru": "Запущено · VNC 127.0.0.1:%1$d · TCP %2$s",
+      "sr": "Ради · VNC 127.0.0.1:%1$d · TCP %2$s",
+      "zh": "运行中 · VNC 127.0.0.1:%1$d · TCP %2$s"
+     }
+    },
+    {
      "name": "app_uml_desktop_title",
      "en": "UML guest desktop",
      "comment": "Desktop manager: desktops inside the UML guest (docs/plans/uml-dm.md)",

@@ -127,13 +127,13 @@ internal class DesktopToolProvider(
         ) { args -> stopDesktopTool(args) },
 
         "list_system_vm_images" to ToolHandler(
-            description = "List the stored system-VM disk images (#326, #829) and the current VM's state. A system VM is a full QEMU VM (x86_64 or aarch64, Linux or Windows 11) booted inside the active proot and viewed over VNC on loopback — distinct from a desktop environment (list_desktop_environments) and the USB-drive appliance (#287). Returns { vm: { status, vncPort, arch, accel, accelReason, usbRedirPort, gpuMode, uefi, tpm2 }, host: { arch, kvm: { usable, detail } }, count, images:[{ id, label, sizeBytes, arch, gpuMode, uefi, tpm2 }] }. `status` is one of stopped/starting/running/error; when running, `vncPort` is the loopback port a VNC connection points at (create_connection type=VNC host=127.0.0.1 vncPort=<port>). `gpuMode` is one of std/virgl/venus (`venus` forwards guest Vulkan and DirectX 11 over `VIRGL_RENDER_SERVER_SOCKET` to Android's native `libvirgl_render_server.so` when `/opt/qemu11` is installed via upgrade_system_vm_qemu). Images are qcow2, normalised on import.",
+            description = "List the stored system-VM disk images (#326, #829, #934) and the current VM's state. A system VM is a full QEMU VM (x86_64 or aarch64, Linux, Android, or Windows 11) booted inside the active proot and viewed over VNC on loopback — distinct from a desktop environment (list_desktop_environments) and the USB-drive appliance (#287). Returns { vm: { status, vncPort, arch, accel, accelReason, usbRedirPort, gpuMode, uefi, tpm2, portForwards }, host: { arch, kvm: { usable, detail } }, count, images:[{ id, label, sizeBytes, arch, gpuMode, uefi, tpm2, portForwards }] }. `status` is one of stopped/starting/running/error; when running, `vncPort` is the loopback port a VNC connection points at (create_connection type=VNC host=127.0.0.1 vncPort=<port>) and `portForwards` lists active loopback TCP `hostPort:guestPort` rules (e.g. `2222:22` SSH or `5555:5555` ADB). `gpuMode` is one of std/virgl/venus (`venus` forwards guest Vulkan and DirectX 11 over `VIRGL_RENDER_SERVER_SOCKET` to Android's native `libvirgl_render_server.so` when `/opt/qemu11` is installed via upgrade_system_vm_qemu). Images are qcow2, normalised on import.",
             inputSchema = emptyObjectSchema(),
             consentLevel = ConsentLevel.NEVER,
         ) { _ -> listSystemVmImages() },
 
         "import_system_vm_image" to ToolHandler(
-            description = "Import a bootable disk image as a system VM (#326, #829). `source` is an http(s) URL or an on-device file path; it is downloaded/copied then normalised to qcow2 via `qemu-img convert` (raw/qcow2/vdi/vmdk in, qcow2 out) under the app cache. Provide a `label`; `id` defaults to a slug of the label. Optional `sha256` is verified against the SOURCE bytes. `arch` records which CPU the image is for (`x86_64` or `aarch64`). Optional `gpuMode` (`std`, `virgl`, `venus`), `uefi` (OVMF pflash on x86_64), and `tpm2` (`swtpm` TPM 2.0) record default boot settings; pass `windows11=true` as shorthand for `gpuMode=venus`, `uefi=true`, `tpm2=true`. Synchronous: returns { id, label, sizeBytes, arch, gpuMode, uefi, tpm2 } when the converted image is ready. Then boot it with start_system_vm.",
+            description = "Import a bootable disk image as a system VM (#326, #829, #934). `source` is an http(s) URL or an on-device file path; it is downloaded/copied then normalised to qcow2 via `qemu-img convert` (raw/qcow2/vdi/vmdk in, qcow2 out) under the app cache. Provide a `label`; `id` defaults to a slug of the label. Optional `sha256` is verified against the SOURCE bytes. `arch` records which CPU the image is for (`x86_64` or `aarch64`). Optional `gpuMode` (`std`, `virgl`, `venus`), `uefi` (OVMF pflash on x86_64), `tpm2` (`swtpm` TPM 2.0), and `portForwards` (comma-separated loopback TCP `hostPort:guestPort` rules, e.g. `\"2222:22,5555:5555\"`, hostPort in 1024..65535) record default boot settings; pass `windows11=true` as shorthand for `gpuMode=venus`, `uefi=true`, `tpm2=true`. Synchronous: returns { id, label, sizeBytes, arch, gpuMode, uefi, tpm2, portForwards } when the converted image is ready. Then boot it with start_system_vm.",
             inputSchema = objectSchema {
                 string("label", "Human-readable name for the image (e.g. \"Debian 12\" or \"Windows 11\").", required = true)
                 string("source", "http(s) URL or on-device file path to a bootable disk image (.qcow2/.img/.iso/.vdi/.vmdk).", required = true)
@@ -144,13 +144,27 @@ internal class DesktopToolProvider(
                 boolean("uefi", "Boot x86_64 image with OVMF UEFI pflash + writable NVRAM vars (required for Windows 11). Default false.")
                 boolean("tpm2", "Attach a swtpm TPM 2.0 device (required for Windows 11). Default false.")
                 boolean("windows11", "Convenience preset enabling gpuMode=venus, uefi=true, and tpm2=true unless explicitly overridden. Default false.")
+                string("portForwards", "Optional comma-separated loopback TCP hostPort:guestPort mappings on 127.0.0.1 (e.g. \"2222:22,5555:5555\" for SSH or ADB; hostPort 1024..65535).")
             },
             consentLevel = ConsentLevel.EVERY_CALL,
             summarise = { args -> "Import system-VM image \"${args.optString("label")}\" from ${args.optString("source")}?" },
         ) { args -> importSystemVmImage(args) },
 
+        "update_system_vm_image" to ToolHandler(
+            description = "Update stored boot defaults (`gpuMode`, `uefi`, `tpm2`, and loopback TCP `portForwards` on `127.0.0.1`) for an existing system-VM image without re-importing the qcow2 disk (#829, #934). Pass `portForwards=\"\"` to clear stored port-forwarding rules. Takes effect on the next `start_system_vm` boot. Returns { id, label, sizeBytes, arch, gpuMode, uefi, tpm2, portForwards }.",
+            inputSchema = objectSchema {
+                string("imageId", "Image id from list_system_vm_images.", required = true)
+                string("gpuMode", "Optional new default GPU mode: std, virgl, or venus.", enum = listOf("std", "virgl", "venus"))
+                boolean("uefi", "Optional new default for x86_64 OVMF UEFI pflash firmware.")
+                boolean("tpm2", "Optional new default for swtpm TPM 2.0 emulation.")
+                string("portForwards", "Optional comma-separated loopback TCP hostPort:guestPort rules on 127.0.0.1 (e.g. \"2222:22,5555:5555\", hostPort 1024..65535; pass \"\" to clear).")
+            },
+            consentLevel = ConsentLevel.EVERY_CALL,
+            summarise = { args -> "Update boot options on system-VM image '${args.optString("imageId")}'?" },
+        ) { args -> updateSystemVmImage(args) },
+
         "start_system_vm" to ToolHandler(
-            description = "Boot a stored system-VM image (#326, #829) with a VNC display on a free loopback port, and wait for the VNC server to bind (up to ~20s; a timeout means this distro's qemu has no VNC — try a Debian image/distro). Uses `/opt/qemu11` automatically when installed via `upgrade_system_vm_qemu`. Optional `gpuMode` (`std`, `virgl`, `venus`), `uefi`, and `tpm2` override the image's stored defaults (`venus` spawns Android's native `libvirgl_render_server.so` on a shared socket, configures `-object memory-backend-memfd,share=on`, `-M q35`, `-cpu qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt`, and `-device virtio-vga-gl,drm_native_context=off,disable-legacy=on,hostmem=4G,blob=on,venus=on,xres=1920,yres=1080` + `-display egl-headless` for DirectX 11 / Vulkan). Pass `usbRedirPort` (from `start_usbredir_export`, default 4000) to attach a phone-connected USB device (#613). One VM at a time — call stop_system_vm first to replace a running one. Returns { imageId, status, arch, accel, accelReason, gpuMode, uefi, tpm2, vncHost, vncPort, usbRedirPort, hint }.",
+            description = "Boot a stored system-VM image (#326, #829, #934) with a VNC display on a free loopback port, and wait for the VNC server to bind (up to ~20s; a timeout means this distro's qemu has no VNC — try a Debian image/distro). Uses `/opt/qemu11` automatically when installed via `upgrade_system_vm_qemu`. Optional `gpuMode` (`std`, `virgl`, `venus`), `uefi`, `tpm2`, and `portForwards` (comma-separated loopback TCP `hostPort:guestPort` rules on `127.0.0.1`, e.g. `\"2222:22,5555:5555\"` for SSH or ADB) override the image's stored defaults (`venus` spawns Android's native `libvirgl_render_server.so` on a shared socket, configures `-object memory-backend-memfd,share=on`, `-M q35`, `-cpu qemu64,+ssse3,+sse4.1,+sse4.2,+popcnt`, and `-device virtio-vga-gl,drm_native_context=off,disable-legacy=on,hostmem=4G,blob=on,venus=on,xres=1920,yres=1080` + `-display egl-headless` for DirectX 11 / Vulkan). Pass `usbRedirPort` (from `start_usbredir_export`, default 4000) to attach a phone-connected USB device (#613). One VM at a time — call stop_system_vm first to replace a running one. Returns { imageId, status, arch, accel, accelReason, gpuMode, uefi, tpm2, vncHost, vncPort, usbRedirPort, portForwards, hint }.",
             inputSchema = objectSchema {
                 string("imageId", "Image id from list_system_vm_images.", required = true)
                 integer("memMb", "Guest RAM in MiB. Default 2048 (4096 when gpuMode=venus or tpm2=true).")
@@ -160,6 +174,7 @@ internal class DesktopToolProvider(
                 string("gpuMode", "Optional override for GPU mode: std, virgl, or venus (#829).", enum = listOf("std", "virgl", "venus"))
                 boolean("uefi", "Optional override for x86_64 OVMF UEFI pflash firmware (#829).")
                 boolean("tpm2", "Optional override for swtpm TPM 2.0 emulation (#829).")
+                string("portForwards", "Optional per-boot override for loopback TCP hostPort:guestPort mappings on 127.0.0.1 (e.g. \"2222:22,5555:5555\"; pass \"\" to boot with no port forwards).")
             },
             consentLevel = ConsentLevel.EVERY_CALL,
             summarise = { args -> "Boot system VM '${args.optString("imageId")}'?" },
@@ -679,6 +694,27 @@ internal class DesktopToolProvider(
 
     // --- System VM (#326) ---
 
+    private fun portForwardsJsonArray(forwards: List<sh.haven.core.local.VmPortForward>): JSONArray =
+        JSONArray().apply { forwards.forEach { put(it.formatSpec()) } }
+
+    private fun parseMcpPortForwards(raw: String?): List<sh.haven.core.local.VmPortForward> = try {
+        sh.haven.core.local.VmPortForward.parseList(raw)
+    } catch (e: IllegalArgumentException) {
+        throw McpError(-32602, e.message ?: "Invalid portForwards")
+    }
+
+    private fun systemVmImageJson(img: sh.haven.core.local.SystemVmManager.VmImage): JSONObject =
+        JSONObject().apply {
+            put("id", img.id)
+            put("label", img.label)
+            put("sizeBytes", img.sizeBytes)
+            put("arch", img.arch.id)
+            put("gpuMode", img.gpuMode.id)
+            put("uefi", img.uefi)
+            put("tpm2", img.tpm2)
+            put("portForwards", portForwardsJsonArray(img.portForwards))
+        }
+
     private fun systemVmStateJson(): JSONObject {
         val st = systemVmManager.state.value
         return JSONObject().apply {
@@ -691,6 +727,7 @@ internal class DesktopToolProvider(
             put("gpuMode", st?.gpuMode?.id ?: JSONObject.NULL)
             put("uefi", st?.uefi ?: JSONObject.NULL)
             put("tpm2", st?.tpm2 ?: JSONObject.NULL)
+            put("portForwards", portForwardsJsonArray(st?.portForwards.orEmpty()))
         }
     }
 
@@ -712,15 +749,7 @@ internal class DesktopToolProvider(
     private fun listSystemVmImages(): JSONObject {
         val arr = JSONArray()
         systemVmManager.listImages().forEach { img ->
-            arr.put(JSONObject().apply {
-                put("id", img.id)
-                put("label", img.label)
-                put("sizeBytes", img.sizeBytes)
-                put("arch", img.arch.id)
-                put("gpuMode", img.gpuMode.id)
-                put("uefi", img.uefi)
-                put("tpm2", img.tpm2)
-            })
+            arr.put(systemVmImageJson(img))
         }
         return JSONObject().apply {
             put("vm", systemVmStateJson())
@@ -750,20 +779,51 @@ internal class DesktopToolProvider(
         }
         val uefi = if (args.has("uefi") && !args.isNull("uefi")) args.optBoolean("uefi") else win11Preset
         val tpm2 = if (args.has("tpm2") && !args.isNull("tpm2")) args.optBoolean("tpm2") else win11Preset
+        val portForwards = if (args.has("portForwards") && !args.isNull("portForwards")) {
+            parseMcpPortForwards(args.optString("portForwards"))
+        } else {
+            emptyList()
+        }
         val img = try {
-            systemVmManager.importImage(id, label, source, sha, arch, gpuMode, uefi, tpm2)
+            systemVmManager.importImage(id, label, source, sha, arch, gpuMode, uefi, tpm2, portForwards)
         } catch (e: Exception) {
             throw McpError(-32603, e.message ?: "import failed")
         }
-        return JSONObject().apply {
-            put("id", img.id)
-            put("label", img.label)
-            put("sizeBytes", img.sizeBytes)
-            put("arch", img.arch.id)
-            put("gpuMode", img.gpuMode.id)
-            put("uefi", img.uefi)
-            put("tpm2", img.tpm2)
+        return systemVmImageJson(img)
+    }
+
+    private fun updateSystemVmImage(args: JSONObject): JSONObject {
+        val imageId = args.optString("imageId").takeIf { it.isNotBlank() }
+            ?: throw McpError(-32602, "imageId is required")
+        val gpuOverride = if (args.has("gpuMode") && !args.isNull("gpuMode") && args.optString("gpuMode").isNotBlank()) {
+            when (val g = args.optString("gpuMode").trim().lowercase()) {
+                "std", "virgl", "venus" -> sh.haven.core.local.VmGpuMode.fromId(g)
+                else -> throw McpError(-32602, "gpuMode must be one of std, virgl, venus")
+            }
+        } else {
+            null
         }
+        val uefiOverride = if (args.has("uefi") && !args.isNull("uefi")) args.optBoolean("uefi") else null
+        val tpm2Override = if (args.has("tpm2") && !args.isNull("tpm2")) args.optBoolean("tpm2") else null
+        val portForwardsOverride = if (args.has("portForwards") && !args.isNull("portForwards")) {
+            parseMcpPortForwards(args.optString("portForwards"))
+        } else {
+            null
+        }
+        val img = try {
+            systemVmManager.updateImageOptions(
+                id = imageId,
+                gpuMode = gpuOverride,
+                uefi = uefiOverride,
+                tpm2 = tpm2Override,
+                portForwards = portForwardsOverride,
+            )
+        } catch (e: sh.haven.core.local.SystemVmException) {
+            throw McpError(-32602, e.message ?: "update failed")
+        } catch (e: Exception) {
+            throw McpError(-32603, e.message ?: "update failed")
+        }
+        return systemVmImageJson(img)
     }
 
     private suspend fun startSystemVm(args: JSONObject): JSONObject {
@@ -791,6 +851,11 @@ internal class DesktopToolProvider(
         }
         val uefiOverride = if (args.has("uefi") && !args.isNull("uefi")) args.optBoolean("uefi") else null
         val tpm2Override = if (args.has("tpm2") && !args.isNull("tpm2")) args.optBoolean("tpm2") else null
+        val portForwardsOverride = if (args.has("portForwards") && !args.isNull("portForwards")) {
+            parseMcpPortForwards(args.optString("portForwards"))
+        } else {
+            null
+        }
         val st = try {
             systemVmManager.startImage(
                 imageId = imageId,
@@ -801,9 +866,15 @@ internal class DesktopToolProvider(
                 gpuMode = gpuOverride,
                 uefi = uefiOverride,
                 tpm2 = tpm2Override,
+                portForwards = portForwardsOverride,
             )
         } catch (e: Exception) {
             throw McpError(-32603, e.message ?: "start failed")
+        }
+        val fwdHint = if (st.portForwards.isNotEmpty()) {
+            "; forwarded loopback TCP: " + st.portForwards.joinToString(", ") { "127.0.0.1:${it.hostPort}->guest:${it.guestPort}" }
+        } else {
+            ""
         }
         return JSONObject().apply {
             put("imageId", imageId)
@@ -817,7 +888,8 @@ internal class DesktopToolProvider(
             put("vncHost", "127.0.0.1")
             put("vncPort", st.vncPort ?: JSONObject.NULL)
             put("usbRedirPort", st.usbRedirPort ?: JSONObject.NULL)
-            put("hint", "create_connection type=VNC host=127.0.0.1 vncPort=${st.vncPort} then connect_profile")
+            put("portForwards", portForwardsJsonArray(st.portForwards))
+            put("hint", "create_connection type=VNC host=127.0.0.1 vncPort=${st.vncPort} then connect_profile$fwdHint")
         }
     }
 

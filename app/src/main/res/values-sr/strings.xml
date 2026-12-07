@@ -177,6 +177,11 @@
     <string name="app_system_vm_import_gpu">GPU убрзање</string>
     <string name="app_system_vm_import_uefi">UEFI фирмвер (OVMF)</string>
     <string name="app_system_vm_import_tpm2">TPM 2.0 (swtpm, Windows 11)</string>
+    <string name="app_system_vm_import_ports">Локално прослеђивање TCP портова</string>
+    <string name="app_system_vm_import_ports_hint">Опциони парови host:guest на 127.0.0.1 (нпр. 2222:22, 5555:5555 за SSH или ADB; порт домаћина 1024–65535).</string>
+    <string name="app_system_vm_edit_ports_cd">Прослеђивање портова за %1$s</string>
+    <string name="app_system_vm_edit_ports_title">Прослеђивање портова · %1$s</string>
+    <string name="app_system_vm_running_with_ports">Ради · VNC 127.0.0.1:%1$d · TCP %2$s</string>
     <string name="app_desktop_open_shell_cd">Отвори љуску у %1$s</string>
     <string name="app_desktop_delete_distro_cd">Обриши %1$s</string>
     <string name="app_desktop_delete_distro_confirm_title">Желите ли да обришете %1$s?</string>

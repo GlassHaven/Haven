@@ -223,6 +223,11 @@
     <string name="app_system_vm_import_gpu">GPU ত্বরণ</string>
     <string name="app_system_vm_import_uefi">UEFI ফার্মওয়্যার (OVMF)</string>
     <string name="app_system_vm_import_tpm2">TPM 2.0 (swtpm, Windows 11)</string>
+    <string name="app_system_vm_import_ports">লুপব্যাক TCP পোর্ট ফরওয়ার্ড</string>
+    <string name="app_system_vm_import_ports_hint">127.0.0.1-এ ঐচ্ছিক host:guest জোড়া (যেমন SSH বা ADB-এর জন্য 2222:22, 5555:5555; হোস্ট পোর্ট 1024–65535)।</string>
+    <string name="app_system_vm_edit_ports_cd">%1$s-এর পোর্ট ফরওয়ার্ড</string>
+    <string name="app_system_vm_edit_ports_title">পোর্ট ফরওয়ার্ড · %1$s</string>
+    <string name="app_system_vm_running_with_ports">চলছে · VNC 127.0.0.1:%1$d · TCP %2$s</string>
 
     <!-- Desktop manager: desktops inside the UML guest (docs/plans/uml-dm.md) -->
     <string name="app_uml_desktop_title">UML গেস্ট ডেস্কটপ</string>

@@ -189,6 +189,8 @@ fun DesktopManagerScreen(viewModel: DesktopViewModel = hiltViewModel()) {
     val importVmGpuMode by viewModel.systemVmImportGpuMode.collectAsState()
     val importVmUefi by viewModel.systemVmImportUefi.collectAsState()
     val importVmTpm2 by viewModel.systemVmImportTpm2.collectAsState()
+    val importVmPortForwards by viewModel.systemVmImportPortForwards.collectAsState()
+    val systemVmPortsDraft by viewModel.systemVmPortsDraft.collectAsState()
 
     val backendPref by viewModel.primaryDesktopBackendPref.collectAsState()
     val quick = (backendPref.ifEmpty { if (viewModel.umlAvailable) "quick" else "full" }) == "quick"
@@ -352,6 +354,7 @@ fun DesktopManagerScreen(viewModel: DesktopViewModel = hiltViewModel()) {
             onImport = { viewModel.openSystemVmImport() },
             onUpgradeQemu11 = { viewModel.upgradeSystemVmQemu11() },
             onStart = { viewModel.startSystemVm(it.id) },
+            onEditPorts = { viewModel.openSystemVmPortsDialog(it) },
             onStop = { viewModel.stopSystemVm() },
             onDelete = { viewModel.deleteSystemVmImage(it.id) },
         )
@@ -378,24 +381,26 @@ fun DesktopManagerScreen(viewModel: DesktopViewModel = hiltViewModel()) {
             gpuMode = importVmGpuMode,
             uefi = importVmUefi,
             tpm2 = importVmTpm2,
+            portForwards = importVmPortForwards,
             onLabelChange = { viewModel.setSystemVmImportLabel(it) },
             onSourceChange = { viewModel.setSystemVmImportSource(it) },
             onArchChange = { viewModel.setSystemVmImportArch(it) },
             onGpuModeChange = { viewModel.setSystemVmImportGpuMode(it) },
             onUefiChange = { viewModel.setSystemVmImportUefi(it) },
             onTpm2Change = { viewModel.setSystemVmImportTpm2(it) },
-            onImport = {
-                viewModel.importSystemVmImage(
-                    label = importVmLabel.trim(),
-                    source = importVmSource.trim(),
-                    arch = importVmArch,
-                    gpuMode = importVmGpuMode,
-                    uefi = importVmUefi,
-                    tpm2 = importVmTpm2,
-                )
-                viewModel.dismissSystemVmImport()
-            },
+            onPortForwardsChange = { viewModel.setSystemVmImportPortForwards(it) },
+            onImport = { viewModel.confirmSystemVmImport() },
             onDismiss = { viewModel.dismissSystemVmImport() },
+        )
+    }
+
+    systemVmPortsDraft?.let { draft ->
+        SystemVmPortsDialog(
+            label = draft.label,
+            spec = draft.spec,
+            onSpecChange = { viewModel.updateSystemVmPortsDraft(it) },
+            onSave = { viewModel.saveSystemVmPortsDraft() },
+            onDismiss = { viewModel.dismissSystemVmPortsDialog() },
         )
     }
 
@@ -1009,13 +1014,15 @@ private fun SystemVmSection(
     onImport: () -> Unit,
     onUpgradeQemu11: () -> Unit,
     onStart: (SystemVmManager.VmImage) -> Unit,
+    onEditPorts: (SystemVmManager.VmImage) -> Unit,
     onStop: () -> Unit,
     onDelete: (SystemVmManager.VmImage) -> Unit,
 ) {
     val running = state?.status == SystemVmManager.Status.RUNNING
     val starting = state?.status == SystemVmManager.Status.STARTING
-    // Local copy: vncPort is a core:local property, which can't smart-cast across the module boundary.
+    // Local copy: vncPort/portForwards are core:local properties, which can't smart-cast across the module boundary.
     val vncPort = state?.vncPort
+    val activeForwards = state?.portForwards.orEmpty()
     val collapsible = images.isEmpty() && !running && !starting && !busy
 
     @Composable
@@ -1031,7 +1038,15 @@ private fun SystemVmSection(
             Row(verticalAlignment = Alignment.CenterVertically) {
                 Text(
                     if (running && vncPort != null) {
-                        stringResource(AppR.string.app_system_vm_running, vncPort)
+                        if (activeForwards.isNotEmpty()) {
+                            stringResource(
+                                AppR.string.app_system_vm_running_with_ports,
+                                vncPort,
+                                activeForwards.joinToString(", ") { it.formatSpec() },
+                            )
+                        } else {
+                            stringResource(AppR.string.app_system_vm_running, vncPort)
+                        }
                     } else {
                         stringResource(AppR.string.app_system_vm_starting)
                     },
@@ -1069,11 +1084,16 @@ private fun SystemVmSection(
                             if (img.gpuMode != VmGpuMode.STD) add(img.gpuMode.id)
                             if (img.uefi) add("UEFI")
                             if (img.tpm2) add("TPM2")
+                            if (img.portForwards.isNotEmpty()) {
+                                add("TCP " + img.portForwards.joinToString(",") { it.formatSpec() })
+                            }
                         }.joinToString(" · ")
                         Text(
                             "%,d MB · %s".format(img.sizeBytes / (1024 * 1024), extras),
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
                         )
                     }
                     IconButton(
@@ -1083,6 +1103,12 @@ private fun SystemVmSection(
                         Icon(
                             Icons.Filled.PlayArrow,
                             contentDescription = stringResource(AppR.string.app_system_vm_start_cd, img.label),
+                        )
+                    }
+                    IconButton(onClick = { onEditPorts(img) }, enabled = !busy) {
+                        Icon(
+                            Icons.Filled.Edit,
+                            contentDescription = stringResource(AppR.string.app_system_vm_edit_ports_cd, img.label),
                         )
                     }
                     IconButton(onClick = { onDelete(img) }, enabled = !busy) {
@@ -1422,12 +1448,14 @@ private fun SystemVmImportDialog(
     gpuMode: VmGpuMode,
     uefi: Boolean,
     tpm2: Boolean,
+    portForwards: String,
     onLabelChange: (String) -> Unit,
     onSourceChange: (String) -> Unit,
     onArchChange: (VmArch) -> Unit,
     onGpuModeChange: (VmGpuMode) -> Unit,
     onUefiChange: (Boolean) -> Unit,
     onTpm2Change: (Boolean) -> Unit,
+    onPortForwardsChange: (String) -> Unit,
     onImport: () -> Unit,
     onDismiss: () -> Unit,
 ) {
@@ -1469,12 +1497,14 @@ private fun SystemVmImportDialog(
                     gpuMode = gpuMode,
                     uefi = uefi,
                     tpm2 = tpm2,
+                    portForwards = portForwards,
                     onLabelChange = onLabelChange,
                     onSourceChange = onSourceChange,
                     onArchChange = onArchChange,
                     onGpuModeChange = onGpuModeChange,
                     onUefiChange = onUefiChange,
                     onTpm2Change = onTpm2Change,
+                    onPortForwardsChange = onPortForwardsChange,
                 )
             }
         }
@@ -1491,12 +1521,14 @@ private fun SystemVmImportDialog(
                         gpuMode = gpuMode,
                         uefi = uefi,
                         tpm2 = tpm2,
+                        portForwards = portForwards,
                         onLabelChange = onLabelChange,
                         onSourceChange = onSourceChange,
                         onArchChange = onArchChange,
                         onGpuModeChange = onGpuModeChange,
                         onUefiChange = onUefiChange,
                         onTpm2Change = onTpm2Change,
+                        onPortForwardsChange = onPortForwardsChange,
                     )
                 }
             },
@@ -1524,12 +1556,14 @@ private fun SystemVmImportFields(
     gpuMode: VmGpuMode,
     uefi: Boolean,
     tpm2: Boolean,
+    portForwards: String,
     onLabelChange: (String) -> Unit,
     onSourceChange: (String) -> Unit,
     onArchChange: (VmArch) -> Unit,
     onGpuModeChange: (VmGpuMode) -> Unit,
     onUefiChange: (Boolean) -> Unit,
     onTpm2Change: (Boolean) -> Unit,
+    onPortForwardsChange: (String) -> Unit,
 ) {
     OutlinedTextField(
         value = label,
@@ -1613,6 +1647,57 @@ private fun SystemVmImportFields(
         )
         Switch(checked = tpm2, onCheckedChange = onTpm2Change)
     }
+    Spacer(Modifier.height(8.dp))
+    OutlinedTextField(
+        value = portForwards,
+        onValueChange = onPortForwardsChange,
+        label = { Text(stringResource(AppR.string.app_system_vm_import_ports)) },
+        singleLine = true,
+        modifier = Modifier.fillMaxWidth(),
+    )
+    Spacer(Modifier.height(4.dp))
+    Text(
+        stringResource(AppR.string.app_system_vm_import_ports_hint),
+        style = MaterialTheme.typography.bodySmall,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+    )
+}
+
+@Composable
+private fun SystemVmPortsDialog(
+    label: String,
+    spec: String,
+    onSpecChange: (String) -> Unit,
+    onSave: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = { Text(stringResource(AppR.string.app_system_vm_edit_ports_title, label)) },
+        text = {
+            Column {
+                OutlinedTextField(
+                    value = spec,
+                    onValueChange = onSpecChange,
+                    label = { Text(stringResource(AppR.string.app_system_vm_import_ports)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    stringResource(AppR.string.app_system_vm_import_ports_hint),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onSave) { Text(stringResource(R.string.common_save)) }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }
+        },
+    )
 }
 
 /** The global "Default display" defaults (resolution + scale) for all app windows. */

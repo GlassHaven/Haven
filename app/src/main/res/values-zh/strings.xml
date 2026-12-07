@@ -223,6 +223,11 @@
     <string name="app_system_vm_import_gpu">GPU 加速</string>
     <string name="app_system_vm_import_uefi">UEFI 固件 (OVMF)</string>
     <string name="app_system_vm_import_tpm2">TPM 2.0 (swtpm, Windows 11)</string>
+    <string name="app_system_vm_import_ports">本地回环 TCP 端口转发</string>
+    <string name="app_system_vm_import_ports_hint">可选的 127.0.0.1 host:guest 映射（例如用于 SSH 或 ADB 的 2222:22, 5555:5555；宿主机端口 1024–65535）。</string>
+    <string name="app_system_vm_edit_ports_cd">%1$s 的端口转发</string>
+    <string name="app_system_vm_edit_ports_title">端口转发 · %1$s</string>
+    <string name="app_system_vm_running_with_ports">运行中 · VNC 127.0.0.1:%1$d · TCP %2$s</string>
 
     <!-- Desktop manager: desktops inside the UML guest (docs/plans/uml-dm.md) -->
     <string name="app_uml_desktop_title">UML 客机桌面</string>

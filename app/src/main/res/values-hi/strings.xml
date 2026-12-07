@@ -223,6 +223,11 @@
     <string name="app_system_vm_import_gpu">GPU त्वरण</string>
     <string name="app_system_vm_import_uefi">UEFI फ़र्मवेयर (OVMF)</string>
     <string name="app_system_vm_import_tpm2">TPM 2.0 (swtpm, Windows 11)</string>
+    <string name="app_system_vm_import_ports">लूपबैक TCP पोर्ट फ़ॉरवर्ड</string>
+    <string name="app_system_vm_import_ports_hint">127.0.0.1 पर वैकल्पिक host:guest जोड़े (जैसे SSH या ADB के लिए 2222:22, 5555:5555; होस्ट पोर्ट 1024–65535)।</string>
+    <string name="app_system_vm_edit_ports_cd">%1$s के लिए पोर्ट फ़ॉरवर्ड</string>
+    <string name="app_system_vm_edit_ports_title">पोर्ट फ़ॉरवर्ड · %1$s</string>
+    <string name="app_system_vm_running_with_ports">चालू · VNC 127.0.0.1:%1$d · TCP %2$s</string>
 
     <!-- Desktop manager: desktops inside the UML guest (docs/plans/uml-dm.md) -->
     <string name="app_uml_desktop_title">UML गेस्ट डेस्कटॉप</string>

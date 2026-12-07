@@ -632,4 +632,74 @@ class SystemVmManagerTest {
             tmp.deleteRecursively()
         }
     }
+
+    // --- Loopback TCP port forwarding (#934) -------------------------------
+
+    @Test
+    fun `VmPortForward parses host-guest pairs, shorthand single ports, and loopback prefixes`() {
+        assertEquals(emptyList<VmPortForward>(), VmPortForward.parseList(null))
+        assertEquals(emptyList<VmPortForward>(), VmPortForward.parseList("   "))
+
+        val parsed = VmPortForward.parseList("2222:22, 5555; 127.0.0.1:8080:80\ntcp:5901:5900")
+        assertEquals(
+            listOf(
+                VmPortForward(2222, 22),
+                VmPortForward(5555, 5555),
+                VmPortForward(8080, 80),
+                VmPortForward(5901, 5900),
+            ),
+            parsed,
+        )
+        assertEquals("2222:22,5555:5555,8080:80,5901:5900", VmPortForward.serializeList(parsed))
+    }
+
+    @Test
+    fun `VmPortForward rejects privileged host ports, non-loopback hosts, and duplicate host ports`() {
+        val badInputs = listOf(
+            "22:22", // hostPort < 1024 fails inside unprivileged PRoot
+            "1023:80",
+            "70000:22",
+            "2222:0",
+            "2222:65536",
+            "0.0.0.0:2222:22", // must stay loopback-only
+            "192.168.1.10:5555:5555",
+            "2222:22, 2222:2222", // duplicate hostPort
+            "abc:22",
+        )
+        for (spec in badInputs) {
+            val err = runCatching { VmPortForward.parseList(spec) }.exceptionOrNull()
+            assertTrue("expected IllegalArgumentException for '$spec', got $err", err is IllegalArgumentException)
+        }
+    }
+
+    @Test
+    fun `qemuVncCommand wires loopback hostfwd rules across x86_64 pc, x86_64 q35, and aarch64 virt`() {
+        val forwards = listOf(VmPortForward(2222, 22), VmPortForward(5555, 5555))
+        val expectedNetdev = "-netdev user,id=n0,hostfwd=tcp:127.0.0.1:2222-:22,hostfwd=tcp:127.0.0.1:5555-:5555 -device virtio-net-pci,netdev=n0"
+
+        val x86Pc = qemuVncCommand("/d.qcow2", display = 2, memMb = 2048, cpus = 2, portForwards = forwards)
+        assertTrue("x86_64 pc must include hostfwd rules: $x86Pc", x86Pc.contains(expectedNetdev))
+
+        val x86Q35 = qemuVncCommand(
+            "/d.qcow2",
+            display = 2,
+            memMb = 4096,
+            cpus = 4,
+            gpuMode = VmGpuMode.VENUS,
+            useOptQemu11 = true,
+            portForwards = forwards,
+        )
+        assertTrue("x86_64 q35 must include hostfwd rules: $x86Q35", x86Q35.contains(expectedNetdev))
+
+        val armVirt = qemuVncCommand(
+            "/arm.qcow2",
+            display = 2,
+            memMb = 3072,
+            cpus = 4,
+            arch = VmArch.AARCH64,
+            biosGuestPath = fw,
+            portForwards = forwards,
+        )
+        assertTrue("aarch64 virt must include hostfwd rules: $armVirt", armVirt.contains(expectedNetdev))
+    }
 }

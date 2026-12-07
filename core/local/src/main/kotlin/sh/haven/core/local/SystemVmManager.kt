@@ -92,6 +92,8 @@ class SystemVmManager @Inject constructor(
         val uefi: Boolean = false,
         /** True when booted with an emulated `swtpm` TPM 2.0 device (#829 Windows 11). */
         val tpm2: Boolean = false,
+        /** Loopback TCP `hostfwd` mappings (`127.0.0.1:hostPort -> guest:guestPort`, e.g. `5555:5555` ADB or `2222:22` SSH) (#934). */
+        val portForwards: List<VmPortForward> = emptyList(),
     )
 
     data class Qemu11Status(
@@ -151,6 +153,7 @@ class SystemVmManager @Inject constructor(
         gpuMode: VmGpuMode = VmGpuMode.STD,
         uefi: Boolean = false,
         tpm2: Boolean = false,
+        portForwards: List<VmPortForward> = emptyList(),
         stateKey: String? = null,
     ): VmState = mutex.withLock {
         if (process?.isAlive == true) {
@@ -159,6 +162,13 @@ class SystemVmManager @Inject constructor(
         if (usbRedirPort != null && usbRedirPort !in 1..65535) {
             throw SystemVmException("usbRedirPort must be in 1..65535 (got $usbRedirPort)")
         }
+        try {
+            validateVmPortForwards(portForwards)
+        } catch (e: IllegalArgumentException) {
+            throw SystemVmException(e.message ?: "Invalid port-forwarding rule")
+        }
+        val reservedHostPorts = portForwards.mapTo(HashSet()) { it.hostPort }
+        if (usbRedirPort != null) reservedHostPorts.add(usbRedirPort)
         val useOptQemu11 = optQemu11Present(arch)
         if (!useOptQemu11) {
             ensureQemuInstalled(arch)
@@ -183,7 +193,7 @@ class SystemVmManager @Inject constructor(
         val effectiveUefi = uefi || arch == VmArch.AARCH64
         var lastError = ""
         for ((index, attempt) in attempts.withIndex()) {
-            val port = freeLoopbackPort()
+            val port = freeLoopbackPort(excluded = reservedHostPorts)
             require(port >= VNC_BASE_PORT) { "no usable VNC port (got $port)" }
             val display = port - VNC_BASE_PORT
 
@@ -197,7 +207,7 @@ class SystemVmManager @Inject constructor(
             _state.value = VmState(
                 diskGuestPath, Status.STARTING, vncPort = port, arch = arch,
                 accel = attempt.accel, accelReason = attempt.reason, usbRedirPort = usbRedirPort,
-                gpuMode = gpuMode, uefi = effectiveUefi, tpm2 = tpm2,
+                gpuMode = gpuMode, uefi = effectiveUefi, tpm2 = tpm2, portForwards = portForwards,
             )
             val command = qemuVncCommand(
                 diskGuestPath = diskGuestPath,
@@ -214,8 +224,9 @@ class SystemVmManager @Inject constructor(
                 uefiVarsGuestPath = uefiVars,
                 swtpmSocketGuestPath = swtpmSocket,
                 useOptQemu11 = useOptQemu11,
+                portForwards = portForwards,
             )
-            Log.i(TAG, "starting system VM (${arch.id}, ${attempt.accel}, gpu=${gpuMode.id}, uefi=$effectiveUefi, tpm2=$tpm2): $command")
+            Log.i(TAG, "starting system VM (${arch.id}, ${attempt.accel}, gpu=${gpuMode.id}, uefi=$effectiveUefi, tpm2=$tpm2, forwards=${VmPortForward.serializeList(portForwards)}): $command")
 
             val proc = withContext(Dispatchers.IO) { prootManager.startCommandInProot(command) }
             process = proc
@@ -225,7 +236,7 @@ class SystemVmManager @Inject constructor(
                 return@withLock VmState(
                     diskGuestPath, Status.RUNNING, port, null, arch,
                     attempt.accel, attempt.reason, usbRedirPort,
-                    gpuMode = gpuMode, uefi = effectiveUefi, tpm2 = tpm2,
+                    gpuMode = gpuMode, uefi = effectiveUefi, tpm2 = tpm2, portForwards = portForwards,
                 ).also { _state.value = it }
             }
 
@@ -237,14 +248,14 @@ class SystemVmManager @Inject constructor(
         _state.value = VmState(
             diskGuestPath, Status.ERROR, error = lastError, arch = arch,
             accel = attempts.last().accel, usbRedirPort = usbRedirPort,
-            gpuMode = gpuMode, uefi = effectiveUefi, tpm2 = tpm2,
+            gpuMode = gpuMode, uefi = effectiveUefi, tpm2 = tpm2, portForwards = portForwards,
         )
         throw SystemVmException(lastError)
     }
 
     /**
      * Boot a stored image (from [importImage]) by id. Resolves it to its
-     * in-proot qcow2 path and its recorded architecture/GPU/UEFI/TPM2 defaults
+     * in-proot qcow2 path and its recorded architecture/GPU/UEFI/TPM2/port-forward defaults
      * (each overridable at boot), and delegates to [start].
      */
     suspend fun startImage(
@@ -256,11 +267,13 @@ class SystemVmManager @Inject constructor(
         gpuMode: VmGpuMode? = null,
         uefi: Boolean? = null,
         tpm2: Boolean? = null,
+        portForwards: List<VmPortForward>? = null,
     ): VmState {
         if (!imageFile(imageId).exists()) throw SystemVmException("no such system-VM image: $imageId")
         val resolvedGpu = gpuMode ?: storedGpuMode(imageId)
         val resolvedUefi = uefi ?: storedBooleanFlag(imageId, "uefi")
         val resolvedTpm2 = tpm2 ?: storedBooleanFlag(imageId, "tpm2")
+        val resolvedPortForwards = portForwards ?: storedPortForwards(imageId)
         val effectiveMem = if (memMb == DEFAULT_MEM_MB && (resolvedGpu == VmGpuMode.VENUS || resolvedTpm2)) {
             WIN11_RECOMMENDED_MEM_MB
         } else {
@@ -277,6 +290,7 @@ class SystemVmManager @Inject constructor(
             gpuMode = resolvedGpu,
             uefi = resolvedUefi,
             tpm2 = resolvedTpm2,
+            portForwards = resolvedPortForwards,
             stateKey = imageId,
         )
     }
@@ -358,6 +372,7 @@ class SystemVmManager @Inject constructor(
         val gpuMode: VmGpuMode = VmGpuMode.STD,
         val uefi: Boolean = false,
         val tpm2: Boolean = false,
+        val portForwards: List<VmPortForward> = emptyList(),
     )
 
     private val imagesDir: File get() = File(context.cacheDir, "system-vm")
@@ -365,6 +380,7 @@ class SystemVmManager @Inject constructor(
     private fun imageGuestPath(id: String): String = "$IMAGE_GUEST_DIR/$id.qcow2"
     private fun archFile(id: String): File = File(imagesDir, "$id.arch")
     private fun gpuFile(id: String): File = File(imagesDir, "$id.gpu")
+    private fun portsFile(id: String): File = File(imagesDir, "$id.ports")
     private fun flagFile(id: String, flag: String): File = File(imagesDir, "$id.$flag")
 
     private fun storedArch(id: String): VmArch =
@@ -372,6 +388,11 @@ class SystemVmManager @Inject constructor(
 
     private fun storedGpuMode(id: String): VmGpuMode =
         VmGpuMode.fromId(gpuFile(id).takeIf { it.exists() }?.let { runCatching { it.readText() }.getOrNull() })
+
+    private fun storedPortForwards(id: String): List<VmPortForward> =
+        portsFile(id).takeIf { it.exists() }
+            ?.let { runCatching { VmPortForward.parseList(it.readText()) }.getOrNull() }
+            ?: emptyList()
 
     private fun storedBooleanFlag(id: String, flag: String): Boolean =
         flagFile(id, flag).takeIf { it.exists() }
@@ -392,6 +413,7 @@ class SystemVmManager @Inject constructor(
                     gpuMode = storedGpuMode(id),
                     uefi = storedBooleanFlag(id, "uefi"),
                     tpm2 = storedBooleanFlag(id, "tpm2"),
+                    portForwards = storedPortForwards(id),
                 )
             }
             .sortedBy { it.id }
@@ -400,8 +422,8 @@ class SystemVmManager @Inject constructor(
      * Import a bootable disk image from an http(s) URL or an on-device file
      * path, normalising it to qcow2 via `qemu-img convert`. [id] is a slug;
      * [expectedSha256] (of the SOURCE bytes) is verified when given. [arch],
-     * [gpuMode], [uefi], and [tpm2] record default boot settings for
-     * [startImage]. Returns the stored [VmImage].
+     * [gpuMode], [uefi], [tpm2], and [portForwards] record default boot settings
+     * for [startImage]. Returns the stored [VmImage].
      */
     suspend fun importImage(
         id: String,
@@ -412,10 +434,12 @@ class SystemVmManager @Inject constructor(
         gpuMode: VmGpuMode = VmGpuMode.STD,
         uefi: Boolean = false,
         tpm2: Boolean = false,
+        portForwards: List<VmPortForward> = emptyList(),
     ): VmImage = mutex.withLock {
         require(id.matches(Regex("[a-z0-9][a-z0-9._-]*"))) {
             "image id must be a slug (lowercase letters, digits, ., _, -): '$id'"
         }
+        validateVmPortForwards(portForwards)
         val qemuImgCmd = if (optQemu11ImgPresent()) "$OPT_QEMU11_PREFIX/bin/qemu-img" else {
             ensureQemuInstalled(arch) // provides qemu-img
             "qemu-img"
@@ -437,23 +461,49 @@ class SystemVmManager @Inject constructor(
             gpuFile(id).writeText(gpuMode.id)
             flagFile(id, "uefi").writeText(uefi.toString())
             flagFile(id, "tpm2").writeText(tpm2.toString())
-            VmImage(id, label, outFile.length(), arch, gpuMode, uefi, tpm2)
+            if (portForwards.isEmpty()) {
+                portsFile(id).delete()
+            } else {
+                portsFile(id).writeText(VmPortForward.serializeList(portForwards))
+            }
+            VmImage(id, label, outFile.length(), arch, gpuMode, uefi, tpm2, portForwards)
         } finally {
             srcFile.delete()
         }
     }
 
-    /** Update stored GPU/UEFI/TPM2 defaults on an existing imported image (#829). */
+    /** Update stored GPU/UEFI/TPM2/port-forward defaults on an existing imported image (#829, #934). */
     fun updateImageOptions(
         id: String,
         gpuMode: VmGpuMode? = null,
         uefi: Boolean? = null,
         tpm2: Boolean? = null,
-    ) {
-        if (!imageFile(id).exists()) throw SystemVmException("no such system-VM image: $id")
+        portForwards: List<VmPortForward>? = null,
+    ): VmImage {
+        val file = imageFile(id)
+        if (!file.exists()) throw SystemVmException("no such system-VM image: $id")
+        portForwards?.let { validateVmPortForwards(it) }
         gpuMode?.let { gpuFile(id).writeText(it.id) }
         uefi?.let { flagFile(id, "uefi").writeText(it.toString()) }
         tpm2?.let { flagFile(id, "tpm2").writeText(it.toString()) }
+        portForwards?.let { list ->
+            if (list.isEmpty()) {
+                portsFile(id).delete()
+            } else {
+                portsFile(id).writeText(VmPortForward.serializeList(list))
+            }
+        }
+        val label = File(imagesDir, "$id.label").takeIf { it.exists() }?.readText()?.trim() ?: id
+        return VmImage(
+            id = id,
+            label = label,
+            sizeBytes = file.length(),
+            arch = storedArch(id),
+            gpuMode = storedGpuMode(id),
+            uefi = storedBooleanFlag(id, "uefi"),
+            tpm2 = storedBooleanFlag(id, "tpm2"),
+            portForwards = storedPortForwards(id),
+        )
     }
 
     /** Delete a stored image (stopping the VM first if it's the one running). */
@@ -465,6 +515,7 @@ class SystemVmManager @Inject constructor(
         File(imagesDir, "$id.label").delete()
         archFile(id).delete()
         gpuFile(id).delete()
+        portsFile(id).delete()
         flagFile(id, "uefi").delete()
         flagFile(id, "tpm2").delete()
         File(imagesDir, "$id-efivars.fd").delete()
@@ -920,6 +971,100 @@ internal fun resolveAccel(mode: AccelMode, guest: VmArch, host: VmArch?, kvm: Kv
  *   cannot type into), and no `-boot c` to honour, since UEFI does the
  *   choosing.
  */
+/**
+ * Loopback TCP port-forwarding rule (`127.0.0.1:hostPort -> guest:guestPort`)
+ * passed to QEMU SLIRP user networking via `hostfwd=tcp:127.0.0.1:<hostPort>-:<guestPort>` (#934).
+ *
+ * Host ports must be unprivileged (`1024..65535`) because QEMU runs unprivileged
+ * inside PRoot on Android; guest ports may be any valid TCP port (`1..65535`,
+ * e.g. `2222:22` for SSH or `5555:5555` for ADB).
+ */
+data class VmPortForward(
+    val hostPort: Int,
+    val guestPort: Int,
+) {
+    init {
+        require(hostPort in 1024..65535) {
+            "hostPort must be in 1024..65535 for unprivileged loopback binding (got $hostPort)"
+        }
+        require(guestPort in 1..65535) {
+            "guestPort must be in 1..65535 (got $guestPort)"
+        }
+    }
+
+    fun formatSpec(): String = "$hostPort:$guestPort"
+
+    fun toQemuHostFwd(): String = "hostfwd=tcp:127.0.0.1:$hostPort-:$guestPort"
+
+    companion object {
+        /**
+         * Parse a comma/whitespace/semicolon-separated list of `[127.0.0.1:]hostPort:guestPort`
+         * or single-port `port` (`port:port`, e.g. `5555`) tokens. Empty/blank input returns [emptyList].
+         */
+        fun parseList(spec: String?): List<VmPortForward> {
+            val trimmed = spec?.trim().orEmpty()
+            if (trimmed.isEmpty()) return emptyList()
+            val rules = trimmed.split(Regex("[,;\\s]+"))
+                .filter { it.isNotBlank() }
+                .map { parseToken(it) }
+            validateVmPortForwards(rules)
+            return rules
+        }
+
+        private fun parseToken(raw: String): VmPortForward {
+            val cleaned = raw.trim().removePrefix("tcp:").removePrefix("TCP:")
+            val parts = cleaned.split(':')
+            return when (parts.size) {
+                1 -> {
+                    val p = parts[0].toIntOrNull()
+                        ?: throw IllegalArgumentException("Invalid port forward '$raw' (expected hostPort:guestPort, e.g. 2222:22 or 5555)")
+                    VmPortForward(hostPort = p, guestPort = p)
+                }
+                2 -> {
+                    val hp = parts[0].toIntOrNull()
+                        ?: throw IllegalArgumentException("Invalid host port in '$raw' (expected hostPort:guestPort, e.g. 2222:22)")
+                    val gp = parts[1].toIntOrNull()
+                        ?: throw IllegalArgumentException("Invalid guest port in '$raw' (expected hostPort:guestPort, e.g. 2222:22)")
+                    VmPortForward(hostPort = hp, guestPort = gp)
+                }
+                3 -> {
+                    val bindHost = parts[0].trim()
+                    require(bindHost.isEmpty() || bindHost == "127.0.0.1" || bindHost.equals("localhost", ignoreCase = true)) {
+                        "System VM port forwards bind to loopback (127.0.0.1) only; got host '$bindHost' in '$raw'"
+                    }
+                    val hp = parts[1].toIntOrNull()
+                        ?: throw IllegalArgumentException("Invalid host port in '$raw'")
+                    val gp = parts[2].toIntOrNull()
+                        ?: throw IllegalArgumentException("Invalid guest port in '$raw'")
+                    VmPortForward(hostPort = hp, guestPort = gp)
+                }
+                else -> throw IllegalArgumentException("Invalid port forward '$raw' (expected hostPort:guestPort, e.g. 2222:22)")
+            }
+        }
+
+        fun serializeList(forwards: List<VmPortForward>): String =
+            forwards.joinToString(",") { it.formatSpec() }
+    }
+}
+
+internal fun validateVmPortForwards(forwards: List<VmPortForward>) {
+    val seenHostPorts = HashSet<Int>(forwards.size)
+    for (rule in forwards) {
+        require(seenHostPorts.add(rule.hostPort)) {
+            "Duplicate hostPort ${rule.hostPort} in system-VM port forwards"
+        }
+    }
+}
+
+internal fun qemuUserNetdevArg(portForwards: List<VmPortForward> = emptyList()): String {
+    validateVmPortForwards(portForwards)
+    return if (portForwards.isEmpty()) {
+        "-netdev user,id=n0"
+    } else {
+        "-netdev user,id=n0," + portForwards.joinToString(",") { it.toQemuHostFwd() }
+    }
+}
+
 internal fun qemuVncCommand(
     diskGuestPath: String,
     display: Int,
@@ -935,6 +1080,7 @@ internal fun qemuVncCommand(
     uefiVarsGuestPath: String? = null,
     swtpmSocketGuestPath: String? = null,
     useOptQemu11: Boolean = false,
+    portForwards: List<VmPortForward> = emptyList(),
 ): String {
     if (usbRedirPort != null) {
         require(usbRedirPort in 1..65535) { "usbRedirPort must be in 1..65535 (got $usbRedirPort)" }
@@ -944,6 +1090,7 @@ internal fun qemuVncCommand(
             "x86_64 OVMF UEFI requires both uefiCodeGuestPath and a writable uefiVarsGuestPath"
         }
     }
+    val netdevArg = qemuUserNetdevArg(portForwards)
 
     val envPrefix = buildString {
         if (useOptQemu11) {
@@ -982,7 +1129,7 @@ internal fun qemuVncCommand(
                     "-m $memMb -smp $cpus -monitor none " +
                     "-drive file=$diskGuestPath,if=virtio,format=$diskFormat " +
                     "-vga std -vnc 127.0.0.1:$display " +
-                    "-netdev user,id=n0 -device virtio-net-pci,netdev=n0 " +
+                    "$netdevArg -device virtio-net-pci,netdev=n0 " +
                     (if (usbRedirPort != null) "-device qemu-xhci -chardev socket,id=usbredir0,host=127.0.0.1,port=$usbRedirPort -device usb-redir,chardev=usbredir0 " else "") +
                     "-boot c -no-reboot"
             }
@@ -1020,7 +1167,7 @@ internal fun qemuVncCommand(
                 uefiArgs +
                 "-drive file=$diskGuestPath,if=virtio,format=$diskFormat " +
                 displayArgs +
-                "-netdev user,id=n0 -device virtio-net-pci,netdev=n0 " +
+                "$netdevArg -device virtio-net-pci,netdev=n0 " +
                 usbArgs +
                 tpmArgs +
                 bootArgs
@@ -1046,7 +1193,7 @@ internal fun qemuVncCommand(
                 "-device qemu-xhci -device usb-kbd -device usb-tablet " +
                 (if (usbRedirPort != null) "-chardev socket,id=usbredir0,host=127.0.0.1,port=$usbRedirPort -device usb-redir,chardev=usbredir0 " else "") +
                 tpmArgs +
-                "-netdev user,id=n0 -device virtio-net-pci,netdev=n0 " +
+                "$netdevArg -device virtio-net-pci,netdev=n0 " +
                 "-no-reboot"
         }
     }
@@ -1163,9 +1310,27 @@ internal fun parseFirmwarePath(output: String): String? {
         .firstNotNullOfOrNull { re.find(it)?.groupValues?.get(1) }
 }
 
-/** A free loopback TCP port (bound momentarily, then released for qemu to claim). */
-private fun freeLoopbackPort(): Int =
-    ServerSocket(0, 1, InetAddress.getByName("127.0.0.1")).use { it.localPort }
+/** A free loopback TCP port not in [excluded] (bound momentarily, then released for qemu to claim). */
+private fun freeLoopbackPort(excluded: Set<Int> = emptySet()): Int {
+    val held = ArrayList<ServerSocket>(4)
+    try {
+        while (true) {
+            val sock = ServerSocket(0, 1, InetAddress.getByName("127.0.0.1"))
+            val port = sock.localPort
+            if (port !in excluded) {
+                sock.close()
+                return port
+            }
+            held.add(sock)
+            if (held.size >= 16) {
+                sock.close()
+                return port
+            }
+        }
+    } finally {
+        held.forEach { runCatching { it.close() } }
+    }
+}
 
 /** Environment prefix passed to `qemu11-build/build.sh` (#829). */
 internal fun qemu11UpgradeEnvPrefix(

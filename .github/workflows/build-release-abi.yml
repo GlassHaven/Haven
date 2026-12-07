@@ -76,6 +76,7 @@ jobs:
             pkill -f KotlinCompileDaemon || true
             sleep 5
             ./gradlew :app:bundle${{ inputs.variant }}FullRelease \
+              -Dorg.gradle.jvmargs="-Xmx8192m -Dfile.encoding=UTF-8" \
               -PtargetAbi=${{ inputs.abi }} -PnoLintVital
             rc=$?
           fi

@@ -1,0 +1,1 @@
+- Run Kotlin compilation in-process by default and cap the default Gradle daemon at 5632m heap + 1024m Metaspace so single-ABI release APK builds (including F-Droid GitLab CI) stay within 8 GB container memory limits during R8 minification.

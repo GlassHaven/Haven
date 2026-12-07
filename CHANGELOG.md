@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.26
+
+- Run Kotlin compilation in-process by default in `gradle.properties` (`kotlin.compiler.execution.strategy=in-process`) and cap the default Gradle daemon at `5632m` heap + `1024m` Metaspace (keeping `-Xmx8192m` explicitly on GitHub Actions `.aab` bundle builds) so single-ABI release APK builds in 8 GB containerised environments such as F-Droid's `checkupdates-bot` GitLab CI do not spawn a separate `3 GB` `KotlinCompileDaemon` alongside R8 minification and get OOM-killed.
+
 ## v6.0.25
 
 - Preserve Ubuntu 26.04 (`ubuntu-resolute`) `rust-coreutils 0.10.0` utilities and other hardlinked binaries across `apt upgrade` when `proot` and `chroot-ng` share a guest rootfs: support `chroot-ng` 1-hop `.l2s.<ino>` link groups and `/proc/self/exe` resolution in `proot`, normalise `/data/user/0` symlink aliases against `/data/data` in both `proot` and `buildChrootNgCommand`, keep guest-relative `/.l2s/` symlinks intact on `chroot-ng` lookups, restore `04755` setuid bits on Ubuntu 26.04's `/usr/bin/sudo.ws` and `/usr/lib/cargo/bin/sudo`, and install `whiptail` during APT distro baseline setup so `debconf` does not complain about missing `Dialog` / `DISPLAY` frontends during `apt` and `dkms` runs (#929, thanks ich0x).

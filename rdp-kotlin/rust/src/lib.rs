@@ -3144,8 +3144,11 @@ fn run_rdp_session(
                 }
             }
             Err(e) => {
-                if e.kind() == std::io::ErrorKind::WouldBlock || e.kind() == std::io::ErrorKind::TimedOut {
-                    // No data available, continue loop to process input
+                if e.kind() == std::io::ErrorKind::WouldBlock
+                    || e.kind() == std::io::ErrorKind::TimedOut
+                    || e.kind() == std::io::ErrorKind::Interrupted
+                {
+                    // No data available (or syscall interrupted), continue loop to process input
                     continue;
                 }
                 error!("Read PDU error: {:?}", e);
@@ -3217,6 +3220,18 @@ struct SharedTlsInner {
     write_sock: std::net::TcpStream,
 }
 
+struct SharedTlsReader {
+    sock: std::net::TcpStream,
+    /// Unconsumed ciphertext read from `sock`. Preserved across `Read::read`
+    /// calls so we feed `rustls` one step at a time and drain decrypted
+    /// plaintext before calling `read_tls()` again — otherwise a single 16 KiB
+    /// socket read spanning multiple TLS records can push `rustls`'s
+    /// `received_plaintext` past its 16 KiB default limit and fail with
+    /// `"received plaintext buffer full"` (#931).
+    rx_buf: Vec<u8>,
+    rx_pos: usize,
+}
+
 /// Shared TLS session with decoupled blocking socket reads and non-blocking TLS
 /// state locking.
 ///
@@ -3225,15 +3240,16 @@ struct SharedTlsInner {
 /// `IDLE_TIMEOUT`), and on Linux futex wakeup races the tight `TimedOut -> continue`
 /// reader loop could starve `input_thread` writes for seconds at a time.
 ///
-/// Here `read_sock` (`TcpStream::try_clone`) blocks on incoming network bytes
-/// **outside** `inner`, while `inner` (`ClientConnection` + `write_sock`) is held
-/// only for microseconds during in-memory TLS encrypt/decrypt and non-blocking
-/// socket writes. `input_thread` clicks therefore encrypt and flush immediately
-/// even while the session loop is parked waiting for the next server frame.
+/// Here `reader` (`TcpStream::try_clone` + leftover ciphertext buffer) blocks on
+/// incoming network bytes **outside** `inner`, while `inner` (`ClientConnection`
+/// + `write_sock`) is held only for microseconds during in-memory TLS
+/// encrypt/decrypt and socket writes. `input_thread` clicks therefore encrypt
+/// and flush immediately even while the session loop is parked waiting for the
+/// next server frame.
 #[derive(Clone)]
 struct SharedTls {
     inner: Arc<Mutex<SharedTlsInner>>,
-    read_sock: Arc<Mutex<std::net::TcpStream>>,
+    reader: Arc<Mutex<SharedTlsReader>>,
 }
 
 impl SharedTls {
@@ -3244,7 +3260,11 @@ impl SharedTls {
             .expect("TcpStream::try_clone for SharedTls reader");
         Self {
             inner: Arc::new(Mutex::new(SharedTlsInner { conn, write_sock })),
-            read_sock: Arc::new(Mutex::new(read_sock)),
+            reader: Arc::new(Mutex::new(SharedTlsReader {
+                sock: read_sock,
+                rx_buf: Vec::new(),
+                rx_pos: 0,
+            })),
         }
     }
 
@@ -3252,8 +3272,8 @@ impl SharedTls {
         self.inner.lock().unwrap_or_else(|e| e.into_inner())
     }
 
-    fn lock_read_sock(&self) -> std::sync::MutexGuard<'_, std::net::TcpStream> {
-        self.read_sock.lock().unwrap_or_else(|e| e.into_inner())
+    fn lock_reader(&self) -> std::sync::MutexGuard<'_, SharedTlsReader> {
+        self.reader.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     fn peer_leaf_cert_der(&self) -> Option<Vec<u8>> {
@@ -3265,18 +3285,33 @@ impl SharedTls {
     }
 }
 
+fn flush_tls_writes(
+    conn: &mut rustls::ClientConnection,
+    write_sock: &mut std::net::TcpStream,
+) -> std::io::Result<()> {
+    while conn.wants_write() {
+        match conn.write_tls(write_sock) {
+            Ok(_) => {}
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(())
+}
+
 impl std::io::Read for SharedTls {
     fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
         if buf.is_empty() {
             return Ok(0);
         }
         loop {
+            // 1. Always drain any already-decrypted plaintext first so
+            //    `rustls`'s `received_plaintext` buffer is empty before we ever
+            //    call `read_tls()` again (#931).
             {
                 let mut guard = self.lock_inner();
                 let SharedTlsInner { conn, write_sock } = &mut *guard;
-                while conn.wants_write() {
-                    conn.write_tls(write_sock)?;
-                }
+                flush_tls_writes(conn, write_sock)?;
                 match conn.reader().read(buf) {
                     Ok(n) => return Ok(n),
                     Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {}
@@ -3284,8 +3319,54 @@ impl std::io::Read for SharedTls {
                 }
             }
 
-            let mut tls_rx = [0u8; 16 * 1024];
-            let n = self.lock_read_sock().read(&mut tls_rx)?;
+            // 2. Feed at most one `read_tls` step from buffered ciphertext, then
+            //    loop back to step 1 to drain any newly decrypted plaintext.
+            //    Lock order is strictly `reader -> inner` (writers only take `inner`).
+            let mut reader = self.lock_reader();
+            if reader.rx_pos < reader.rx_buf.len() {
+                let mut guard = self.lock_inner();
+                let SharedTlsInner { conn, write_sock } = &mut *guard;
+                let mut cursor = std::io::Cursor::new(&reader.rx_buf[reader.rx_pos..]);
+                let consumed = conn.read_tls(&mut cursor)?;
+                reader.rx_pos += consumed;
+                if reader.rx_pos >= reader.rx_buf.len() {
+                    reader.rx_buf.clear();
+                    reader.rx_pos = 0;
+                }
+                conn.process_new_packets()
+                    .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
+                flush_tls_writes(conn, write_sock)?;
+                if consumed == 0 {
+                    reader.rx_buf.clear();
+                    reader.rx_pos = 0;
+                    return match conn.reader().read(buf) {
+                        Ok(n) => Ok(n),
+                        Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => Ok(0),
+                        Err(e) => Err(e),
+                    };
+                }
+                continue;
+            }
+
+            // 3. No buffered ciphertext and no buffered plaintext: block on the
+            //    socket *outside* `inner` so `input_thread` writes stay unblocked.
+            let SharedTlsReader {
+                sock,
+                rx_buf,
+                rx_pos,
+            } = &mut *reader;
+            rx_buf.resize(16 * 1024, 0);
+            let n = match sock.read(rx_buf) {
+                Ok(n) => n,
+                Err(e) => {
+                    rx_buf.clear();
+                    *rx_pos = 0;
+                    return Err(e);
+                }
+            };
+            rx_buf.truncate(n);
+            *rx_pos = 0;
+
             if n == 0 {
                 let mut guard = self.lock_inner();
                 guard
@@ -3300,23 +3381,6 @@ impl std::io::Read for SharedTls {
                     Err(e) => Err(e),
                 };
             }
-
-            {
-                let mut guard = self.lock_inner();
-                let SharedTlsInner { conn, write_sock } = &mut *guard;
-                let mut cursor = std::io::Cursor::new(&tls_rx[..n]);
-                while (cursor.position() as usize) < n {
-                    let consumed = conn.read_tls(&mut cursor)?;
-                    if consumed == 0 {
-                        break;
-                    }
-                    conn.process_new_packets()
-                        .map_err(|e| std::io::Error::new(std::io::ErrorKind::InvalidData, e))?;
-                    while conn.wants_write() {
-                        conn.write_tls(write_sock)?;
-                    }
-                }
-            }
         }
     }
 }
@@ -3326,19 +3390,35 @@ impl std::io::Write for SharedTls {
         let mut guard = self.lock_inner();
         let SharedTlsInner { conn, write_sock } = &mut *guard;
         let n = conn.writer().write(buf)?;
-        while conn.wants_write() {
-            conn.write_tls(write_sock)?;
-        }
+        flush_tls_writes(conn, write_sock)?;
         Ok(n)
+    }
+
+    /// Hold `inner` across the entire buffer so frames larger than rustls's
+    /// 64 KiB `sendable_plaintext` chunk limit cannot interleave with
+    /// concurrent `input_thread` writes.
+    fn write_all(&mut self, mut buf: &[u8]) -> std::io::Result<()> {
+        let mut guard = self.lock_inner();
+        let SharedTlsInner { conn, write_sock } = &mut *guard;
+        while !buf.is_empty() {
+            let n = conn.writer().write(buf)?;
+            if n == 0 {
+                return Err(std::io::Error::new(
+                    std::io::ErrorKind::WriteZero,
+                    "failed to write whole buffer to TLS stream",
+                ));
+            }
+            buf = &buf[n..];
+            flush_tls_writes(conn, write_sock)?;
+        }
+        Ok(())
     }
 
     fn flush(&mut self) -> std::io::Result<()> {
         let mut guard = self.lock_inner();
         let SharedTlsInner { conn, write_sock } = &mut *guard;
         conn.writer().flush()?;
-        while conn.wants_write() {
-            conn.write_tls(write_sock)?;
-        }
+        flush_tls_writes(conn, write_sock)?;
         write_sock.flush()
     }
 }
@@ -5535,6 +5615,240 @@ mod kerberos_tests {
         assert!(
             write_elapsed < Duration::from_millis(50),
             "SharedTls write stalled behind idle read for {write_elapsed:?} (expected < 50ms)"
+        );
+    }
+
+    /// #931: regression test for `SharedTls::read` triggering rustls's
+    /// `"received plaintext buffer full"` error when a burst of TLS records
+    /// crosses the 16 KiB `DEFAULT_RECEIVED_PLAINTEXT_LIMIT` boundary (typical
+    /// of H.264/AVC420 streaming from gnome-remote-desktop).
+    #[test]
+    fn shared_tls_read_handles_burst_above_rustls_plaintext_limit() {
+        use crate::{create_tls_config, SharedTls};
+        use std::io::{Read as _, Write as _};
+        use std::net::{TcpListener, TcpStream};
+        use std::sync::Arc;
+        use std::time::Duration;
+
+        const CERT_DER: &[u8] = &[
+            48, 130, 1, 127, 48, 130, 1, 37, 160, 3, 2, 1, 2, 2, 20, 39, 121, 22, 252, 17, 56, 172,
+            13, 81, 52, 193, 3, 35, 25, 47, 132, 185, 50, 177, 103, 48, 10, 6, 8, 42, 134, 72, 206,
+            61, 4, 3, 2, 48, 20, 49, 18, 48, 16, 6, 3, 85, 4, 3, 12, 9, 108, 111, 99, 97, 108, 104,
+            111, 115, 116, 48, 32, 23, 13, 50, 54, 49, 50, 48, 53, 50, 48, 52, 49, 53, 50, 90, 24,
+            15, 50, 49, 50, 54, 49, 49, 49, 49, 50, 48, 52, 49, 53, 50, 90, 48, 20, 49, 18, 48, 16,
+            6, 3, 85, 4, 3, 12, 9, 108, 111, 99, 97, 108, 104, 111, 115, 116, 48, 89, 48, 19, 6, 7,
+            42, 134, 72, 206, 61, 2, 1, 6, 8, 42, 134, 72, 206, 61, 3, 1, 7, 3, 66, 0, 4, 213, 138,
+            235, 110, 1, 226, 246, 171, 9, 89, 153, 47, 30, 103, 113, 227, 125, 253, 247, 79, 255,
+            158, 159, 114, 99, 225, 154, 14, 222, 198, 179, 246, 85, 217, 242, 74, 184, 185, 171,
+            82, 83, 234, 243, 67, 110, 195, 51, 169, 241, 7, 176, 193, 178, 44, 157, 28, 88, 148,
+            234, 146, 253, 144, 157, 68, 163, 83, 48, 81, 48, 29, 6, 3, 85, 29, 14, 4, 22, 4, 20,
+            244, 173, 225, 5, 119, 55, 88, 8, 123, 93, 161, 221, 108, 173, 106, 202, 212, 95, 133,
+            232, 48, 31, 6, 3, 85, 29, 35, 4, 24, 48, 22, 128, 20, 244, 173, 225, 5, 119, 55, 88,
+            8, 123, 93, 161, 221, 108, 173, 106, 202, 212, 95, 133, 232, 48, 15, 6, 3, 85, 29, 19,
+            1, 1, 255, 4, 5, 48, 3, 1, 1, 255, 48, 10, 6, 8, 42, 134, 72, 206, 61, 4, 3, 2, 3, 72,
+            0, 48, 69, 2, 32, 57, 146, 42, 100, 194, 249, 190, 67, 198, 178, 220, 200, 144, 38,
+            147, 13, 176, 187, 105, 138, 15, 147, 56, 161, 165, 48, 75, 131, 78, 223, 102, 9, 2,
+            33, 0, 150, 93, 14, 179, 6, 208, 134, 71, 184, 26, 57, 76, 241, 152, 172, 181, 174, 67,
+            15, 30, 198, 182, 71, 147, 76, 83, 212, 93, 110, 170, 141, 166,
+        ];
+        const KEY_DER: &[u8] = &[
+            48, 129, 135, 2, 1, 0, 48, 19, 6, 7, 42, 134, 72, 206, 61, 2, 1, 6, 8, 42, 134, 72,
+            206, 61, 3, 1, 7, 4, 109, 48, 107, 2, 1, 1, 4, 32, 199, 106, 137, 13, 34, 14, 23, 44,
+            225, 210, 147, 214, 115, 30, 76, 24, 66, 171, 74, 178, 202, 139, 70, 175, 37, 236, 201,
+            15, 55, 247, 5, 34, 161, 68, 3, 66, 0, 4, 213, 138, 235, 110, 1, 226, 246, 171, 9, 89,
+            153, 47, 30, 103, 113, 227, 125, 253, 247, 79, 255, 158, 159, 114, 99, 225, 154, 14,
+            222, 198, 179, 246, 85, 217, 242, 74, 184, 185, 171, 82, 83, 234, 243, 67, 110, 195,
+            51, 169, 241, 7, 176, 193, 178, 44, 157, 28, 88, 148, 234, 146, 253, 144, 157, 68,
+        ];
+
+        // 512 KiB payload with deterministic byte pattern so any dropped or
+        // misaligned bytes are caught immediately.
+        let expected: Vec<u8> = (0usize..(512 * 1024))
+            .map(|i| ((i.wrapping_mul(31) ^ (i >> 8)) & 0xFF) as u8)
+            .collect();
+        let expected_server = expected.clone();
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        let server = std::thread::spawn(move || {
+            let (mut sock, _) = listener.accept().unwrap();
+            sock.set_nodelay(true).unwrap();
+            let cert = rustls::pki_types::CertificateDer::from(CERT_DER.to_vec());
+            let key = rustls::pki_types::PrivateKeyDer::Pkcs8(
+                rustls::pki_types::PrivatePkcs8KeyDer::from(KEY_DER.to_vec()),
+            );
+            let cfg = rustls::ServerConfig::builder_with_provider(Arc::new(
+                rustls::crypto::ring::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert], key)
+            .unwrap();
+            let mut srv_conn = rustls::ServerConnection::new(Arc::new(cfg)).unwrap();
+            srv_conn.complete_io(&mut sock).unwrap();
+            let mut tls = rustls::StreamOwned::new(srv_conn, sock);
+
+            // Mix unaligned and full-size writes so TLS records straddle
+            // 4 KiB deframer and 16 KiB socket read boundaries.
+            let mut off = 0;
+            let chunk_sizes = [5_000usize, 16_384, 3_333, 12_000, 16_384, 7_777];
+            let mut ci = 0;
+            while off < expected_server.len() {
+                let len = chunk_sizes[ci % chunk_sizes.len()].min(expected_server.len() - off);
+                ci += 1;
+                tls.write_all(&expected_server[off..off + len]).unwrap();
+                off += len;
+            }
+            tls.flush().unwrap();
+            // Send clean TLS close_notify so the client sees EOF cleanly.
+            tls.conn.send_close_notify();
+            let _ = tls.flush();
+        });
+
+        let mut client_sock = TcpStream::connect(addr).unwrap();
+        client_sock.set_nodelay(true).unwrap();
+        client_sock
+            .set_read_timeout(Some(Duration::from_secs(5)))
+            .unwrap();
+        let tls_cfg = create_tls_config(None).unwrap();
+        let mut cli_conn = rustls::ClientConnection::new(
+            Arc::new(tls_cfg),
+            rustls::pki_types::ServerName::try_from("localhost").unwrap(),
+        )
+        .unwrap();
+        cli_conn.complete_io(&mut client_sock).unwrap();
+
+        let mut reader = SharedTls::new(rustls::StreamOwned::new(cli_conn, client_sock));
+
+        // Let the server burst fill the kernel socket receive buffer, mimicking
+        // a brief MediaCodec decode stall on the session thread.
+        std::thread::sleep(Duration::from_millis(50));
+
+        // Read in 1024-byte chunks just like `ironrdp_blocking::Framed::read`.
+        let mut received = Vec::with_capacity(expected.len());
+        let mut chunk = [0u8; 1024];
+        while received.len() < expected.len() {
+            let n = reader
+                .read(&mut chunk)
+                .expect("SharedTls::read must not fail with 'received plaintext buffer full'");
+            assert!(n > 0, "unexpected EOF after {} bytes", received.len());
+            received.extend_from_slice(&chunk[..n]);
+        }
+
+        assert_eq!(received.len(), expected.len());
+        assert_eq!(received, expected);
+        server.join().unwrap();
+    }
+
+    #[test]
+    fn shared_tls_write_all_does_not_interleave_large_frames() {
+        use crate::{create_tls_config, SharedTls};
+        use std::io::{Read as _, Write as _};
+        use std::net::{TcpListener, TcpStream};
+        use std::sync::{Arc, Barrier};
+
+        const CERT_DER: &[u8] = &[
+            48, 130, 1, 127, 48, 130, 1, 37, 160, 3, 2, 1, 2, 2, 20, 39, 121, 22, 252, 17, 56, 172,
+            13, 81, 52, 193, 3, 35, 25, 47, 132, 185, 50, 177, 103, 48, 10, 6, 8, 42, 134, 72, 206,
+            61, 4, 3, 2, 48, 20, 49, 18, 48, 16, 6, 3, 85, 4, 3, 12, 9, 108, 111, 99, 97, 108, 104,
+            111, 115, 116, 48, 32, 23, 13, 50, 54, 49, 50, 48, 53, 50, 48, 52, 49, 53, 50, 90, 24,
+            15, 50, 49, 50, 54, 49, 49, 49, 49, 50, 48, 52, 49, 53, 50, 90, 48, 20, 49, 18, 48, 16,
+            6, 3, 85, 4, 3, 12, 9, 108, 111, 99, 97, 108, 104, 111, 115, 116, 48, 89, 48, 19, 6, 7,
+            42, 134, 72, 206, 61, 2, 1, 6, 8, 42, 134, 72, 206, 61, 3, 1, 7, 3, 66, 0, 4, 213, 138,
+            235, 110, 1, 226, 246, 171, 9, 89, 153, 47, 30, 103, 113, 227, 125, 253, 247, 79, 255,
+            158, 159, 114, 99, 225, 154, 14, 222, 198, 179, 246, 85, 217, 242, 74, 184, 185, 171,
+            82, 83, 234, 243, 67, 110, 195, 51, 169, 241, 7, 176, 193, 178, 44, 157, 28, 88, 148,
+            234, 146, 253, 144, 157, 68, 163, 83, 48, 81, 48, 29, 6, 3, 85, 29, 14, 4, 22, 4, 20,
+            244, 173, 225, 5, 119, 55, 88, 8, 123, 93, 161, 221, 108, 173, 106, 202, 212, 95, 133,
+            232, 48, 31, 6, 3, 85, 29, 35, 4, 24, 48, 22, 128, 20, 244, 173, 225, 5, 119, 55, 88,
+            8, 123, 93, 161, 221, 108, 173, 106, 202, 212, 95, 133, 232, 48, 15, 6, 3, 85, 29, 19,
+            1, 1, 255, 4, 5, 48, 3, 1, 1, 255, 48, 10, 6, 8, 42, 134, 72, 206, 61, 4, 3, 2, 3, 72,
+            0, 48, 69, 2, 32, 57, 146, 42, 100, 194, 249, 190, 67, 198, 178, 220, 200, 144, 38,
+            147, 13, 176, 187, 105, 138, 15, 147, 56, 161, 165, 48, 75, 131, 78, 223, 102, 9, 2,
+            33, 0, 150, 93, 14, 179, 6, 208, 134, 71, 184, 26, 57, 76, 241, 152, 172, 181, 174, 67,
+            15, 30, 198, 182, 71, 147, 76, 83, 212, 93, 110, 170, 141, 166,
+        ];
+        const KEY_DER: &[u8] = &[
+            48, 129, 135, 2, 1, 0, 48, 19, 6, 7, 42, 134, 72, 206, 61, 2, 1, 6, 8, 42, 134, 72,
+            206, 61, 3, 1, 7, 4, 109, 48, 107, 2, 1, 1, 4, 32, 199, 106, 137, 13, 34, 14, 23, 44,
+            225, 210, 147, 214, 115, 30, 76, 24, 66, 171, 74, 178, 202, 139, 70, 175, 37, 236, 201,
+            15, 55, 247, 5, 34, 161, 68, 3, 66, 0, 4, 213, 138, 235, 110, 1, 226, 246, 171, 9, 89,
+            153, 47, 30, 103, 113, 227, 125, 253, 247, 79, 255, 158, 159, 114, 99, 225, 154, 14,
+            222, 198, 179, 246, 85, 217, 242, 74, 184, 185, 171, 82, 83, 234, 243, 67, 110, 195,
+            51, 169, 241, 7, 176, 193, 178, 44, 157, 28, 88, 148, 234, 146, 253, 144, 157, 68,
+        ];
+
+        const LARGE_LEN: usize = 128 * 1024;
+        const SMALL_COUNT: usize = 64;
+        const SMALL_LEN: usize = 16;
+        const TOTAL_LEN: usize = LARGE_LEN + SMALL_COUNT * SMALL_LEN;
+
+        let listener = TcpListener::bind("127.0.0.1:0").unwrap();
+        let addr = listener.local_addr().unwrap();
+
+        let server = std::thread::spawn(move || {
+            let (mut sock, _) = listener.accept().unwrap();
+            sock.set_nodelay(true).unwrap();
+            let cert = rustls::pki_types::CertificateDer::from(CERT_DER.to_vec());
+            let key = rustls::pki_types::PrivateKeyDer::Pkcs8(
+                rustls::pki_types::PrivatePkcs8KeyDer::from(KEY_DER.to_vec()),
+            );
+            let cfg = rustls::ServerConfig::builder_with_provider(Arc::new(
+                rustls::crypto::ring::default_provider(),
+            ))
+            .with_safe_default_protocol_versions()
+            .unwrap()
+            .with_no_client_auth()
+            .with_single_cert(vec![cert], key)
+            .unwrap();
+            let mut srv_conn = rustls::ServerConnection::new(Arc::new(cfg)).unwrap();
+            srv_conn.complete_io(&mut sock).unwrap();
+            let mut tls = rustls::StreamOwned::new(srv_conn, sock);
+
+            let mut received = vec![0u8; TOTAL_LEN];
+            tls.read_exact(&mut received).unwrap();
+            received
+        });
+
+        let mut client_sock = TcpStream::connect(addr).unwrap();
+        client_sock.set_nodelay(true).unwrap();
+        let tls_cfg = create_tls_config(None).unwrap();
+        let mut cli_conn = rustls::ClientConnection::new(
+            Arc::new(tls_cfg),
+            rustls::pki_types::ServerName::try_from("localhost").unwrap(),
+        )
+        .unwrap();
+        cli_conn.complete_io(&mut client_sock).unwrap();
+
+        let mut w1 = SharedTls::new(rustls::StreamOwned::new(cli_conn, client_sock));
+        let mut w2 = w1.clone();
+        let barrier = Arc::new(Barrier::new(2));
+        let b2 = Arc::clone(&barrier);
+
+        let t_small = std::thread::spawn(move || {
+            let small = [0xBBu8; SMALL_LEN];
+            b2.wait();
+            for _ in 0..SMALL_COUNT {
+                w2.write_all(&small).unwrap();
+            }
+            w2.flush().unwrap();
+        });
+
+        let large = vec![0xAAu8; LARGE_LEN];
+        barrier.wait();
+        w1.write_all(&large).unwrap();
+        w1.flush().unwrap();
+        t_small.join().unwrap();
+
+        let received = server.join().unwrap();
+        let first_aa = received.iter().position(|&b| b == 0xAA).unwrap();
+        assert!(
+            received[first_aa..first_aa + LARGE_LEN]
+                .iter()
+                .all(|&b| b == 0xAA),
+            "large SharedTls::write_all frame was interleaved with concurrent writes"
         );
     }
 

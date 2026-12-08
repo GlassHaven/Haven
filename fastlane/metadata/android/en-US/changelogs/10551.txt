@@ -1,0 +1,3 @@
+• Fix TLS (stunnel) handshakes (Test TLS, Fetch & pin cert, and live tunnels) against stunnel servers using Ed25519, Ed448, ECDSA P-521, or RSASSA-PSS certificates via automatic BouncyCastle JSSE fallback (#937).
+• Add separate Certificate hostname (stunnel checkHost) input field alongside Custom SNI so SNI routing and X.509 SAN/CN verification can differ (#937).
+• Update rustls 0.23.48, sha2 0.11.3, tailscale 1.106.4, grpc 1.87.0-dev, biometric 1.4.0, and Hilt 2.61.

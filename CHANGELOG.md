@@ -5,6 +5,12 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.37
+
+- Add an automatic BouncyCastle JSSE (`bctls-jdk18on`) TLS handshake and PKIX fallback in `StunnelTunnel` (`Test TLS`, `Fetch & pin cert`, `Transport -> TLS (stunnel)`, and `Route through`) when Android's platform BoringSSL/Conscrypt `SSLSocket` fails `ClientHello` signature-algorithm negotiation (`tls_choose_sigalg` / `no suitable signature algorithm`) against `stunnel` servers presenting `Ed25519`, `Ed448`, `ECDSA P-521` (`secp521r1`), or restricted `RSASSA-PSS` certificates, latching onto the fallback `SSLContext` for subsequent session-resumed streams while keeping native BoringSSL for `RSA` and `ECDSA P-256` / `P-384` servers (#937, thanks excurso).
+- Add a separate `Certificate hostname (optional)` (`stunnel` `checkHost`) field alongside `Custom SNI (optional)` across `New Connection -> Transport -> TLS (stunnel)`, `Settings -> Tunnels`, and MCP `create_tunnel` (`stunnelVerifyHost`) so `ClientHello` SNI service routing and X.509 SAN/CN verification can be configured independently (#937, thanks excurso).
+- Update `rustls` (`0.23.48`), `sha2` (`0.11.3`), `tailscale.com` (`1.106.4`), `google.golang.org/grpc` (`1.87.0-dev`), `androidx.biometric` (`1.4.0`), and `hilt` (`2.61`).
+
 ## v6.0.36
 
 - Expose client-mode `stunnel` as a first-class connection transport (`New Connection -> Transport -> TLS (stunnel)`) on the `Connections` list alongside `Settings -> Tunnels` and `Route through`: add `StunnelProfileSessionManager` with immediate TLS handshake and certificate/pin verification on connect, foreground service keepalive, multi-rule `Local (-L)` and `Dynamic (-D)` dual SOCKS5/HTTP proxy `Port Forwards` with live hot-reload while connected, and `Route through` carrier nesting in the Connections tree (#937, thanks excurso).

@@ -2,6 +2,9 @@ package sh.haven.feature.terminal
 
 import android.util.Log
 import java.util.Base64
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 
 private const val TAG = "OscHandler"
 
@@ -38,7 +41,20 @@ class OscHandler(
     /** OSC 10/11 foreground/background color query ("?" payload). The owner
      *  replies with the active scheme color via [formatColorReply] (#867). */
     var onColorQuery: (osc: Int, terminator: String) -> Unit = { _, _ -> },
+    /** Live inner-pane state emitted by Haven's tmux/byobu/rmux `set-titles-string` (#936). */
+    var onMuxPaneStateChanged: (MuxPaneState) -> Unit = {},
 ) {
+
+    /**
+     * Live state of the active pane inside a terminal multiplexer (#936):
+     * [innerAltScreen] reflects tmux's `#{alternate_on}` (true when vim/htop/less
+     * runs inside the active pane), and [windowPanes] reflects `#{window_panes}`
+     * (> 1 when the window has horizontal/vertical splits).
+     */
+    data class MuxPaneState(
+        val innerAltScreen: Boolean,
+        val windowPanes: Int,
+    )
 
     private enum class State {
         GROUND,       // Waiting for ESC
@@ -58,8 +74,15 @@ class OscHandler(
         /** seqBuf can hold at most ESC ] <digits> ; = ~12 bytes. 64 is plenty. */
         private const val MAX_SEQ_OVERHEAD = 64
 
-        /** OSC numbers we handle (strip from output). */
-        private val HANDLED_OSC = setOf(7, 8, 9, 10, 11, 52, 777)
+        /**
+         * OSC numbers we parse. OSC 0 and 2 (window title) are inspected to strip
+         * Haven's `[haven-mux:alt=...,panes=...]` suffix (#936) and then re-emitted
+         * with the cleaned title so libvterm still receives normal title updates.
+         */
+        private val HANDLED_OSC = setOf(0, 2, 7, 8, 9, 10, 11, 52, 777)
+
+        private val HAVEN_MUX_SUFFIX_REGEX =
+            Regex("""(?: |\u200b)?\[haven-mux:alt=([01]),panes=(\d+)]$""")
 
         /**
          * Format an OSC 10/11 color query reply (#867). [argb] is the active
@@ -113,6 +136,15 @@ class OscHandler(
 
     /** Most recent OSC 9 / OSC 777 notification as (title, body). */
     var lastNotification: Pair<String, String>? = null
+        private set
+
+    private val _muxPaneState = MutableStateFlow<MuxPaneState?>(null)
+
+    /** Reactive multiplexer inner-pane state (#936), or null if no mux marker seen. */
+    val muxPaneState: StateFlow<MuxPaneState?> = _muxPaneState.asStateFlow()
+
+    /** Most recent multiplexer inner-pane state (#936). */
+    var lastMuxPaneState: MuxPaneState? = null
         private set
 
     /**
@@ -311,6 +343,7 @@ class OscHandler(
         val payloadStr = String(payload, Charsets.UTF_8)
 
         when (oscNumber) {
+            0, 2 -> dispatchOscTitle(oscNumber, payloadStr, terminator)
             52 -> dispatchOsc52(payloadStr)
             7 -> dispatchOsc7(payloadStr)
             8 -> dispatchOsc8(payloadStr)
@@ -321,6 +354,27 @@ class OscHandler(
             // dark (#867). A non-"?" payload (a color set) is ignored.
             10, 11 -> if (payloadStr == "?") onColorQuery(oscNumber, terminator)
         }
+    }
+
+    private fun dispatchOscTitle(osc: Int, payload: String, terminator: String) {
+        val match = HAVEN_MUX_SUFFIX_REGEX.find(payload)
+        val cleanTitle = if (match != null) {
+            val innerAlt = match.groupValues[1] == "1"
+            val panes = (match.groupValues[2].toIntOrNull() ?: 1).coerceAtLeast(1)
+            val parsed = MuxPaneState(innerAltScreen = innerAlt, windowPanes = panes)
+            lastMuxPaneState = parsed
+            if (_muxPaneState.value != parsed) {
+                _muxPaneState.value = parsed
+            }
+            onMuxPaneStateChanged(parsed)
+            payload.substring(0, match.range.first)
+        } else {
+            payload
+        }
+        val forwarded = "\u001B]$osc;$cleanTitle$terminator".toByteArray(Charsets.UTF_8)
+        ensureOutputCapacity(forwarded.size)
+        System.arraycopy(forwarded, 0, outputBuf, outputLen, forwarded.size)
+        outputLen += forwarded.size
     }
 
     private fun dispatchOsc52(payload: String) {

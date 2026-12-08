@@ -1149,7 +1149,7 @@ class UserPreferencesRepository @Inject constructor(
         } else if (prefs[reflowTerminalOnKeyboardKey] == true) {
             TerminalKeyboardReflowMode.ALWAYS
         } else {
-            TerminalKeyboardReflowMode.OFF
+            TerminalKeyboardReflowMode.AUTO
         }
     }
 
@@ -2945,10 +2945,10 @@ class UserPreferencesRepository @Inject constructor(
         val supportsScrollback: Boolean = true,
     ) {
         NONE("None", null, null, supportsScrollback = false),
-        TMUX("tmux", "https://github.com/tmux/tmux/wiki", { name -> "tmux new-session -A -s $name \\; set -gq allow-passthrough on \\; set -gq mouse on" }),
+        TMUX("tmux", "https://github.com/tmux/tmux/wiki", { name -> "tmux new-session -A -s $name \\; set -gq allow-passthrough on \\; set -gq mouse on \\; set -q set-titles on \\; set -q status-interval 1 \\; set -q set-titles-string \"#T [haven-mux:alt=#{alternate_on},panes=#{window_panes}]\"" }),
         ZELLIJ("zellij", "https://zellij.dev", { name -> "zellij attach $name --create" }),
         SCREEN("screen", "https://www.gnu.org/software/screen/", { name -> "screen -dRR $name" }, supportsScrollback = false),
-        BYOBU("byobu", "https://www.byobu.org", { name -> "byobu new-session -A -s $name \\; set -gq mouse on" }),
+        BYOBU("byobu", "https://www.byobu.org", { name -> "byobu new-session -A -s $name \\; set -gq mouse on \\; set -q set-titles on \\; set -q status-interval 1 \\; set -q set-titles-string \"#T [haven-mux:alt=#{alternate_on},panes=#{window_panes}]\"" }),
         HERDR("herdr", "https://herdr.dev", { name -> "herdr --session $name" }),
         PSMUX("psmux", "https://github.com/psmux/psmux", { name -> "psmux new-session -A -s $name" }),
         RMUX("rmux", "https://github.com/Helvesec/rmux", { name -> "rmux new-session -A -s $name \\; set -gq allow-passthrough on \\; set -gq mouse on" });
@@ -3004,7 +3004,7 @@ class UserPreferencesRepository @Inject constructor(
 
         companion object {
             fun fromString(value: String?): TerminalKeyboardReflowMode =
-                entries.find { it.name == value } ?: OFF
+                entries.find { it.name == value } ?: AUTO
         }
     }
 

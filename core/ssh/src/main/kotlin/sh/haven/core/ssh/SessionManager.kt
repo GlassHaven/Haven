@@ -31,7 +31,7 @@ enum class SessionManager(
 ) {
     NONE("None", null, null),
     TMUX("tmux",
-        { name -> val safe = requireSafeMuxName(name); "exec sh -c 'if ! command -v tmux >/dev/null 2>&1; then echo \"Haven: tmux not found. Install it (e.g. apt install tmux) or change session manager in connection settings.\"; elif tmux -T sync -V >/dev/null 2>&1; then exec tmux -T sync new-session -A -s $safe \\; set -gq allow-passthrough on \\; set -gq mouse on \\; set -asq terminal-features \",xterm*:sync\"; else exec tmux new-session -A -s $safe \\; set -gq allow-passthrough on \\; set -gq mouse on; fi'" },
+        { name -> val safe = requireSafeMuxName(name); "exec sh -c 'if ! command -v tmux >/dev/null 2>&1; then echo \"Haven: tmux not found. Install it (e.g. apt install tmux) or change session manager in connection settings.\"; elif tmux -T sync -V >/dev/null 2>&1; then exec tmux -T sync new-session -A -s $safe \\; set -gq allow-passthrough on \\; set -gq mouse on \\; set -asq terminal-features \",xterm*:sync\" \\; set -q set-titles on \\; set -q status-interval 1 \\; set -q set-titles-string \"#T [haven-mux:alt=#{alternate_on},panes=#{window_panes}]\"; else exec tmux new-session -A -s $safe \\; set -gq allow-passthrough on \\; set -gq mouse on \\; set -q set-titles on \\; set -q status-interval 1 \\; set -q set-titles-string \"#T [haven-mux:alt=#{alternate_on},panes=#{window_panes}]\"; fi'" },
         "${EXEC_SH}tmux ls -F \"#{session_name}\" 2>/dev/null'",
         { name -> val safe = requireSafeMuxName(name); "${EXEC_SH}tmux kill-session -t $safe'" },
         { old, new -> val safeOld = requireSafeMuxName(old); val safeNew = requireSafeMuxName(new); "${EXEC_SH}tmux rename-session -t $safeOld $safeNew'" },
@@ -49,7 +49,7 @@ enum class SessionManager(
         { old, new -> val safeOld = requireSafeMuxName(old); val safeNew = requireSafeMuxName(new); "${EXEC_SH}screen -S $safeOld -X sessionname $safeNew'" },
     ),
     BYOBU("byobu",
-        { name -> val safe = requireSafeMuxName(name); "exec sh -c 'if ! command -v byobu >/dev/null 2>&1; then echo \"Haven: byobu not found. Install it (e.g. apt install byobu) or change session manager in connection settings.\"; else exec byobu new-session -A -s $safe \\; set -gq mouse on \\; set -asq terminal-features \",xterm*:sync\"; fi'" },
+        { name -> val safe = requireSafeMuxName(name); "exec sh -c 'if ! command -v byobu >/dev/null 2>&1; then echo \"Haven: byobu not found. Install it (e.g. apt install byobu) or change session manager in connection settings.\"; else exec byobu new-session -A -s $safe \\; set -gq mouse on \\; set -asq terminal-features \",xterm*:sync\" \\; set -q set-titles on \\; set -q status-interval 1 \\; set -q set-titles-string \"#T [haven-mux:alt=#{alternate_on},panes=#{window_panes}]\"; fi'" },
         "${EXEC_SH}byobu ls -F \"#{session_name}\" 2>/dev/null'",
         { name -> val safe = requireSafeMuxName(name); "${EXEC_SH}byobu kill-session -t $safe'" },
         { old, new -> val safeOld = requireSafeMuxName(old); val safeNew = requireSafeMuxName(new); "${EXEC_SH}byobu rename-session -t $safeOld $safeNew'" },

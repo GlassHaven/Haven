@@ -233,11 +233,27 @@ internal fun resolveKeyboardReflowFlags(
     mode: UserPreferencesRepository.TerminalKeyboardReflowMode,
     isMouseMode: Boolean,
     isAltScreen: Boolean,
+    isMultiplexer: Boolean = false,
+    muxPaneState: OscHandler.MuxPaneState? = null,
 ): KeyboardReflowFlags = when (mode) {
     UserPreferencesRepository.TerminalKeyboardReflowMode.OFF ->
         KeyboardReflowFlags(reflowOnKeyboard = false, allowAltScreenKeyboardReflow = false)
-    UserPreferencesRepository.TerminalKeyboardReflowMode.AUTO ->
-        KeyboardReflowFlags(reflowOnKeyboard = isMouseMode || isAltScreen, allowAltScreenKeyboardReflow = true)
+    UserPreferencesRepository.TerminalKeyboardReflowMode.AUTO -> {
+        val effectiveMux = isMultiplexer || muxPaneState != null
+        if (effectiveMux) {
+            val muxNeedsReflow = muxPaneState != null &&
+                (muxPaneState.innerAltScreen || muxPaneState.windowPanes > 1)
+            KeyboardReflowFlags(
+                reflowOnKeyboard = muxNeedsReflow,
+                allowAltScreenKeyboardReflow = muxNeedsReflow,
+            )
+        } else {
+            KeyboardReflowFlags(
+                reflowOnKeyboard = isAltScreen,
+                allowAltScreenKeyboardReflow = true,
+            )
+        }
+    }
     UserPreferencesRepository.TerminalKeyboardReflowMode.ALWAYS ->
         KeyboardReflowFlags(reflowOnKeyboard = true, allowAltScreenKeyboardReflow = true)
 }
@@ -713,7 +729,7 @@ fun TerminalScreen(
         if (reflowTerminalOnKeyboard) {
             UserPreferencesRepository.TerminalKeyboardReflowMode.ALWAYS
         } else {
-            UserPreferencesRepository.TerminalKeyboardReflowMode.OFF
+            UserPreferencesRepository.TerminalKeyboardReflowMode.AUTO
         },
     showTabBar: Boolean = true,
     onFullscreenChanged: (Boolean) -> Unit = {},
@@ -2771,10 +2787,13 @@ private fun TerminalPaneHost(
     }
     val pasteShortcut: (() -> Unit)? = if (interceptCtrlShiftV) doPaste else null
 
+    val muxPaneState by tab.oscHandler.muxPaneState.collectAsState()
     val reflowFlags = resolveKeyboardReflowFlags(
         mode = keyboardReflowMode,
         isMouseMode = isMouseMode,
         isAltScreen = isAltScreen,
+        isMultiplexer = !tab.multiplexerName.isNullOrBlank(),
+        muxPaneState = muxPaneState,
     )
 
     Box(modifier = Modifier.fillMaxSize()) {

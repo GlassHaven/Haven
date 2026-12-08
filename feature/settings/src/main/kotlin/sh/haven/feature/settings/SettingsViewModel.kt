@@ -1028,7 +1028,7 @@ class SettingsViewModel @Inject constructor(
             .stateIn(
                 viewModelScope,
                 SharingStarted.WhileSubscribed(5000),
-                UserPreferencesRepository.TerminalKeyboardReflowMode.OFF,
+                UserPreferencesRepository.TerminalKeyboardReflowMode.AUTO,
             )
 
     val terminalTabTitlesFollowSession: StateFlow<Boolean> =

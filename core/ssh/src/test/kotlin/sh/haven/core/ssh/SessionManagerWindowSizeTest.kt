@@ -75,6 +75,10 @@ class SessionManagerWindowSizeTest {
         assertTrue("allow-passthrough lost: $cmd", cmd.contains("set -gq allow-passthrough on"))
         assertTrue("client-level -T sync attach missing: $cmd", cmd.contains("-T sync"))
         assertTrue("synchronized output terminal-feature missing: $cmd", cmd.contains("terminal-features"))
+        assertTrue(
+            "inner-pane state set-titles-string missing: $cmd",
+            cmd.contains("[haven-mux:alt=#{alternate_on},panes=#{window_panes}]"),
+        )
 
         for (mgr in listOf(SessionManager.TMUX, SessionManager.BYOBU, SessionManager.RMUX)) {
             val raw = mgr.command!!("work")

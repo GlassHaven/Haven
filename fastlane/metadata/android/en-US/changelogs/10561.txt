@@ -1,0 +1,3 @@
+- Daemonless Dockerfile builds (multi-stage FROM/COPY --from, .dockerignore, ADD, RUN in PRoot/chroot-ng), multi-service docker-compose.yml (build contexts, .env, -b binds, /etc/hosts aliases, port relays), in-guest docker/docker-compose CLI, and MCP build_oci_distro & compose_oci_project (#863).
+- Route Eternal Terminal data connections through the profile's in-app tunnel (Yggdrasil, WireGuard, Tailscale, NetBird, OpenVPN, stunnel) and SOCKS/HTTP proxy (#952).
+- Compose BOM 2026.12.00 (#951).

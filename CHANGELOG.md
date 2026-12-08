@@ -5,6 +5,12 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.38
+
+- Add daemonless `Dockerfile` builds (`OciDockerfileBuilder`: single- and multi-stage `FROM ... AS`, `COPY --from`, `.dockerignore` glob filtering, `ARG`/`ENV` interpolation, `WORKDIR`, `COPY`, `ADD` local archive extraction and URL download, `RUN` inside PRoot/`chroot-ng`, `USER`, `EXPOSE`, `ENTRYPOINT`, and `CMD`), multi-service `docker-compose.yml` project execution (`ComposeFileParser` and `OciContainerManager`: separate-folder relative `build:` contexts, `.env` and `env_file:` interpolation, guest-aware `-b` bind mounts, `/etc/hosts` `127.0.0.1` service-name aliases, `depends_on` ordering, loopback TCP port relays, disk-backed rolling logs, and `/proc` descendant tracee reaping on `down`/`stop`), an in-guest `docker` / `docker-compose` / `haven-docker` CLI (`libhaven-oci.so` over a `SO_PEERCRED`-verified Unix socket), and MCP `build_oci_distro` and `compose_oci_project` tools (#863, thanks DragonXen).
+- Route Eternal Terminal (`et-kotlin` `EtTransport`) port `2022` data connections through the profile's configured in-app tunnel (`Yggdrasil`, `WireGuard`, `Tailscale`, `NetBird`, `OpenVPN`, `AnyConnect`, `Cloudflare Access`, and `stunnel`) or `SOCKS`/`HTTP` proxy via `TunnelResolver.socketDialer(profile)` (`TunneledSocket`), normalize bracketed `[200:...]` IPv6 mesh literals across `TunnelResolver` and `YggdrasilTunnel`, and release acquired tunnel leases on ET bootstrap failure (#952, thanks durkadoctor).
+- Update `androidx.compose:compose-bom` (`2026.12.00` / Material3 `1.5.0`) and `compileSdk` (`37.1`) (#951).
+
 ## v6.0.37
 
 - Add an automatic BouncyCastle JSSE (`bctls-jdk18on`) TLS handshake and PKIX fallback in `StunnelTunnel` (`Test TLS`, `Fetch & pin cert`, `Transport -> TLS (stunnel)`, and `Route through`) when Android's platform BoringSSL/Conscrypt `SSLSocket` fails `ClientHello` signature-algorithm negotiation (`tls_choose_sigalg` / `no suitable signature algorithm`) against `stunnel` servers presenting `Ed25519`, `Ed448`, `ECDSA P-521` (`secp521r1`), or restricted `RSASSA-PSS` certificates, latching onto the fallback `SSLContext` for subsequent session-resumed streams while keeping native BoringSSL for `RSA` and `ECDSA P-256` / `P-384` servers (#937, thanks excurso).

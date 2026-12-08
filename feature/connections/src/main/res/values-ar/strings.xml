@@ -696,4 +696,14 @@
     <string name="ssh_import_picker_cancelled">لم يتم إرجاع أي ملف. الصق قائمة المضيفين أدناه بدلاً من ذلك.</string>
     <string name="ssh_import_picker_unavailable">لا يتوفر منتقي ملفات على هذا الجهاز. الصق قائمة المضيفين أدناه بدلاً من ذلك.</string>
     <string name="ssh_import_read_failed">تعذرت قراءة الملف: %1$s</string>
+    <string name="connections_menu_pin">تثبيت في الأعلى</string>
+    <string name="connections_menu_unpin">إلغاء التثبيت</string>
+    <string name="connections_menu_lock">قفل ضد الحذف</string>
+    <string name="connections_menu_unlock">إلغاء القفل</string>
+    <string name="connections_badge_pinned_cd">مثبت</string>
+    <string name="connections_badge_locked_cd">مقفل</string>
+    <string name="connections_auth_unlock_title">إلغاء قفل الاتصال</string>
+    <string name="connections_auth_delete_title">حذف الاتصال المقفل</string>
+    <string name="connections_auth_subtitle">يرجى المصادقة لتعديل %1$s</string>
+    <string name="connections_delete_locked_hint">حذف (مقفل)</string>
 </resources>

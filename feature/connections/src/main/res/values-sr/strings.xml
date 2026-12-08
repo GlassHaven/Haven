@@ -633,5 +633,15 @@
     <string name="ssh_import_picker_cancelled">Ниједна датотека није враћена. Налепите листу хостова испод.</string>
     <string name="ssh_import_picker_unavailable">Бирач датотека није доступан на овом уређају. Налепите листу хостова испод.</string>
     <string name="ssh_import_read_failed">Није могуће прочитати датотеку: %1$s</string>
+    <string name="connections_menu_pin">Прикачи на врх</string>
+    <string name="connections_menu_unpin">Откачи</string>
+    <string name="connections_menu_lock">Закључај од брисања</string>
+    <string name="connections_menu_unlock">Откључај</string>
+    <string name="connections_badge_pinned_cd">Прикачено</string>
+    <string name="connections_badge_locked_cd">Закључано</string>
+    <string name="connections_auth_unlock_title">Откључај везу</string>
+    <string name="connections_auth_delete_title">Обриши закључану везу</string>
+    <string name="connections_auth_subtitle">Потврдите идентитет да измените %1$s</string>
+    <string name="connections_delete_locked_hint">Обриши (закључано)</string>
 </resources>
 

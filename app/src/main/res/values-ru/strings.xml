@@ -491,4 +491,15 @@
     <string name="app_recipe_catalog_packs_heading">Окна приложений (%1$d)</string>
     <string name="app_recipe_catalog_services_heading">Гостевые службы (%1$d)</string>
     <string name="app_recipe_catalog_back">Назад</string>
+    <string name="app_item_pin">Закрепить наверху</string>
+    <string name="app_item_unpin">Открепить</string>
+    <string name="app_item_lock">Защита от удаления</string>
+    <string name="app_item_unlock">Разблокировать</string>
+    <string name="app_item_pinned_cd">Закреплено</string>
+    <string name="app_item_locked_cd">Заблокировано</string>
+    <string name="app_item_auth_unlock_title">Разблокировать элемент</string>
+    <string name="app_item_auth_delete_title">Удалить заблокированный элемент</string>
+    <string name="app_item_auth_subtitle">Подтвердите личность для изменения %1$s</string>
+    <string name="app_system_vm_delete_confirm_title">Удалить %1$s?</string>
+    <string name="app_system_vm_delete_confirm_body">Образ диска виртуальной машины будет безвозвратно удалён из памяти устройства.</string>
 </resources>

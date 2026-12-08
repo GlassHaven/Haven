@@ -57,9 +57,12 @@ import androidx.compose.material.icons.filled.ExpandLess
 import androidx.compose.material.icons.filled.ExpandMore
 import androidx.compose.material.icons.filled.Folder
 import androidx.compose.material.icons.filled.LinkOff
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.NoEncryption
 import androidx.compose.material.icons.filled.Password
 import androidx.compose.material.icons.filled.PlayArrow
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Search
 import androidx.compose.material.icons.filled.SyncAlt
 import androidx.compose.material.icons.filled.Laptop
@@ -205,6 +208,8 @@ fun ConnectionsScreen(
     val connections by viewModel.connections.collectAsState()
     val groups by viewModel.groups.collectAsState()
     val collapsedParentIds by viewModel.collapsedParentIds.collectAsState()
+    val pinnedItemKeys by viewModel.pinnedItemKeys.collectAsState()
+    val lockedItemKeys by viewModel.lockedItemKeys.collectAsState()
     val sshKeys by viewModel.sshKeys.collectAsState()
     val identities by viewModel.identities.collectAsState()
     val totpSecrets by viewModel.totpSecrets.collectAsState()
@@ -1315,7 +1320,10 @@ fun ConnectionsScreen(
                         .forEach { siblingOverrides.remove(it.key) }
                 }
                 fun orderedDependents(parentId: String): List<ConnectionProfile> =
-                    applySiblingOrder(storedDependents[parentId].orEmpty(), siblingOverrides[parentId])
+                    sh.haven.core.data.preferences.ProtectedItemKey.sortPinnedFirst(
+                        applySiblingOrder(storedDependents[parentId].orEmpty(), siblingOverrides[parentId]),
+                        pinnedItemKeys,
+                    ) { sh.haven.core.data.preferences.ProtectedItemKey.connection(it.id) }
                 val dependentsByParent = storedDependents.mapValues { orderedDependents(it.key) }
                 val renderedAsChild = dependentsByParent.values.flatten().map { it.id }.toSet()
                 // Local profiles show in the list like every other transport.
@@ -1339,16 +1347,20 @@ fun ConnectionsScreen(
                 val groupMap = groups.associateBy { it.id }
                 val byGroup = allTopLevel.filter { it.groupId != null }.groupBy { it.groupId!! }
 
-                // Canonical ordering: ungrouped profiles by sortOrder, then each group (by group sortOrder)
-                // with its profiles (by profile sortOrder) — all as one flat list of keys.
+                // Canonical ordering: ungrouped profiles by (pinned, sortOrder), then each group (by group sortOrder)
+                // with its profiles by (pinned, sortOrder) — all as one flat list of keys.
                 val canonicalFlatIds = buildList {
-                    allTopLevel.filter { it.groupId == null }
-                        .sortedBy { it.sortOrder }
+                    sh.haven.core.data.preferences.ProtectedItemKey.sortPinnedFirst(
+                        allTopLevel.filter { it.groupId == null }.sortedBy { it.sortOrder },
+                        pinnedItemKeys,
+                    ) { sh.haven.core.data.preferences.ProtectedItemKey.connection(it.id) }
                         .forEach { add(it.id) }
                     groups.sortedBy { it.sortOrder }.forEach { group ->
                         add("group-${group.id}")
-                        byGroup[group.id].orEmpty()
-                            .sortedBy { it.sortOrder }
+                        sh.haven.core.data.preferences.ProtectedItemKey.sortPinnedFirst(
+                            byGroup[group.id].orEmpty().sortedBy { it.sortOrder },
+                            pinnedItemKeys,
+                        ) { sh.haven.core.data.preferences.ProtectedItemKey.connection(it.id) }
                             .forEach { add(it.id) }
                     }
                 }
@@ -1528,6 +1540,7 @@ fun ConnectionsScreen(
                             } else {
                                 0
                             }
+                            val topKey = sh.haven.core.data.preferences.ProtectedItemKey.connection(profile.id)
                             item(key = key) {
                                 ConnectionTreeItem(
                                     profile = profile,
@@ -1545,6 +1558,12 @@ fun ConnectionsScreen(
                                     isCollapsed = topCollapsed,
                                     dependentCount = topDependentCount,
                                     onToggleCollapsed = { viewModel.toggleParentCollapsed(profile.id) },
+                                    isPinned = topKey in pinnedItemKeys,
+                                    isLocked = topKey in lockedItemKeys,
+                                    onTogglePin = { viewModel.toggleConnectionPinned(profile.id) },
+                                    onToggleLock = { title, subtitle ->
+                                        viewModel.toggleConnectionLocked(profile.id, title, subtitle)
+                                    },
                                     jumpHostLabel = profile.jumpProfileId?.let { profileMap[it]?.label },
                                     onTap = {
                                         val id = effectiveIdentityFor(profile, groupMap, identities)
@@ -1556,7 +1575,7 @@ fun ConnectionsScreen(
                                     },
                                     onRename = { newLabel -> viewModel.saveConnection(profile.copy(label = newLabel)) },
                                     onEdit = { editingProfileId = profile.id },
-                                    onDelete = { viewModel.deleteConnection(profile.id) },
+                                    onDelete = { title, subtitle -> viewModel.deleteConnection(profile.id, title, subtitle) },
                                     onDuplicate = { viewModel.duplicateConnection(profile.id) },
                                     onDisconnect = { viewModel.disconnect(profile.id) },
                                     onDeployKey = { deployingProfile = profile },
@@ -1654,6 +1673,7 @@ fun ConnectionsScreen(
                                     0
                                 }
                                 val isChildLifted = dep.id in liftedChildIds
+                                val depKey = sh.haven.core.data.preferences.ProtectedItemKey.connection(dep.id)
                                 item(key = dep.id) {
                                     ConnectionTreeItem(
                                         profile = dep,
@@ -1671,6 +1691,12 @@ fun ConnectionsScreen(
                                         isCollapsed = depCollapsed,
                                         dependentCount = depCount,
                                         onToggleCollapsed = { viewModel.toggleParentCollapsed(dep.id) },
+                                        isPinned = depKey in pinnedItemKeys,
+                                        isLocked = depKey in lockedItemKeys,
+                                        onTogglePin = { viewModel.toggleConnectionPinned(dep.id) },
+                                        onToggleLock = { title, subtitle ->
+                                            viewModel.toggleConnectionLocked(dep.id, title, subtitle)
+                                        },
                                         jumpHostLabel = null,
                                         onTap = {
                                             val id = effectiveIdentityFor(dep, groupMap, identities)
@@ -1682,7 +1708,7 @@ fun ConnectionsScreen(
                                         },
                                         onRename = { newLabel -> viewModel.saveConnection(dep.copy(label = newLabel)) },
                                         onEdit = { editingProfileId = dep.id },
-                                        onDelete = { viewModel.deleteConnection(dep.id) },
+                                        onDelete = { title, subtitle -> viewModel.deleteConnection(dep.id, title, subtitle) },
                                         onDuplicate = { viewModel.duplicateConnection(dep.id) },
                                         onDisconnect = { viewModel.disconnect(dep.id) },
                                         onDeployKey = { deployingProfile = dep },
@@ -2094,11 +2120,15 @@ private fun ConnectionTreeItem(
     isCollapsed: Boolean = false,
     dependentCount: Int = 0,
     onToggleCollapsed: () -> Unit = {},
+    isPinned: Boolean = false,
+    isLocked: Boolean = false,
+    onTogglePin: () -> Unit = {},
+    onToggleLock: (title: String, subtitle: String) -> Unit = { _, _ -> },
     jumpHostLabel: String?,
     onTap: () -> Unit,
     onRename: (String) -> Unit,
     onEdit: () -> Unit,
-    onDelete: () -> Unit,
+    onDelete: (title: String, subtitle: String) -> Unit,
     onDuplicate: () -> Unit,
     onDisconnect: () -> Unit,
     onDeployKey: () -> Unit,
@@ -2119,6 +2149,9 @@ private fun ConnectionTreeItem(
     var showRenameDialog by remember { mutableStateOf(false) }
     var showDeleteConfirm by remember { mutableStateOf(false) }
     var showForgetPasswordConfirm by remember { mutableStateOf(false) }
+    val unlockAuthTitle = stringResource(R.string.connections_auth_unlock_title)
+    val deleteAuthTitle = stringResource(R.string.connections_auth_delete_title)
+    val authSubtitle = stringResource(R.string.connections_auth_subtitle, profile.label)
 
     if (showRenameDialog) {
         RenameDialog(
@@ -2139,7 +2172,7 @@ private fun ConnectionTreeItem(
             confirmButton = {
                 TextButton(onClick = {
                     showDeleteConfirm = false
-                    onDelete()
+                    onDelete(deleteAuthTitle, authSubtitle)
                 }) { Text(stringResource(R.string.common_delete), color = MaterialTheme.colorScheme.error) }
             },
             dismissButton = {
@@ -2172,7 +2205,14 @@ private fun ConnectionTreeItem(
         )
     }
 
-    Box(modifier = dragModifier) {
+    sh.haven.core.ui.SwipeLockBox(
+        isLocked = isLocked,
+        actionContentDescription = stringResource(
+            if (isLocked) R.string.connections_menu_unlock else R.string.connections_menu_lock,
+        ),
+        onToggleLock = { onToggleLock(unlockAuthTitle, authSubtitle) },
+        modifier = dragModifier,
+    ) {
         // IntrinsicSize.Min so the tree connector can fill the row's height:
         // rows grow when the host text wraps, and a fixed-height connector
         // left gaps in the line between one row and the next.
@@ -2265,6 +2305,24 @@ private fun ConnectionTreeItem(
                         color = MaterialTheme.colorScheme.onSurface,
                         modifier = Modifier.weight(1f, fill = false),
                     )
+                    if (isPinned) {
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            Icons.Filled.PushPin,
+                            contentDescription = stringResource(R.string.connections_badge_pinned_cd),
+                            tint = MaterialTheme.colorScheme.primary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
+                    if (isLocked) {
+                        Spacer(Modifier.width(4.dp))
+                        Icon(
+                            Icons.Filled.Lock,
+                            contentDescription = stringResource(R.string.connections_badge_locked_cd),
+                            tint = MaterialTheme.colorScheme.tertiary,
+                            modifier = Modifier.size(14.dp),
+                        )
+                    }
                     if (isCollapsed && dependentCount > 0) {
                         Spacer(Modifier.width(4.dp))
                         Text(
@@ -2424,6 +2482,39 @@ private fun ConnectionTreeItem(
             expanded = showMenu,
             onDismissRequest = { showMenu = false },
         ) {
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(
+                            if (isPinned) R.string.connections_menu_unpin else R.string.connections_menu_pin,
+                        ),
+                    )
+                },
+                leadingIcon = { Icon(Icons.Filled.PushPin, null) },
+                onClick = {
+                    showMenu = false
+                    onTogglePin()
+                },
+            )
+            DropdownMenuItem(
+                text = {
+                    Text(
+                        stringResource(
+                            if (isLocked) R.string.connections_menu_unlock else R.string.connections_menu_lock,
+                        ),
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        if (isLocked) Icons.Filled.LockOpen else Icons.Filled.Lock,
+                        null,
+                    )
+                },
+                onClick = {
+                    showMenu = false
+                    onToggleLock(unlockAuthTitle, authSubtitle)
+                },
+            )
             if (hasDependents && enableDrag) {
                 DropdownMenuItem(
                     text = {
@@ -2528,9 +2619,26 @@ private fun ConnectionTreeItem(
                 )
             }
             DropdownMenuItem(
-                text = { Text(stringResource(R.string.common_delete)) },
-                leadingIcon = { Icon(Icons.Filled.Delete, null) },
-                onClick = { showMenu = false; showDeleteConfirm = true },
+                text = {
+                    Text(
+                        stringResource(
+                            if (isLocked) R.string.connections_delete_locked_hint else R.string.common_delete,
+                        ),
+                    )
+                },
+                leadingIcon = {
+                    Icon(
+                        if (isLocked) Icons.Filled.Lock else Icons.Filled.Delete,
+                        null,
+                    )
+                },
+                enabled = !isLocked,
+                onClick = {
+                    if (!isLocked) {
+                        showMenu = false
+                        showDeleteConfirm = true
+                    }
+                },
             )
         }
     }

@@ -443,5 +443,16 @@
     <string name="app_recipe_catalog_packs_heading">Прозори апликација (%1$d)</string>
     <string name="app_recipe_catalog_services_heading">Гостујући сервиси (%1$d)</string>
     <string name="app_recipe_catalog_back">Назад</string>
+    <string name="app_item_pin">Прикачи на врх</string>
+    <string name="app_item_unpin">Откачи</string>
+    <string name="app_item_lock">Закључај од брисања</string>
+    <string name="app_item_unlock">Откључај</string>
+    <string name="app_item_pinned_cd">Прикачено</string>
+    <string name="app_item_locked_cd">Закључано</string>
+    <string name="app_item_auth_unlock_title">Откључај ставку</string>
+    <string name="app_item_auth_delete_title">Обриши закључану ставку</string>
+    <string name="app_item_auth_subtitle">Потврдите идентитет да измените %1$s</string>
+    <string name="app_system_vm_delete_confirm_title">Обрисати %1$s?</string>
+    <string name="app_system_vm_delete_confirm_body">Овим се трајно уклања слика диска виртуелне машине са уређаја.</string>
 </resources>
 

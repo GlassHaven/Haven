@@ -477,4 +477,15 @@
     <string name="app_recipe_catalog_packs_heading">Janelas de aplicativos (%1$d)</string>
     <string name="app_recipe_catalog_services_heading">Serviços do convidado (%1$d)</string>
     <string name="app_recipe_catalog_back">Voltar</string>
+    <string name="app_item_pin">Fixar no topo</string>
+    <string name="app_item_unpin">Desafixar</string>
+    <string name="app_item_lock">Bloquear contra exclusão</string>
+    <string name="app_item_unlock">Desbloquear</string>
+    <string name="app_item_pinned_cd">Fixado</string>
+    <string name="app_item_locked_cd">Bloqueado</string>
+    <string name="app_item_auth_unlock_title">Desbloquear item</string>
+    <string name="app_item_auth_delete_title">Excluir item bloqueado</string>
+    <string name="app_item_auth_subtitle">Autentique-se para modificar %1$s</string>
+    <string name="app_system_vm_delete_confirm_title">Excluir %1$s?</string>
+    <string name="app_system_vm_delete_confirm_body">Isso remove permanentemente a imagem de disco da máquina virtual do armazenamento do dispositivo.</string>
 </resources>

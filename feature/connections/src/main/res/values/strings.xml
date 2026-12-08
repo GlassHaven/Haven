@@ -732,4 +732,14 @@
     <string name="ssh_import_picker_cancelled">No file was returned. Paste the host list below instead.</string>
     <string name="ssh_import_picker_unavailable">No file picker is available on this device. Paste the host list below instead.</string>
     <string name="ssh_import_read_failed">Could not read file: %1$s</string>
+    <string name="connections_menu_pin">Pin to top</string>
+    <string name="connections_menu_unpin">Unpin</string>
+    <string name="connections_menu_lock">Lock against deletion</string>
+    <string name="connections_menu_unlock">Unlock</string>
+    <string name="connections_badge_pinned_cd">Pinned</string>
+    <string name="connections_badge_locked_cd">Locked</string>
+    <string name="connections_auth_unlock_title">Unlock connection</string>
+    <string name="connections_auth_delete_title">Delete locked connection</string>
+    <string name="connections_auth_subtitle">Authenticate to modify %1$s</string>
+    <string name="connections_delete_locked_hint">Delete (locked)</string>
 </resources>

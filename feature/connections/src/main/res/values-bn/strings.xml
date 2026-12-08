@@ -696,4 +696,14 @@
     <string name="ssh_import_picker_cancelled">কোনো ফাইল পাওয়া যায়নি। নিচে হোস্ট তালিকা পেস্ট করুন।</string>
     <string name="ssh_import_picker_unavailable">এই ডিভাইসে ফাইল পিকার নেই। নিচে হোস্ট তালিকা পেস্ট করুন।</string>
     <string name="ssh_import_read_failed">ফাইল পড়া যায়নি: %1$s</string>
+    <string name="connections_menu_pin">উপরে পিন করুন</string>
+    <string name="connections_menu_unpin">আনপিন করুন</string>
+    <string name="connections_menu_lock">মুছে ফেলা থেকে লক করুন</string>
+    <string name="connections_menu_unlock">আনলক করুন</string>
+    <string name="connections_badge_pinned_cd">পিন করা</string>
+    <string name="connections_badge_locked_cd">লক করা</string>
+    <string name="connections_auth_unlock_title">সংযোগ আনলক করুন</string>
+    <string name="connections_auth_delete_title">লক করা সংযোগ মুছুন</string>
+    <string name="connections_auth_subtitle">%1$s পরিবর্তন করতে প্রমাণীকরণ করুন</string>
+    <string name="connections_delete_locked_hint">মুছুন (লক করা)</string>
 </resources>

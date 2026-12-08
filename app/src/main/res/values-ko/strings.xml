@@ -483,4 +483,15 @@
     <string name="app_recipe_catalog_packs_heading">앱 창 (%1$d)</string>
     <string name="app_recipe_catalog_services_heading">게스트 서비스 (%1$d)</string>
     <string name="app_recipe_catalog_back">뒤로</string>
+    <string name="app_item_pin">상단에 고정</string>
+    <string name="app_item_unpin">고정 해제</string>
+    <string name="app_item_lock">삭제 잠금</string>
+    <string name="app_item_unlock">잠금 해제</string>
+    <string name="app_item_pinned_cd">고정됨</string>
+    <string name="app_item_locked_cd">잠김</string>
+    <string name="app_item_auth_unlock_title">잠금 해제</string>
+    <string name="app_item_auth_delete_title">잠긴 항목 삭제</string>
+    <string name="app_item_auth_subtitle">%1$s 항목을 변경하려면 인증하세요</string>
+    <string name="app_system_vm_delete_confirm_title">%1$s 항목을 삭제하시겠습니까?</string>
+    <string name="app_system_vm_delete_confirm_body">가상 머신 디스크 이미지를 기기 저장소에서 영구적으로 삭제합니다.</string>
 </resources>

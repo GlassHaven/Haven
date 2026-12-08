@@ -2914,6 +2914,55 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
+    // #940: Pin-to-top and biometric/device-credential Delete-Lock keys
+    // across Connections, PRoot distros, and QEMU System VM images.
+    private val pinnedItemKeysKey = stringSetPreferencesKey("pinned_item_keys")
+    private val lockedItemKeysKey = stringSetPreferencesKey("locked_item_keys")
+
+    val pinnedItemKeys: Flow<Set<String>> = dataStore.data.map { prefs ->
+        prefs[pinnedItemKeysKey] ?: emptySet()
+    }
+
+    val lockedItemKeys: Flow<Set<String>> = dataStore.data.map { prefs ->
+        prefs[lockedItemKeysKey] ?: emptySet()
+    }
+
+    suspend fun isItemLocked(itemKey: String): Boolean =
+        itemKey in (dataStore.data.first()[lockedItemKeysKey] ?: emptySet())
+
+    suspend fun toggleItemPinned(itemKey: String) {
+        dataStore.edit { prefs ->
+            val current = prefs[pinnedItemKeysKey] ?: emptySet()
+            prefs[pinnedItemKeysKey] =
+                if (itemKey in current) current - itemKey else current + itemKey
+        }
+    }
+
+    suspend fun setItemPinned(itemKey: String, pinned: Boolean) {
+        dataStore.edit { prefs ->
+            val current = prefs[pinnedItemKeysKey] ?: emptySet()
+            prefs[pinnedItemKeysKey] = if (pinned) current + itemKey else current - itemKey
+        }
+    }
+
+    suspend fun setItemLocked(itemKey: String, locked: Boolean) {
+        dataStore.edit { prefs ->
+            val current = prefs[lockedItemKeysKey] ?: emptySet()
+            prefs[lockedItemKeysKey] = if (locked) current + itemKey else current - itemKey
+        }
+    }
+
+    suspend fun clearProtectedItem(itemKey: String) {
+        dataStore.edit { prefs ->
+            prefs[pinnedItemKeysKey]?.let { pinned ->
+                if (itemKey in pinned) prefs[pinnedItemKeysKey] = pinned - itemKey
+            }
+            prefs[lockedItemKeysKey]?.let { locked ->
+                if (itemKey in locked) prefs[lockedItemKeysKey] = locked - itemKey
+            }
+        }
+    }
+
     enum class LockTimeout(val label: String, val seconds: Long) {
         IMMEDIATE("Immediately", 0),
         THIRTY_SECONDS("30 seconds", 30),

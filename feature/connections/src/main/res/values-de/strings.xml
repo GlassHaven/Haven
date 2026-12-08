@@ -696,4 +696,14 @@
     <string name="ssh_import_picker_cancelled">Keine Datei zurückgegeben. Füge die Hostliste stattdessen unten ein.</string>
     <string name="ssh_import_picker_unavailable">Auf diesem Gerät ist keine Dateiauswahl verfügbar. Füge die Hostliste stattdessen unten ein.</string>
     <string name="ssh_import_read_failed">Datei konnte nicht gelesen werden: %1$s</string>
+    <string name="connections_menu_pin">Oben anheften</string>
+    <string name="connections_menu_unpin">Loslösen</string>
+    <string name="connections_menu_lock">Löschschutz aktivieren</string>
+    <string name="connections_menu_unlock">Entsperren</string>
+    <string name="connections_badge_pinned_cd">Angeheftet</string>
+    <string name="connections_badge_locked_cd">Gesperrt</string>
+    <string name="connections_auth_unlock_title">Verbindung entsperren</string>
+    <string name="connections_auth_delete_title">Gesperrte Verbindung löschen</string>
+    <string name="connections_auth_subtitle">Authentifizieren, um %1$s zu ändern</string>
+    <string name="connections_delete_locked_hint">Löschen (gesperrt)</string>
 </resources>

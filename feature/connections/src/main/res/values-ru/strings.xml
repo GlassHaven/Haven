@@ -696,4 +696,14 @@
     <string name="ssh_import_picker_cancelled">Файл не выбран. Вставьте список хостов ниже.</string>
     <string name="ssh_import_picker_unavailable">Выбор файлов недоступен на этом устройстве. Вставьте список хостов ниже.</string>
     <string name="ssh_import_read_failed">Не удалось прочитать файл: %1$s</string>
+    <string name="connections_menu_pin">Закрепить наверху</string>
+    <string name="connections_menu_unpin">Открепить</string>
+    <string name="connections_menu_lock">Защита от удаления</string>
+    <string name="connections_menu_unlock">Разблокировать</string>
+    <string name="connections_badge_pinned_cd">Закреплено</string>
+    <string name="connections_badge_locked_cd">Заблокировано</string>
+    <string name="connections_auth_unlock_title">Разблокировать подключение</string>
+    <string name="connections_auth_delete_title">Удалить заблокированное подключение</string>
+    <string name="connections_auth_subtitle">Подтвердите личность для изменения %1$s</string>
+    <string name="connections_delete_locked_hint">Удалить (заблокировано)</string>
 </resources>

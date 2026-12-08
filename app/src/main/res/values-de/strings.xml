@@ -477,4 +477,15 @@
     <string name="app_recipe_catalog_packs_heading">App-Fenster (%1$d)</string>
     <string name="app_recipe_catalog_services_heading">Gastdienste (%1$d)</string>
     <string name="app_recipe_catalog_back">Zurück</string>
+    <string name="app_item_pin">Oben anheften</string>
+    <string name="app_item_unpin">Loslösen</string>
+    <string name="app_item_lock">Löschschutz aktivieren</string>
+    <string name="app_item_unlock">Entsperren</string>
+    <string name="app_item_pinned_cd">Angeheftet</string>
+    <string name="app_item_locked_cd">Gesperrt</string>
+    <string name="app_item_auth_unlock_title">Eintrag entsperren</string>
+    <string name="app_item_auth_delete_title">Gesperrten Eintrag löschen</string>
+    <string name="app_item_auth_subtitle">Authentifizieren, um %1$s zu ändern</string>
+    <string name="app_system_vm_delete_confirm_title">%1$s löschen?</string>
+    <string name="app_system_vm_delete_confirm_body">Dadurch wird das Festplattenabbild der virtuellen Maschine dauerhaft vom Gerätespeicher entfernt.</string>
 </resources>

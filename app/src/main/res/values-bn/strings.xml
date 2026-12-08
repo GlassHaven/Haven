@@ -477,4 +477,15 @@
     <string name="app_recipe_catalog_packs_heading">অ্যাপ উইন্ডো (%1$d)</string>
     <string name="app_recipe_catalog_services_heading">গেস্ট সার্ভিস (%1$d)</string>
     <string name="app_recipe_catalog_back">পিছনে</string>
+    <string name="app_item_pin">উপরে পিন করুন</string>
+    <string name="app_item_unpin">আনপিন করুন</string>
+    <string name="app_item_lock">মুছে ফেলা থেকে লক করুন</string>
+    <string name="app_item_unlock">আনলক করুন</string>
+    <string name="app_item_pinned_cd">পিন করা</string>
+    <string name="app_item_locked_cd">লক করা</string>
+    <string name="app_item_auth_unlock_title">আইটেম আনলক করুন</string>
+    <string name="app_item_auth_delete_title">লক করা আইটেম মুছুন</string>
+    <string name="app_item_auth_subtitle">%1$s পরিবর্তন করতে প্রমাণীকরণ করুন</string>
+    <string name="app_system_vm_delete_confirm_title">%1$s মুছে ফেলবেন?</string>
+    <string name="app_system_vm_delete_confirm_body">এটি ডিভাইস স্টোরেজ থেকে ভার্চুয়াল মেশিন ডিস্ক ইমেজ স্থায়ীভাবে মুছে ফেলবে।</string>
 </resources>

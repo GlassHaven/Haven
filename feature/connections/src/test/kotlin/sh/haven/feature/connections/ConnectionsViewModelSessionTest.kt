@@ -104,6 +104,7 @@ class ConnectionsViewModelSessionTest {
     // SshKey and break the row the test means to resolve.
     private lateinit var certRenewalGate: sh.haven.core.stepca.CertRenewalGate
     private lateinit var desktopSessionRegistry: sh.haven.core.data.desktop.DesktopSessionRegistry
+    private lateinit var biometricGate: sh.haven.core.data.keystore.BiometricGate
     private val tunnelResolver: sh.haven.core.tunnel.TunnelResolver = mockk(relaxed = true)
     private lateinit var viewModel: ConnectionsViewModel
 
@@ -113,6 +114,7 @@ class ConnectionsViewModelSessionTest {
 
         appContext = mockk(relaxed = true)
         desktopSessionRegistry = sh.haven.core.data.desktop.DesktopSessionRegistry()
+        biometricGate = mockk(relaxed = true)
         repository = mockk(relaxed = true) {
             every { observeAll() } returns flowOf(emptyList())
         }
@@ -285,7 +287,7 @@ class ConnectionsViewModelSessionTest {
                 coEvery { rediscover(any()) } returns null
             },
             usbipForwarder = mockk(relaxed = true),
-            biometricGate = mockk(relaxed = true),
+            biometricGate = biometricGate,
             pendingAuthPromptHolder = mockk(relaxed = true),
             sessionSelectionHolder = mockk(relaxed = true),
             openAiSessionManager = openAiSessionManager,
@@ -2173,5 +2175,63 @@ class ConnectionsViewModelSessionTest {
             "ki-remembered-pw",
             savedProfiles.last().sshPassword,
         )
+    }
+
+    @Test
+    fun `locked connection blocks unlock and deletion until fresh BiometricGate ALLOW`() = runTest {
+        val id = "locked-prod-1"
+        val key = sh.haven.core.data.preferences.ProtectedItemKey.connection(id)
+
+        // Locking an unlocked connection requires no prompt.
+        coEvery { preferencesRepository.isItemLocked(key) } returns false
+        viewModel.toggleConnectionLocked(id, "Unlock connection", "Authenticate")
+        testDispatcher.scheduler.advanceUntilIdle()
+        coVerify(exactly = 0) { biometricGate.request(any(), any(), any(), any(), any()) }
+        coVerify(exactly = 1) { preferencesRepository.setItemLocked(key, true) }
+
+        // While locked, a denied unlock leaves the lock intact.
+        coEvery { preferencesRepository.isItemLocked(key) } returns true
+        coEvery {
+            biometricGate.request(
+                label = "Unlock connection",
+                detail = "Authenticate",
+                timeoutMs = any(),
+                signature = null,
+                requireFreshAuth = true,
+            )
+        } returns sh.haven.core.data.keystore.BiometricGate.Decision.DENY
+
+        viewModel.toggleConnectionLocked(id, "Unlock connection", "Authenticate")
+        testDispatcher.scheduler.advanceUntilIdle()
+        coVerify(exactly = 0) { preferencesRepository.setItemLocked(key, false) }
+
+        // While locked, deleteConnection also fails closed when auth is denied.
+        coEvery {
+            biometricGate.request(
+                label = "Delete locked connection",
+                detail = "Authenticate",
+                timeoutMs = any(),
+                signature = null,
+                requireFreshAuth = true,
+            )
+        } returns sh.haven.core.data.keystore.BiometricGate.Decision.DENY
+        viewModel.deleteConnection(id, "Delete locked connection", "Authenticate")
+        testDispatcher.scheduler.advanceUntilIdle()
+        coVerify(exactly = 0) { repository.delete(id) }
+
+        // Explicit ALLOW permits deletion and clears protected-item metadata.
+        coEvery {
+            biometricGate.request(
+                label = "Delete locked connection",
+                detail = "Authenticate",
+                timeoutMs = any(),
+                signature = null,
+                requireFreshAuth = true,
+            )
+        } returns sh.haven.core.data.keystore.BiometricGate.Decision.ALLOW
+        viewModel.deleteConnection(id, "Delete locked connection", "Authenticate")
+        testDispatcher.scheduler.advanceUntilIdle()
+        coVerify(exactly = 1) { repository.delete(id) }
+        coVerify(exactly = 1) { preferencesRepository.clearProtectedItem(key) }
     }
 }

@@ -9060,6 +9060,230 @@
       "sr": "Назад",
       "zh": "返回"
      }
+    },
+    {
+     "name": "app_item_pin",
+     "en": "Pin to top",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "تثبيت في الأعلى",
+      "bn": "উপরে পিন করুন",
+      "de": "Oben anheften",
+      "es": "Fijar arriba",
+      "fr": "Épingler en haut",
+      "hi": "शीर्ष पर पिन करें",
+      "ja": "上部に固定",
+      "ko": "상단에 고정",
+      "pt": "Fixar no topo",
+      "ru": "Закрепить наверху",
+      "sr": "Прикачи на врх",
+      "zh": "置顶"
+     }
+    },
+    {
+     "name": "app_item_unpin",
+     "en": "Unpin",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "إلغاء التثبيت",
+      "bn": "আনপিন করুন",
+      "de": "Loslösen",
+      "es": "Desfijar",
+      "fr": "Désépingler",
+      "hi": "अनपिन करें",
+      "ja": "固定を解除",
+      "ko": "고정 해제",
+      "pt": "Desafixar",
+      "ru": "Открепить",
+      "sr": "Откачи",
+      "zh": "取消置顶"
+     }
+    },
+    {
+     "name": "app_item_lock",
+     "en": "Lock against deletion",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "قفل ضد الحذف",
+      "bn": "মুছে ফেলা থেকে লক করুন",
+      "de": "Löschschutz aktivieren",
+      "es": "Bloquear contra borrado",
+      "fr": "Verrouiller contre la suppression",
+      "hi": "हटाने से लॉक करें",
+      "ja": "誤削除防止ロック",
+      "ko": "삭제 잠금",
+      "pt": "Bloquear contra exclusão",
+      "ru": "Защита от удаления",
+      "sr": "Закључај од брисања",
+      "zh": "防删锁定"
+     }
+    },
+    {
+     "name": "app_item_unlock",
+     "en": "Unlock",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "إلغاء القفل",
+      "bn": "আনলক করুন",
+      "de": "Entsperren",
+      "es": "Desbloquear",
+      "fr": "Déverrouiller",
+      "hi": "अनलॉक करें",
+      "ja": "ロック解除",
+      "ko": "잠금 해제",
+      "pt": "Desbloquear",
+      "ru": "Разблокировать",
+      "sr": "Откључај",
+      "zh": "解除锁定"
+     }
+    },
+    {
+     "name": "app_item_pinned_cd",
+     "en": "Pinned",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "مثبت",
+      "bn": "পিন করা",
+      "de": "Angeheftet",
+      "es": "Fijado",
+      "fr": "Épinglé",
+      "hi": "पिन किया गया",
+      "ja": "固定済み",
+      "ko": "고정됨",
+      "pt": "Fixado",
+      "ru": "Закреплено",
+      "sr": "Прикачено",
+      "zh": "已置顶"
+     }
+    },
+    {
+     "name": "app_item_locked_cd",
+     "en": "Locked",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "مقفل",
+      "bn": "লক করা",
+      "de": "Gesperrt",
+      "es": "Bloqueado",
+      "fr": "Verrouillé",
+      "hi": "लॉक किया गया",
+      "ja": "ロック済み",
+      "ko": "잠김",
+      "pt": "Bloqueado",
+      "ru": "Заблокировано",
+      "sr": "Закључано",
+      "zh": "已锁定"
+     }
+    },
+    {
+     "name": "app_item_auth_unlock_title",
+     "en": "Unlock item",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "إلغاء قفل العنصر",
+      "bn": "আইটেম আনলক করুন",
+      "de": "Eintrag entsperren",
+      "es": "Desbloquear elemento",
+      "fr": "Déverrouiller l\\'élément",
+      "hi": "आइटम अनलॉक करें",
+      "ja": "ロックを解除",
+      "ko": "잠금 해제",
+      "pt": "Desbloquear item",
+      "ru": "Разблокировать элемент",
+      "sr": "Откључај ставку",
+      "zh": "解除防删锁定"
+     }
+    },
+    {
+     "name": "app_item_auth_delete_title",
+     "en": "Delete locked item",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "حذف العنصر المقفل",
+      "bn": "লক করা আইটেম মুছুন",
+      "de": "Gesperrten Eintrag löschen",
+      "es": "Eliminar elemento bloqueado",
+      "fr": "Supprimer l\\'élément verrouillé",
+      "hi": "लॉक किया गया आइटम हटाएं",
+      "ja": "ロックされた項目を削除",
+      "ko": "잠긴 항목 삭제",
+      "pt": "Excluir item bloqueado",
+      "ru": "Удалить заблокированный элемент",
+      "sr": "Обриши закључану ставку",
+      "zh": "删除已锁定项"
+     }
+    },
+    {
+     "name": "app_item_auth_subtitle",
+     "en": "Authenticate to modify %1$s",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "يرجى المصادقة لتعديل %1$s",
+      "bn": "%1$s পরিবর্তন করতে প্রমাণীকরণ করুন",
+      "de": "Authentifizieren, um %1$s zu ändern",
+      "es": "Autentícate para modificar %1$s",
+      "fr": "Authentifiez-vous pour modifier %1$s",
+      "hi": "%1$s को बदलने के लिए प्रमाणित करें",
+      "ja": "%1$s を変更するには認証してください",
+      "ko": "%1$s 항목을 변경하려면 인증하세요",
+      "pt": "Autentique-se para modificar %1$s",
+      "ru": "Подтвердите личность для изменения %1$s",
+      "sr": "Потврдите идентитет да измените %1$s",
+      "zh": "请验证身份以操作 %1$s"
+     }
+    },
+    {
+     "name": "app_system_vm_delete_confirm_title",
+     "en": "Delete %1$s?",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "حذف %1$s؟",
+      "bn": "%1$s মুছে ফেলবেন?",
+      "de": "%1$s löschen?",
+      "es": "¿Eliminar %1$s?",
+      "fr": "Supprimer %1$s ?",
+      "hi": "%1$s हटाएं?",
+      "ja": "%1$s を削除しますか？",
+      "ko": "%1$s 항목을 삭제하시겠습니까?",
+      "pt": "Excluir %1$s?",
+      "ru": "Удалить %1$s?",
+      "sr": "Обрисати %1$s?",
+      "zh": "删除 %1$s？"
+     }
+    },
+    {
+     "name": "app_system_vm_delete_confirm_body",
+     "en": "This permanently removes the virtual machine disk image from device storage.",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "سيؤدي هذا إلى إزالة صورة قرص الجهاز الافتراضي نهائيًا من تخزين الجهاز.",
+      "bn": "এটি ডিভাইস স্টোরেজ থেকে ভার্চুয়াল মেশিন ডিস্ক ইমেজ স্থায়ীভাবে মুছে ফেলবে।",
+      "de": "Dadurch wird das Festplattenabbild der virtuellen Maschine dauerhaft vom Gerätespeicher entfernt.",
+      "es": "Esto elimina permanentemente la imagen de disco de la máquina virtual del almacenamiento del dispositivo.",
+      "fr": "Cela supprime définitivement l\\'image disque de la machine virtuelle du stockage de l\\'appareil.",
+      "hi": "यह डिवाइस स्टोरेज से वर्चुअल मशीन डिस्क इमेज को स्थायी रूप से हटा देता है।",
+      "ja": "仮想マシンのディスクイメージを端末ストレージから完全に削除します。",
+      "ko": "가상 머신 디스크 이미지를 기기 저장소에서 영구적으로 삭제합니다.",
+      "pt": "Isso remove permanentemente a imagem de disco da máquina virtual do armazenamento do dispositivo.",
+      "ru": "Образ диска виртуальной машины будет безвозвратно удалён из памяти устройства.",
+      "sr": "Овим се трајно уклања слика диска виртуелне машине са уређаја.",
+      "zh": "将从设备存储中永久删除该虚拟机磁盘镜像。"
+     }
     }
    ]
   },
@@ -24410,6 +24634,208 @@
       "ru": "Не удалось прочитать файл: %1$s",
       "sr": "Није могуће прочитати датотеку: %1$s",
       "zh": "无法读取文件：%1$s"
+     }
+    },
+    {
+     "name": "connections_menu_pin",
+     "en": "Pin to top",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "تثبيت في الأعلى",
+      "bn": "উপরে পিন করুন",
+      "de": "Oben anheften",
+      "es": "Fijar arriba",
+      "fr": "Épingler en haut",
+      "hi": "शीर्ष पर पिन करें",
+      "ja": "上部に固定",
+      "ko": "상단에 고정",
+      "pt": "Fixar no topo",
+      "ru": "Закрепить наверху",
+      "sr": "Прикачи на врх",
+      "zh": "置顶"
+     }
+    },
+    {
+     "name": "connections_menu_unpin",
+     "en": "Unpin",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "إلغاء التثبيت",
+      "bn": "আনপিন করুন",
+      "de": "Loslösen",
+      "es": "Desfijar",
+      "fr": "Désépingler",
+      "hi": "अनपिन करें",
+      "ja": "固定を解除",
+      "ko": "고정 해제",
+      "pt": "Desafixar",
+      "ru": "Открепить",
+      "sr": "Откачи",
+      "zh": "取消置顶"
+     }
+    },
+    {
+     "name": "connections_menu_lock",
+     "en": "Lock against deletion",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "قفل ضد الحذف",
+      "bn": "মুছে ফেলা থেকে লক করুন",
+      "de": "Löschschutz aktivieren",
+      "es": "Bloquear contra borrado",
+      "fr": "Verrouiller contre la suppression",
+      "hi": "हटाने से लॉक करें",
+      "ja": "誤削除防止ロック",
+      "ko": "삭제 잠금",
+      "pt": "Bloquear contra exclusão",
+      "ru": "Защита от удаления",
+      "sr": "Закључај од брисања",
+      "zh": "防删锁定"
+     }
+    },
+    {
+     "name": "connections_menu_unlock",
+     "en": "Unlock",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "إلغاء القفل",
+      "bn": "আনলক করুন",
+      "de": "Entsperren",
+      "es": "Desbloquear",
+      "fr": "Déverrouiller",
+      "hi": "अनलॉक करें",
+      "ja": "ロック解除",
+      "ko": "잠금 해제",
+      "pt": "Desbloquear",
+      "ru": "Разблокировать",
+      "sr": "Откључај",
+      "zh": "解除锁定"
+     }
+    },
+    {
+     "name": "connections_badge_pinned_cd",
+     "en": "Pinned",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "مثبت",
+      "bn": "পিন করা",
+      "de": "Angeheftet",
+      "es": "Fijado",
+      "fr": "Épinglé",
+      "hi": "पिन किया गया",
+      "ja": "固定済み",
+      "ko": "고정됨",
+      "pt": "Fixado",
+      "ru": "Закреплено",
+      "sr": "Прикачено",
+      "zh": "已置顶"
+     }
+    },
+    {
+     "name": "connections_badge_locked_cd",
+     "en": "Locked",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "مقفل",
+      "bn": "লক করা",
+      "de": "Gesperrt",
+      "es": "Bloqueado",
+      "fr": "Verrouillé",
+      "hi": "लॉक किया गया",
+      "ja": "ロック済み",
+      "ko": "잠김",
+      "pt": "Bloqueado",
+      "ru": "Заблокировано",
+      "sr": "Закључано",
+      "zh": "已锁定"
+     }
+    },
+    {
+     "name": "connections_auth_unlock_title",
+     "en": "Unlock connection",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "إلغاء قفل الاتصال",
+      "bn": "সংযোগ আনলক করুন",
+      "de": "Verbindung entsperren",
+      "es": "Desbloquear conexión",
+      "fr": "Déverrouiller la connexion",
+      "hi": "कनेक्शन अनलॉक करें",
+      "ja": "接続のロックを解除",
+      "ko": "연결 잠금 해제",
+      "pt": "Desbloquear conexão",
+      "ru": "Разблокировать подключение",
+      "sr": "Откључај везу",
+      "zh": "解锁连接"
+     }
+    },
+    {
+     "name": "connections_auth_delete_title",
+     "en": "Delete locked connection",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "حذف الاتصال المقفل",
+      "bn": "লক করা সংযোগ মুছুন",
+      "de": "Gesperrte Verbindung löschen",
+      "es": "Eliminar conexión bloqueada",
+      "fr": "Supprimer la connexion verrouillée",
+      "hi": "लॉक किया गया कनेक्शन हटाएं",
+      "ja": "ロックされた接続を削除",
+      "ko": "잠긴 연결 삭제",
+      "pt": "Excluir conexão bloqueada",
+      "ru": "Удалить заблокированное подключение",
+      "sr": "Обриши закључану везу",
+      "zh": "删除已锁定的连接"
+     }
+    },
+    {
+     "name": "connections_auth_subtitle",
+     "en": "Authenticate to modify %1$s",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "يرجى المصادقة لتعديل %1$s",
+      "bn": "%1$s পরিবর্তন করতে প্রমাণীকরণ করুন",
+      "de": "Authentifizieren, um %1$s zu ändern",
+      "es": "Autentícate para modificar %1$s",
+      "fr": "Authentifiez-vous pour modifier %1$s",
+      "hi": "%1$s को बदलने के लिए प्रमाणित करें",
+      "ja": "%1$s を変更するには認証してください",
+      "ko": "%1$s 항목을 변경하려면 인증하세요",
+      "pt": "Autentique-se para modificar %1$s",
+      "ru": "Подтвердите личность для изменения %1$s",
+      "sr": "Потврдите идентитет да измените %1$s",
+      "zh": "请验证身份以操作 %1$s"
+     }
+    },
+    {
+     "name": "connections_delete_locked_hint",
+     "en": "Delete (locked)",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "حذف (مقفل)",
+      "bn": "মুছুন (লক করা)",
+      "de": "Löschen (gesperrt)",
+      "es": "Eliminar (bloqueado)",
+      "fr": "Supprimer (verrouillé)",
+      "hi": "हटाएं (लॉक)",
+      "ja": "削除（ロック中）",
+      "ko": "삭제 (잠김)",
+      "pt": "Excluir (bloqueado)",
+      "ru": "Удалить (заблокировано)",
+      "sr": "Обриши (закључано)",
+      "zh": "删除（已锁定）"
      }
     }
    ]

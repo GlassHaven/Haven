@@ -477,4 +477,15 @@
     <string name="app_recipe_catalog_packs_heading">ऐप विंडो (%1$d)</string>
     <string name="app_recipe_catalog_services_heading">गेस्ट सेवाएं (%1$d)</string>
     <string name="app_recipe_catalog_back">वापस</string>
+    <string name="app_item_pin">शीर्ष पर पिन करें</string>
+    <string name="app_item_unpin">अनपिन करें</string>
+    <string name="app_item_lock">हटाने से लॉक करें</string>
+    <string name="app_item_unlock">अनलॉक करें</string>
+    <string name="app_item_pinned_cd">पिन किया गया</string>
+    <string name="app_item_locked_cd">लॉक किया गया</string>
+    <string name="app_item_auth_unlock_title">आइटम अनलॉक करें</string>
+    <string name="app_item_auth_delete_title">लॉक किया गया आइटम हटाएं</string>
+    <string name="app_item_auth_subtitle">%1$s को बदलने के लिए प्रमाणित करें</string>
+    <string name="app_system_vm_delete_confirm_title">%1$s हटाएं?</string>
+    <string name="app_system_vm_delete_confirm_body">यह डिवाइस स्टोरेज से वर्चुअल मशीन डिस्क इमेज को स्थायी रूप से हटा देता है।</string>
 </resources>

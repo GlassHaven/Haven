@@ -510,6 +510,16 @@ class ConnectionsViewModel @Inject constructor(
         preferencesRepository.collapsedParentProfileIds
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
 
+    /** Namespaced item keys pinned to the top of lists (#940). */
+    val pinnedItemKeys: StateFlow<Set<String>> =
+        preferencesRepository.pinnedItemKeys
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
+    /** Namespaced item keys locked against accidental deletion (#940). */
+    val lockedItemKeys: StateFlow<Set<String>> =
+        preferencesRepository.lockedItemKeys
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
     val sshKeys: StateFlow<List<SshKey>> = sshKeyRepository.observeAll()
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
@@ -2254,6 +2264,37 @@ class ConnectionsViewModel @Inject constructor(
         }
     }
 
+    fun toggleConnectionPinned(id: String) {
+        viewModelScope.launch {
+            preferencesRepository.toggleItemPinned(
+                sh.haven.core.data.preferences.ProtectedItemKey.connection(id),
+            )
+        }
+    }
+
+    fun toggleConnectionLocked(
+        id: String,
+        unlockPromptTitle: String,
+        unlockPromptSubtitle: String,
+    ) {
+        viewModelScope.launch {
+            val key = sh.haven.core.data.preferences.ProtectedItemKey.connection(id)
+            val currentlyLocked = preferencesRepository.isItemLocked(key)
+            if (currentlyLocked) {
+                val authorized = sh.haven.core.data.preferences.ProtectedItemKey.authorizeProtectedMutation(
+                    currentlyLocked = true,
+                    biometricGate = biometricGate,
+                    promptTitle = unlockPromptTitle,
+                    promptSubtitle = unlockPromptSubtitle,
+                )
+                if (!authorized) return@launch
+                preferencesRepository.setItemLocked(key, false)
+            } else {
+                preferencesRepository.setItemLocked(key, true)
+            }
+        }
+    }
+
     fun reorderGroups(orderedIds: List<String>) {
         viewModelScope.launch {
             orderedIds.forEachIndexed { index, id ->
@@ -2585,9 +2626,23 @@ class ConnectionsViewModel @Inject constructor(
         }
     }
 
-    fun deleteConnection(id: String) {
+    fun deleteConnection(
+        id: String,
+        authTitle: String = "Delete locked connection",
+        authSubtitle: String? = null,
+    ) {
         viewModelScope.launch {
+            val key = sh.haven.core.data.preferences.ProtectedItemKey.connection(id)
             val profile = repository.getById(id)
+            if (preferencesRepository.isItemLocked(key)) {
+                val authorized = sh.haven.core.data.preferences.ProtectedItemKey.authorizeProtectedMutation(
+                    currentlyLocked = true,
+                    biometricGate = biometricGate,
+                    promptTitle = authTitle,
+                    promptSubtitle = authSubtitle ?: (profile?.label ?: id),
+                )
+                if (!authorized) return@launch
+            }
             sessionManagerRegistry.disconnectProfile(id)
             sshSessionManager.teardownTunnelDependent(id)
             desktopSessionRegistry.closeHandle(id)?.invoke()
@@ -2595,6 +2650,7 @@ class ConnectionsViewModel @Inject constructor(
             updateServiceNotification()
             repository.delete(id)
             preferencesRepository.clearCollapsedParentProfile(id)
+            preferencesRepository.clearProtectedItem(key)
             // Symmetric cleanup (#839): drop the underlying rclone.conf section
             // when deleting the last RCLONE profile pointing at it so re-importing
             // later does not see an orphaned remote in config/listremotes.

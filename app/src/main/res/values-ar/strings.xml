@@ -493,4 +493,15 @@
     <string name="app_recipe_catalog_packs_heading">نوافذ التطبيقات (%1$d)</string>
     <string name="app_recipe_catalog_services_heading">خدمات الضيف (%1$d)</string>
     <string name="app_recipe_catalog_back">رجوع</string>
+    <string name="app_item_pin">تثبيت في الأعلى</string>
+    <string name="app_item_unpin">إلغاء التثبيت</string>
+    <string name="app_item_lock">قفل ضد الحذف</string>
+    <string name="app_item_unlock">إلغاء القفل</string>
+    <string name="app_item_pinned_cd">مثبت</string>
+    <string name="app_item_locked_cd">مقفل</string>
+    <string name="app_item_auth_unlock_title">إلغاء قفل العنصر</string>
+    <string name="app_item_auth_delete_title">حذف العنصر المقفل</string>
+    <string name="app_item_auth_subtitle">يرجى المصادقة لتعديل %1$s</string>
+    <string name="app_system_vm_delete_confirm_title">حذف %1$s؟</string>
+    <string name="app_system_vm_delete_confirm_body">سيؤدي هذا إلى إزالة صورة قرص الجهاز الافتراضي نهائيًا من تخزين الجهاز.</string>
 </resources>

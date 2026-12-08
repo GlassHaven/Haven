@@ -696,4 +696,14 @@
     <string name="ssh_import_picker_cancelled">Nenhum arquivo foi retornado. Cole a lista de hosts abaixo.</string>
     <string name="ssh_import_picker_unavailable">Nenhum seletor de arquivos disponível neste dispositivo. Cole a lista de hosts abaixo.</string>
     <string name="ssh_import_read_failed">Não foi possível ler o arquivo: %1$s</string>
+    <string name="connections_menu_pin">Fixar no topo</string>
+    <string name="connections_menu_unpin">Desafixar</string>
+    <string name="connections_menu_lock">Bloquear contra exclusão</string>
+    <string name="connections_menu_unlock">Desbloquear</string>
+    <string name="connections_badge_pinned_cd">Fixado</string>
+    <string name="connections_badge_locked_cd">Bloqueado</string>
+    <string name="connections_auth_unlock_title">Desbloquear conexão</string>
+    <string name="connections_auth_delete_title">Excluir conexão bloqueada</string>
+    <string name="connections_auth_subtitle">Autentique-se para modificar %1$s</string>
+    <string name="connections_delete_locked_hint">Excluir (bloqueado)</string>
 </resources>

@@ -473,4 +473,15 @@
     <string name="app_recipe_catalog_packs_heading">アプリウィンドウ (%1$d)</string>
     <string name="app_recipe_catalog_services_heading">ゲストサービス (%1$d)</string>
     <string name="app_recipe_catalog_back">戻る</string>
+    <string name="app_item_pin">上部に固定</string>
+    <string name="app_item_unpin">固定を解除</string>
+    <string name="app_item_lock">誤削除防止ロック</string>
+    <string name="app_item_unlock">ロック解除</string>
+    <string name="app_item_pinned_cd">固定済み</string>
+    <string name="app_item_locked_cd">ロック済み</string>
+    <string name="app_item_auth_unlock_title">ロックを解除</string>
+    <string name="app_item_auth_delete_title">ロックされた項目を削除</string>
+    <string name="app_item_auth_subtitle">%1$s を変更するには認証してください</string>
+    <string name="app_system_vm_delete_confirm_title">%1$s を削除しますか？</string>
+    <string name="app_system_vm_delete_confirm_body">仮想マシンのディスクイメージを端末ストレージから完全に削除します。</string>
 </resources>

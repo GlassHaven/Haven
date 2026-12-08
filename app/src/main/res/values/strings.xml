@@ -518,4 +518,15 @@
     <string name="app_recipe_catalog_packs_heading">App windows (%1$d)</string>
     <string name="app_recipe_catalog_services_heading">Guest services (%1$d)</string>
     <string name="app_recipe_catalog_back">Back</string>
+    <string name="app_item_pin">Pin to top</string>
+    <string name="app_item_unpin">Unpin</string>
+    <string name="app_item_lock">Lock against deletion</string>
+    <string name="app_item_unlock">Unlock</string>
+    <string name="app_item_pinned_cd">Pinned</string>
+    <string name="app_item_locked_cd">Locked</string>
+    <string name="app_item_auth_unlock_title">Unlock item</string>
+    <string name="app_item_auth_delete_title">Delete locked item</string>
+    <string name="app_item_auth_subtitle">Authenticate to modify %1$s</string>
+    <string name="app_system_vm_delete_confirm_title">Delete %1$s?</string>
+    <string name="app_system_vm_delete_confirm_body">This permanently removes the virtual machine disk image from device storage.</string>
 </resources>

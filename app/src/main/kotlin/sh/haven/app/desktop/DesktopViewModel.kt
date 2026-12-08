@@ -95,7 +95,47 @@ class DesktopViewModel @Inject constructor(
     @dagger.hilt.android.qualifiers.ApplicationContext private val appContext: android.content.Context,
     private val agentActivityHolder: sh.haven.core.data.agent.AgentActivityHolder =
         sh.haven.core.data.agent.AgentActivityHolder(),
+    private val biometricGate: sh.haven.core.data.keystore.BiometricGate =
+        sh.haven.core.data.keystore.BiometricGate(),
 ) : ViewModel() {
+
+    /** Namespaced item keys pinned to the top of lists (#940). */
+    val pinnedItemKeys: StateFlow<Set<String>> =
+        preferencesRepository.pinnedItemKeys
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
+    /** Namespaced item keys locked against accidental deletion (#940). */
+    val lockedItemKeys: StateFlow<Set<String>> =
+        preferencesRepository.lockedItemKeys
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptySet())
+
+    fun toggleItemPinned(itemKey: String) {
+        viewModelScope.launch {
+            preferencesRepository.toggleItemPinned(itemKey)
+        }
+    }
+
+    fun toggleItemLocked(
+        itemKey: String,
+        unlockPromptTitle: String,
+        unlockPromptSubtitle: String,
+    ) {
+        viewModelScope.launch {
+            val currentlyLocked = preferencesRepository.isItemLocked(itemKey)
+            if (currentlyLocked) {
+                val authorized = sh.haven.core.data.preferences.ProtectedItemKey.authorizeProtectedMutation(
+                    currentlyLocked = true,
+                    biometricGate = biometricGate,
+                    promptTitle = unlockPromptTitle,
+                    promptSubtitle = unlockPromptSubtitle,
+                )
+                if (!authorized) return@launch
+                preferencesRepository.setItemLocked(itemKey, false)
+            } else {
+                preferencesRepository.setItemLocked(itemKey, true)
+            }
+        }
+    }
 
     /** Per-connection timestamps of recent MCP agent activity, for the Desktop tab robot indicator. */
     val agentActiveProfiles: StateFlow<Map<String, Long>> = agentActivityHolder.activeProfiles
@@ -601,12 +641,30 @@ class DesktopViewModel @Inject constructor(
     /**
      * Delete a distro's rootfs. Stops any DEs running on it first so
      * the session-viewer tabs don't outlive their backing rootfs.
+     * Locked distros (#940) require fresh BiometricGate authorization.
      */
-    fun deleteDistro(distroId: String) {
-        if (prootManager.activeDistroId == distroId) {
-            desktopManager.stopAll()
+    fun deleteDistro(
+        distroId: String,
+        authTitle: String = "Delete locked item",
+        authSubtitle: String = distroId,
+    ) {
+        viewModelScope.launch {
+            val key = sh.haven.core.data.preferences.ProtectedItemKey.distro(distroId)
+            if (preferencesRepository.isItemLocked(key)) {
+                val authorized = sh.haven.core.data.preferences.ProtectedItemKey.authorizeProtectedMutation(
+                    currentlyLocked = true,
+                    biometricGate = biometricGate,
+                    promptTitle = authTitle,
+                    promptSubtitle = authSubtitle,
+                )
+                if (!authorized) return@launch
+            }
+            if (prootManager.activeDistroId == distroId) {
+                desktopManager.stopAll()
+            }
+            prootManager.deleteDistro(distroId)
+            preferencesRepository.clearProtectedItem(key)
         }
-        prootManager.deleteDistro(distroId)
     }
 
     /**
@@ -2505,10 +2563,27 @@ class DesktopViewModel @Inject constructor(
         viewModelScope.launch(Dispatchers.IO) { systemVmManager.stop() }
     }
 
-    fun deleteSystemVmImage(imageId: String) {
-        viewModelScope.launch(Dispatchers.IO) {
-            systemVmManager.deleteImage(imageId)
-            refreshSystemVmImages()
+    fun deleteSystemVmImage(
+        imageId: String,
+        authTitle: String = "Delete locked item",
+        authSubtitle: String = imageId,
+    ) {
+        viewModelScope.launch {
+            val key = sh.haven.core.data.preferences.ProtectedItemKey.systemVm(imageId)
+            if (preferencesRepository.isItemLocked(key)) {
+                val authorized = sh.haven.core.data.preferences.ProtectedItemKey.authorizeProtectedMutation(
+                    currentlyLocked = true,
+                    biometricGate = biometricGate,
+                    promptTitle = authTitle,
+                    promptSubtitle = authSubtitle,
+                )
+                if (!authorized) return@launch
+            }
+            withContext(Dispatchers.IO) {
+                systemVmManager.deleteImage(imageId)
+                refreshSystemVmImages()
+            }
+            preferencesRepository.clearProtectedItem(key)
         }
     }
 

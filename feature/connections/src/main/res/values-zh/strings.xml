@@ -694,4 +694,14 @@
     <string name="ssh_import_picker_cancelled">未返回文件，请在下方直接粘贴主机列表。</string>
     <string name="ssh_import_picker_unavailable">此设备无可用文件选择器，请在下方直接粘贴主机列表。</string>
     <string name="ssh_import_read_failed">无法读取文件：%1$s</string>
+    <string name="connections_menu_pin">置顶</string>
+    <string name="connections_menu_unpin">取消置顶</string>
+    <string name="connections_menu_lock">防删锁定</string>
+    <string name="connections_menu_unlock">解除锁定</string>
+    <string name="connections_badge_pinned_cd">已置顶</string>
+    <string name="connections_badge_locked_cd">已锁定</string>
+    <string name="connections_auth_unlock_title">解锁连接</string>
+    <string name="connections_auth_delete_title">删除已锁定的连接</string>
+    <string name="connections_auth_subtitle">请验证身份以操作 %1$s</string>
+    <string name="connections_delete_locked_hint">删除（已锁定）</string>
 </resources>

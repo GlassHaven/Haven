@@ -696,4 +696,14 @@
     <string name="ssh_import_picker_cancelled">कोई फ़ाइल नहीं मिली। इसके बजाय नीचे होस्ट सूची पेस्ट करें।</string>
     <string name="ssh_import_picker_unavailable">इस डिवाइस पर फ़ाइल पिकर उपलब्ध नहीं है। इसके बजाय नीचे होस्ट सूची पेस्ट करें।</string>
     <string name="ssh_import_read_failed">फ़ाइल पढ़ने में विफल: %1$s</string>
+    <string name="connections_menu_pin">शीर्ष पर पिन करें</string>
+    <string name="connections_menu_unpin">अनपिन करें</string>
+    <string name="connections_menu_lock">हटाने से लॉक करें</string>
+    <string name="connections_menu_unlock">अनलॉक करें</string>
+    <string name="connections_badge_pinned_cd">पिन किया गया</string>
+    <string name="connections_badge_locked_cd">लॉक किया गया</string>
+    <string name="connections_auth_unlock_title">कनेक्शन अनलॉक करें</string>
+    <string name="connections_auth_delete_title">लॉक किया गया कनेक्शन हटाएं</string>
+    <string name="connections_auth_subtitle">%1$s को बदलने के लिए प्रमाणित करें</string>
+    <string name="connections_delete_locked_hint">हटाएं (लॉक)</string>
 </resources>

@@ -696,4 +696,14 @@
     <string name="ssh_import_picker_cancelled">ファイルが選択されませんでした。下にホスト一覧を貼り付けてください。</string>
     <string name="ssh_import_picker_unavailable">この端末ではファイル選択を利用できません。下にホスト一覧を貼り付けてください。</string>
     <string name="ssh_import_read_failed">ファイルを読み込めませんでした: %1$s</string>
+    <string name="connections_menu_pin">上部に固定</string>
+    <string name="connections_menu_unpin">固定を解除</string>
+    <string name="connections_menu_lock">誤削除防止ロック</string>
+    <string name="connections_menu_unlock">ロック解除</string>
+    <string name="connections_badge_pinned_cd">固定済み</string>
+    <string name="connections_badge_locked_cd">ロック済み</string>
+    <string name="connections_auth_unlock_title">接続のロックを解除</string>
+    <string name="connections_auth_delete_title">ロックされた接続を削除</string>
+    <string name="connections_auth_subtitle">%1$s を変更するには認証してください</string>
+    <string name="connections_delete_locked_hint">削除（ロック中）</string>
 </resources>

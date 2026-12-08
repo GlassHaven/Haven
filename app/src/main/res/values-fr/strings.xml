@@ -477,4 +477,15 @@
     <string name="app_recipe_catalog_packs_heading">Fenêtres applicatives (%1$d)</string>
     <string name="app_recipe_catalog_services_heading">Services invités (%1$d)</string>
     <string name="app_recipe_catalog_back">Retour</string>
+    <string name="app_item_pin">Épingler en haut</string>
+    <string name="app_item_unpin">Désépingler</string>
+    <string name="app_item_lock">Verrouiller contre la suppression</string>
+    <string name="app_item_unlock">Déverrouiller</string>
+    <string name="app_item_pinned_cd">Épinglé</string>
+    <string name="app_item_locked_cd">Verrouillé</string>
+    <string name="app_item_auth_unlock_title">Déverrouiller l\'élément</string>
+    <string name="app_item_auth_delete_title">Supprimer l\'élément verrouillé</string>
+    <string name="app_item_auth_subtitle">Authentifiez-vous pour modifier %1$s</string>
+    <string name="app_system_vm_delete_confirm_title">Supprimer %1$s ?</string>
+    <string name="app_system_vm_delete_confirm_body">Cela supprime définitivement l\'image disque de la machine virtuelle du stockage de l\'appareil.</string>
 </resources>

@@ -473,4 +473,15 @@
     <string name="app_recipe_catalog_packs_heading">应用窗口 (%1$d)</string>
     <string name="app_recipe_catalog_services_heading">访客服务 (%1$d)</string>
     <string name="app_recipe_catalog_back">返回</string>
+    <string name="app_item_pin">置顶</string>
+    <string name="app_item_unpin">取消置顶</string>
+    <string name="app_item_lock">防删锁定</string>
+    <string name="app_item_unlock">解除锁定</string>
+    <string name="app_item_pinned_cd">已置顶</string>
+    <string name="app_item_locked_cd">已锁定</string>
+    <string name="app_item_auth_unlock_title">解除防删锁定</string>
+    <string name="app_item_auth_delete_title">删除已锁定项</string>
+    <string name="app_item_auth_subtitle">请验证身份以操作 %1$s</string>
+    <string name="app_system_vm_delete_confirm_title">删除 %1$s？</string>
+    <string name="app_system_vm_delete_confirm_body">将从设备存储中永久删除该虚拟机磁盘镜像。</string>
 </resources>

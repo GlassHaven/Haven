@@ -483,4 +483,15 @@
     <string name="app_recipe_catalog_packs_heading">Ventanas de aplicaciones (%1$d)</string>
     <string name="app_recipe_catalog_services_heading">Servicios del invitado (%1$d)</string>
     <string name="app_recipe_catalog_back">Atrás</string>
+    <string name="app_item_pin">Fijar arriba</string>
+    <string name="app_item_unpin">Desfijar</string>
+    <string name="app_item_lock">Bloquear contra borrado</string>
+    <string name="app_item_unlock">Desbloquear</string>
+    <string name="app_item_pinned_cd">Fijado</string>
+    <string name="app_item_locked_cd">Bloqueado</string>
+    <string name="app_item_auth_unlock_title">Desbloquear elemento</string>
+    <string name="app_item_auth_delete_title">Eliminar elemento bloqueado</string>
+    <string name="app_item_auth_subtitle">Autentícate para modificar %1$s</string>
+    <string name="app_system_vm_delete_confirm_title">¿Eliminar %1$s?</string>
+    <string name="app_system_vm_delete_confirm_body">Esto elimina permanentemente la imagen de disco de la máquina virtual del almacenamiento del dispositivo.</string>
 </resources>

@@ -696,4 +696,14 @@
     <string name="ssh_import_picker_cancelled">Aucun fichier retourné. Collez la liste d’hôtes ci-dessous.</string>
     <string name="ssh_import_picker_unavailable">Aucun sélecteur de fichiers disponible sur cet appareil. Collez la liste d’hôtes ci-dessous.</string>
     <string name="ssh_import_read_failed">Impossible de lire le fichier : %1$s</string>
+    <string name="connections_menu_pin">Épingler en haut</string>
+    <string name="connections_menu_unpin">Désépingler</string>
+    <string name="connections_menu_lock">Verrouiller contre la suppression</string>
+    <string name="connections_menu_unlock">Déverrouiller</string>
+    <string name="connections_badge_pinned_cd">Épinglé</string>
+    <string name="connections_badge_locked_cd">Verrouillé</string>
+    <string name="connections_auth_unlock_title">Déverrouiller la connexion</string>
+    <string name="connections_auth_delete_title">Supprimer la connexion verrouillée</string>
+    <string name="connections_auth_subtitle">Authentifiez-vous pour modifier %1$s</string>
+    <string name="connections_delete_locked_hint">Supprimer (verrouillé)</string>
 </resources>

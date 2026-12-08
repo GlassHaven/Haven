@@ -323,6 +323,7 @@ data class OciImageMetadata(
     val workingDir: String = "",
     val user: String = "",
     val layerCount: Int = 0,
+    val exposedPorts: List<Int> = emptyList(),
 ) {
     fun toJson(): String {
         val sb = StringBuilder()
@@ -339,6 +340,9 @@ data class OciImageMetadata(
             fieldArray("env") { env.forEach { element(it) } }
             fieldArray("entrypoint") { entrypoint.forEach { element(it) } }
             fieldArray("cmd") { cmd.forEach { element(it) } }
+            if (exposedPorts.isNotEmpty()) {
+                fieldArray("exposedPorts") { exposedPorts.distinct().sorted().forEach { element(it) } }
+            }
         }
         sb.append('\n')
         return sb.toString()
@@ -389,6 +393,9 @@ data class OciImageMetadata(
                 workingDir = root.optNullableString("workingDir", "ociMetadata").orEmpty(),
                 user = root.optNullableString("user", "ociMetadata").orEmpty(),
                 layerCount = (root.entries["layerCount"] as? JsonNum)?.toExactInt("ociMetadata.layerCount") ?: 0,
+                exposedPorts = root.optArray("exposedPorts", "ociMetadata")
+                    ?.mapNotNull { (it as? JsonNum)?.toExactInt("ociMetadata.exposedPorts[]")?.takeIf { p -> p in 1..65535 } }
+                    .orEmpty(),
             )
         }
 
@@ -600,6 +607,12 @@ class OciImageClient(
             workingDir = runtimeCfg?.optNullableString("WorkingDir", "imageConfig.config").orEmpty(),
             user = runtimeCfg?.optNullableString("User", "imageConfig.config").orEmpty(),
             layerCount = layers.size,
+            exposedPorts = runtimeCfg?.optObject("ExposedPorts", "imageConfig.config")
+                ?.entries?.keys
+                ?.mapNotNull { raw -> raw.substringBefore('/').trim().toIntOrNull()?.takeIf { it in 1..65535 } }
+                ?.distinct()
+                ?.sorted()
+                .orEmpty(),
         )
 
         return OciResolvedImage(

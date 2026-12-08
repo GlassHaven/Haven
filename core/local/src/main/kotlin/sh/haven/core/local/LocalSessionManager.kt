@@ -745,6 +745,7 @@ class LocalSessionManager @Inject constructor(
                         addAll(customBinds)
                         add("${context.cacheDir.absolutePath}:/tmp")
                         addAll(prootManager.shizukuGuestBindArgs(rootfsDir, longForm = false))
+                        addAll(prootManager.ociGuestBindArgs(rootfsDir, longForm = false))
                         prootManager.deviceModelDevicetreeBind()?.let(::add)
                         addAll(prootManager.androidSystemBindArgs(longForm = false))
                     },
@@ -764,6 +765,8 @@ class LocalSessionManager @Inject constructor(
                         add("XDG_CONFIG_HOME=${guestUser.home}/.config")
                         add("XDG_CACHE_HOME=${guestUser.home}/.cache")
                         add("${ShizukuBridgeProtocol.SOCKET_ENV_VAR}=${ShizukuBridgeProtocol.GUEST_SOCKET_PATH}")
+                        add("${OciBridgeProtocol.SOCKET_ENV_VAR}=${OciBridgeProtocol.GUEST_SOCKET_PATH}")
+                        add("${OciBridgeProtocol.DISTRO_ENV_VAR}=$targetDistro")
                         addAll(ProotManager.PROOT_SANDBOX_ENV)
                         tunnelEnv.forEach { (k, v) -> add("$k=$v") }
                     },
@@ -822,6 +825,7 @@ class LocalSessionManager @Inject constructor(
                 *customBinds,
                 "-b", "${context.cacheDir.absolutePath}:/tmp",
                 *prootManager.shizukuGuestBindArgs(rootfsDir, longForm = false),
+                *prootManager.ociGuestBindArgs(rootfsDir, longForm = false),
                 // #304: surface the device model at the devicetree path fastfetch reads.
                 *(prootManager.deviceModelDevicetreeBind()?.let { arrayOf("-b", it) } ?: emptyArray()),
                 // #304 part 2: optionally expose Android's system partitions (opt-in).
@@ -855,6 +859,8 @@ class LocalSessionManager @Inject constructor(
                 *tunnelEnv.map { (k, v) -> "$k=$v" }.toTypedArray(),
                 "PROOT_TMP_DIR=${context.cacheDir.absolutePath}",
                 "${ShizukuBridgeProtocol.SOCKET_ENV_VAR}=${ShizukuBridgeProtocol.GUEST_SOCKET_PATH}",
+                "${OciBridgeProtocol.SOCKET_ENV_VAR}=${OciBridgeProtocol.GUEST_SOCKET_PATH}",
+                "${OciBridgeProtocol.DISTRO_ENV_VAR}=$targetDistro",
                 "PROOT_LOADER=${java.io.File(context.applicationInfo.nativeLibraryDir, "libproot_loader.so").absolutePath}",
                 "PROOT_L2S_DIR=${prootManager.l2sEnvValue(targetDistro)}",
             )

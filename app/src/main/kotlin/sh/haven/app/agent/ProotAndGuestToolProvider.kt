@@ -153,6 +153,71 @@ internal class ProotAndGuestToolProvider(
             },
         ) { args -> pullOciDistroTool(args) },
 
+        "build_oci_distro" to ToolHandler(
+            description = "Build a local `Dockerfile` (single-stage or multi-stage `FROM ... AS builder` + `COPY --from=builder`, honouring `.dockerignore`) into a Haven PRoot / `chroot-ng` guest rootfs (`proot/rootfs/<id>`) without a container daemon or user namespaces (#863). Resolves `FROM` against prior stages, already-installed local Haven distros/tags, or remote OCI v2 registries; applies `COPY`/`ADD` (including `.tar`/`.tar.gz`/`.tar.xz` extraction and URL fetches); executes `RUN` steps inside the staging rootfs; and persists `ENV`/`WORKDIR`/`USER`/`EXPOSE`/`ENTRYPOINT`/`CMD` into `.haven-oci.json` and `/etc/profile.d/haven-oci-env.sh`. Set `inGuest:true` when `contextPath` is a path inside a guest distro (such as `/root/my-app` or `/sdcard/proj`). Long-running: returns `{ jobId, status: \"running\" }`; poll by calling again with `jobId`.",
+            inputSchema = objectSchema {
+                string("contextPath", "Build context directory path (Android host path by default, or guest path inside `guestDistroId` when `inGuest=true`). Required unless polling via `jobId`.")
+                string("dockerfile", "Optional Dockerfile path (relative to `contextPath`, or absolute). Defaults to `Dockerfile`.")
+                string("tag", "Image tag to assign (e.g. `my-app:dev`). Defaults to `<contextDirName>:latest`.")
+                string("id", "Optional target Haven distro slug (`[a-z0-9][a-z0-9._-]*`). Defaults to `oci-<name>-<tag>`.")
+                string("label", "Optional human-readable label shown in the distro picker.")
+                string("target", "Optional target stage alias in a multi-stage Dockerfile.")
+                property(
+                    "buildArgs",
+                    JSONObject()
+                        .put("type", "object")
+                        .put("description", "Optional KEY: VALUE map of Dockerfile ARG overrides."),
+                )
+                boolean("inGuest", "Resolve `contextPath` and `dockerfile` inside `guestDistroId` (or the active distro) via guest mount translation. Default false.")
+                string("guestDistroId", "Guest distro ID whose rootfs/binds resolve `contextPath` when `inGuest=true`. Defaults to the active distro.")
+                boolean("makeActive", "Switch `activeDistroId` to the newly built rootfs when the build succeeds. Default false.")
+                string("jobId", "Poll a previously started `build_oci_distro` job.")
+            },
+            consentLevel = ConsentLevel.ONCE_PER_SESSION,
+            summarise = { args ->
+                val jid = args.optString("jobId").takeIf { it.isNotBlank() }
+                if (jid != null) {
+                    "Read Dockerfile build progress ($jid)"
+                } else {
+                    val tag = args.optString("tag").ifBlank { "local:latest" }
+                    val ctxPath = args.optString("contextPath")
+                    "Build Dockerfile in '$ctxPath' as '$tag'?"
+                }
+            },
+        ) { args -> buildOciDistroTool(args) },
+
+        "compose_oci_project" to ToolHandler(
+            description = "Manage daemonless `docker-compose.yml` / `compose.yaml` multi-service stacks across Haven PRoot / `chroot-ng` guest rootfses (#863). Supports per-service `image` and `build: { context, dockerfile, target, args }` in separate folders, `.env` / `env_file` variable interpolation, `environment`, `command`/`entrypoint`, `working_dir`, `user`, `volumes` (mapped to PRoot `-b` bind mounts and persistent named volumes), loopback `ports` relays, `depends_on` ordering, and automatic `127.0.0.1 <service>` aliases in each service rootfs's `/etc/hosts`. Actions `up` (detached background start) and `build` return `{ jobId, status: \"running\" }` for polling via `jobId`; `ps`, `logs`, `stop`, `start`, `restart`, `kill`, and `down` execute and return inline.",
+            inputSchema = objectSchema {
+                string(
+                    "action",
+                    "Compose action to run. Required unless polling via `jobId`.",
+                    enum = listOf("up", "build", "ps", "logs", "stop", "start", "restart", "kill", "down"),
+                )
+                string("projectPath", "Directory containing `compose.yaml` / `docker-compose.yml`, or direct path to the Compose file. Required for `up`/`build` (and for lifecycle actions unless `projectName` is supplied).")
+                string("projectName", "Optional Compose project name override.")
+                stringArray("services", "Optional subset of service names to target.")
+                boolean("forceBuild", "For `action=\"up\"`, rebuild `build:` services even if their rootfs is already installed (`--build`). Default false.")
+                boolean("removeVolumes", "For `action=\"down\"`, also remove persistent named volumes (`-v`). Default false.")
+                boolean("removeImages", "For `action=\"down\"`, also delete non-active service rootfses (`--rmi`). Default false.")
+                integer("tailLines", "For `action=\"logs\"`, max lines per service. Default 100 (clamped 1..2000).")
+                boolean("inGuest", "Resolve `projectPath` inside `guestDistroId` (or the active distro). Default false.")
+                string("guestDistroId", "Guest distro ID when `inGuest=true`; defaults to the active distro.")
+                string("jobId", "Poll a previously started `up` or `build` background job.")
+            },
+            consentLevel = ConsentLevel.ONCE_PER_SESSION,
+            summarise = { args ->
+                val jid = args.optString("jobId").takeIf { it.isNotBlank() }
+                if (jid != null) {
+                    "Read Compose job progress ($jid)"
+                } else {
+                    val act = args.optString("action").ifBlank { "compose" }
+                    val target = args.optString("projectPath").ifBlank { args.optString("projectName") }
+                    "Run Compose '$act' on '$target'?"
+                }
+            },
+        ) { args -> composeOciProjectTool(args) },
+
         "export_distro" to ToolHandler(
             description = "Export a proot distro's full rootfs directly from the Android host filesystem to a POSIX.1-2001 PAX/ustar archive (.tar.gz or .tar) with all filesystem attributes preserved (#793): permissions (including setuid/setgid/sticky and read-only directory modes), modification timestamps (including PAX sub-second mtime), ownership (uid/gid/uname/gname), symlinks, hardlinks (including PRoot link2symlink `.l2s.` chains), and PAX extended attributes (`SCHILY.xattr.*`). Runs host-side without invoking `proot` or the guest shell, so a distro whose `/bin/sh` or `libc` broke during an upgrade can still be backed up and rescued.",
             inputSchema = objectSchema {
@@ -590,6 +655,14 @@ internal class ProotAndGuestToolProvider(
     /** Live background `install_app_pack` and `install_service_preset` jobs, keyed by jobId. */
     private val packJobs = java.util.concurrent.ConcurrentHashMap<String, ProotJob>()
     private val servicePresetJobs = java.util.concurrent.ConcurrentHashMap<String, ProotJob>()
+
+    private class OciAsyncJob {
+        val output = StringBuilder()
+        @Volatile var running = true
+        @Volatile var exitCode: Int? = null
+        @Volatile var result: JSONObject? = null
+    }
+    private val ociJobs = java.util.concurrent.ConcurrentHashMap<String, OciAsyncJob>()
 
     private val recipeRepository get() = localSessionManager.guestRecipeRepository
 
@@ -1427,6 +1500,313 @@ internal class ProotAndGuestToolProvider(
             if (familyOverride != null) put("family", familyOverride.name)
             put("status", "started")
             put("poll", "inspect_proot.osSetupState")
+        }
+    }
+
+    private fun pollOciJobJson(jobId: String): JSONObject {
+        val job = ociJobs[jobId] ?: throw McpError(-32602, "Unknown OCI jobId: $jobId")
+        return JSONObject().apply {
+            put("jobId", jobId)
+            put("status", if (job.running) "running" else "done")
+            job.exitCode?.let { put("exitCode", it) }
+            job.result?.let { put("result", it) }
+            put("output", synchronized(job.output) { job.output.toString() }.takeLast(12000))
+        }
+    }
+
+    private fun resolveHostOrGuestFile(
+        rawPath: String,
+        inGuest: Boolean,
+        guestDistroIdArg: String,
+    ): File {
+        if (!inGuest) return File(rawPath)
+        val distroId = guestDistroIdArg.ifBlank { prootManager.activeDistroId }
+        return sh.haven.core.local.OciGuestPathResolver.resolveToHostFile(
+            prootManager = prootManager,
+            callerDistroId = distroId,
+            guestPath = rawPath,
+            guestCwd = "/",
+        )
+    }
+
+    private fun buildOciDistroTool(args: JSONObject): JSONObject {
+        val jid = args.optString("jobId").takeIf { it.isNotBlank() }
+        if (jid != null) return pollOciJobJson(jid)
+
+        val rawContextPath = args.optString("contextPath").trim()
+        if (rawContextPath.isEmpty()) {
+            throw McpError(-32602, "contextPath is required (or pass jobId to poll an active build)")
+        }
+        val inGuest = args.optBoolean("inGuest", false)
+        val guestDistroId = args.optString("guestDistroId").trim()
+        val contextDir = try {
+            resolveHostOrGuestFile(rawContextPath, inGuest, guestDistroId)
+        } catch (e: Exception) {
+            throw McpError(-32602, e.message ?: "Invalid contextPath: $rawContextPath")
+        }
+        if (!contextDir.isDirectory) {
+            throw McpError(-32602, "Build context directory does not exist: ${contextDir.path}")
+        }
+
+        val rawDockerfile = args.optString("dockerfile").trim()
+        val dockerfile = when {
+            rawDockerfile.isEmpty() -> File(contextDir, "Dockerfile")
+            inGuest && rawDockerfile.startsWith("/") -> resolveHostOrGuestFile(rawDockerfile, true, guestDistroId)
+            File(rawDockerfile).isAbsolute -> File(rawDockerfile)
+            else -> File(contextDir, rawDockerfile)
+        }
+        if (!dockerfile.isFile) {
+            throw McpError(-32602, "Dockerfile does not exist: ${dockerfile.path}")
+        }
+
+        val tag = args.optString("tag").trim().ifEmpty { "${contextDir.name}:latest" }
+        val canonicalTag = sh.haven.core.local.proot.DockerfileParser.canonicalTag(tag)
+        val slugOverride = args.optString("id").trim().takeIf { it.isNotEmpty() }
+        val expectedSlug = slugOverride ?: sh.haven.core.local.proot.DockerfileParser.slugForTag(canonicalTag)
+        if (!expectedSlug.matches(Regex("[a-z0-9][a-z0-9._-]*"))) {
+            throw McpError(-32602, "id must be a slug (lowercase letters, digits, ., _, -): got '$expectedSlug'")
+        }
+        val labelOverride = args.optString("label").trim().takeIf { it.isNotEmpty() }
+        val targetStage = args.optString("target").trim().takeIf { it.isNotEmpty() }
+        val makeActive = args.optBoolean("makeActive", false)
+        val buildArgs = LinkedHashMap<String, String>()
+        args.optJSONObject("buildArgs")?.let { obj ->
+            for (k in obj.keys()) {
+                buildArgs[k] = obj.optString(k)
+            }
+        }
+
+        val jobId = java.util.UUID.randomUUID().toString()
+        val job = OciAsyncJob()
+        ociJobs[jobId] = job
+        ctx.backgroundScope.launch {
+            try {
+                val res = prootManager.ociContainerManager.createDockerfileBuilder().build(
+                    request = sh.haven.core.local.proot.OciBuildRequest(
+                        contextDir = contextDir,
+                        dockerfile = dockerfile,
+                        tag = canonicalTag,
+                        distroIdOverride = expectedSlug,
+                        labelOverride = labelOverride,
+                        targetStage = targetStage,
+                        buildArgs = buildArgs,
+                        makeActive = makeActive,
+                    ),
+                    onLog = { chunk -> synchronized(job.output) { job.output.append(chunk) } },
+                )
+                job.result = JSONObject().apply {
+                    put("distroId", res.distroId)
+                    put("tag", res.tag)
+                    put("workingDir", res.metadata.workingDir)
+                    put("entrypoint", JSONArray().apply { res.metadata.entrypoint.forEach { put(it) } })
+                    put("cmd", JSONArray().apply { res.metadata.cmd.forEach { put(it) } })
+                    put("exposedPorts", JSONArray().apply { res.metadata.exposedPorts.forEach { put(it) } })
+                }
+                job.exitCode = 0
+            } catch (e: Exception) {
+                synchronized(job.output) { job.output.append("\n[build] error: ${e.message}\n") }
+                job.exitCode = 1
+            } finally {
+                job.running = false
+            }
+        }
+        return JSONObject().apply {
+            put("jobId", jobId)
+            put("status", "running")
+            put("id", expectedSlug)
+            put("tag", canonicalTag)
+            put("poll", "build_oci_distro with jobId=$jobId")
+        }
+    }
+
+    private fun ociContainerStatusToJson(st: sh.haven.core.local.OciContainerStatus): JSONObject =
+        JSONObject().apply {
+            put("id", st.spec.id)
+            put("name", st.spec.name)
+            put("distroId", st.spec.distroId)
+            put("image", st.spec.imageRef)
+            put("state", st.state.name)
+            put("command", st.spec.command)
+            put("workdir", st.spec.workdir)
+            st.spec.composeProject?.let { put("composeProject", it) }
+            st.spec.composeService?.let { put("composeService", it) }
+            st.lastExitCode?.let { put("lastExitCode", it) }
+            st.errorMessage?.let { put("errorMessage", it) }
+            put(
+                "ports",
+                JSONArray().apply {
+                    st.spec.ports.forEach { pm ->
+                        put(
+                            JSONObject().apply {
+                                put("hostIp", pm.hostIp)
+                                put("published", pm.published)
+                                put("target", pm.target)
+                                put("protocol", pm.protocol)
+                            },
+                        )
+                    }
+                },
+            )
+        }
+
+    private fun composeOciProjectTool(args: JSONObject): JSONObject {
+        val jid = args.optString("jobId").takeIf { it.isNotBlank() }
+        if (jid != null) return pollOciJobJson(jid)
+
+        val action = args.optString("action").trim().lowercase()
+        if (action.isEmpty()) {
+            throw McpError(-32602, "action is required (up | build | ps | logs | stop | start | restart | kill | down)")
+        }
+        val inGuest = args.optBoolean("inGuest", false)
+        val guestDistroId = args.optString("guestDistroId").trim()
+        val rawProjectPath = args.optString("projectPath").trim()
+        val projectNameArg = args.optString("projectName").trim().takeIf { it.isNotEmpty() }
+        val selectedServices = args.optJSONArray("services")?.let { arr ->
+            (0 until arr.length()).mapNotNull { i -> arr.optString(i).trim().takeIf(String::isNotEmpty) }
+        }.orEmpty()
+
+        val mgr = prootManager.ociContainerManager
+        val projectSpec = if (rawProjectPath.isNotEmpty()) {
+            try {
+                val hostTarget = resolveHostOrGuestFile(rawProjectPath, inGuest, guestDistroId)
+                val composeFile = sh.haven.core.local.proot.ComposeFileParser.resolveComposeFile(hostTarget)
+                sh.haven.core.local.proot.ComposeFileParser.parseFile(
+                    composeFile = composeFile,
+                    projectNameOverride = projectNameArg,
+                )
+            } catch (e: Exception) {
+                throw McpError(-32602, e.message ?: "Failed to load Compose file from '$rawProjectPath'")
+            }
+        } else {
+            null
+        }
+
+        val resolvedProjectName = projectSpec?.projectName
+            ?: projectNameArg?.let { sh.haven.core.local.proot.ComposeFileParser.sanitizeProjectName(it) }
+            ?: throw McpError(-32602, "Provide projectPath (or projectName for an already-registered Compose stack)")
+
+        return when (action) {
+            "build" -> {
+                val spec = projectSpec ?: throw McpError(-32602, "projectPath is required for action='build'")
+                val jobId = java.util.UUID.randomUUID().toString()
+                val job = OciAsyncJob()
+                ociJobs[jobId] = job
+                ctx.backgroundScope.launch {
+                    try {
+                        val built = mgr.composeBuild(spec, selectedServices) { chunk ->
+                            synchronized(job.output) { job.output.append(chunk) }
+                        }
+                        job.result = JSONObject().apply {
+                            put("projectName", spec.projectName)
+                            put(
+                                "builtDistros",
+                                JSONObject().apply { built.forEach { (svc, did) -> put(svc, did) } },
+                            )
+                        }
+                        job.exitCode = 0
+                    } catch (e: Exception) {
+                        synchronized(job.output) { job.output.append("\n[compose build] error: ${e.message}\n") }
+                        job.exitCode = 1
+                    } finally {
+                        job.running = false
+                    }
+                }
+                JSONObject().apply {
+                    put("jobId", jobId)
+                    put("status", "running")
+                    put("action", "build")
+                    put("projectName", spec.projectName)
+                    put("poll", "compose_oci_project with jobId=$jobId")
+                }
+            }
+            "up" -> {
+                val spec = projectSpec ?: throw McpError(-32602, "projectPath is required for action='up'")
+                val forceBuild = args.optBoolean("forceBuild", false)
+                val jobId = java.util.UUID.randomUUID().toString()
+                val job = OciAsyncJob()
+                ociJobs[jobId] = job
+                ctx.backgroundScope.launch {
+                    try {
+                        val started = mgr.composeUp(spec, selectedServices, forceBuild = forceBuild) { chunk ->
+                            synchronized(job.output) { job.output.append(chunk) }
+                        }
+                        job.result = JSONObject().apply {
+                            put("projectName", spec.projectName)
+                            put("containers", JSONArray().apply { started.forEach { put(ociContainerStatusToJson(it)) } })
+                        }
+                        job.exitCode = 0
+                    } catch (e: Exception) {
+                        synchronized(job.output) { job.output.append("\n[compose up] error: ${e.message}\n") }
+                        job.exitCode = 1
+                    } finally {
+                        job.running = false
+                    }
+                }
+                JSONObject().apply {
+                    put("jobId", jobId)
+                    put("status", "running")
+                    put("action", "up")
+                    put("projectName", spec.projectName)
+                    put("poll", "compose_oci_project with jobId=$jobId")
+                }
+            }
+            "ps" -> {
+                val list = mgr.containersForProject(resolvedProjectName, selectedServices)
+                JSONObject().apply {
+                    put("projectName", resolvedProjectName)
+                    put("count", list.size)
+                    put("containers", JSONArray().apply { list.forEach { put(ociContainerStatusToJson(it)) } })
+                }
+            }
+            "logs" -> {
+                val tail = args.optInt("tailLines", 100).coerceIn(1, 2000)
+                val list = mgr.containersForProject(resolvedProjectName, selectedServices)
+                val logsObj = JSONObject()
+                for (st in list) {
+                    val key = st.spec.composeService ?: st.spec.name
+                    logsObj.put(key, JSONArray().apply { mgr.readLogs(st.spec.id, tail).forEach { put(it) } })
+                }
+                JSONObject().apply {
+                    put("projectName", resolvedProjectName)
+                    put("logs", logsObj)
+                }
+            }
+            "stop", "kill" -> {
+                val stopped = mgr.composeStop(resolvedProjectName, selectedServices, forceKill = action == "kill")
+                JSONObject().apply {
+                    put("projectName", resolvedProjectName)
+                    put("status", if (action == "kill") "killed" else "stopped")
+                    put("containers", JSONArray().apply { stopped.forEach { put(it) } })
+                }
+            }
+            "start", "restart" -> {
+                val targets = mgr.containersForProject(resolvedProjectName, selectedServices)
+                val updated = ArrayList<sh.haven.core.local.OciContainerStatus>(targets.size)
+                for (c in targets) {
+                    if (action == "restart") mgr.stopContainer(c.spec.id, forceKill = false)
+                    updated.add(mgr.startContainer(c.spec.id))
+                }
+                JSONObject().apply {
+                    put("projectName", resolvedProjectName)
+                    put("status", if (action == "restart") "restarted" else "started")
+                    put("containers", JSONArray().apply { updated.forEach { put(ociContainerStatusToJson(it)) } })
+                }
+            }
+            "down" -> {
+                val removeVols = args.optBoolean("removeVolumes", false)
+                val removeImgs = args.optBoolean("removeImages", false)
+                val removed = mgr.composeDown(
+                    projectName = resolvedProjectName,
+                    removeVolumes = removeVols,
+                    removeImages = removeImgs,
+                )
+                JSONObject().apply {
+                    put("projectName", resolvedProjectName)
+                    put("status", "down")
+                    put("removedContainers", JSONArray().apply { removed.forEach { put(it) } })
+                }
+            }
+            else -> throw McpError(-32602, "Unsupported action '$action' (expected up|build|ps|logs|stop|start|restart|kill|down)")
         }
     }
 

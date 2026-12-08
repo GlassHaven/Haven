@@ -30,3 +30,12 @@ add_executable(haven-shizuku haven_shizuku.c)
 target_compile_options(haven-shizuku PRIVATE -fno-emulated-tls)
 target_link_options(haven-shizuku PRIVATE -static -fno-emulated-tls)
 set_target_properties(haven-shizuku PROPERTIES PREFIX "lib" OUTPUT_NAME "haven-shizuku" SUFFIX ".so")
+
+# Static guest CLI client (#863) bind-mounted into PRoot / chroot-ng at
+# /usr/local/bin/haven-docker and /usr/local/bin/docker. Connects to Haven's
+# SO_PEERCRED-authenticated Unix socket in /tmp/.haven-oci.sock so any guest
+# distro can run daemonless `docker build` and `docker compose up -d`.
+add_executable(haven-oci haven_oci.c)
+target_compile_options(haven-oci PRIVATE -fno-emulated-tls)
+target_link_options(haven-oci PRIVATE -static -fno-emulated-tls)
+set_target_properties(haven-oci PROPERTIES PREFIX "lib" OUTPUT_NAME "haven-oci" SUFFIX ".so")

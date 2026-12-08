@@ -1112,6 +1112,11 @@ internal class JsonWriter(private val sb: StringBuilder, private val indent: Int
             writeJsonString(sb, value)
         }
 
+        fun element(value: Int) {
+            prefix()
+            sb.append(value)
+        }
+
         fun elementObj(block: ObjScope.() -> Unit) {
             prefix()
             JsonWriter(sb, childIndent).obj(block)

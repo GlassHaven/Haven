@@ -798,6 +798,24 @@ class ProotManager constructor(
         context.getSharedPreferences("proot-manager", Context.MODE_PRIVATE)
     }
 
+    internal val appContextForTests: Context get() = context
+    internal val prootBaseDir: File get() = File(context.filesDir, "proot")
+    internal val appCacheDir: File get() = context.cacheDir
+
+    @Volatile
+    private var ociContainerManagerInitialized = false
+
+    /** Supervised OCI container & `docker-compose.yml` engine (#863). */
+    val ociContainerManager: OciContainerManager by lazy {
+        ociContainerManagerInitialized = true
+        OciContainerManager(context, this)
+    }
+
+    /** `SO_PEERCRED`-authenticated Unix socket bridge for in-guest `docker` / `haven-docker` (#863). */
+    val ociBridgeServer: OciBridgeServer by lazy {
+        OciBridgeServer(context, ociContainerManager)
+    }
+
     private val _activeDistroId = MutableStateFlow(
         prefs.getString(PREF_ACTIVE_DISTRO_ID, null) ?: DistroCatalog.DEFAULT_ID,
     )
@@ -1985,6 +2003,52 @@ class ProotManager constructor(
         }
     }
 
+    /**
+     * Static guest CLI helper (`libhaven-oci.so`) compiled from `haven_oci.c` (#863),
+     * or null when native libs are absent (e.g. JVM unit tests).
+     */
+    val ociGuestBinary: String?
+        get() {
+            val libDir = context.applicationInfo?.nativeLibraryDir ?: return null
+            val f = File(libDir, "libhaven-oci.so")
+            return if (f.isFile && f.canExecute()) f.absolutePath else null
+        }
+
+    /**
+     * PRoot / `chroot-ng` bind arguments mounting `libhaven-oci.so` at
+     * `/usr/local/bin/haven-docker` (and `/usr/local/bin/docker` + `/usr/local/bin/docker-compose`
+     * unless a non-empty user script already occupies that path) inside [rootfsDir],
+     * while ensuring [OciBridgeServer] is listening at `/tmp/.haven-oci.sock` (#863).
+     */
+    fun ociGuestBindArgs(rootfsDir: File, longForm: Boolean = false): Array<String> {
+        val helper = ociGuestBinary ?: return emptyArray()
+        ociBridgeServer.ensureStarted()
+        val bindTargets = ArrayList<String>(3)
+        runCatching {
+            val binDir = File(rootfsDir, "usr/local/bin")
+            binDir.mkdirs()
+            for (name in listOf("haven-docker", "docker", "docker-compose")) {
+                val target = File(binDir, name)
+                if (name != "haven-docker" && target.isFile && target.length() > 0L) {
+                    // Respect a user-installed wrapper/script in /usr/local/bin.
+                    continue
+                }
+                if (!target.exists()) {
+                    target.createNewFile()
+                    applyPosixMode(target, 0b111_101_101)
+                }
+                bindTargets.add("/usr/local/bin/$name")
+            }
+        }
+        if (bindTargets.isEmpty()) return emptyArray()
+        val specs = bindTargets.map { "$helper:$it" }
+        return if (longForm) {
+            specs.map { "--bind=$it" }.toTypedArray()
+        } else {
+            specs.flatMap { listOf("-b", it) }.toTypedArray()
+        }
+    }
+
     // --- User-imported distros (#284) ---
 
     /**
@@ -2295,6 +2359,79 @@ class ProotManager constructor(
         val metaFile = File(rootfsDirFor(distroId), ROOTFS_OCI_METADATA_FILE)
         if (!metaFile.isFile) return null
         return runCatching { OciImageMetadata.fromJson(metaFile.readText(Charsets.UTF_8)) }.getOrNull()
+    }
+
+    /**
+     * Commit a staged rootfs assembled by [sh.haven.core.local.proot.OciDockerfileBuilder]
+     * into `proot/rootfs/<slug>`, writing `.haven-oci.json`, `/etc/profile.d/haven-oci-env.sh`,
+     * `/etc/resolv.conf`, foreign-arch marker, and custom distro catalog registration (#863).
+     */
+    internal suspend fun commitBuiltOciRootfs(
+        stagedRootfsDir: File,
+        slug: String,
+        displayLabel: String,
+        metadata: OciImageMetadata,
+        makeActive: Boolean = false,
+        familyOverride: PackageFamily? = null,
+    ): File {
+        if (!hasGuestShell(stagedRootfsDir)) {
+            throw sh.haven.core.local.proot.OciBuildException(
+                "Built image '${metadata.imageRef}' contains no /bin/sh or /usr/bin/sh; Haven guest environments require a POSIX shell.",
+            )
+        }
+        val targetDir = File(context.filesDir, "proot/rootfs/$slug")
+        if (targetDir.exists()) {
+            forceDeleteRecursively(targetDir)
+        }
+        targetDir.parentFile?.mkdirs()
+        if (!stagedRootfsDir.renameTo(targetDir)) {
+            stagedRootfsDir.copyRecursively(targetDir, overwrite = true)
+            forceDeleteRecursively(stagedRootfsDir)
+        }
+
+        runCatching {
+            File(targetDir, ROOTFS_OCI_METADATA_FILE).writeText(metadata.toJson(), Charsets.UTF_8)
+        }
+        val envScript = metadata.renderProfileEnvScript()
+        if (envScript.isNotEmpty()) {
+            runCatching {
+                val profileDir = File(targetDir, "etc/profile.d")
+                if (!java.nio.file.Files.isSymbolicLink(profileDir.toPath())) {
+                    profileDir.mkdirs()
+                    val envFile = File(profileDir, "haven-oci-env.sh")
+                    envFile.writeText(envScript, Charsets.UTF_8)
+                    applyPosixMode(envFile, 0b110_100_100)
+                }
+            }
+        }
+        applyResolvConf(targetDir, slug)
+        seedRootHome(targetDir)
+        detectRootfsArch(targetDir)?.let { arch ->
+            runCatching { File(targetDir, ROOTFS_ARCH_MARKER).writeText("${arch.abi}\n") }
+        }
+
+        val detectedFamily = familyOverride ?: detectRootfsPackageFamily(targetDir)
+        val sizeMb = runCatching { (folderSize(targetDir) / (1024 * 1024)).toInt() }.getOrDefault(0)
+        if (!DistroCatalog.isBuiltin(slug)) {
+            val custom = DistroCatalog.customDistro(slug, displayLabel, detectedFamily, sizeMb)
+            persistCustomDistros((customDistros.filter { it.id != slug }) + custom)
+        }
+        runCatching { File(targetDir, ROOTFS_READY_MARKER).writeText("ready\n") }
+        runCatching { File(targetDir, ROOTFS_INSTALLING_MARKER).delete() }
+
+        if (makeActive) {
+            setActiveDistroId(slug)
+        } else {
+            bumpCatalogRev()
+        }
+        installLogRepository.logEvent(
+            distroId = slug,
+            phase = "Ready",
+            exit = 0,
+            ok = true,
+            message = "Built local Dockerfile image ${metadata.imageRef} ($sizeMb MB)",
+        )
+        return targetDir
     }
 
     /**
@@ -4382,13 +4519,41 @@ class ProotManager constructor(
         onLine: ((String) -> Unit)? = null,
     ): Pair<String, Int> {
         commandRunnerOverride?.let { return it(command, timeoutMs, onLine) }
+        return runCommandInRootfs(
+            rootfsDir = activeRootfsDir,
+            command = command,
+            distroId = activeDistroId,
+            timeoutMs = timeoutMs,
+            onLine = onLine,
+        )
+    }
+
+    suspend fun runCommandInRootfs(
+        rootfsDir: File,
+        command: String,
+        distroId: String = activeDistroId,
+        guestUser: GuestUserSpec = GuestUserSpec.ROOT,
+        workdir: String = guestUser.home,
+        extraBinds: List<CustomBind> = emptyList(),
+        extraEnv: Map<String, String> = emptyMap(),
+        loginShell: Boolean = true,
+        remapLowPortsOverride: Boolean = false,
+        timeoutMs: Long? = null,
+        onLine: ((String) -> Unit)? = null,
+    ): Pair<String, Int> {
         return withContext(Dispatchers.IO) {
-            val process = startCommandInProot(command)
+            val process = startCommandInRootfs(
+                rootfsDir = rootfsDir,
+                command = command,
+                distroId = distroId,
+                guestUser = guestUser,
+                workdir = workdir,
+                extraBinds = extraBinds,
+                extraEnv = extraEnv,
+                loginShell = loginShell,
+                remapLowPortsOverride = remapLowPortsOverride,
+            )
             if (timeoutMs == null) {
-                // Unbounded, as every caller but one still is. Bounding a
-                // package install would turn a slow network into a failure,
-                // which is a worse trade than waiting; #503 is only fixed for
-                // the step that is already best-effort.
                 val output = if (onLine == null) {
                     process.inputStream.bufferedReader().readText()
                 } else {
@@ -4403,9 +4568,6 @@ class ProotManager constructor(
             } else {
                 val run = readProcessBounded(process, timeoutMs)
                 if (run.timedOut) {
-                    // Program name only. Which command hung is the diagnostic; its
-                    // arguments are where the secrets are — `mysql -p…`, an auth
-                    // header, a token in a URL (#518).
                     Log.w(
                         TAG,
                         "Guest command exceeded ${timeoutMs}ms and was killed: " +
@@ -4561,59 +4723,170 @@ class ProotManager constructor(
     fun startCommandInProot(command: String): Process =
         startCommandInProot(command, GuestUserSpec.ROOT)
 
-    fun startCommandInProot(command: String, guestUser: GuestUserSpec): Process {
-        val prootBin = prootBinary ?: throw IllegalStateException("PRoot not available")
-        // Refresh the guest resolver before every guest command (#446). This is the
-        // path package installs run through — the exact thing that hangs when
-        // resolv.conf points at resolvers the network won't route to — so it must
-        // reflect the current DNS setting, not whatever was written at install time.
-        applyResolvConf(activeRootfsDir)
-        applyMirrorConfig(activeRootfsDir, activeDistroId)
-        ensureAptSandboxConfig(activeRootfsDir)
-        val routingCfg = routingConfig(activeDistroId)
-        val tunnelEnv = guestTunnelEnvVars(activeDistroId)
-        val effectiveCommand = ProotRouting.wrapShellCommandIfNeeded(
+    fun startCommandInProot(command: String, guestUser: GuestUserSpec): Process =
+        startCommandInRootfs(
             rootfsDir = activeRootfsDir,
+            command = command,
+            distroId = activeDistroId,
+            guestUser = guestUser,
+            workdir = guestUser.home,
+        )
+
+    /**
+     * Resolve an OCI / `Dockerfile` / Compose `USER` specification (`username`, `uid`,
+     * `username:group`, or `uid:gid`) against `<rootfsDir>/etc/passwd` and `/etc/group`
+     * without clobbering existing system accounts (`nginx`, `postgres`, `node`), falling
+     * back to [provisionGuestUser] only when a named non-root user does not yet exist (#863).
+     */
+    fun resolveGuestUserInRootfs(rootfsDir: File, rawUserSpec: String): GuestUserSpec {
+        val trimmed = rawUserSpec.trim()
+        if (trimmed.isEmpty() || trimmed == "root" || trimmed == "0" || trimmed == "0:0") {
+            return GuestUserSpec.ROOT
+        }
+        val userPart = trimmed.substringBefore(':').trim()
+        val groupPart = trimmed.substringAfter(':', "").trim().takeIf { it.isNotEmpty() }
+
+        val passwdLines = File(rootfsDir, "etc/passwd").takeIf { it.isFile }
+            ?.let { runCatching { it.readLines(Charsets.UTF_8) }.getOrNull() }
+            .orEmpty()
+        val groupLines = File(rootfsDir, "etc/group").takeIf { it.isFile }
+            ?.let { runCatching { it.readLines(Charsets.UTF_8) }.getOrNull() }
+            .orEmpty()
+
+        fun resolveExplicitGid(rawGroup: String?): Int? {
+            if (rawGroup == null) return null
+            rawGroup.toIntOrNull()?.let { return it }
+            for (line in groupLines) {
+                val parts = line.split(':')
+                if (parts.size >= 3 && parts[0] == rawGroup) {
+                    parts[2].toIntOrNull()?.let { return it }
+                }
+            }
+            return null
+        }
+
+        val explicitGid = resolveExplicitGid(groupPart)
+        val numericUid = userPart.toIntOrNull()
+        if (numericUid != null) {
+            if (numericUid == 0 && (explicitGid == null || explicitGid == 0)) return GuestUserSpec.ROOT
+            for (line in passwdLines) {
+                val parts = line.split(':')
+                if (parts.size >= 6 && parts[2].toIntOrNull() == numericUid) {
+                    val gid = explicitGid ?: parts[3].toIntOrNull() ?: numericUid
+                    return GuestUserSpec(
+                        username = parts[0].ifEmpty { "uid$numericUid" },
+                        uid = numericUid,
+                        gid = gid,
+                        home = parts[5].ifEmpty { "/" },
+                    )
+                }
+            }
+            return GuestUserSpec(
+                username = "uid$numericUid",
+                uid = numericUid,
+                gid = explicitGid ?: numericUid,
+                home = "/",
+            )
+        }
+
+        for (line in passwdLines) {
+            val parts = line.split(':')
+            if (parts.size >= 6 && parts[0] == userPart) {
+                val uid = parts[2].toIntOrNull() ?: 1000
+                val gid = explicitGid ?: parts[3].toIntOrNull() ?: uid
+                if (uid == 0 && gid == 0) return GuestUserSpec.ROOT
+                return GuestUserSpec(
+                    username = userPart,
+                    uid = uid,
+                    gid = gid,
+                    home = parts[5].ifEmpty { "/" },
+                )
+            }
+        }
+        return provisionGuestUser(rootfsDir, userPart)
+    }
+
+    fun startCommandInRootfs(
+        rootfsDir: File,
+        command: String,
+        distroId: String = activeDistroId,
+        guestUser: GuestUserSpec = GuestUserSpec.ROOT,
+        workdir: String = guestUser.home,
+        extraBinds: List<CustomBind> = emptyList(),
+        extraEnv: Map<String, String> = emptyMap(),
+        loginShell: Boolean = true,
+        remapLowPortsOverride: Boolean = false,
+    ): Process {
+        val prootBin = prootBinary ?: throw IllegalStateException("PRoot not available")
+        applyResolvConf(rootfsDir, distroId)
+        applyMirrorConfig(rootfsDir, distroId)
+        ensureAptSandboxConfig(rootfsDir)
+        val routingCfg = routingConfig(distroId)
+        val tunnelEnv = guestTunnelEnvVars(distroId)
+        val effectiveCommand = ProotRouting.wrapShellCommandIfNeeded(
+            rootfsDir = rootfsDir,
             config = routingCfg,
             env = tunnelEnv,
             command = command,
         )
-        val netPolicy = netPolicyArgs(activeDistroId)
-        val sysSelinuxMask = selinuxMaskBind(activeRootfsDir)
-        val chrootNgBin = resolveChrootNgBinaryIfEligible(
-            distroId = activeDistroId,
-            hasNetPolicy = netPolicy.isNotEmpty(),
-            allowPortRemapFallback = false,
-        )
+        val netPolicy = netPolicyArgs(distroId)
+        val sysSelinuxMask = selinuxMaskBind(rootfsDir)
+        val usePortRemap = remapLowPortsOverride || remapLowPorts
+        val chrootNgBin = if (remapLowPortsOverride) {
+            null
+        } else {
+            resolveChrootNgBinaryIfEligible(
+                distroId = distroId,
+                hasNetPolicy = netPolicy.isNotEmpty(),
+                allowPortRemapFallback = false,
+            )
+        }
+        val extraBindLong = extraBinds
+            .filter { bindHostPresent(it.host) }
+            .map { "--bind=${it.spec()}" }
+        val shellFlag = if (loginShell) "-lc" else "-c"
+        val effectiveWorkdir = workdir.ifBlank { guestUser.home }
+
+        val baseEnvMap = LinkedHashMap<String, String>().apply {
+            put("HOME", guestUser.home)
+            put("USER", guestUser.username)
+            put("LOGNAME", guestUser.username)
+            put("LANG", "C.UTF-8")
+            put("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
+            put("TERM", "xterm-256color")
+            put("TMPDIR", "/tmp")
+            put(ShizukuBridgeProtocol.SOCKET_ENV_VAR, ShizukuBridgeProtocol.GUEST_SOCKET_PATH)
+            put(OciBridgeProtocol.SOCKET_ENV_VAR, OciBridgeProtocol.GUEST_SOCKET_PATH)
+            put(OciBridgeProtocol.DISTRO_ENV_VAR, distroId)
+            for (entry in PROOT_SANDBOX_ENV) {
+                val eq = entry.indexOf('=')
+                if (eq > 0) put(entry.substring(0, eq), entry.substring(eq + 1))
+            }
+            tunnelEnv.forEach { (k, v) -> put(k, v) }
+            extraEnv.forEach { (k, v) -> put(k, v) }
+        }
+        val envPairs = baseEnvMap.map { (k, v) -> "$k=$v" }
+
         if (chrootNgBin != null) {
             val inv = buildChrootNgCommand(
                 chrootNgBinary = chrootNgBin,
-                rootfsDir = activeRootfsDir,
+                rootfsDir = rootfsDir,
                 guestUser = guestUser,
-                workdir = guestUser.home,
+                workdir = effectiveWorkdir,
                 rawBindSpecs = buildList {
                     add("/sys:/sys")
                     add(sysSelinuxMask)
                     add("${context.cacheDir.absolutePath}:/tmp")
-                    addAll(shizukuGuestBindArgs(activeRootfsDir, longForm = true))
+                    addAll(shizukuGuestBindArgs(rootfsDir, longForm = true))
+                    addAll(ociGuestBindArgs(rootfsDir, longForm = true))
                     deviceModelDevicetreeBind()?.let(::add)
                     addAll(androidSystemBindArgs(longForm = true))
                     addAll(storageBindLongArgs())
-                    addAll(customBindLongArgs(activeDistroId))
+                    addAll(customBindLongArgs(distroId))
+                    addAll(extraBindLong)
                 },
-                guestEnv = buildList {
-                    add("HOME=${guestUser.home}")
-                    add("USER=${guestUser.username}")
-                    add("LOGNAME=${guestUser.username}")
-                    add("LANG=C.UTF-8")
-                    add("PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
-                    add("TERM=xterm-256color")
-                    add("TMPDIR=/tmp")
-                    add("${ShizukuBridgeProtocol.SOCKET_ENV_VAR}=${ShizukuBridgeProtocol.GUEST_SOCKET_PATH}")
-                    addAll(PROOT_SANDBOX_ENV)
-                    tunnelEnv.forEach { (k, v) -> add("$k=$v") }
-                },
-                programAndArgs = listOf("/bin/sh", "-lc", effectiveCommand),
+                guestEnv = envPairs,
+                programAndArgs = listOf("/bin/sh", shellFlag, effectiveCommand),
                 cngTmpDir = ensureChrootNgTmpDir(),
             )
             return ProcessBuilder(inv.args).apply {
@@ -4625,41 +4898,23 @@ class ProotManager constructor(
         }
 
         val loaderPath = File(context.applicationInfo.nativeLibraryDir, "libproot_loader.so").absolutePath
-        // Mirror termux/proot-distro v4.29.0's `run_proot_cmd` invocation
-        // (distro-plugins runner). Empirically that's the proven pattern
-        // for running xbps-install / apt-get / pacman inside this exact
-        // Void tarball — Termux users install Xfce4 on Void daily via
-        // `proot-distro login void` + `xbps-install -Sy xfce4`. The
-        // missing /dev/fd, /dev/std{in,out,err}, /dev/random bindings
-        // and the fake /proc files are what breaks fontconfig's
-        // pre-INSTALL when invoked via the bare ProcessBuilder we used
-        // before. See proot-distro/proot-distro.sh:run_proot_cmd().
-        val rootfsPath = activeRootfsDir.absolutePath
+        val rootfsPath = rootfsDir.absolutePath
         val devShm = ensureDevShm()
         val args = mutableListOf(
             prootBin,
             "-L",
             "--kernel-release=6.2.1",
             "--link2symlink",
-            // #375: emulate SysV IPC (msgget/semget/shmget) in proot — Android
-            // kernels ship without it, which broke fakeroot's default sysv
-            // faked transport (Arch makepkg). The bundled termux proot fork
-            // carries the extension; it was just never enabled.
             "--sysvipc",
             "--kill-on-exit",
-            // #325: route foreign-arch execs through a bundled qemu-user loader.
-            // Inert unless the active rootfs is marked foreign AND its loader is
-            // bundled — otherwise an empty spread.
-            *qemuUserArgs(activeDistroId).toTypedArray(),
+            *qemuUserArgs(distroId).toTypedArray(),
             *netPolicy.toTypedArray(),
+            *(if (usePortRemap) arrayOf("-p") else emptyArray()),
             "--rootfs=$rootfsPath",
             guestUser.prootLongIdentityArg,
-            "--cwd=${guestUser.home}",
+            "--cwd=$effectiveWorkdir",
             "--bind=/dev",
             "--bind=/dev/urandom:/dev/random",
-            // Writable /dev/shm — Android's /dev (bound above) is read-only and
-            // has no shm, so POSIX shared memory (shm_open) fails for Mono/.NET,
-            // Chromium, etc. Overlay a cacheDir-backed dir so it works.
             "--bind=$devShm:/dev/shm",
             "--bind=/proc",
             "--bind=/proc/self/fd:/dev/fd",
@@ -4667,41 +4922,24 @@ class ProotManager constructor(
             "--bind=/proc/self/fd/1:/dev/stdout",
             "--bind=/proc/self/fd/2:/dev/stderr",
             "--bind=/sys",
-            *fakeProcBindArgs(activeRootfsDir, longForm = true),
+            *fakeProcBindArgs(rootfsDir, longForm = true),
             "--bind=$sysSelinuxMask",
             "--bind=${context.cacheDir.absolutePath}:/tmp",
-            *shizukuGuestBindArgs(activeRootfsDir, longForm = true),
-            // #304: surface the device model at the devicetree path fastfetch reads.
+            *shizukuGuestBindArgs(rootfsDir, longForm = true),
+            *ociGuestBindArgs(rootfsDir, longForm = true),
             *(deviceModelDevicetreeBind()?.let { arrayOf("--bind=$it") } ?: emptyArray()),
-            // #304 part 2: optionally expose Android's system partitions (opt-in).
             *androidSystemBindArgs(longForm = true),
-            // #420: expose the user's shared storage (/storage, /sdcard), so a
-            // one-shot command, an app launched into a desktop, and MCP run_in_proot
-            // all reach the user's files like the shell/desktop do.
             *storageBindLongArgs().toTypedArray(),
-            // #301: per-distro user-defined extra binds, so a one-shot command
-            // (and MCP run_in_proot) sees the same mounts as the shell/desktop.
-            *customBindLongArgs(activeDistroId).toTypedArray(),
+            *customBindLongArgs(distroId).toTypedArray(),
+            *extraBindLong.toTypedArray(),
             "/usr/bin/env", "-i",
-            "HOME=${guestUser.home}",
-            "USER=${guestUser.username}",
-            "LOGNAME=${guestUser.username}",
-            "LANG=C.UTF-8",
-            "PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
-            "TERM=xterm-256color",
-            "TMPDIR=/tmp",
-            "${ShizukuBridgeProtocol.SOCKET_ENV_VAR}=${ShizukuBridgeProtocol.GUEST_SOCKET_PATH}",
-            *PROOT_SANDBOX_ENV.toTypedArray(),
-            *(tunnelEnv.map { (k, v) -> "$k=$v" } + listOf("/bin/sh", "-lc", effectiveCommand)).toTypedArray(),
+            *(envPairs + listOf("/bin/sh", shellFlag, effectiveCommand)).toTypedArray(),
         )
         return ProcessBuilder(args).apply {
-            // proot/PROOT_LOADER vars must live in the OUTER env so
-            // the proot binary itself finds its loader. The tracee's
-            // env is reset by `env -i` inside proot.
             environment().apply {
                 put("PROOT_TMP_DIR", context.cacheDir.absolutePath)
                 put("PROOT_LOADER", loaderPath)
-                put("PROOT_L2S_DIR", l2sEnvValue(activeDistroId))
+                put("PROOT_L2S_DIR", l2sEnvValue(distroId))
             }
             redirectErrorStream(true)
         }.start()
@@ -5996,6 +6234,9 @@ chmod +x /root/.vnc/xstartup""")
      * the recovery path for a broken-state install.
      */
     fun deleteDistro(distroId: String) {
+        if (ociContainerManagerInitialized) {
+            runCatching { ociContainerManager.stopContainersForDistro(distroId) }
+        }
         val dir = rootfsDirFor(distroId)
         if (!forceDeleteRecursively(dir)) {
             Log.w(TAG, "deleteDistro: could not fully remove ${dir.absolutePath}")

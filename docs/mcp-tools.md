@@ -42,7 +42,7 @@ expand one for its description and arguments. The tag after each name is its
 consent level:
 
 - **asks every call** — side-effectful or sensitive; a consent sheet describing the specific action on every call (87 tools).
-- **asks once per session** — reversible actions and screen-reading; prompts the first time each session, then proceeds (74 tools).
+- **asks once per session** — reversible actions and screen-reading; prompts the first time each session, then proceeds (76 tools).
 - **no per-call prompt** — read-only queries and tap-equivalent UI actions; still behind the endpoint being enabled and the client paired (99 tools).
 
 ## Sections
@@ -54,7 +54,7 @@ consent level:
 - [**Files, media & clipboard**](#sec-files) — 23 tools
 - [**Cloud storage (rclone)**](#sec-rclone) — 15 tools
 - [**Email**](#sec-email) — 15 tools
-- [**Linux guest (proot) & desktops**](#sec-linux) — 62 tools
+- [**Linux guest (proot) & desktops**](#sec-linux) — 64 tools
 - [**Networking — tunnels, port forwarding & egress**](#sec-networking) — 16 tools
 - [**Desktop terminal peering (Mutiny)**](#sec-mutiny) — 6 tools
 - [**USB & host-device brokers**](#sec-usb) — 21 tools
@@ -1308,7 +1308,7 @@ Send a plain-text email from a connected EMAIL profile. Pass profileId (from lis
 
 <a id="sec-linux"></a>
 
-## Linux guest (proot) & desktops (62)
+## Linux guest (proot) & desktops (64)
 
 The on-device Linux distros, their desktop environments and windows, guest services, the audio bridge, and guest-file access.
 
@@ -1329,6 +1329,25 @@ Fetch and filter the remote GuestRecipeManifest catalog (`schemaVersion: 1`, def
 - `query` (string) — Optional case-insensitive filter across id, label, and description.
 - `sha256` (string) — Optional 64-char hex SHA-256 pin verified against the fetched catalog bytes.
 - `url` (string) — Optional HTTPS catalog manifest URL override; defaults to the configured catalog URL.
+
+</details>
+
+<details markdown="1">
+<summary><code>build_oci_distro</code> · asks once per session</summary>
+
+Build a local `Dockerfile` (single-stage or multi-stage `FROM ... AS builder` + `COPY --from=builder`, honouring `.dockerignore`) into a Haven PRoot / `chroot-ng` guest rootfs (`proot/rootfs/<id>`) without a container daemon or user namespaces (#863). Resolves `FROM` against prior stages, already-installed local Haven distros/tags, or remote OCI v2 registries; applies `COPY`/`ADD` (including `.tar`/`.tar.gz`/`.tar.xz` extraction and URL fetches); executes `RUN` steps inside the staging rootfs; and persists `ENV`/`WORKDIR`/`USER`/`EXPOSE`/`ENTRYPOINT`/`CMD` into `.haven-oci.json` and `/etc/profile.d/haven-oci-env.sh`. Set `inGuest:true` when `contextPath` is a path inside a guest distro (such as `/root/my-app` or `/sdcard/proj`). Long-running: returns `{ jobId, status: "running" }`; poll by calling again with `jobId`.
+
+- `buildArgs` (object) — Optional KEY: VALUE map of Dockerfile ARG overrides.
+- `contextPath` (string) — Build context directory path (Android host path by default, or guest path inside `guestDistroId` when `inGuest=true`). Required unless polling via `jobId`.
+- `dockerfile` (string) — Optional Dockerfile path (relative to `contextPath`, or absolute). Defaults to `Dockerfile`.
+- `guestDistroId` (string) — Guest distro ID whose rootfs/binds resolve `contextPath` when `inGuest=true`. Defaults to the active distro.
+- `id` (string) — Optional target Haven distro slug (`[a-z0-9][a-z0-9._-]*`). Defaults to `oci-<name>-<tag>`.
+- `inGuest` (boolean) — Resolve `contextPath` and `dockerfile` inside `guestDistroId` (or the active distro) via guest mount translation. Default false.
+- `jobId` (string) — Poll a previously started `build_oci_distro` job.
+- `label` (string) — Optional human-readable label shown in the distro picker.
+- `makeActive` (boolean) — Switch `activeDistroId` to the newly built rootfs when the build succeeds. Default false.
+- `tag` (string) — Image tag to assign (e.g. `my-app:dev`). Defaults to `<contextDirName>:latest`.
+- `target` (string) — Optional target stage alias in a multi-stage Dockerfile.
 
 </details>
 
@@ -1357,6 +1376,25 @@ Capture what a remote-desktop VIEWER tab (RDP, VNC, SPICE, or GLKVM) is actually
 - `regionWidth` (integer) — Optional crop region width in framebuffer pixels.
 - `regionX` (integer) — Optional crop region left X in full framebuffer pixels.
 - `regionY` (integer) — Optional crop region top Y in full framebuffer pixels.
+
+</details>
+
+<details markdown="1">
+<summary><code>compose_oci_project</code> · asks once per session</summary>
+
+Manage daemonless `docker-compose.yml` / `compose.yaml` multi-service stacks across Haven PRoot / `chroot-ng` guest rootfses (#863). Supports per-service `image` and `build: { context, dockerfile, target, args }` in separate folders, `.env` / `env_file` variable interpolation, `environment`, `command`/`entrypoint`, `working_dir`, `user`, `volumes` (mapped to PRoot `-b` bind mounts and persistent named volumes), loopback `ports` relays, `depends_on` ordering, and automatic `127.0.0.1 <service>` aliases in each service rootfs's `/etc/hosts`. Actions `up` (detached background start) and `build` return `{ jobId, status: "running" }` for polling via `jobId`; `ps`, `logs`, `stop`, `start`, `restart`, `kill`, and `down` execute and return inline.
+
+- `action` (string, one of: up | build | ps | logs | stop | start | restart | kill | down) — Compose action to run. Required unless polling via `jobId`.
+- `forceBuild` (boolean) — For `action="up"`, rebuild `build:` services even if their rootfs is already installed (`--build`). Default false.
+- `guestDistroId` (string) — Guest distro ID when `inGuest=true`; defaults to the active distro.
+- `inGuest` (boolean) — Resolve `projectPath` inside `guestDistroId` (or the active distro). Default false.
+- `jobId` (string) — Poll a previously started `up` or `build` background job.
+- `projectName` (string) — Optional Compose project name override.
+- `projectPath` (string) — Directory containing `compose.yaml` / `docker-compose.yml`, or direct path to the Compose file. Required for `up`/`build` (and for lifecycle actions unless `projectName` is supplied).
+- `removeImages` (boolean) — For `action="down"`, also delete non-active service rootfses (`--rmi`). Default false.
+- `removeVolumes` (boolean) — For `action="down"`, also remove persistent named volumes (`-v`). Default false.
+- `services` (string[]) — Optional subset of service names to target.
+- `tailLines` (integer) — For `action="logs"`, max lines per service. Default 100 (clamped 1..2000).
 
 </details>
 

@@ -95,9 +95,10 @@ datastore-preferences = { group = "androidx.datastore", name = "datastore-prefer
 tink-android = { group = "com.google.crypto.tink", name = "tink-android", version.ref = "tink" }
 biometric = { group = "androidx.biometric", name = "biometric", version.ref = "biometric" }
 
-# SSH
+# SSH / TLS
 jsch = { group = "com.github.mwiede", name = "jsch", version.ref = "jsch" }
 bouncycastle = { group = "org.bouncycastle", name = "bcprov-jdk18on", version.ref = "bouncycastle" }
+bouncycastle-tls = { group = "org.bouncycastle", name = "bctls-jdk18on", version.ref = "bouncycastle" }
 
 # SMB
 smbj = { group = "com.hierynomus", name = "smbj", version.ref = "smbj" }

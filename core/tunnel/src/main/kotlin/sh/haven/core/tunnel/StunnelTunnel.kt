@@ -4,6 +4,11 @@ import android.net.Network
 import android.net.ssl.SSLSockets
 import android.os.Build
 import android.util.Log
+import org.bouncycastle.jce.provider.BouncyCastleProvider
+import org.bouncycastle.jsse.BCSNIHostName
+import org.bouncycastle.jsse.BCSSLSocket
+import org.bouncycastle.jsse.provider.BouncyCastleJsseProvider
+import org.bouncycastle.tls.TlsFatalAlert
 import sh.haven.core.redact.LogRedact
 import java.io.BufferedInputStream
 import java.io.ByteArrayOutputStream
@@ -31,6 +36,7 @@ import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import javax.net.ssl.SNIHostName
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLException
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManager
@@ -87,10 +93,17 @@ class StunnelTunnel(
     private val underlayNetworkHandle: Long = 0L,
     /** Optional custom base trust manager for JVM unit tests exercising `SYSTEM_CA`. */
     private val systemTrustManagerOverride: X509TrustManager? = null,
+    /** Optional JVM unit-test hook to restrict primary `SSLSocket` signature schemes to Android BoringSSL's set. */
+    private val primarySocketCustomizer: ((SSLSocket) -> Unit)? = null,
 ) : Tunnel {
 
     private val closed = AtomicBoolean(false)
-    private val sslContext: SSLContext = buildSslContext(config, systemTrustManagerOverride)
+    private val sslContext: SSLContext = buildSslContext(config, systemTrustManagerOverride, useBcJsse = false)
+    private val preferBcJsse = AtomicBoolean(false)
+
+    @Volatile
+    private var bcSslContext: SSLContext? = null
+    private val bcSslContextLock = Any()
     private val activeConnections = CopyOnWriteArraySet<Closeable>()
     private val executor = Executors.newCachedThreadPool { r ->
         Thread(r, "haven-stunnel").apply { isDaemon = true }
@@ -618,7 +631,56 @@ class StunnelTunnel(
         }
     }
 
+    private fun ensureBcSslContext(): SSLContext {
+        bcSslContext?.let { return it }
+        synchronized(bcSslContextLock) {
+            bcSslContext?.let { return it }
+            return buildSslContext(config, systemTrustManagerOverride, useBcJsse = true).also {
+                bcSslContext = it
+            }
+        }
+    }
+
     internal fun openTlsSocket(timeoutMs: Int): SSLSocket {
+        if (preferBcJsse.get()) {
+            return openTlsSocketWithContext(
+                ctx = ensureBcSslContext(),
+                isPrimary = false,
+                timeoutMs = timeoutMs,
+            )
+        }
+        policyRejectedOnCurrentThread.set(false)
+        try {
+            return openTlsSocketWithContext(
+                ctx = sslContext,
+                isPrimary = true,
+                timeoutMs = timeoutMs,
+            )
+        } catch (e: SSLException) {
+            val rejectedByPolicy = policyRejectedOnCurrentThread.get() == true
+            policyRejectedOnCurrentThread.remove()
+            if (rejectedByPolicy || closed.get()) throw e
+            Log.i(
+                TAG,
+                "Primary TLS handshake rejected (${e.message}); retrying with BouncyCastle JSSE fallback for ${LogRedact.host(config.host, config.port)}",
+            )
+            val fallbackSocket = openTlsSocketWithContext(
+                ctx = ensureBcSslContext(),
+                isPrimary = false,
+                timeoutMs = timeoutMs,
+            )
+            preferBcJsse.set(true)
+            return fallbackSocket
+        } finally {
+            policyRejectedOnCurrentThread.remove()
+        }
+    }
+
+    private fun openTlsSocketWithContext(
+        ctx: SSLContext,
+        isPrimary: Boolean,
+        timeoutMs: Int,
+    ): SSLSocket {
         val rawSocket = connectUnderlyingTcp(timeoutMs)
         var ok = false
         try {
@@ -626,7 +688,7 @@ class StunnelTunnel(
             rawSocket.soTimeout = timeoutMs
             val sniHost = config.effectiveSniHost()
             val peerHostForCache = sniHost.ifEmpty { config.host }
-            val sslSocket = sslContext.socketFactory.createSocket(
+            val sslSocket = ctx.socketFactory.createSocket(
                 rawSocket,
                 peerHostForCache,
                 config.port,
@@ -634,7 +696,10 @@ class StunnelTunnel(
             ) as SSLSocket
 
             configureTlsSocket(sslSocket, config)
-            sslSocket.startHandshake()
+            if (isPrimary) {
+                primarySocketCustomizer?.invoke(sslSocket)
+            }
+            startHandshakeNormalized(sslSocket)
 
             val shouldVerifyHost = when (config.trustMode) {
                 StunnelTrustMode.SYSTEM_CA -> true
@@ -643,9 +708,13 @@ class StunnelTunnel(
             }
             if (shouldVerifyHost) {
                 val peerCert = sslSocket.session.peerCertificates.firstOrNull() as? X509Certificate
-                    ?: throw SSLHandshakeException("stunnel peer did not present an X.509 certificate")
+                    ?: run {
+                        policyRejectedOnCurrentThread.set(true)
+                        throw SSLHandshakeException("stunnel peer did not present an X.509 certificate")
+                    }
                 val expectedHost = config.effectiveVerifyHost()
                 if (!verifyCertificateHostname(expectedHost, peerCert)) {
+                    policyRejectedOnCurrentThread.set(true)
                     throw SSLHandshakeException(
                         "Certificate subject '${peerCert.subjectX500Principal.name}' does not match '$expectedHost'",
                     )
@@ -719,6 +788,62 @@ class StunnelTunnel(
         private const val SESSION_CACHE_SIZE = 64
         private const val SESSION_TIMEOUT_SECONDS = 3_600
 
+        private val bcCryptoProvider: BouncyCastleProvider by lazy { BouncyCastleProvider() }
+        private val bcJsseProvider: BouncyCastleJsseProvider by lazy {
+            BouncyCastleJsseProvider(false, bcCryptoProvider)
+        }
+        private val policyRejectedOnCurrentThread = ThreadLocal<Boolean>()
+
+        private fun startHandshakeNormalized(sslSocket: SSLSocket) {
+            try {
+                sslSocket.startHandshake()
+            } catch (alert: TlsFatalAlert) {
+                val root = alert.cause
+                val msg = root?.message?.takeIf { it.isNotBlank() }
+                    ?: alert.message
+                    ?: "TLS handshake failed"
+                throw SSLHandshakeException(msg).apply { initCause(root ?: alert) }
+            }
+        }
+
+        private fun createProbeSslContext(
+            config: StunnelConfigBlob,
+            verifyTrust: Boolean,
+            systemTrustManagerOverride: X509TrustManager?,
+            useBcJsse: Boolean,
+        ): SSLContext {
+            if (verifyTrust) {
+                return buildSslContext(config, systemTrustManagerOverride, useBcJsse = useBcJsse)
+            }
+            val ctx = if (useBcJsse) {
+                SSLContext.getInstance("TLS", bcJsseProvider)
+            } else {
+                SSLContext.getInstance("TLS")
+            }
+            return ctx.apply {
+                init(
+                    null,
+                    arrayOf<TrustManager>(
+                        object : X509TrustManager {
+                            override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
+                            override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
+                                if (chain.isNullOrEmpty()) {
+                                    policyRejectedOnCurrentThread.set(true)
+                                    throw CertificateException("Empty server certificate chain")
+                                }
+                            }
+                            override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
+                        },
+                    ),
+                    SecureRandom(),
+                )
+                clientSessionContext?.let { sc ->
+                    sc.sessionCacheSize = SESSION_CACHE_SIZE
+                    sc.sessionTimeout = SESSION_TIMEOUT_SECONDS
+                }
+            }
+        }
+
         /**
          * Probe a `stunnel` TLS endpoint to test the configured trust settings or
          * fetch the remote server's SHA-256 certificate pin (#937).
@@ -736,32 +861,17 @@ class StunnelTunnel(
             timeoutMs: Int = 10_000,
             carrierSocksAddr: InetSocketAddress? = null,
             systemTrustManagerOverride: X509TrustManager? = null,
+            primarySocketCustomizer: ((SSLSocket) -> Unit)? = null,
         ): StunnelProbeResult {
-            val probeSslContext = if (verifyTrust) {
-                buildSslContext(config, systemTrustManagerOverride)
-            } else {
-                SSLContext.getInstance("TLS").apply {
-                    init(
-                        null,
-                        arrayOf<TrustManager>(
-                            object : X509TrustManager {
-                                override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
-                                override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-                                    if (chain.isNullOrEmpty()) throw CertificateException("Empty server certificate chain")
-                                }
-                                override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
-                            },
-                        ),
-                        SecureRandom(),
-                    )
-                    clientSessionContext?.let { ctx ->
-                        ctx.sessionCacheSize = SESSION_CACHE_SIZE
-                        ctx.sessionTimeout = SESSION_TIMEOUT_SECONDS
-                    }
-                }
-            }
+            var usingBcJsse = false
+            var probeSslContext = createProbeSslContext(
+                config = config,
+                verifyTrust = verifyTrust,
+                systemTrustManagerOverride = systemTrustManagerOverride,
+                useBcJsse = false,
+            )
 
-            fun dialOne(): SSLSocket {
+            fun dialWithContext(ctx: SSLContext, isPrimary: Boolean): SSLSocket {
                 val raw = if (carrierSocksAddr != null) {
                     ProxySocketFactory(
                         proxyType = "SOCKS5",
@@ -778,9 +888,12 @@ class StunnelTunnel(
                     raw.soTimeout = timeoutMs
                     val sniHost = config.effectiveSniHost()
                     val peerHost = sniHost.ifEmpty { config.host }
-                    val ssl = probeSslContext.socketFactory.createSocket(raw, peerHost, config.port, true) as SSLSocket
+                    val ssl = ctx.socketFactory.createSocket(raw, peerHost, config.port, true) as SSLSocket
                     configureTlsSocket(ssl, config)
-                    ssl.startHandshake()
+                    if (isPrimary) {
+                        primarySocketCustomizer?.invoke(ssl)
+                    }
+                    startHandshakeNormalized(ssl)
                     if (verifyTrust) {
                         val shouldVerifyHost = when (config.trustMode) {
                             StunnelTrustMode.SYSTEM_CA -> true
@@ -789,9 +902,13 @@ class StunnelTunnel(
                         }
                         if (shouldVerifyHost) {
                             val cert = ssl.session.peerCertificates.firstOrNull() as? X509Certificate
-                                ?: throw SSLHandshakeException("stunnel peer did not present an X.509 certificate")
+                                ?: run {
+                                    policyRejectedOnCurrentThread.set(true)
+                                    throw SSLHandshakeException("stunnel peer did not present an X.509 certificate")
+                                }
                             val expectedHost = config.effectiveVerifyHost()
                             if (!verifyCertificateHostname(expectedHost, cert)) {
+                                policyRejectedOnCurrentThread.set(true)
                                 throw SSLHandshakeException(
                                     "Certificate subject '${cert.subjectX500Principal.name}' does not match '$expectedHost'",
                                 )
@@ -802,6 +919,32 @@ class StunnelTunnel(
                     return ssl
                 } finally {
                     if (!ok) runCatching { raw.close() }
+                }
+            }
+
+            fun dialOne(): SSLSocket {
+                if (usingBcJsse) {
+                    return dialWithContext(probeSslContext, isPrimary = false)
+                }
+                policyRejectedOnCurrentThread.set(false)
+                try {
+                    return dialWithContext(probeSslContext, isPrimary = true)
+                } catch (e: SSLException) {
+                    val rejectedByPolicy = policyRejectedOnCurrentThread.get() == true
+                    policyRejectedOnCurrentThread.remove()
+                    if (rejectedByPolicy) throw e
+                    val bcCtx = createProbeSslContext(
+                        config = config,
+                        verifyTrust = verifyTrust,
+                        systemTrustManagerOverride = systemTrustManagerOverride,
+                        useBcJsse = true,
+                    )
+                    val fallback = dialWithContext(bcCtx, isPrimary = false)
+                    probeSslContext = bcCtx
+                    usingBcJsse = true
+                    return fallback
+                } finally {
+                    policyRejectedOnCurrentThread.remove()
                 }
             }
 
@@ -858,13 +1001,19 @@ class StunnelTunnel(
         internal fun buildSslContext(
             config: StunnelConfigBlob,
             systemTrustManagerOverride: X509TrustManager? = null,
+            useBcJsse: Boolean = false,
         ): SSLContext {
-            val tm = buildTrustManager(config, systemTrustManagerOverride)
-            return SSLContext.getInstance("TLS").apply {
+            val tm = buildTrustManager(config, systemTrustManagerOverride, useBcJsse = useBcJsse)
+            val ctx = if (useBcJsse) {
+                SSLContext.getInstance("TLS", bcJsseProvider)
+            } else {
+                SSLContext.getInstance("TLS")
+            }
+            return ctx.apply {
                 init(null, arrayOf<TrustManager>(tm), SecureRandom())
-                clientSessionContext?.let { ctx ->
-                    ctx.sessionCacheSize = SESSION_CACHE_SIZE
-                    ctx.sessionTimeout = SESSION_TIMEOUT_SECONDS
+                clientSessionContext?.let { sc ->
+                    sc.sessionCacheSize = SESSION_CACHE_SIZE
+                    sc.sessionTimeout = SESSION_TIMEOUT_SECONDS
                 }
             }
         }
@@ -875,6 +1024,21 @@ class StunnelTunnel(
             if (modern.isNotEmpty()) {
                 sslSocket.enabledProtocols = modern.toTypedArray()
             }
+            val sniHost = config.effectiveSniHost()
+            if (sslSocket is BCSSLSocket) {
+                val bcParams = sslSocket.parameters
+                bcParams.serverNames = if (sniHost.isNotEmpty()) {
+                    try {
+                        listOf(BCSNIHostName(sniHost))
+                    } catch (e: IllegalArgumentException) {
+                        throw IOException("Invalid SNI hostname '$sniHost': ${e.message}", e)
+                    }
+                } else {
+                    emptyList()
+                }
+                sslSocket.parameters = bcParams
+                return
+            }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 runCatching {
                     if (SSLSockets.isSupportedSocket(sslSocket)) {
@@ -882,7 +1046,6 @@ class StunnelTunnel(
                     }
                 }
             }
-            val sniHost = config.effectiveSniHost()
             if (sniHost.isNotEmpty()) {
                 val params = sslSocket.sslParameters
                 val sniName = try {
@@ -898,6 +1061,7 @@ class StunnelTunnel(
         internal fun buildTrustManager(
             config: StunnelConfigBlob,
             systemTrustManagerOverride: X509TrustManager? = null,
+            useBcJsse: Boolean = false,
         ): X509TrustManager {
             val normalizedPin = config.pinnedSha256.trim().takeIf { it.isNotEmpty() }?.let {
                 StunnelConfigBlob.normalizePin(it)
@@ -912,10 +1076,15 @@ class StunnelTunnel(
                             sysTm.checkClientTrusted(chain, authType)
 
                         override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-                            if (chain.isNullOrEmpty()) throw CertificateException("Empty server certificate chain")
-                            sysTm.checkServerTrusted(chain, authType)
-                            if (normalizedPin != null) {
-                                verifyPin(chain, normalizedPin)
+                            try {
+                                if (chain.isNullOrEmpty()) throw CertificateException("Empty server certificate chain")
+                                sysTm.checkServerTrusted(chain, authType)
+                                if (normalizedPin != null) {
+                                    verifyPin(chain, normalizedPin)
+                                }
+                            } catch (e: CertificateException) {
+                                policyRejectedOnCurrentThread.set(true)
+                                throw e
                             }
                         }
 
@@ -927,40 +1096,35 @@ class StunnelTunnel(
                     if (pemCerts.isEmpty()) {
                         throw IOException("Custom CA mode requires at least one PEM certificate")
                     }
-                    val ks = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
-                        load(null, null)
-                        pemCerts.forEachIndexed { idx, cert ->
-                            setCertificateEntry("custom-$idx", cert)
-                        }
-                    }
-                    val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply {
-                        init(ks)
-                    }
-                    val pkixTm = tmf.trustManagers.filterIsInstance<X509TrustManager>().firstOrNull()
-                        ?: throw IOException("No X509TrustManager available for custom CA store")
+                    val pkixTm = buildCustomCaPkixTrustManager(pemCerts, preferBc = useBcJsse)
                     val directLeafHashes = pemCerts.mapTo(HashSet()) { sha256Hex(it.encoded) }
 
                     object : X509TrustManager {
                         override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
 
                         override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-                            if (chain.isNullOrEmpty()) throw CertificateException("Empty server certificate chain")
                             try {
-                                pkixTm.checkServerTrusted(chain, authType)
-                            } catch (pkixErr: CertificateException) {
-                                // Also allow a directly pasted self-signed server leaf certificate
-                                // whose BasicConstraints lacks CA:TRUE (which PKIX/Conscrypt can
-                                // reject as a TrustAnchor), provided its DER matches and it is
-                                // within its validity window.
-                                val leaf = chain[0]
-                                if (sha256Hex(leaf.encoded) in directLeafHashes) {
-                                    leaf.checkValidity()
-                                } else {
-                                    throw pkixErr
+                                if (chain.isNullOrEmpty()) throw CertificateException("Empty server certificate chain")
+                                try {
+                                    pkixTm.checkServerTrusted(chain, authType)
+                                } catch (pkixErr: CertificateException) {
+                                    // Also allow a directly pasted self-signed server leaf certificate
+                                    // whose BasicConstraints lacks CA:TRUE (which PKIX/Conscrypt can
+                                    // reject as a TrustAnchor), provided its DER matches and it is
+                                    // within its validity window.
+                                    val leaf = chain[0]
+                                    if (sha256Hex(leaf.encoded) in directLeafHashes) {
+                                        leaf.checkValidity()
+                                    } else {
+                                        throw pkixErr
+                                    }
                                 }
-                            }
-                            if (normalizedPin != null) {
-                                verifyPin(chain, normalizedPin)
+                                if (normalizedPin != null) {
+                                    verifyPin(chain, normalizedPin)
+                                }
+                            } catch (e: CertificateException) {
+                                policyRejectedOnCurrentThread.set(true)
+                                throw e
                             }
                         }
 
@@ -974,8 +1138,13 @@ class StunnelTunnel(
                         override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
 
                         override fun checkServerTrusted(chain: Array<out X509Certificate>?, authType: String?) {
-                            if (chain.isNullOrEmpty()) throw CertificateException("Empty server certificate chain")
-                            verifyPin(chain, requiredPin)
+                            try {
+                                if (chain.isNullOrEmpty()) throw CertificateException("Empty server certificate chain")
+                                verifyPin(chain, requiredPin)
+                            } catch (e: CertificateException) {
+                                policyRejectedOnCurrentThread.set(true)
+                                throw e
+                            }
                         }
 
                         override fun getAcceptedIssuers(): Array<X509Certificate> = emptyArray()
@@ -984,11 +1153,46 @@ class StunnelTunnel(
             }
         }
 
+        private fun buildCustomCaPkixTrustManager(
+            pemCerts: List<X509Certificate>,
+            preferBc: Boolean,
+        ): X509TrustManager {
+            if (!preferBc) {
+                runCatching {
+                    val ks = KeyStore.getInstance(KeyStore.getDefaultType()).apply {
+                        load(null, null)
+                        pemCerts.forEachIndexed { idx, cert ->
+                            setCertificateEntry("custom-$idx", cert)
+                        }
+                    }
+                    val tmf = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm()).apply {
+                        init(ks)
+                    }
+                    tmf.trustManagers.filterIsInstance<X509TrustManager>().firstOrNull()
+                }.getOrNull()?.let { return it }
+            }
+            // Use bundled BouncyCastle 1.87 PKCS12 KeyStore + PKIX TrustManagerFactory so
+            // Ed25519, Ed448, ECDSA P-521, and RSASSA-PSS CA roots/intermediates work on
+            // Android versions whose platform BKS KeyStore omits those key algorithms (#937).
+            val bcKs = KeyStore.getInstance("PKCS12", bcCryptoProvider).apply {
+                load(null, null)
+                pemCerts.forEachIndexed { idx, cert ->
+                    setCertificateEntry("custom-$idx", cert)
+                }
+            }
+            val bcTmf = TrustManagerFactory.getInstance("PKIX", bcJsseProvider).apply {
+                init(bcKs)
+            }
+            return bcTmf.trustManagers.filterIsInstance<X509TrustManager>().firstOrNull()
+                ?: throw IOException("No X509TrustManager available for custom CA store")
+        }
+
         fun parsePemCertificates(pem: String): List<X509Certificate> {
             val trimmed = pem.trim()
             if (trimmed.isEmpty()) return emptyList()
             return try {
-                val cf = CertificateFactory.getInstance("X.509")
+                val cf = runCatching { CertificateFactory.getInstance("X.509", bcCryptoProvider) }
+                    .getOrElse { CertificateFactory.getInstance("X.509") }
                 cf.generateCertificates(trimmed.byteInputStream(Charsets.UTF_8))
                     .filterIsInstance<X509Certificate>()
             } catch (e: Exception) {

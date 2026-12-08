@@ -1,0 +1,2 @@
+- Auto-select the sshlib SSH engine for post-quantum ssh-mldsa* keys, add on-device ML-DSA-44 + Ed25519 (ssh-mldsa44-ed25519) key generation in Keys -> Generate SSH Key and MCP generate_ssh_key, and keep ssh-mldsa* algorithms enabled under Refuse RSA (#939, thanks federicofantini).
+- Bound Reticulum packet-hashlist dedup windows and startup loads to the Android memory budget with O(1) rotation, and adopt firmware/PA-clamped 0..37 dBm RNode TX power.

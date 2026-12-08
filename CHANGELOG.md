@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.33
+
+- Auto-select the `sshlib` SSH engine when a connection profile uses a post-quantum or hybrid `ssh-mldsa*` key without an explicit engine override, add on-device `ML-DSA-44 + Ed25519` (`ssh-mldsa44-ed25519`) OpenSSH v1 key generation in `Keys -> Generate SSH Key` and MCP `generate_ssh_key` (`keyType="mldsa44-ed25519"`), keep `ssh-mldsa*` host-key and public-key algorithms enabled on `sshlib` when `Refuse RSA` is active, and surface actionable `sshlib` guidance if JSch encounters an ML-DSA key on a forced-JSch profile (#939, thanks federicofantini).
+- Sync `reticulum-kt` with upstream `torlando-tech/reticulum-kt` (`53d72efb`): bound `Transport` packet-hashlist deduplication windows and Room SQL / file startup loads to the Android memory budget with O(1) window rotation (avoiding heap OOMs on large persisted hashlists), adopt firmware-clamped or PA-quantised `0..37 dBm` RNode TX power during radio validation while rejecting out-of-range configured values pre-handshake, and handle ratchet lookups cleanly when no Reticulum instance is active.
+
 ## v6.0.32
 
 - Add an in-app Guest Recipe Catalog browser (`Browse catalog...` next to `Import recipe...` on both `App windows` and `Guest services` in `Desktop -> Manage`, plus `browse_guest_recipe_catalog` and selective `ids` / `useCatalog` / `setCatalogUrl` support on `import_guest_recipes` over MCP) backed by a validated `schemaVersion: 1` catalog index at `docs/recipes/index.json` (`https://glasshaven.github.io/Haven/recipes/index.json`, with `raw.githubusercontent.com` fallback and persisted custom `https://` catalog URLs), seeded with 6 GUI App Packs (`gimp`, `inkscape`, `libreoffice`, `mpv`, `audacity`, `kicad`) and 3 loopback Guest Service Presets (`redis`, `postgresql`, `syncthing`), with active-distro compatibility filtering, per-recipe shell script inspection before adding, and multi-select import (#891, thanks pixel4696).

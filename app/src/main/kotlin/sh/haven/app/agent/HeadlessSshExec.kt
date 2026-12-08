@@ -61,13 +61,15 @@ class HeadlessSshExec @Inject constructor(
     // default null keeps existing unit-test constructors unchanged.
     private val tunnelResolver: sh.haven.core.tunnel.TunnelResolver? = null,
 ) {
-    /** Test seam — unit tests swap this to avoid opening real sockets. */
-    internal var clientFactory: () -> SshClient = {
+    private val defaultClientFactory: () -> sh.haven.core.ssh.SshConnection = {
         SshClient().apply {
             fidoAuthenticator = this@HeadlessSshExec.fidoAuthenticator
             hardwareKeySigner = this@HeadlessSshExec.keystoreSshKeySigner
         }
     }
+
+    /** Test seam — unit tests swap this to avoid opening real sockets. */
+    internal var clientFactory: () -> sh.haven.core.ssh.SshConnection = defaultClientFactory
 
     data class Outcome(val exec: ExecResult, val reusedLiveConnection: Boolean)
 
@@ -112,7 +114,14 @@ class HeadlessSshExec @Inject constructor(
             bindAddress = profile.bindAddress,
             reconnectPolicy = ConnectionConfig.ReconnectPolicy(autoReconnect = false),
         )
-        val client = clientFactory()
+        val client = if (clientFactory === defaultClientFactory) {
+            sh.haven.core.ssh.SshConnectionFactory.create(config).apply {
+                fidoAuthenticator = this@HeadlessSshExec.fidoAuthenticator
+                hardwareKeySigner = this@HeadlessSshExec.keystoreSshKeySigner
+            }
+        } else {
+            clientFactory()
+        }
         val proxy = tunnelResolver?.havenProxy(profile)
         suspend fun verifyHeadlessHostKey(entry: sh.haven.core.ssh.KnownHostEntry) {
             when (hostKeyVerifier.verify(entry)) {

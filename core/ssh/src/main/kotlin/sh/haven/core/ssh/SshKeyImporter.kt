@@ -106,6 +106,35 @@ object SshKeyImporter {
         }
     }
 
+    /**
+     * Best-effort, non-throwing read of the SSH key algorithm name from an
+     * OpenSSH v1 private key's plaintext public-key header (#939). Works for
+     * both encrypted and unencrypted `openssh-key-v1` blobs; returns `null`
+     * for non-OpenSSH-v1 formats (PEM PKCS#1/PKCS#8, PuTTY PPK, Dropbear).
+     */
+    internal fun peekOpenSshKeyType(keyBytes: ByteArray): String? = runCatching {
+        val text = keyBytes.decodeToString()
+        val start = text.indexOf("-----BEGIN OPENSSH PRIVATE KEY-----")
+        val end = text.indexOf("-----END OPENSSH PRIVATE KEY-----")
+        if (start < 0 || end < 0) return null
+        val b64 = text.substring(start + "-----BEGIN OPENSSH PRIVATE KEY-----".length, end)
+            .replace(Regex("\\s+"), "")
+        val raw = Base64.getDecoder().decode(b64)
+        val magic = "openssh-key-v1\u0000"
+        if (raw.size < magic.length) return null
+        val buf = ByteBuffer.wrap(raw).order(ByteOrder.BIG_ENDIAN)
+        val magicBytes = ByteArray(magic.length)
+        buf.get(magicBytes)
+        if (String(magicBytes) != magic) return null
+        readSshString(buf) // ciphername
+        readSshString(buf) // kdfname
+        readSshBytes(buf)  // kdfoptions
+        val numKeys = buf.int
+        if (numKeys < 1) return null
+        val pubBlob = readSshBytes(buf)
+        readKeyTypeName(pubBlob)
+    }.getOrNull()
+
     /** Read the key type name from the first field of an SSH wire format public key blob. */
     private fun readKeyTypeName(pubBlob: ByteArray): String {
         if (pubBlob.size < 4) throw IllegalArgumentException("Public key blob too short")

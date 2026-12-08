@@ -226,12 +226,16 @@ class SshClient : SshConnection {
                     // public-key arg; JSch wraps it for CA validation. The
                     // stored cert is a raw binary blob, but JSch expects the
                     // textual `<type> <base64>` form — convert it. (#133/#185)
-                    jsch.addIdentity(
-                        "haven-key-${System.nanoTime()}",
-                        auth.keyBytes,
-                        auth.certificateBytes?.let { SshCertificateParser.toOpenSshPublicKeyLine(it) },
-                        if (auth.passphrase.isNotEmpty()) charsToUtf8Bytes(auth.passphrase) else null,
-                    )
+                    try {
+                        jsch.addIdentity(
+                            "haven-key-${System.nanoTime()}",
+                            auth.keyBytes,
+                            auth.certificateBytes?.let { SshCertificateParser.toOpenSshPublicKeyLine(it) },
+                            if (auth.passphrase.isNotEmpty()) charsToUtf8Bytes(auth.passphrase) else null,
+                        )
+                    } catch (e: JSchException) {
+                        throw SshConnectDiagnosis.rewriteKeyLoadError(e)
+                    }
                 }
                 is ConnectionConfig.AuthMethod.PrivateKeys -> {
                     // Pass each candidate's cert (when present) as the

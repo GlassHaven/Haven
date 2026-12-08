@@ -132,4 +132,86 @@ class SshEngineTest {
         assertNull(sshKeepaliveSecondsFromOptionsText(restoredDefault))
         assertEquals(base, restoredDefault)
     }
+
+    @Test
+    fun `generated ssh-mldsa44-ed25519 key round-trips through SshKeyImporter, sshlib decode, and auto-selects SSHLIB (#939)`() {
+        MldsaProviderAvailability.apply()
+        val generated = sh.haven.core.security.SshKeyGenerator.generate(
+            sh.haven.core.security.SshKeyGenerator.KeyType.MLDSA44_ED25519,
+            "pq@haven",
+        )
+
+        assertEquals("ssh-mldsa44-ed25519", SshKeyImporter.peekOpenSshKeyType(generated.privateKeyBytes))
+        val imported = SshKeyImporter.import(generated.privateKeyBytes)
+        assertEquals("ssh-mldsa44-ed25519", imported.keyType)
+        assertEquals(generated.fingerprintSha256, imported.fingerprintSha256)
+        assertFalse(imported.isEncrypted)
+
+        // Verify sshlib's OpenSshKeyReader + MldsaPrivateKeys accepts our OpenSSH v1 bytes
+        // and produces a working JCA composite MLDSA44-Ed25519-SHA512 KeyPair (sign + verify).
+        // On host JVM tests android.jar stubs android.util.Base64 -> null, which sshlib's
+        // Base64Compat probes via Class.forName("android.util.Base64").
+        io.mockk.mockkStatic(android.util.Base64::class)
+        try {
+            io.mockk.every { android.util.Base64.decode(any<String>(), any()) } answers {
+                java.util.Base64.getMimeDecoder().decode(firstArg<String>())
+            }
+            io.mockk.every { android.util.Base64.encodeToString(any(), any()) } answers {
+                java.util.Base64.getEncoder().encodeToString(firstArg<ByteArray>())
+            }
+            val keyPair = org.connectbot.sshlib.SshKeys.decodePemPrivateKey(
+                generated.privateKeyBytes.decodeToString(),
+            )
+            val reEncoded = org.connectbot.sshlib.SshKeys.encodeOpenSshPrivateKey(keyPair)
+            assertTrue(reEncoded.startsWith("-----BEGIN OPENSSH PRIVATE KEY-----"))
+
+            val payload = "haven-mldsa44-ed25519-test".toByteArray()
+            val signer = java.security.Signature.getInstance("MLDSA44-Ed25519-SHA512")
+            signer.initSign(keyPair.private)
+            signer.update(payload)
+            val sig = signer.sign()
+            assertTrue("Composite ML-DSA-44 + Ed25519 signature must be non-empty", sig.size > 2400)
+
+            val verifier = java.security.Signature.getInstance("MLDSA44-Ed25519-SHA512")
+            verifier.initVerify(keyPair.public)
+            verifier.update(payload)
+            assertTrue("Composite ML-DSA-44 + Ed25519 signature must verify", verifier.verify(sig))
+        } finally {
+            io.mockk.unmockkStatic(android.util.Base64::class)
+        }
+
+        // Profile with unset HavenSshEngine + ssh-mldsa44-ed25519 key auto-selects SSHLIB.
+        val autoCfg = ConnectionConfig(
+            host = "example.com",
+            username = "u",
+            authMethod = ConnectionConfig.AuthMethod.PrivateKey(generated.privateKeyBytes),
+        )
+        assertEquals(SshEngine.SSHLIB, autoCfg.sshEngine)
+        assertTrue(SshConnectionFactory.create(autoCfg) is sh.haven.core.ssh.sshlib.SshlibConnection)
+
+        // Multi-factor chain containing an ssh-mldsa44-ed25519 key also auto-selects SSHLIB.
+        val multiCfg = ConnectionConfig(
+            host = "example.com",
+            username = "u",
+            authMethod = ConnectionConfig.AuthMethod.Multi(
+                listOf(
+                    ConnectionConfig.AuthMethod.PrivateKey(generated.privateKeyBytes),
+                    ConnectionConfig.AuthMethod.Password("otp"),
+                ),
+            ),
+        )
+        assertEquals(SshEngine.SSHLIB, multiCfg.sshEngine)
+
+        // Explicit HavenSshEngine jsch or JSch-only bindAddress stays on JSCH (and surfaces actionable rewrite).
+        val forcedJsch = autoCfg.copy(sshOptions = mapOf("HavenSshEngine" to "jsch"))
+        assertEquals(SshEngine.JSCH, forcedJsch.sshEngine)
+        val boundCfg = autoCfg.copy(bindAddress = "10.0.0.2")
+        assertEquals(SshEngine.JSCH, boundCfg.sshEngine)
+
+        val rewritten = SshConnectDiagnosis.rewriteKeyLoadError(
+            com.jcraft.jsch.JSchException("key type ssh-mldsa44-ed25519 is not supported"),
+        )
+        assertTrue(rewritten.message.orEmpty().contains("sshlib"))
+        assertTrue(rewritten.message.orEmpty().contains("ssh-mldsa44-ed25519"))
+    }
 }

@@ -53,6 +53,26 @@ object SshConnectDiagnosis {
      */
     const val FOREIGN_HOST_CLOSED_MARKER = "connection is closed by foreign host"
 
+    private val UNSUPPORTED_MLDSA_KEY_REGEX =
+        Regex("""key type (ssh-mldsa[0-9a-zA-Z_-]*) is not supported""", RegexOption.IGNORE_CASE)
+
+    /**
+     * Rewrite JSch `KeyPair.load` failures on post-quantum / hybrid ML-DSA
+     * keys (`key type ssh-mldsa44-ed25519 is not supported`, #939) so a forced
+     * JSch profile or incompatible JSch-only feature points straight at the
+     * `sshlib` engine.
+     */
+    fun rewriteKeyLoadError(e: JSchException): JSchException {
+        val match = UNSUPPORTED_MLDSA_KEY_REGEX.find(e.message.orEmpty()) ?: return e
+        val keyType = match.groupValues[1]
+        return JSchException(
+            "Key type $keyType requires Haven's sshlib SSH engine (JSch does not support ML-DSA keys). " +
+                "Edit this connection profile, set SSH engine to sshlib, and clear JSch-only options " +
+                "(such as local bind address or OpenSSH user certificates).",
+            e,
+        )
+    }
+
     /**
      * Rewrite [e] into a failure that names the phase and the address, or return
      * it untouched when it isn't one of the ambiguous timeouts or proxy EOFs.
@@ -71,6 +91,9 @@ object SshConnectDiagnosis {
         serverVersion: String?,
         viaProxy: Boolean = false,
     ): JSchException {
+        val keyRewrite = rewriteKeyLoadError(e)
+        if (keyRewrite !== e) return keyRewrite
+
         val where = endpoint(host, address, port)
         val secs = formatSeconds(timeoutMs)
 

@@ -90,6 +90,35 @@ class SshKeyGeneratorTest {
     }
 
     @Test
+    fun `generate ML-DSA-44 + Ed25519 produces OpenSSH v1 private key and 1344-byte composite pubkey (#939)`() {
+        val key = SshKeyGenerator.generate(SshKeyGenerator.KeyType.MLDSA44_ED25519, "pq@haven")
+        assertTrue(
+            "Public key should start with ssh-mldsa44-ed25519",
+            key.publicKeyOpenSsh.startsWith("ssh-mldsa44-ed25519 "),
+        )
+        assertTrue(
+            "Public key line should end with comment",
+            key.publicKeyOpenSsh.endsWith(" pq@haven"),
+        )
+        assertTrue(
+            "Fingerprint should start with SHA256:",
+            key.fingerprintSha256.startsWith("SHA256:"),
+        )
+        val pem = key.privateKeyBytes.decodeToString()
+        assertTrue(pem.startsWith("-----BEGIN OPENSSH PRIVATE KEY-----\n"))
+        assertTrue(pem.trimEnd().endsWith("-----END OPENSSH PRIVATE KEY-----"))
+
+        val parts = key.publicKeyOpenSsh.split(" ")
+        val pubBlob = java.util.Base64.getDecoder().decode(parts[1])
+        val sshNameLen = "ssh-mldsa44-ed25519".length
+        // 4 + len("ssh-mldsa44-ed25519") + 4 + 1344 (1312 ML-DSA-44 + 32 Ed25519)
+        assertEquals(4 + sshNameLen + 4 + 1344, pubBlob.size)
+
+        val key2 = SshKeyGenerator.generate(SshKeyGenerator.KeyType.MLDSA44_ED25519, "pq@haven")
+        assertNotEquals(key.publicKeyOpenSsh, key2.publicKeyOpenSsh)
+    }
+
+    @Test
     fun `all key types set correct type field`() {
         SshKeyGenerator.KeyType.entries.forEach { type ->
             val key = SshKeyGenerator.generate(type)

@@ -4696,10 +4696,11 @@ class ConnectionsViewModel @Inject constructor(
             // awaitReusableClient (not getSshClientForProfile) also waits for an
             // in-flight connect to the same profile — closing the app-launch race
             // where this restore runs before the MCP carrier reaches CONNECTED.
+            val engineProfile = resolveEffectiveEngineProfile(profile)
             val reuseClient = if (profile.tunnelConfigId != null) {
                 sshSessionManager.awaitReusableClient(profile.id)
             } else null
-            val client = reuseClient ?: clientFactory(profile).apply {
+            val client = reuseClient ?: clientFactory(engineProfile).apply {
                 fidoAuthenticator = this@ConnectionsViewModel.fidoAuthenticator
                 hardwareKeySigner = this@ConnectionsViewModel.keystoreSshKeySigner
                 openKeychainClients = OpenKeychainClientFactory.from(appContext)
@@ -4803,7 +4804,7 @@ class ConnectionsViewModel @Inject constructor(
                             port = profile.port,
                             username = effectiveUsername,
                             authMethod = ConnectionConfig.AuthMethod.Password(""),
-                            sshOptions = effectiveSshOptions(profile.sshOptions),
+                            sshOptions = effectiveSshOptions(engineProfile.sshOptions),
                             remoteCommand = profile.remoteCommand,
                             requestPty = profile.requestPty,
                             reconnectPolicy = ConnectionConfig.ReconnectPolicy(autoReconnect = false),
@@ -4817,7 +4818,7 @@ class ConnectionsViewModel @Inject constructor(
                             port = profile.port,
                             username = effectiveUsername,
                             authMethod = authMethod,
-                            sshOptions = effectiveSshOptions(profile.sshOptions),
+                            sshOptions = effectiveSshOptions(engineProfile.sshOptions),
                             forwardAgent = profile.forwardAgent,
                             displayName = profile.label,
                             remoteCommand = profile.remoteCommand,
@@ -5879,6 +5880,64 @@ class ConnectionsViewModel @Inject constructor(
      */
     internal var clientFactory: (ConnectionProfile) -> SshConnection = {
         SshConnectionFactory.create(sshEngineFromOptionsText(it.sshOptions))
+    }
+
+    /**
+     * Auto-select [sh.haven.core.ssh.SshEngine.SSHLIB] in memory when [profile]
+     * has no explicit `HavenSshEngine` directive, no JSch-only local bind
+     * address, and authenticates with a post-quantum / hybrid `ssh-mldsa*`
+     * software key that JSch cannot load (#939).
+     */
+    internal suspend fun resolveEffectiveEngineProfile(profile: ConnectionProfile): ConnectionProfile {
+        if (profile.ignoreSavedKeys || !profile.bindAddress.isNullOrBlank()) return profile
+        if (sh.haven.core.ssh.explicitSshEngineFromOptionsText(profile.sshOptions) != null) return profile
+
+        val specs = profile.authMethodSpecs
+        val candidateKeys: List<sh.haven.core.data.db.entities.SshKey> = when {
+            specs.any { it is ConnectionProfile.AuthMethodSpec.AnyHardwareKey } -> return profile
+            specs.any { it is ConnectionProfile.AuthMethodSpec.Key } -> {
+                val keySpecs = specs.filterIsInstance<ConnectionProfile.AuthMethodSpec.Key>()
+                val resolved = mutableListOf<sh.haven.core.data.db.entities.SshKey>()
+                for (ks in keySpecs) {
+                    if (ks.keyId != null) {
+                        val k = runCatching { sshKeyRepository.getById(ks.keyId!!) }.getOrNull() ?: continue
+                        resolved += k
+                    } else {
+                        val all = runCatching { sshKeyRepository.observeAll().first() }
+                            .getOrDefault(emptyList())
+                            .filter { it.enabledForAuth && it.label != sh.haven.core.data.db.entities.SshKey.USB_DRIVE_VM_LABEL }
+                        if (all.isEmpty() || !all.all { sh.haven.core.ssh.isSshlibOnlyKeyType(it.keyType) }) {
+                            return profile
+                        }
+                        resolved += all
+                    }
+                }
+                resolved
+            }
+            profile.keyId != null ->
+                listOfNotNull(runCatching { sshKeyRepository.getById(profile.keyId!!) }.getOrNull())
+            profile.sshPassword.isNullOrEmpty() -> {
+                val all = runCatching { sshKeyRepository.observeAll().first() }
+                    .getOrDefault(emptyList())
+                    .filter { it.enabledForAuth && it.label != sh.haven.core.data.db.entities.SshKey.USB_DRIVE_VM_LABEL }
+                if (all.isEmpty() || !all.all { sh.haven.core.ssh.isSshlibOnlyKeyType(it.keyType) }) {
+                    return profile
+                }
+                all
+            }
+            else -> return profile
+        }
+
+        if (candidateKeys.isEmpty()) return profile
+        if (!candidateKeys.all { sh.haven.core.ssh.isSshlibOnlyKeyType(it.keyType) }) return profile
+        if (candidateKeys.any { it.hardwareAlias != null || it.certificateBytes != null }) return profile
+
+        return profile.copy(
+            sshOptions = sh.haven.core.ssh.setSshEngineDirectiveInOptions(
+                profile.sshOptions.orEmpty(),
+                sh.haven.core.ssh.SshEngine.SSHLIB,
+            ),
+        )
     }
 
     internal var jumpClientFactory: () -> SshConnection = {
@@ -7358,7 +7417,12 @@ class ConnectionsViewModel @Inject constructor(
 
             // resolveAuthMethods can fold a security-chip key (or a pinned
             // FIDO key) into the chain — the factory wires both ceremonies.
-            val client = newSshClient()
+            val engineProfile = resolveEffectiveEngineProfile(profile)
+            val client = SshConnectionFactory.create(sshEngineFromOptionsText(engineProfile.sshOptions)).apply {
+                fidoAuthenticator = this@ConnectionsViewModel.fidoAuthenticator
+                hardwareKeySigner = keystoreSshKeySigner
+                openKeychainClients = OpenKeychainClientFactory.from(appContext)
+            }
             // The deploy connection has to honour the profile's "Route through"
             // jump host, WireGuard tunnel, or legacy SOCKS/HTTP proxy — same
             // precedence the regular connect path uses (#143). If we
@@ -7679,9 +7743,10 @@ class ConnectionsViewModel @Inject constructor(
             jumpUsesKeyAuth = profileUsesKeyAuth(profile),
             savedSshPassword = profile.sshPassword,
         )
+        val engineProfile = resolveEffectiveEngineProfile(profile)
         val verboseEnabled = preferencesRepository.verboseLoggingEnabled.first()
         val verboseLogger = if (verboseEnabled) SshVerboseLogger() else null
-        val client = SshConnectionFactory.create(sshEngineFromOptionsText(profile.sshOptions)).apply {
+        val client = SshConnectionFactory.create(sshEngineFromOptionsText(engineProfile.sshOptions)).apply {
             fidoAuthenticator = this@ConnectionsViewModel.fidoAuthenticator
             hardwareKeySigner = this@ConnectionsViewModel.keystoreSshKeySigner
             openKeychainClients = OpenKeychainClientFactory.from(appContext)
@@ -7709,7 +7774,7 @@ class ConnectionsViewModel @Inject constructor(
                     port = profile.port,
                     username = profile.username,
                     authMethod = authMethod,
-                    sshOptions = effectiveSshOptions(profile.sshOptions),
+                    sshOptions = effectiveSshOptions(engineProfile.sshOptions),
                     forwardAgent = profile.forwardAgent,
                     displayName = profile.label,
                     remoteCommand = profile.remoteCommand,

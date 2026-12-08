@@ -28,13 +28,36 @@ enum class SshEngine {
 
 private const val ENGINE_DIRECTIVE = "havensshengine"
 
-/** Engine choice from a parsed SSH Options map; [SshEngine.JSCH] unless valid. */
-fun sshEngineFrom(sshOptions: Map<String, String>): SshEngine {
+/**
+ * True when [keyType] is a post-quantum / hybrid ML-DSA SSH key algorithm
+ * (`ssh-mldsa44-ed25519`, `ssh-mldsa87-p384`, `ssh-mldsa-44`, `ssh-mldsa-65`,
+ * `ssh-mldsa-87`) that only the [SshEngine.SSHLIB] engine can parse and sign
+ * with (#859, #939).
+ */
+fun isSshlibOnlyKeyType(keyType: String?): Boolean =
+    keyType?.trim()?.lowercase()?.startsWith("ssh-mldsa") == true
+
+/**
+ * Explicit engine directive from a parsed SSH Options map, or `null` when
+ * `HavenSshEngine` is absent or blank (#939). An explicit unrecognized value
+ * resolves to [SshEngine.JSCH] so a hand-mangled directive never flips
+ * engines silently.
+ */
+fun explicitSshEngineFrom(sshOptions: Map<String, String>): SshEngine? {
     val value = sshOptions.entries
         .firstOrNull { it.key.trim().lowercase() == ENGINE_DIRECTIVE }
-        ?.value?.trim() ?: return SshEngine.JSCH
+        ?.value?.trim()
+        ?.takeIf { it.isNotEmpty() } ?: return null
     return if (value.equals("sshlib", ignoreCase = true)) SshEngine.SSHLIB else SshEngine.JSCH
 }
+
+/** Explicit engine directive from raw `ConnectionProfile.sshOptions` text, or `null` when absent. */
+fun explicitSshEngineFromOptionsText(sshOptions: String?): SshEngine? =
+    explicitSshEngineFrom(ConnectionConfig.parseSshOptions(sshOptions))
+
+/** Engine choice from a parsed SSH Options map; [SshEngine.JSCH] unless valid. */
+fun sshEngineFrom(sshOptions: Map<String, String>): SshEngine =
+    explicitSshEngineFrom(sshOptions) ?: SshEngine.JSCH
 
 /**
  * Engine choice from raw SSH Options text (the `ConnectionProfile.sshOptions`
@@ -43,9 +66,61 @@ fun sshEngineFrom(sshOptions: Map<String, String>): SshEngine {
 fun sshEngineFromOptionsText(sshOptions: String?): SshEngine =
     sshEngineFrom(ConnectionConfig.parseSshOptions(sshOptions))
 
-/** Engine choice carried by this config's SSH Options; [SshEngine.JSCH] unless valid. */
+/**
+ * Rewrite raw `sshOptions` text with `HavenSshEngine sshlib` set or removed
+ * (when [engine] is [SshEngine.JSCH]).
+ */
+fun setSshEngineDirectiveInOptions(options: String, engine: SshEngine): String {
+    val kept = options.lines().filterNot { line ->
+        val trimmed = line.trim()
+        if (trimmed.startsWith("#")) return@filterNot false
+        val sep = trimmed.indexOfFirst { it == ' ' || it == '=' || it == '\t' }
+        sep > 0 && trimmed.substring(0, sep).trim().equals("HavenSshEngine", ignoreCase = true)
+    }
+    val base = kept.joinToString("\n").trim('\n')
+    return when {
+        engine != SshEngine.SSHLIB -> base
+        base.isBlank() -> "HavenSshEngine sshlib"
+        else -> "$base\nHavenSshEngine sshlib"
+    }
+}
+
+/**
+ * True when this [ConnectionConfig.AuthMethod] uses a key algorithm that JSch
+ * cannot load (such as `ssh-mldsa44-ed25519`, #939), making [SshEngine.SSHLIB]
+ * required when no explicit `HavenSshEngine` override is set.
+ */
+fun ConnectionConfig.AuthMethod.requiresSshlibEngine(): Boolean = when (this) {
+    is ConnectionConfig.AuthMethod.PrivateKey ->
+        certificateBytes == null && isSshlibOnlyKeyType(SshKeyImporter.peekOpenSshKeyType(keyBytes))
+    is ConnectionConfig.AuthMethod.PrivateKeys ->
+        keys.isNotEmpty() && keys.all {
+            it.certificateBytes == null &&
+                isSshlibOnlyKeyType(SshKeyImporter.peekOpenSshKeyType(it.keyBytes))
+        }
+    is ConnectionConfig.AuthMethod.Multi ->
+        methods.any { it.requiresSshlibEngine() }
+    else -> false
+}
+
+/**
+ * Effective engine for this [ConnectionConfig]: honors an explicit
+ * `HavenSshEngine` directive first, auto-selects [SshEngine.SSHLIB] when the
+ * profile authenticates with an `ssh-mldsa*` key and uses no JSch-only
+ * features (#939), and defaults to [SshEngine.JSCH] otherwise.
+ */
 val ConnectionConfig.sshEngine: SshEngine
-    get() = sshEngineFrom(sshOptions)
+    get() {
+        explicitSshEngineFrom(sshOptions)?.let { return it }
+        if (
+            authMethod.requiresSshlibEngine() &&
+            bindAddress.isNullOrBlank() &&
+            sh.haven.core.ssh.sshlib.SshlibSftpConnector.unsupportedReason(this) == null
+        ) {
+            return SshEngine.SSHLIB
+        }
+        return SshEngine.JSCH
+    }
 
 // ── One-tap X11 & PulseAudio forwarding over SSH (#605) ───────────────────
 

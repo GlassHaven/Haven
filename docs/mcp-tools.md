@@ -2609,7 +2609,7 @@ Generate a new SSH keypair and store it in Haven's key store (the Keys screen). 
 
 - `label` (string, required) — Key label (used as the public-key comment too).
 - `hardwareBacked` (boolean) — Generate inside the device's secure chip instead of as a software key. Always ECDSA P-256; the private key never leaves the chip and every use requires a biometric confirmation. Mutually exclusive with keyType.
-- `keyType` (string) — Software keys only: one of ed25519 (default), rsa4096, ecdsa384. Hardware-backed keys are always ecdsa-sha2-nistp256 — passing a keyType together with hardwareBacked is an error.
+- `keyType` (string) — Software keys only: one of ed25519 (default), mldsa44-ed25519 (post-quantum hybrid ssh-mldsa44-ed25519), rsa4096, ecdsa384. Hardware-backed keys are always ecdsa-sha2-nistp256 — passing a keyType together with hardwareBacked is an error.
 
 </details>
 

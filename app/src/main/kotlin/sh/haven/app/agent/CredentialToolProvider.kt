@@ -47,7 +47,7 @@ internal class CredentialToolProvider(
             inputSchema = objectSchema {
                 string("label", "Key label (used as the public-key comment too).", required = true)
                 boolean("hardwareBacked", "Generate inside the device's secure chip instead of as a software key. Always ECDSA P-256; the private key never leaves the chip and every use requires a biometric confirmation. Mutually exclusive with keyType.")
-                string("keyType", "Software keys only: one of ed25519 (default), rsa4096, ecdsa384. Hardware-backed keys are always ecdsa-sha2-nistp256 — passing a keyType together with hardwareBacked is an error.")
+                string("keyType", "Software keys only: one of ed25519 (default), mldsa44-ed25519 (post-quantum hybrid ssh-mldsa44-ed25519), rsa4096, ecdsa384. Hardware-backed keys are always ecdsa-sha2-nistp256 — passing a keyType together with hardwareBacked is an error.")
             },
             consentLevel = ConsentLevel.EVERY_CALL,
             summarise = { args ->
@@ -82,10 +82,12 @@ internal class CredentialToolProvider(
         if (args.optBoolean("hardwareBacked", false)) return generateHardwareKey(label, args)
 
         val keyType = when (args.optString("keyType", "ed25519").lowercase()) {
-            "", "ed25519" -> SshKeyGenerator.KeyType.ED25519
-            "rsa4096", "rsa_4096", "rsa" -> SshKeyGenerator.KeyType.RSA_4096
-            "ecdsa384", "ecdsa_384", "ecdsa" -> SshKeyGenerator.KeyType.ECDSA_384
-            else -> throw McpError(-32602, "keyType must be ed25519, rsa4096, or ecdsa384")
+            "", "ed25519", "ssh-ed25519" -> SshKeyGenerator.KeyType.ED25519
+            "mldsa44-ed25519", "mldsa44_ed25519", "ssh-mldsa44-ed25519", "mldsa" ->
+                SshKeyGenerator.KeyType.MLDSA44_ED25519
+            "rsa4096", "rsa_4096", "rsa", "ssh-rsa" -> SshKeyGenerator.KeyType.RSA_4096
+            "ecdsa384", "ecdsa_384", "ecdsa", "ecdsa-sha2-nistp384" -> SshKeyGenerator.KeyType.ECDSA_384
+            else -> throw McpError(-32602, "keyType must be ed25519, mldsa44-ed25519, rsa4096, or ecdsa384")
         }
         val generated = withContext(Dispatchers.Default) {
             SshKeyGenerator.generate(keyType, label)

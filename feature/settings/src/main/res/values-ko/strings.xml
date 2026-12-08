@@ -671,4 +671,7 @@ Haven에 이미 저장된 모든 개인 키는 다시 가져오거나 생성해�
     <string name="settings_agent_sign_off">끄기(묻지 않고 서명)</string>
     <string name="settings_agent_sign_tap">허용 또는 거부 탭</string>
     <string name="settings_agent_sign_biometric">지문 또는 화면 잠금</string>
+    <string name="settings_section_tunnels">터널</string>
+    <string name="settings_manage_tunnels_title">터널 관리</string>
+    <string name="settings_manage_tunnels_subtitle">WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil, stunnel (TLS) 터널 및 로컬 프록시 구성</string>
 </resources>

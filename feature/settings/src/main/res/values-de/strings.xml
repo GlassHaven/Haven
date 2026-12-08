@@ -672,4 +672,7 @@ Jeder bereits in Haven gespeicherte private Schlüssel muss erneut importiert od
     <string name="settings_agent_sign_off">Aus (ohne Nachfrage signieren)</string>
     <string name="settings_agent_sign_tap">Zulassen oder Ablehnen tippen</string>
     <string name="settings_agent_sign_biometric">Fingerabdruck oder Displaysperre</string>
+    <string name="settings_section_tunnels">Tunnel</string>
+    <string name="settings_manage_tunnels_title">Tunnel verwalten</string>
+    <string name="settings_manage_tunnels_subtitle">WireGuard-, Tailscale-, NetBird-, OpenVPN-, AnyConnect-, Yggdrasil- und stunnel-(TLS-)Tunnel sowie lokale Proxys konfigurieren</string>
 </resources>

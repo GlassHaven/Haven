@@ -717,4 +717,7 @@ Every private key already stored in Haven will need to be imported or generated 
     <string name="settings_agent_sign_off">Off (sign without asking)</string>
     <string name="settings_agent_sign_tap">Tap Allow or Deny</string>
     <string name="settings_agent_sign_biometric">Fingerprint or screen lock</string>
+    <string name="settings_section_tunnels">Tunnels</string>
+    <string name="settings_manage_tunnels_title">Manage tunnels</string>
+    <string name="settings_manage_tunnels_subtitle">Configure WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil, and stunnel (TLS) tunnels and local proxies</string>
 </resources>

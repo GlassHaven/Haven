@@ -676,4 +676,7 @@
     <string name="settings_agent_sign_off">إيقاف (التوقيع دون سؤال)</string>
     <string name="settings_agent_sign_tap">النقر على سماح أو رفض</string>
     <string name="settings_agent_sign_biometric">بصمة الإصبع أو قفل الشاشة</string>
+    <string name="settings_section_tunnels">الأنفاق</string>
+    <string name="settings_manage_tunnels_title">إدارة الأنفاق</string>
+    <string name="settings_manage_tunnels_subtitle">تهيئة أنفاق WireGuard وTailscale وNetBird وOpenVPN وAnyConnect وYggdrasil وstunnel (TLS) والوكلاء المحليين</string>
 </resources>

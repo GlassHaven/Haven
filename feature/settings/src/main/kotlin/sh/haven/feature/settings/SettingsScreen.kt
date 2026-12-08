@@ -177,6 +177,7 @@ import kotlinx.coroutines.launch
 fun SettingsScreen(
     openToolbarConfig: Boolean = false,
     onToolbarConfigConsumed: () -> Unit = {},
+    onManageTunnels: (() -> Unit)? = null,
     viewModel: SettingsViewModel = hiltViewModel(),
 ) {
     val biometricEnabled by viewModel.biometricEnabled.collectAsState()
@@ -580,6 +581,7 @@ fun SettingsScreen(
         androidx.compose.runtime.mutableStateListOf(
             false, false, false, false, false, false, false, false, false, false,
             false, // [10] AI agent (MCP)
+            false, // [11] Tunnels
         )
     }
     Column(modifier = Modifier.fillMaxSize()) {
@@ -1214,6 +1216,20 @@ fun SettingsScreen(
             onCheckedChange = viewModel::setAudioBridgeEnabled,
         )
 
+        }
+        if (onManageTunnels != null) {
+            CollapsibleSettingsSection(
+                stringResource(R.string.settings_section_tunnels),
+                settingsExpanded[11],
+                { settingsExpanded[11] = !settingsExpanded[11] },
+            ) {
+                SettingsItem(
+                    icon = Icons.Filled.VpnLock,
+                    title = stringResource(R.string.settings_manage_tunnels_title),
+                    subtitle = stringResource(R.string.settings_manage_tunnels_subtitle),
+                    onClick = onManageTunnels,
+                )
+            }
         }
         CollapsibleSettingsSection(stringResource(R.string.settings_section_diagnostics), settingsExpanded[6], { settingsExpanded[6] = !settingsExpanded[6] }) {
         SettingsToggleItem(

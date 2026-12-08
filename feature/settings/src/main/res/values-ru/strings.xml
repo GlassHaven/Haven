@@ -674,4 +674,7 @@
     <string name="settings_agent_sign_off">Выкл. (подписывать без вопроса)</string>
     <string name="settings_agent_sign_tap">Нажать «Разрешить» или «Отклонить»</string>
     <string name="settings_agent_sign_biometric">Отпечаток пальца или блокировка экрана</string>
+    <string name="settings_section_tunnels">Туннели</string>
+    <string name="settings_manage_tunnels_title">Управление туннелями</string>
+    <string name="settings_manage_tunnels_subtitle">Настройка туннелей WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil и stunnel (TLS), а также локальных прокси</string>
 </resources>

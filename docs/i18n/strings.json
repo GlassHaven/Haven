@@ -45674,6 +45674,66 @@
       "sr": "Отисак прста или закључавање екрана",
       "zh": "指纹或屏幕锁定"
      }
+    },
+    {
+     "name": "settings_section_tunnels",
+     "en": "Tunnels",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "الأنفاق",
+      "bn": "টানেলস",
+      "de": "Tunnel",
+      "es": "Túneles",
+      "fr": "Tunnels",
+      "hi": "टनल्स",
+      "ja": "トンネル",
+      "ko": "터널",
+      "pt": "Túneis",
+      "ru": "Туннели",
+      "sr": "Тунели",
+      "zh": "隧道"
+     }
+    },
+    {
+     "name": "settings_manage_tunnels_title",
+     "en": "Manage tunnels",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "إدارة الأنفاق",
+      "bn": "টানেল পরিচালনা করুন",
+      "de": "Tunnel verwalten",
+      "es": "Gestionar túneles",
+      "fr": "Gérer les tunnels",
+      "hi": "टनल प्रबंधित करें",
+      "ja": "トンネルを管理",
+      "ko": "터널 관리",
+      "pt": "Gerenciar túneis",
+      "ru": "Управление туннелями",
+      "sr": "Управљање тунелима",
+      "zh": "管理隧道"
+     }
+    },
+    {
+     "name": "settings_manage_tunnels_subtitle",
+     "en": "Configure WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil, and stunnel (TLS) tunnels and local proxies",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "تهيئة أنفاق WireGuard وTailscale وNetBird وOpenVPN وAnyConnect وYggdrasil وstunnel (TLS) والوكلاء المحليين",
+      "bn": "WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil এবং stunnel (TLS) টানেল ও স্থানীয় প্রক্সি কনফিগার করুন",
+      "de": "WireGuard-, Tailscale-, NetBird-, OpenVPN-, AnyConnect-, Yggdrasil- und stunnel-(TLS-)Tunnel sowie lokale Proxys konfigurieren",
+      "es": "Configurar túneles WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil y stunnel (TLS) y proxies locales",
+      "fr": "Configurer les tunnels WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil et stunnel (TLS) ainsi que les proxys locaux",
+      "hi": "WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil और stunnel (TLS) टनल तथा स्थानीय प्रॉक्सी कॉन्फ़िगर करें",
+      "ja": "WireGuard、Tailscale、NetBird、OpenVPN、AnyConnect、Yggdrasil、stunnel (TLS) トンネルとローカルプロキシを設定",
+      "ko": "WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil, stunnel (TLS) 터널 및 로컬 프록시 구성",
+      "pt": "Configurar túneis WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil e stunnel (TLS) e proxies locais",
+      "ru": "Настройка туннелей WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil и stunnel (TLS), а также локальных прокси",
+      "sr": "Подешавање WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil и stunnel (TLS) тунела и локалних проксија",
+      "zh": "配置 WireGuard、Tailscale、NetBird、OpenVPN、AnyConnect、Yggdrasil 和 stunnel (TLS) 隧道及本地代理"
+     }
     }
    ]
   },

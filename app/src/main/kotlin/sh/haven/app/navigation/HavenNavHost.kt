@@ -1093,10 +1093,24 @@ fun HavenNavHost(
                 }
                 Screen.Keys -> KeysScreen()
                 Screen.Settings -> {
+                    var showSettingsTunnels by remember { mutableStateOf(false) }
                     SettingsScreen(
                         openToolbarConfig = openToolbarConfig,
                         onToolbarConfigConsumed = { openToolbarConfig = false },
+                        onManageTunnels = { showSettingsTunnels = true },
                     )
+                    if (showSettingsTunnels) {
+                        androidx.compose.ui.window.Dialog(
+                            onDismissRequest = { showSettingsTunnels = false },
+                            properties = androidx.compose.ui.window.DialogProperties(
+                                usePlatformDefaultWidth = false,
+                            ),
+                        ) {
+                            sh.haven.feature.tunnel.TunnelsScreen(
+                                onBack = { showSettingsTunnels = false },
+                            )
+                        }
+                    }
                 }
             }
             }

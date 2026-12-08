@@ -672,4 +672,7 @@ Chaque clé privée déjà stockée dans Haven devra être importée ou génér�
     <string name="settings_agent_sign_off">Désactivé (signer sans demander)</string>
     <string name="settings_agent_sign_tap">Toucher Autoriser ou Refuser</string>
     <string name="settings_agent_sign_biometric">Empreinte digitale ou verrouillage de l\'écran</string>
+    <string name="settings_section_tunnels">Tunnels</string>
+    <string name="settings_manage_tunnels_title">Gérer les tunnels</string>
+    <string name="settings_manage_tunnels_subtitle">Configurer les tunnels WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil et stunnel (TLS) ainsi que les proxys locaux</string>
 </resources>

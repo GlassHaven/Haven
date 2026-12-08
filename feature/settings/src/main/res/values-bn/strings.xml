@@ -672,4 +672,7 @@ Haven-এ ইম্মদ্য সংরক্ষিত প্রত্যে�
     <string name="settings_agent_sign_off">বন্ধ (জিজ্ঞাসা ছাড়াই স্বাক্ষর)</string>
     <string name="settings_agent_sign_tap">অনুমতি দিন বা প্রত্যাখ্যান করুন ট্যাপ করুন</string>
     <string name="settings_agent_sign_biometric">আঙুলের ছাপ বা স্ক্রিন লক</string>
+    <string name="settings_section_tunnels">টানেলস</string>
+    <string name="settings_manage_tunnels_title">টানেল পরিচালনা করুন</string>
+    <string name="settings_manage_tunnels_subtitle">WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil এবং stunnel (TLS) টানেল ও স্থানীয় প্রক্সি কনফিগার করুন</string>
 </resources>

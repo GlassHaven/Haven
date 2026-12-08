@@ -670,4 +670,7 @@ Haven 中已存储的每一个私钥都需要重新导入或生成。它们已�
     <string name="settings_agent_sign_off">关闭（不询问直接签名）</string>
     <string name="settings_agent_sign_tap">点按允许或拒绝</string>
     <string name="settings_agent_sign_biometric">指纹或屏幕锁定</string>
+    <string name="settings_section_tunnels">隧道</string>
+    <string name="settings_manage_tunnels_title">管理隧道</string>
+    <string name="settings_manage_tunnels_subtitle">配置 WireGuard、Tailscale、NetBird、OpenVPN、AnyConnect、Yggdrasil 和 stunnel (TLS) 隧道及本地代理</string>
 </resources>

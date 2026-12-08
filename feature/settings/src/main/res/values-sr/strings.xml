@@ -578,5 +578,8 @@
     <string name="settings_agent_sign_off">Искључено (потписуј без питања)</string>
     <string name="settings_agent_sign_tap">Додирни Дозволи или Одбиј</string>
     <string name="settings_agent_sign_biometric">Отисак прста или закључавање екрана</string>
+    <string name="settings_section_tunnels">Тунели</string>
+    <string name="settings_manage_tunnels_title">Управљање тунелима</string>
+    <string name="settings_manage_tunnels_subtitle">Подешавање WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil и stunnel (TLS) тунела и локалних проксија</string>
 </resources>
 

@@ -671,4 +671,7 @@ Haven にすでに保存されているすべての秘密鍶は、再びイン�
     <string name="settings_agent_sign_off">オフ（確認せずに署名）</string>
     <string name="settings_agent_sign_tap">許可または拒否をタップ</string>
     <string name="settings_agent_sign_biometric">指紋または画面ロック</string>
+    <string name="settings_section_tunnels">トンネル</string>
+    <string name="settings_manage_tunnels_title">トンネルを管理</string>
+    <string name="settings_manage_tunnels_subtitle">WireGuard、Tailscale、NetBird、OpenVPN、AnyConnect、Yggdrasil、stunnel (TLS) トンネルとローカルプロキシを設定</string>
 </resources>

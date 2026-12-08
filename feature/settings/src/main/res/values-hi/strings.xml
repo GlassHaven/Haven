@@ -672,4 +672,7 @@ Haven में पहले से संग्रहीत प्रत्य�
     <string name="settings_agent_sign_off">बंद (बिना पूछे हस्ताक्षर करें)</string>
     <string name="settings_agent_sign_tap">अनुमति दें या अस्वीकार करें पर टैप करें</string>
     <string name="settings_agent_sign_biometric">फ़िंगरप्रिंट या स्क्रीन लॉक</string>
+    <string name="settings_section_tunnels">टनल्स</string>
+    <string name="settings_manage_tunnels_title">टनल प्रबंधित करें</string>
+    <string name="settings_manage_tunnels_subtitle">WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil और stunnel (TLS) टनल तथा स्थानीय प्रॉक्सी कॉन्फ़िगर करें</string>
 </resources>

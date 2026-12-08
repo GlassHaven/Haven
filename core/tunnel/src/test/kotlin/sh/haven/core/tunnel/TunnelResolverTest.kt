@@ -298,6 +298,26 @@ class TunnelResolverTest {
         coVerify { mgr.release("profile-A") }
     }
 
+    @Test
+    fun socketDialerRoutesThroughTunnelAndStripsIpv6Brackets() = runTest {
+        val conn = mockk<TunneledConnection>(relaxed = true)
+        val tunnel = mockk<Tunnel> {
+            io.mockk.every { dial("200:dab9::1", 2022, 10_000) } returns conn
+        }
+        val mgr = mockk<TunnelManager> {
+            io.mockk.coEvery { acquire("ygg-1", any()) } returns tunnel
+        }
+        val resolver = TunnelResolver(mgr)
+
+        val dialer = resolver.socketDialer(profile(tunnelConfigId = "ygg-1"))
+        org.junit.Assert.assertNotNull(dialer)
+        val sock = dialer!!.invoke("[200:dab9::1]", 2022, 10_000)
+
+        assertTrue(sock is TunneledSocket)
+        assertEquals(2022, sock.port)
+        io.mockk.verify(exactly = 1) { tunnel.dial("200:dab9::1", 2022, 10_000) }
+    }
+
     private fun profile(
         tunnelConfigId: String? = null,
         proxyType: String? = null,

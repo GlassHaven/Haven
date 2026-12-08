@@ -30,6 +30,7 @@ class EtSession(
     private val onDataReceived: (ByteArray, Int, Int) -> Unit,
     private val onDisconnected: ((cleanExit: Boolean) -> Unit)? = null,
     private val verboseBuffer: ConcurrentLinkedQueue<String>? = null,
+    private val socketDialer: ((host: String, port: Int, timeoutMs: Int) -> java.net.Socket)? = null,
 ) : Closeable {
 
     @Volatile
@@ -71,6 +72,7 @@ class EtSession(
                 }
             },
             logger = logger,
+            socketDialer = socketDialer,
         )
         transport = t
         t.start(scope)

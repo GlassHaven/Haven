@@ -5504,6 +5504,9 @@ class ConnectionsViewModel @Inject constructor(
                 etPendingVerboseLogger = null
                 etSessionManager.updateStatus(sessionId, EtSessionManager.SessionState.Status.ERROR)
                 etSessionManager.removeSession(sessionId)
+                if (!etSessionManager.isProfileConnected(profile.id)) {
+                    runCatching { tunnelResolver.release(profile.id) }
+                }
                 val msg = e.message ?: ""
                 val isAuthMessage =
                     msg.contains("Auth fail", ignoreCase = true) ||
@@ -5841,6 +5844,9 @@ class ConnectionsViewModel @Inject constructor(
                     etSessionManager.updateStatus(sessionId, EtSessionManager.SessionState.Status.ERROR)
                     _error.value = e.message ?: "Eternal Terminal connection failed"
                     etSessionManager.removeSession(sessionId)
+                    if (!etSessionManager.isProfileConnected(profile.id)) {
+                        runCatching { tunnelResolver.release(profile.id) }
+                    }
                 } finally {
                     _connectingProfileId.value = null
                 }
@@ -6640,6 +6646,7 @@ class ConnectionsViewModel @Inject constructor(
         }
 
         val etTransportLogBuffer = if (verboseLogger != null) java.util.concurrent.ConcurrentLinkedQueue<String>() else null
+        val socketDialer = tunnelResolver.socketDialer(profile)
         withContext(Dispatchers.IO) {
             etSessionManager.connectSession(
                 sessionId = sessionId,
@@ -6649,6 +6656,7 @@ class ConnectionsViewModel @Inject constructor(
                 passkey = etPasskey,
                 sshClient = client,
                 verboseBuffer = etTransportLogBuffer,
+                socketDialer = socketDialer,
             )
         }
 
@@ -8107,6 +8115,9 @@ class ConnectionsViewModel @Inject constructor(
             connectionLogRepository.logEvent(profile.id, ConnectionLog.Status.FAILED, details = e.message, verboseLog = verboseLogger?.drain())
             etSessionManager.updateStatus(sessionId, EtSessionManager.SessionState.Status.ERROR)
             etSessionManager.removeSession(sessionId)
+            if (!etSessionManager.isProfileConnected(profile.id)) {
+                runCatching { tunnelResolver.release(profile.id) }
+            }
             throw e
         }
     }

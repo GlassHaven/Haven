@@ -60,7 +60,8 @@ class TunnelResolver @Inject constructor(
         port: Int,
         timeoutMs: Int,
     ): TunneledConnection? {
-        tunnelFor(profile)?.let { return it.dial(host, port, timeoutMs) }
+        val cleanHost = host.trim().removeSurrounding("[", "]")
+        tunnelFor(profile)?.let { return it.dial(cleanHost, port, timeoutMs) }
         if (profile.tunnelConfigId != null) {
             Log.i(TAG, "tunnel ${profile.tunnelConfigId} unavailable — dialling ${LogRedact.host(host, port)} directly (rides any system VPN routing)")
             // Expected case: the tunnel bring-up was refused because the
@@ -249,13 +250,14 @@ class TunnelResolver @Inject constructor(
     ): ((String, Int, Int) -> java.net.Socket)? {
         tunnelFor(profile)?.let { tunnel ->
             return { host, port, timeoutMs ->
-                val conn = tunnel.dial(host, port, timeoutMs)
-                TunneledSocket(conn, host, port)
+                val cleanHost = host.trim().removeSurrounding("[", "]")
+                val conn = tunnel.dial(cleanHost, port, timeoutMs)
+                TunneledSocket(conn, cleanHost, port)
             }
         }
         proxySocketFactoryFor(profile)?.let { factory ->
             return { host, port, _ ->
-                factory.createSocket(host, port)
+                factory.createSocket(host.trim().removeSurrounding("[", "]"), port)
             }
         }
         return null

@@ -43,6 +43,8 @@ class EtSessionManager @Inject constructor(
         val sshClient: Closeable? = null,
         /** Buffer for capturing transport logs when verbose logging is enabled. */
         val verboseBuffer: ConcurrentLinkedQueue<String>? = null,
+        /** Optional tunnel/proxy dialer so ET port 2022 routes through the profile's tunnel (#952). */
+        val socketDialer: ((String, Int, Int) -> java.net.Socket)? = null,
     ) {
         enum class Status { CONNECTING, CONNECTED, DISCONNECTED, ERROR }
     }
@@ -89,11 +91,12 @@ class EtSessionManager @Inject constructor(
         passkey: String,
         sshClient: Closeable? = null,
         verboseBuffer: ConcurrentLinkedQueue<String>? = null,
+        socketDialer: ((String, Int, Int) -> java.net.Socket)? = null,
     ) {
         _sessions.value[sessionId]
             ?: throw IllegalStateException("Session $sessionId not found")
 
-        Log.d(TAG, "Connecting ET session: $serverHost:$etPort clientId=${clientId.take(6)}... (ssh kept alive: ${sshClient != null})")
+        Log.d(TAG, "Connecting ET session: $serverHost:$etPort clientId=${clientId.take(6)}... (ssh kept alive: ${sshClient != null}, tunneled: ${socketDialer != null})")
 
         _sessions.update { map ->
             val existing = map[sessionId] ?: return@update map
@@ -105,6 +108,7 @@ class EtSessionManager @Inject constructor(
                 passkey = passkey,
                 sshClient = sshClient,
                 verboseBuffer = verboseBuffer,
+                socketDialer = socketDialer,
             ))
         }
     }
@@ -167,6 +171,7 @@ class EtSessionManager @Inject constructor(
                 }
             },
             verboseBuffer = session.verboseBuffer,
+            socketDialer = session.socketDialer,
         )
 
         _sessions.update { map ->

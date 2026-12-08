@@ -41,10 +41,11 @@ class YggdrasilTunnel internal constructor(
     private var socksCached: InetSocketAddress? = null
 
     override fun dial(host: String, port: Int, timeoutMs: Int): TunneledConnection {
+        val cleanHost = host.trim().removeSurrounding("[", "]")
         val conn = try {
-            native.dial(host, port.toLong(), timeoutMs.toLong())
+            native.dial(cleanHost, port.toLong(), timeoutMs.toLong())
         } catch (e: Exception) {
-            throw IOException(yggdrasilDialFailureMessage(host, port, e.message), e)
+            throw IOException(yggdrasilDialFailureMessage(cleanHost, port, e.message), e)
         }
         return YggdrasilConnection(conn)
     }
@@ -171,10 +172,11 @@ private class YggdrasilDatagramSocket(
 ) : TunneledDatagramSocket {
 
     override fun send(data: ByteArray, host: String, port: Int) {
+        val cleanHost = host.trim().removeSurrounding("[", "]")
         try {
-            udp.writeTo(data, host, port.toLong())
+            udp.writeTo(data, cleanHost, port.toLong())
         } catch (e: Exception) {
-            throw IOException("Yggdrasil UDP writeTo $host:$port failed: ${e.message}", e)
+            throw IOException("Yggdrasil UDP writeTo $cleanHost:$port failed: ${e.message}", e)
         }
     }
 

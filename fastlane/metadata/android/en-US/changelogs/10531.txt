@@ -1,0 +1,2 @@
+- Default Resize terminal for keyboard to Auto with inner-pane-aware tmux/byobu tracking: standalone TUIs and tmux inner TUIs or split panes auto-resize above the keyboard while plain shells and single primary-screen tmux panes avoid SIGWINCH rescrolls (#936, thanks excurso, AlphaDE).
+- Pan smoothly across keyboard-covered rows on un-resized grids without entering tmux copy-mode, and latch pre-SIGWINCH frames across SSH round-trips so remote TUI redraws do not flash cropped frames (#936).

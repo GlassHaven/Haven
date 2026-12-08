@@ -5,6 +5,12 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.35
+
+- Default `Settings -> Terminal -> Resize terminal for keyboard` back to `Auto` with inner-pane-aware multiplexer tracking: standalone alternate-screen TUIs (`vim`, `htop`, `mc`, `less`) automatically resize (`SIGWINCH`) above the soft keyboard while plain shells and primary-screen mouse-mode CLIs stay un-reflowed, and Haven-managed `tmux` / `byobu` sessions track session-scoped `#{alternate_on}` and `#{window_panes}` via stripped OSC title markers so single primary-screen `tmux` panes avoid `SIGWINCH` transcript rescrolls while inner TUIs and split panes auto-resize (#936, thanks excurso, AlphaDE).
+- Add bidirectional local touch and two-finger viewport panning across keyboard-covered rows (`[0, coveredPx]`) in `termlib` when a terminal grid is un-reflowed (`Off` or single-pane `tmux` under `Auto`), letting users pan smoothly between row 0 and the bottom `tmux` status bar without triggering `tmux` copy-mode and snapping back to the cursor on typing (#936, thanks AlphaDE).
+- Latch the pre-`SIGWINCH` snapshot across the initial SSH round-trip (`180 ms` cap) on alternate-screen resizes in `termlib` so remote TUIs and `tmux` redraw in one step without an intermediate locally-cropped frame, and extend high-velocity scroll-flood coalescing across mid-dump pauses (#936).
+
 ## v6.0.34
 
 - Add a direct `Settings -> Tunnels` section that opens `TunnelsScreen` without editing a connection profile first, matching the existing desktop routing guidance across all 13 locales and making standalone local proxy and VPN tunnels (`WireGuard`, `Tailscale`, `NetBird`, `OpenVPN`, `AnyConnect`, `Yggdrasil`, and `stunnel`) reachable directly from `Settings` (#937, thanks excurso).

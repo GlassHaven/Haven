@@ -2081,6 +2081,7 @@ Add a new WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN, AnyConnect, stunnel
 - `stunnelUnderlayNetwork` (string) — Optional physical Android network to bind direct stunnel TLS sockets to (#876): WIFI, CELLULAR, or ETHERNET (omit or DEFAULT for system default route; ignored when stunnelUnderlayTunnelId is set).
 - `stunnelUnderlayTunnelId` (string) — Optional saved carrier tunnel id (from list_tunnels) whose SOCKS5 listener carries outbound stunnel TLS connections (#876).
 - `stunnelUpstreamMode` (string) — Protocol behind server-side stunnel: SOCKS5 (default, supports stunnel `protocol = socks` and external SOCKS5 proxies), HTTP_PROXY, or RAW_TCP.
+- `stunnelVerifyHost` (string) — Optional expected server certificate hostname (`stunnel` `checkHost`) checked against X.509 SAN/CN when different from `stunnelSni` (for example when SNI routes to an internal stunnel service). Defaults to `stunnelSni` when set, otherwise `stunnelServer` host.
 - `stunnelVerifyHostname` (boolean) — Verify X.509 SAN/CN against stunnelSni (or stunnelServer host) in CUSTOM_CA mode. Optional, default true.
 - `tailscaleAuthKey` (string) — Tailscale single-use authkey (tskey-auth-...). Required when type=TAILSCALE.
 - `tailscaleControlUrl` (string) — Self-hosted Headscale coordination URL. Optional — empty defaults to controlplane.tailscale.com.

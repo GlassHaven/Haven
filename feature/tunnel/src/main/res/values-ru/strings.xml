@@ -118,6 +118,8 @@
     <string name="tunnel_stunnel_server_help">Удалённый адрес stunnel, например proxy.example.com:443 или 203.0.113.10:8443.</string>
     <string name="tunnel_stunnel_sni_label">Пользовательский SNI (необязательно)</string>
     <string name="tunnel_stunnel_sni_help">Имя сервера TLS (SNI) в ClientHello. Оставьте пустым, чтобы использовать имя хоста сервера (для IP-адресов не отправляется).</string>
+    <string name="tunnel_stunnel_check_host_label">Имя хоста сертификата (необязательно)</string>
+    <string name="tunnel_stunnel_check_host_help">Ожидаемое имя хоста X.509 SAN/CN (stunnel checkHost), если оно отличается от SNI. Оставьте пустым для проверки по SNI или имени сервера.</string>
     <string name="tunnel_stunnel_upstream_label">Сервис за stunnel</string>
     <string name="tunnel_stunnel_upstream_socks5">Прокси SOCKS5 (protocol = socks / dante / microsocks)</string>
     <string name="tunnel_stunnel_upstream_http">HTTP-прокси (Squid / Tinyproxy / HTTP CONNECT)</string>

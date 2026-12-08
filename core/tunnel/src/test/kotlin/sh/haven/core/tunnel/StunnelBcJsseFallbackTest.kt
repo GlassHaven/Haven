@@ -188,12 +188,13 @@ class StunnelBcJsseFallbackTest {
             )
             assertEquals(fetched.leafSha256, pinnedCheck.leafSha256)
 
-            // 3. Test TLS with CUSTOM_CA (directly pasted self-signed Ed25519 PEM + SAN verification)
+            // 3. Test TLS with CUSTOM_CA + separate internal SNI vs certificate verifyHost (checkHost)
             val customCaCheck = StunnelTunnel.probeServer(
                 config = StunnelConfigBlob(
                     host = "127.0.0.1",
                     port = srv.port,
-                    sni = "stunnel-ed.example.test",
+                    sni = "socks-internal.route",
+                    verifyHost = "stunnel-ed.example.test",
                     upstreamMode = StunnelUpstreamMode.RAW_TCP,
                     trustMode = StunnelTrustMode.CUSTOM_CA,
                     caPem = srv.certPem,
@@ -203,7 +204,30 @@ class StunnelBcJsseFallbackTest {
                 checkResumption = false,
                 primarySocketCustomizer = { restrictToBoringSslSigAlgs(it) },
             )
+            assertEquals("socks-internal.route", customCaCheck.sniSent)
             assertEquals(fetched.leafSha256, customCaCheck.leafSha256)
+
+            // Without verifyHost, sni = "socks-internal.route" does not match cert SAN "stunnel-ed.example.test"
+            var sniMismatchRejected = false
+            try {
+                StunnelTunnel.probeServer(
+                    config = StunnelConfigBlob(
+                        host = "127.0.0.1",
+                        port = srv.port,
+                        sni = "socks-internal.route",
+                        upstreamMode = StunnelUpstreamMode.RAW_TCP,
+                        trustMode = StunnelTrustMode.CUSTOM_CA,
+                        caPem = srv.certPem,
+                        verifyHostname = true,
+                    ),
+                    verifyTrust = true,
+                    checkResumption = false,
+                    primarySocketCustomizer = { restrictToBoringSslSigAlgs(it) },
+                )
+            } catch (_: SSLHandshakeException) {
+                sniMismatchRejected = true
+            }
+            assertTrue("Expected SAN mismatch when sni differs from cert SAN and verifyHost is blank", sniMismatchRejected)
 
             // 4. Live StunnelTunnel data transfer + single-fallback latching
             val primaryAttempts = AtomicInteger(0)

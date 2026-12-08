@@ -118,6 +118,8 @@
     <string name="tunnel_stunnel_server_help">リモートの stunnel エンドポイント（例: proxy.example.com:443 または 203.0.113.10:8443）。</string>
     <string name="tunnel_stunnel_sni_label">カスタム SNI（任意）</string>
     <string name="tunnel_stunnel_sni_help">ClientHello で送信する TLS Server Name Indication。空欄の場合はサーバーのホスト名を使用します（IP アドレス直接指定時は省略）。</string>
+    <string name="tunnel_stunnel_check_host_label">証明書のホスト名（任意）</string>
+    <string name="tunnel_stunnel_check_host_help">SNI と異なる場合に検証する X.509 SAN/CN ホスト名（stunnel の checkHost）。空欄の場合は SNI またはサーバーのホスト名で検証します。</string>
     <string name="tunnel_stunnel_upstream_label">stunnel 背後の上流サービス</string>
     <string name="tunnel_stunnel_upstream_socks5">SOCKS5 プロキシ (protocol = socks / dante / microsocks)</string>
     <string name="tunnel_stunnel_upstream_http">HTTP プロキシ (Squid / Tinyproxy / HTTP CONNECT)</string>

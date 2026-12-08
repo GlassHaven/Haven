@@ -111,6 +111,8 @@
     <string name="tunnel_stunnel_server_help">远程 stunnel 地址，例如 proxy.example.com:443 或 203.0.113.10:8443。</string>
     <string name="tunnel_stunnel_sni_label">自定义 SNI（可选）</string>
     <string name="tunnel_stunnel_sni_help">在 ClientHello 中发送的 TLS 服务器名称指示。留空则使用服务器主机名（纯 IP 地址自动省略 SNI）。</string>
+    <string name="tunnel_stunnel_check_host_label">证书主机名（可选）</string>
+    <string name="tunnel_stunnel_check_host_help">当与 SNI 不同时用于校验的 X.509 SAN/CN 主机名（对应 stunnel checkHost）。留空则默认按 SNI 或服务器主机名校验。</string>
     <string name="tunnel_stunnel_upstream_label">stunnel 后端上游服务</string>
     <string name="tunnel_stunnel_upstream_socks5">SOCKS5 代理 (protocol = socks / dante / microsocks)</string>
     <string name="tunnel_stunnel_upstream_http">HTTP 代理 (Squid / Tinyproxy / HTTP CONNECT)</string>

@@ -100,6 +100,13 @@ data class StunnelConfigBlob(
     val port: Int = DEFAULT_PORT,
     /** Optional TLS SNI `server_name` override; defaults to [host] when blank and [host] is a DNS name. */
     val sni: String = "",
+    /**
+     * Optional server certificate hostname (`stunnel` `checkHost`) checked against the
+     * certificate's X.509 SAN/CN when different from [sni] (for example when SNI is used
+     * by server-side `stunnel` to route traffic to an internal virtual service).
+     * Defaults to [sni] when set, otherwise [host].
+     */
+    val verifyHost: String = "",
     val upstreamMode: StunnelUpstreamMode = StunnelUpstreamMode.SOCKS5,
     /** Local loopback bind port (`0` = OS-assigned ephemeral port; `1..65535` = fixed port on `127.0.0.1`). */
     val localPort: Int = 0,
@@ -132,12 +139,14 @@ data class StunnelConfigBlob(
 
     /**
      * Hostname or IP literal checked by X.509 SAN/CN endpoint identification:
-     * prefers [sni] when overridden (matching `stunnel`'s `sni` + cert matching),
-     * falling back to [host].
+     * prefers explicit [verifyHost] (`stunnel` `checkHost`), then [sni], falling
+     * back to [host].
      */
     fun effectiveVerifyHost(): String {
-        val explicit = sni.trim()
-        if (explicit.isNotEmpty()) return explicit
+        val explicitVerify = verifyHost.trim().removeSurrounding("[", "]")
+        if (explicitVerify.isNotEmpty()) return explicitVerify
+        val explicitSni = sni.trim()
+        if (explicitSni.isNotEmpty()) return explicitSni
         return host.trim().removeSurrounding("[", "]")
     }
 
@@ -146,6 +155,7 @@ data class StunnelConfigBlob(
             put("host", host.trim().removeSurrounding("[", "]"))
             put("port", port)
             if (sni.isNotBlank()) put("sni", sni.trim())
+            if (verifyHost.isNotBlank()) put("verifyHost", verifyHost.trim().removeSurrounding("[", "]"))
             put("upstreamMode", upstreamMode.name)
             if (localPort > 0) put("localPort", localPort)
             put("trustMode", trustMode.name)
@@ -182,6 +192,7 @@ data class StunnelConfigBlob(
                     host = host,
                     port = port,
                     sni = json.optString("sni", "").trim(),
+                    verifyHost = json.optString("verifyHost", "").trim().removeSurrounding("[", "]"),
                     upstreamMode = StunnelUpstreamMode.fromStorage(json.optString("upstreamMode", "SOCKS5")),
                     localPort = localPort,
                     trustMode = StunnelTrustMode.fromStorage(json.optString("trustMode", "SYSTEM_CA")),

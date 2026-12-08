@@ -261,6 +261,7 @@ class TunnelViewModel @Inject constructor(
                 host = parsedEndpoint.first,
                 port = parsedEndpoint.second,
                 sni = form.sni.trim(),
+                verifyHost = form.verifyHost.trim().removeSurrounding("[", "]"),
             )
         }
         _stunnelProbeState.value = StunnelProbeUiState.Running
@@ -968,6 +969,7 @@ class TunnelViewModel @Inject constructor(
             host = endpoint.first,
             port = endpoint.second,
             sni = form.sni.trim(),
+            verifyHost = form.verifyHost.trim().removeSurrounding("[", "]"),
             upstreamMode = form.upstreamMode,
             localPort = localPort,
             trustMode = form.trustMode,
@@ -1077,6 +1079,7 @@ data class AnyConnectForm(
 data class StunnelForm(
     val server: String = "",
     val sni: String = "",
+    val verifyHost: String = "",
     val upstreamMode: StunnelUpstreamMode = StunnelUpstreamMode.SOCKS5,
     val localPort: String = "",
     val trustMode: StunnelTrustMode = StunnelTrustMode.SYSTEM_CA,
@@ -1099,6 +1102,7 @@ data class StunnelForm(
             return StunnelForm(
                 server = formattedServer,
                 sni = blob.sni,
+                verifyHost = blob.verifyHost,
                 upstreamMode = blob.upstreamMode,
                 localPort = blob.localPort.takeIf { it > 0 }?.toString().orEmpty(),
                 trustMode = blob.trustMode,
@@ -1158,6 +1162,7 @@ data class StunnelForm(
                 host = endpoint.first,
                 port = endpoint.second,
                 sni = sni.trim(),
+                verifyHost = verifyHost.trim().removeSurrounding("[", "]"),
                 upstreamMode = upstreamMode,
                 localPort = parsedLocalPort,
                 trustMode = trustMode,

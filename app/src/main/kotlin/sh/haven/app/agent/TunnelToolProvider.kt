@@ -73,6 +73,7 @@ internal class TunnelToolProvider(
                 string("accessJumpDestination", "Optional `Cf-Access-Jump-Destination` value for bastion-mode multi-target tunnels (e.g. internal-host:22).")
                 string("stunnelServer", "Remote stunnel endpoint (`host`, `host:port`, `[ipv6]:port`; defaults to port 443). Required when type=STUNNEL (#937).")
                 string("stunnelSni", "Optional custom TLS SNI server_name override for STUNNEL. Defaults to stunnelServer host when blank (or omitted for bare IP literals).")
+                string("stunnelVerifyHost", "Optional expected server certificate hostname (`stunnel` `checkHost`) checked against X.509 SAN/CN when different from `stunnelSni` (for example when SNI routes to an internal stunnel service). Defaults to `stunnelSni` when set, otherwise `stunnelServer` host.")
                 string("stunnelUpstreamMode", "Protocol behind server-side stunnel: SOCKS5 (default, supports stunnel `protocol = socks` and external SOCKS5 proxies), HTTP_PROXY, or RAW_TCP.")
                 integer("stunnelLocalPort", "Optional fixed local 127.0.0.1 bind port (0 = OS-assigned ephemeral port; 1..65535 = fixed port such as 1080 or 8080).")
                 string("stunnelTrustMode", "Server certificate verification mode for STUNNEL: SYSTEM_CA (default), CUSTOM_CA, or PINNED_CERT.")
@@ -326,6 +327,7 @@ internal class TunnelToolProvider(
                     host = host,
                     port = port,
                     sni = args.optString("stunnelSni").trim(),
+                    verifyHost = args.optString("stunnelVerifyHost").trim().removeSurrounding("[", "]"),
                     upstreamMode = upstreamMode,
                     localPort = localPort,
                     trustMode = trustMode,

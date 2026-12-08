@@ -1748,6 +1748,19 @@ fun StunnelFields(
             modifier = Modifier.fillMaxWidth(),
             textStyle = mono,
         )
+        OutlinedTextField(
+            value = form.verifyHost,
+            onValueChange = { onChange(form.copy(verifyHost = it)) },
+            label = { Text(stringResource(R.string.tunnel_stunnel_check_host_label)) },
+            placeholder = { Text("server.example.com", fontFamily = FontFamily.Monospace) },
+            supportingText = { Text(stringResource(R.string.tunnel_stunnel_check_host_help)) },
+            singleLine = true,
+            enabled = form.trustMode == StunnelTrustMode.SYSTEM_CA ||
+                (form.trustMode == StunnelTrustMode.CUSTOM_CA && form.verifyHostname),
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Uri),
+            modifier = Modifier.fillMaxWidth(),
+            textStyle = mono,
+        )
         ExposedDropdownMenuBox(
             expanded = upstreamExpanded,
             onExpandedChange = { upstreamExpanded = it },

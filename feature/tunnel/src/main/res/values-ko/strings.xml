@@ -109,6 +109,8 @@
     <string name="tunnel_stunnel_server_help">원격 stunnel 엔드포인트 (예: proxy.example.com:443 또는 203.0.113.10:8443).</string>
     <string name="tunnel_stunnel_sni_label">사용자 지정 SNI (선택)</string>
     <string name="tunnel_stunnel_sni_help">ClientHello에 전송할 TLS Server Name Indication입니다. 비워 두면 서버 호스트 이름을 사용합니다(순수 IP 주소는 생략).</string>
+    <string name="tunnel_stunnel_check_host_label">인증서 호스트 이름 (선택)</string>
+    <string name="tunnel_stunnel_check_host_help">SNI와 다를 때 검증할 예상 X.509 SAN/CN 호스트 이름(stunnel checkHost)입니다. 비워 두면 SNI 또는 서버 호스트 이름과 대조합니다.</string>
     <string name="tunnel_stunnel_upstream_label">stunnel 뒤의 업스트림 서비스</string>
     <string name="tunnel_stunnel_upstream_socks5">SOCKS5 프록시 (protocol = socks / dante / microsocks)</string>
     <string name="tunnel_stunnel_upstream_http">HTTP 프록시 (Squid / Tinyproxy / HTTP CONNECT)</string>

@@ -111,6 +111,8 @@
     <string name="tunnel_stunnel_server_help">عنوان stunnel البعيد، مثل proxy.example.com:443 أو 203.0.113.10:8443.</string>
     <string name="tunnel_stunnel_sni_label">SNI مخصّص (اختياري)</string>
     <string name="tunnel_stunnel_sni_help">اسم خادم TLS المرسل في ClientHello. اتركه فارغاً لاستخدام اسم مضيف الخادم (أو حذفه لعناوين IP المباشرة).</string>
+    <string name="tunnel_stunnel_check_host_label">اسم مضيف الشهادة (اختياري)</string>
+    <string name="tunnel_stunnel_check_host_help">اسم مضيف X.509 SAN/CN المتوقع (stunnel checkHost) عندما يختلف عن SNI. اتركه فارغًا لمطابقة SNI أو اسم مضيف الخادم.</string>
     <string name="tunnel_stunnel_upstream_label">الخدمة الخلفية وراء stunnel</string>
     <string name="tunnel_stunnel_upstream_socks5">وكيل SOCKS5 (protocol = socks / dante / microsocks)</string>
     <string name="tunnel_stunnel_upstream_http">وكيل HTTP (Squid / Tinyproxy / HTTP CONNECT)</string>

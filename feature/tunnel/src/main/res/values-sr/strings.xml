@@ -109,6 +109,8 @@
     <string name="tunnel_stunnel_server_help">Удаљена stunnel адреса, нпр. proxy.example.com:443 или 203.0.113.10:8443.</string>
     <string name="tunnel_stunnel_sni_label">Прилагођени SNI (опционо)</string>
     <string name="tunnel_stunnel_sni_help">TLS Server Name Indication послат у ClientHello поруци. Оставите празно да се користи име сервера (или изостави за чисте IP адресе).</string>
+    <string name="tunnel_stunnel_check_host_label">Име домаћина сертификата (опционо)</string>
+    <string name="tunnel_stunnel_check_host_help">Очекивано X.509 SAN/CN име домаћина (stunnel checkHost) када се разликује од SNI-ја. Оставите празно за проверу према SNI-ју или имену сервера.</string>
     <string name="tunnel_stunnel_upstream_label">Сервис иза stunnel-а</string>
     <string name="tunnel_stunnel_upstream_socks5">SOCKS5 прокси (protocol = socks / dante / microsocks)</string>
     <string name="tunnel_stunnel_upstream_http">HTTP прокси (Squid / Tinyproxy / HTTP CONNECT)</string>

@@ -118,6 +118,8 @@
     <string name="tunnel_stunnel_server_help">Entfernter stunnel-Endpunkt, z. B. proxy.example.com:443 oder 203.0.113.10:8443.</string>
     <string name="tunnel_stunnel_sni_label">Benutzerdefinierter SNI (optional)</string>
     <string name="tunnel_stunnel_sni_help">Im ClientHello gesendete TLS Server Name Indication. Leer lassen, um den Server-Hostnamen zu verwenden (bei reinen IP-Adressen wird kein SNI gesendet).</string>
+    <string name="tunnel_stunnel_check_host_label">Zertifikats-Hostname (optional)</string>
+    <string name="tunnel_stunnel_check_host_help">Erwarteter X.509-SAN/CN-Hostname (stunnel checkHost), falls abweichend vom SNI. Leer lassen, um SNI oder Server-Hostnamen zu prüfen.</string>
     <string name="tunnel_stunnel_upstream_label">Dienst hinter stunnel</string>
     <string name="tunnel_stunnel_upstream_socks5">SOCKS5-Proxy (protocol = socks / dante / microsocks)</string>
     <string name="tunnel_stunnel_upstream_http">HTTP-Proxy (Squid / Tinyproxy / HTTP CONNECT)</string>

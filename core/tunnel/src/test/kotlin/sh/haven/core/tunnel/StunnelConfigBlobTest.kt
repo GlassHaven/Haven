@@ -16,7 +16,8 @@ class StunnelConfigBlobTest {
         val original = StunnelConfigBlob(
             host = "203.0.113.42",
             port = 8443,
-            sni = "cdn.example.com",
+            sni = "socks-internal",
+            verifyHost = "gateway.example.com",
             upstreamMode = StunnelUpstreamMode.HTTP_PROXY,
             localPort = 1080,
             trustMode = StunnelTrustMode.CUSTOM_CA,
@@ -77,6 +78,15 @@ class StunnelConfigBlobTest {
         val ipWithCustomSni = StunnelConfigBlob(host = "203.0.113.10", port = 443, sni = "front.example.com")
         assertEquals("front.example.com", ipWithCustomSni.effectiveSniHost())
         assertEquals("front.example.com", ipWithCustomSni.effectiveVerifyHost())
+
+        val internalSniWithSeparateCertHost = StunnelConfigBlob(
+            host = "203.0.113.10",
+            port = 443,
+            sni = "socks-internal",
+            verifyHost = "cert.example.com",
+        )
+        assertEquals("socks-internal", internalSniWithSeparateCertHost.effectiveSniHost())
+        assertEquals("cert.example.com", internalSniWithSeparateCertHost.effectiveVerifyHost())
 
         val dnsNoSni = StunnelConfigBlob(host = "tunnel.example.com", port = 443)
         assertEquals("tunnel.example.com", dnsNoSni.effectiveSniHost())

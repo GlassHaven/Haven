@@ -109,6 +109,8 @@
     <string name="tunnel_stunnel_server_help">রিমোট stunnel এন্ডপয়েন্ট, যেমন proxy.example.com:443 বা 203.0.113.10:8443।</string>
     <string name="tunnel_stunnel_sni_label">কাস্টম SNI (ঐচ্ছিক)</string>
     <string name="tunnel_stunnel_sni_help">ClientHello-তে পাঠানো TLS Server Name Indication। সার্ভার হোস্টনেম ব্যবহার করতে খালি রাখুন (বা সরাসরি IP ঠিকানার ক্ষেত্রে বাদ দিন)।</string>
+    <string name="tunnel_stunnel_check_host_label">সার্টিফিকেট হোস্টনেম (ঐচ্ছিক)</string>
+    <string name="tunnel_stunnel_check_host_help">SNI থেকে আলাদা হলে প্রত্যাশিত X.509 SAN/CN হোস্টনেম (stunnel checkHost)। SNI বা সার্ভার হোস্টনেম মেলানোর জন্য খালি রাখুন।</string>
     <string name="tunnel_stunnel_upstream_label">stunnel-এর পেছনের আপস্ট্রিম সার্ভিস</string>
     <string name="tunnel_stunnel_upstream_socks5">SOCKS5 প্রক্সি (protocol = socks / dante / microsocks)</string>
     <string name="tunnel_stunnel_upstream_http">HTTP প্রক্সি (Squid / Tinyproxy / HTTP CONNECT)</string>

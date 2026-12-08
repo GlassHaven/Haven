@@ -169,6 +169,7 @@ fun DesktopManagerScreen(viewModel: DesktopViewModel = hiltViewModel()) {
     val installingServicePresetIds by viewModel.installingServicePresetIds.collectAsState()
     val importedRecipes by viewModel.importedRecipeManifest.collectAsState()
     val recipeImportDraft by viewModel.recipeImportDraft.collectAsState()
+    val recipeCatalogState by viewModel.recipeCatalogState.collectAsState()
     val installedApps by viewModel.installedApps.collectAsState()
     val scanningApps by viewModel.scanningApps.collectAsState()
     val defaultResolution by viewModel.appWindowDefaultResolution.collectAsState()
@@ -314,6 +315,7 @@ fun DesktopManagerScreen(viewModel: DesktopViewModel = hiltViewModel()) {
             onPinToHome = { viewModel.pinAppWindow(it) },
             onInstallPack = { viewModel.installAppPack(it) },
             onRemoveImportedPack = { viewModel.removeImportedRecipe(it) },
+            onBrowseCatalog = { viewModel.openRecipeCatalog() },
             onImportRecipe = { viewModel.openRecipeImportDialog() },
             onAdd = { viewModel.openAppWindowDialog(DesktopViewModel.AppWindowDraft()) },
             onBrowse = { viewModel.setShowInstalledApps(true) },
@@ -337,6 +339,7 @@ fun DesktopManagerScreen(viewModel: DesktopViewModel = hiltViewModel()) {
                 installingPresetIds = installingServicePresetIds,
                 onInstallPreset = { viewModel.installServicePreset(it) },
                 onRemoveImportedPreset = { viewModel.removeImportedRecipe(it) },
+                onBrowseCatalog = { viewModel.openRecipeCatalog() },
                 onImportRecipe = { viewModel.openRecipeImportDialog() },
                 onStart = { viewModel.startGuestService(it) },
                 onStop = { viewModel.stopGuestService(it) },
@@ -370,6 +373,40 @@ fun DesktopManagerScreen(viewModel: DesktopViewModel = hiltViewModel()) {
             onClearPreview = { viewModel.clearRecipeImportPreview() },
             onConfirm = { viewModel.confirmRecipeImport() },
             onDismiss = { viewModel.dismissRecipeImportDialog() },
+        )
+    }
+
+    recipeCatalogState?.let { catalogState ->
+        val catalogFamily = DistroCatalog.lookup(activeDistroId)?.family
+            ?: installedDistros.firstOrNull { it.id == activeDistroId }?.family
+        val catalogArch = remember(activeDistroId) {
+            val hostArch = sh.haven.core.local.proot.Arch.current()
+            when {
+                activeDistroId.endsWith("-x86_64") -> sh.haven.core.local.proot.Arch.X86_64
+                activeDistroId.endsWith("-aarch64") -> sh.haven.core.local.proot.Arch.AARCH64
+                activeDistroId.endsWith("-armv7") -> sh.haven.core.local.proot.Arch.ARM
+                else -> hostArch
+            }
+        }
+        val alreadyAddedIds = remember(importedRecipes) {
+            (importedRecipes.packs.map { it.id } + importedRecipes.services.map { it.id }).toSet()
+        }
+        RecipeCatalogDialog(
+            state = catalogState,
+            activeDistroId = activeDistroId,
+            activeFamily = catalogFamily,
+            activeArch = catalogArch,
+            alreadyAddedIds = alreadyAddedIds,
+            onUpdateUrl = { viewModel.updateRecipeCatalogUrl(it) },
+            onReload = { viewModel.loadRecipeCatalog() },
+            onResetUrl = { viewModel.resetRecipeCatalogUrl() },
+            onUpdateSearch = { viewModel.setRecipeCatalogSearch(it) },
+            onSetCompatibleOnly = { viewModel.setRecipeCatalogCompatibleOnly(it) },
+            onToggleSelect = { viewModel.toggleRecipeCatalogSelection(it) },
+            onInspect = { viewModel.inspectRecipeCatalogEntry(it) },
+            onClearInspect = { viewModel.clearRecipeCatalogInspection() },
+            onConfirmAdd = { viewModel.addSelectedCatalogRecipes() },
+            onDismiss = { viewModel.dismissRecipeCatalog() },
         )
     }
 
@@ -577,6 +614,7 @@ private fun AppWindowsSection(
     onPinToHome: (AppWindowDef) -> Unit,
     onInstallPack: (sh.haven.core.local.proot.GuestAppPack) -> Unit,
     onRemoveImportedPack: (String) -> Unit,
+    onBrowseCatalog: () -> Unit,
     onImportRecipe: () -> Unit,
     onAdd: () -> Unit,
     onBrowse: () -> Unit,
@@ -702,6 +740,7 @@ private fun AppWindowsSection(
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 TextButton(onClick = onBrowse) { Text(stringResource(AppR.string.app_desktop_browse_installed_apps)) }
                 TextButton(onClick = onAdd) { Text(stringResource(AppR.string.app_desktop_add_app_window)) }
+                TextButton(onClick = onBrowseCatalog) { Text(stringResource(AppR.string.app_recipe_catalog_button)) }
                 TextButton(onClick = onImportRecipe) { Text(stringResource(AppR.string.app_recipe_import_button)) }
             }
             HorizontalDivider()
@@ -724,6 +763,7 @@ private fun GuestServicesSection(
     installingPresetIds: Set<String>,
     onInstallPreset: (sh.haven.core.local.proot.GuestServicePreset) -> Unit,
     onRemoveImportedPreset: (String) -> Unit,
+    onBrowseCatalog: () -> Unit,
     onImportRecipe: () -> Unit,
     onStart: (String) -> Unit,
     onStop: (String) -> Unit,
@@ -847,11 +887,286 @@ private fun GuestServicesSection(
             }
 
             Spacer(Modifier.height(4.dp))
-            TextButton(onClick = onImportRecipe) {
-                Text(stringResource(AppR.string.app_recipe_import_button))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                TextButton(onClick = onBrowseCatalog) {
+                    Text(stringResource(AppR.string.app_recipe_catalog_button))
+                }
+                TextButton(onClick = onImportRecipe) {
+                    Text(stringResource(AppR.string.app_recipe_import_button))
+                }
             }
         }
     }
+}
+
+@Composable
+private fun RecipeCatalogDialog(
+    state: DesktopViewModel.RecipeCatalogState,
+    activeDistroId: String,
+    activeFamily: sh.haven.core.local.proot.PackageFamily?,
+    activeArch: sh.haven.core.local.proot.Arch?,
+    alreadyAddedIds: Set<String>,
+    onUpdateUrl: (String) -> Unit,
+    onReload: () -> Unit,
+    onResetUrl: () -> Unit,
+    onUpdateSearch: (String) -> Unit,
+    onSetCompatibleOnly: (Boolean) -> Unit,
+    onToggleSelect: (String) -> Unit,
+    onInspect: (String) -> Unit,
+    onClearInspect: () -> Unit,
+    onConfirmAdd: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    val inspecting = state.inspectingScript != null
+    val query = state.searchQuery.trim().lowercase()
+    val filteredPacks = remember(state.manifest, query, state.compatibleOnly, activeDistroId, activeFamily, activeArch) {
+        state.manifest?.packs.orEmpty().filter { pack ->
+            val matchesQuery = query.isEmpty() ||
+                pack.id.lowercase().contains(query) ||
+                pack.label.lowercase().contains(query) ||
+                pack.description.lowercase().contains(query)
+            val compatible = !state.compatibleOnly || (
+                (activeFamily == null || pack.packages.containsKey(activeFamily)) &&
+                    (activeArch == null || activeArch in pack.supportedArches) &&
+                    sh.haven.core.local.proot.matchesGuestDistro(pack.distroRules, activeDistroId)
+                )
+            matchesQuery && compatible
+        }
+    }
+    val filteredServices = remember(state.manifest, query, state.compatibleOnly, activeDistroId, activeFamily, activeArch) {
+        state.manifest?.services.orEmpty().filter { svc ->
+            val matchesQuery = query.isEmpty() ||
+                svc.id.lowercase().contains(query) ||
+                svc.label.lowercase().contains(query) ||
+                svc.description.lowercase().contains(query)
+            val compatible = !state.compatibleOnly || (
+                (activeFamily == null || svc.packages.containsKey(activeFamily)) &&
+                    (activeArch == null || activeArch in svc.supportedArches) &&
+                    sh.haven.core.local.proot.matchesGuestDistro(svc.distroRules, activeDistroId)
+                )
+            matchesQuery && compatible
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                if (inspecting) {
+                    state.inspectingTitle ?: stringResource(AppR.string.app_recipe_catalog_title)
+                } else {
+                    stringResource(AppR.string.app_recipe_catalog_title)
+                },
+            )
+        },
+        text = {
+            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
+                if (inspecting) {
+                    Surface(
+                        color = MaterialTheme.colorScheme.surfaceVariant,
+                        shape = MaterialTheme.shapes.small,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Box(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .height(260.dp)
+                                .verticalScroll(rememberScrollState())
+                                .padding(10.dp),
+                        ) {
+                            Text(
+                                text = state.inspectingScript.orEmpty(),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        }
+                    }
+                } else {
+                    Text(
+                        stringResource(AppR.string.app_recipe_catalog_description),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        OutlinedTextField(
+                            value = state.url,
+                            onValueChange = onUpdateUrl,
+                            label = { Text(stringResource(AppR.string.app_recipe_catalog_url_label)) },
+                            singleLine = true,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(6.dp))
+                        TextButton(onClick = onReload, enabled = !state.loading) {
+                            Text(stringResource(AppR.string.app_recipe_catalog_reload))
+                        }
+                    }
+                    if (state.url.trim() != sh.haven.core.local.proot.GuestRecipeRepository.DEFAULT_CATALOG_URL) {
+                        TextButton(onClick = onResetUrl, enabled = !state.loading) {
+                            Text(stringResource(AppR.string.app_recipe_catalog_reset_url))
+                        }
+                    }
+                    Spacer(Modifier.height(6.dp))
+                    OutlinedTextField(
+                        value = state.searchQuery,
+                        onValueChange = onUpdateSearch,
+                        label = { Text(stringResource(AppR.string.app_recipe_catalog_search_label)) },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(6.dp))
+                    FilterChip(
+                        selected = state.compatibleOnly,
+                        onClick = { onSetCompatibleOnly(!state.compatibleOnly) },
+                        label = { Text(stringResource(AppR.string.app_recipe_catalog_compatible_only)) },
+                    )
+                    if (state.loading) {
+                        Spacer(Modifier.height(8.dp))
+                        LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                    }
+                    state.error?.let { err ->
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = err,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+                    if (!state.loading && state.manifest != null) {
+                        Spacer(Modifier.height(8.dp))
+                        if (filteredPacks.isEmpty() && filteredServices.isEmpty()) {
+                            Text(
+                                stringResource(AppR.string.app_recipe_catalog_empty),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            )
+                        } else {
+                            if (filteredPacks.isNotEmpty()) {
+                                Text(
+                                    stringResource(AppR.string.app_recipe_catalog_packs_heading, filteredPacks.size),
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                filteredPacks.forEach { pack ->
+                                    val added = pack.id in alreadyAddedIds
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable(enabled = !added) { onToggleSelect(pack.id) }
+                                            .padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Checkbox(
+                                            checked = added || pack.id in state.selectedIds,
+                                            onCheckedChange = if (added) null else ({ onToggleSelect(pack.id) }),
+                                            enabled = !added,
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(pack.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                                            Text(
+                                                pack.description,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        if (added) {
+                                            Text(
+                                                stringResource(AppR.string.app_recipe_catalog_already_added),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                        }
+                                        TextButton(onClick = { onInspect(pack.id) }) {
+                                            Text(stringResource(AppR.string.app_recipe_catalog_inspect_script))
+                                        }
+                                    }
+                                    HorizontalDivider()
+                                }
+                            }
+                            if (filteredServices.isNotEmpty()) {
+                                Spacer(Modifier.height(8.dp))
+                                Text(
+                                    stringResource(AppR.string.app_recipe_catalog_services_heading, filteredServices.size),
+                                    style = MaterialTheme.typography.labelLarge,
+                                )
+                                Spacer(Modifier.height(4.dp))
+                                filteredServices.forEach { svc ->
+                                    val added = svc.id in alreadyAddedIds
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .clickable(enabled = !added) { onToggleSelect(svc.id) }
+                                            .padding(vertical = 4.dp),
+                                        verticalAlignment = Alignment.CenterVertically,
+                                    ) {
+                                        Checkbox(
+                                            checked = added || svc.id in state.selectedIds,
+                                            onCheckedChange = if (added) null else ({ onToggleSelect(svc.id) }),
+                                            enabled = !added,
+                                        )
+                                        Spacer(Modifier.width(6.dp))
+                                        Column(modifier = Modifier.weight(1f)) {
+                                            Text(svc.label, style = MaterialTheme.typography.bodyMedium, maxLines = 1)
+                                            Text(
+                                                svc.description,
+                                                style = MaterialTheme.typography.bodySmall,
+                                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                                maxLines = 2,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                        if (added) {
+                                            Text(
+                                                stringResource(AppR.string.app_recipe_catalog_already_added),
+                                                style = MaterialTheme.typography.labelSmall,
+                                                color = MaterialTheme.colorScheme.primary,
+                                            )
+                                            Spacer(Modifier.width(4.dp))
+                                        }
+                                        TextButton(onClick = { onInspect(svc.id) }) {
+                                            Text(stringResource(AppR.string.app_recipe_catalog_inspect_script))
+                                        }
+                                    }
+                                    HorizontalDivider()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        },
+        confirmButton = {
+            if (!inspecting) {
+                TextButton(
+                    onClick = onConfirmAdd,
+                    enabled = !state.loading && state.selectedIds.isNotEmpty(),
+                ) {
+                    Text(stringResource(AppR.string.app_recipe_catalog_add_selected, state.selectedIds.size))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(
+                onClick = { if (inspecting) onClearInspect() else onDismiss() },
+                enabled = !state.loading,
+            ) {
+                Text(
+                    if (inspecting) {
+                        stringResource(AppR.string.app_recipe_catalog_back)
+                    } else {
+                        stringResource(R.string.common_cancel)
+                    },
+                )
+            }
+        },
+    )
 }
 
 @Composable

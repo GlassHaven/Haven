@@ -315,7 +315,11 @@ internal class ProotAndGuestToolProvider(
             inputSchema = objectSchema {
                 string("json", "Raw GuestRecipeManifest JSON string to validate and import.")
                 string("url", "HTTPS URL to a GuestRecipeManifest JSON file (max 1 MiB).")
+                boolean("useCatalog", "If true and neither `json` nor `url` is supplied, fetch from the configured recipe catalog URL.")
                 string("sha256", "Optional 64-char hex SHA-256 pin verified against the fetched `url` manifest bytes.")
+                stringArray("ids", "Optional subset of pack/service ids from the manifest to import; omit to import all entries.")
+                string("setCatalogUrl", "Persist a custom default catalog HTTPS URL (pass empty string or `resetCatalogUrl:true` to restore the default).")
+                boolean("resetCatalogUrl", "Reset the persisted recipe catalog URL back to the default catalog.")
                 string("removeId", "Remove a single previously imported pack or service recipe by id.")
                 boolean("clear", "If true, remove all imported custom recipes.")
             },
@@ -323,14 +327,35 @@ internal class ProotAndGuestToolProvider(
             summarise = { args ->
                 when {
                     args.optBoolean("clear", false) -> "Clear all imported guest recipes?"
+                    args.optBoolean("resetCatalogUrl", false) -> "Reset guest recipe catalog URL to default?"
+                    args.has("setCatalogUrl") && !args.isNull("setCatalogUrl") ->
+                        "Set guest recipe catalog URL to ${args.optString("setCatalogUrl").ifBlank { "default" }}?"
                     args.optString("removeId").isNotBlank() ->
                         "Remove imported guest recipe '${args.optString("removeId")}'?"
                     args.optString("url").isNotBlank() ->
                         "Import guest recipes from ${args.optString("url")}?"
+                    args.optBoolean("useCatalog", false) ->
+                        "Import selected guest recipes from ${recipeRepository.catalogUrl.value}?"
                     else -> "Import custom guest recipe JSON into Haven?"
                 }
             },
         ) { args -> importGuestRecipesTool(args) },
+
+        "browse_guest_recipe_catalog" to ToolHandler(
+            description = "Fetch and filter the remote GuestRecipeManifest catalog (`schemaVersion: 1`, defaulting to Haven's published catalog or the user's configured catalog URL, #891). Read-only: shows compatibility with the active distro, whether each entry is already imported, and optional generated guest shell script previews. Use `import_guest_recipes` with `useCatalog:true` and `ids:[...]` to add chosen entries.",
+            inputSchema = objectSchema {
+                string("url", "Optional HTTPS catalog manifest URL override; defaults to the configured catalog URL.")
+                string("sha256", "Optional 64-char hex SHA-256 pin verified against the fetched catalog bytes.")
+                string("query", "Optional case-insensitive filter across id, label, and description.")
+                boolean("compatibleOnly", "Only include entries compatible with the active distro's package family, architecture, and `/etc/os-release` rules. Default false.")
+                boolean("includeScripts", "Include the generated guest shell script preview (`scriptPreview`) for each returned entry. Default false.")
+            },
+            consentLevel = ConsentLevel.ONCE_PER_SESSION,
+            summarise = { args ->
+                val target = args.optString("url").ifBlank { recipeRepository.catalogUrl.value }
+                "Fetch guest recipe catalog from $target"
+            },
+        ) { args -> browseGuestRecipeCatalogTool(args) },
 
         "export_guest_recipes" to ToolHandler(
             description = "Export Haven's GuestRecipeManifest JSON (`schemaVersion: 1`) for built-in and/or imported packs and service presets (#891), suitable for seeding or validating a standalone community recipe repository.",
@@ -828,6 +853,24 @@ internal class ProotAndGuestToolProvider(
             recipeRepository.clearImported()
             return JSONObject().apply { put("status", "cleared") }
         }
+        if (args.optBoolean("resetCatalogUrl", false)) {
+            val url = recipeRepository.setCatalogUrl(null)
+            return JSONObject().apply {
+                put("status", "catalog_url_updated")
+                put("catalogUrl", url)
+            }
+        }
+        if (args.has("setCatalogUrl") && !args.isNull("setCatalogUrl")) {
+            val saved = try {
+                recipeRepository.setCatalogUrl(args.optString("setCatalogUrl"))
+            } catch (e: sh.haven.core.local.proot.RecipeValidationException) {
+                throw McpError(-32602, e.message ?: "Invalid catalog URL")
+            }
+            return JSONObject().apply {
+                put("status", "catalog_url_updated")
+                put("catalogUrl", saved)
+            }
+        }
         val removeId = if (args.isNull("removeId")) "" else args.optString("removeId").trim()
         if (removeId.isNotEmpty()) {
             val removed = recipeRepository.removeImported(removeId)
@@ -836,30 +879,145 @@ internal class ProotAndGuestToolProvider(
                 put("removed", removed)
             }
         }
+        val selectedIds: Set<String>? = args.optJSONArray("ids")?.let { arr ->
+            buildSet {
+                for (i in 0 until arr.length()) {
+                    val v = arr.optString(i).trim()
+                    if (v.isNotEmpty()) add(v)
+                }
+            }
+        }
         val rawJson = if (args.isNull("json")) "" else args.optString("json")
         val url = if (args.isNull("url")) "" else args.optString("url").trim()
+        val useCatalog = args.optBoolean("useCatalog", false)
         val sha256 = if (args.isNull("sha256")) null else args.optString("sha256").trim().ifEmpty { null }
-        val manifestText = when {
-            rawJson.isNotBlank() -> rawJson
-            url.isNotBlank() -> try {
-                withContext(Dispatchers.IO) { recipeRepository.fetchManifestJson(url, sha256) }
-            } catch (e: sh.haven.core.local.proot.RecipeValidationException) {
-                throw McpError(-32602, e.message ?: "Invalid recipe manifest URL")
-            } catch (e: Exception) {
-                throw McpError(-32603, "Failed to fetch recipe manifest: ${e.message}")
-            }
-            else -> throw McpError(-32602, "Provide `json`, `url`, `removeId`, or `clear:true`")
-        }
         val summary = try {
-            recipeRepository.importJson(manifestText)
+            when {
+                rawJson.isNotBlank() -> recipeRepository.importJson(rawJson, selectedIds)
+                url.isNotBlank() -> {
+                    val manifestText = withContext(Dispatchers.IO) { recipeRepository.fetchManifestJson(url, sha256) }
+                    recipeRepository.importJson(manifestText, selectedIds)
+                }
+                useCatalog -> {
+                    val catalogManifest = withContext(Dispatchers.IO) {
+                        recipeRepository.fetchCatalogManifest(recipeRepository.catalogUrl.value, sha256)
+                    }
+                    recipeRepository.importManifest(catalogManifest, selectedIds)
+                }
+                else -> throw McpError(
+                    -32602,
+                    "Provide `json`, `url`, `useCatalog:true`, `setCatalogUrl`, `resetCatalogUrl:true`, `removeId`, or `clear:true`",
+                )
+            }
+        } catch (e: McpError) {
+            throw e
         } catch (e: sh.haven.core.local.proot.RecipeValidationException) {
             throw McpError(-32602, e.message ?: "Recipe validation failed")
+        } catch (e: Exception) {
+            throw McpError(-32603, "Failed to fetch or import recipe manifest: ${e.message}")
         }
         return JSONObject().apply {
             put("status", "imported")
             summary.sourceRepo?.let { put("sourceRepo", it) }
             put("importedPacks", JSONArray().apply { summary.packIds.forEach { put(it) } })
             put("importedServices", JSONArray().apply { summary.serviceIds.forEach { put(it) } })
+        }
+    }
+
+    private suspend fun browseGuestRecipeCatalogTool(args: JSONObject): JSONObject {
+        val targetUrl = (if (args.isNull("url")) "" else args.optString("url").trim())
+            .ifEmpty { recipeRepository.catalogUrl.value }
+        val sha256 = if (args.isNull("sha256")) null else args.optString("sha256").trim().ifEmpty { null }
+        val query = (if (args.isNull("query")) "" else args.optString("query").trim()).lowercase()
+        val compatibleOnly = args.optBoolean("compatibleOnly", false)
+        val includeScripts = args.optBoolean("includeScripts", false)
+        val manifest = try {
+            withContext(Dispatchers.IO) { recipeRepository.fetchCatalogManifest(targetUrl, sha256) }
+        } catch (e: sh.haven.core.local.proot.RecipeValidationException) {
+            throw McpError(-32602, e.message ?: "Invalid recipe catalog")
+        } catch (e: Exception) {
+            throw McpError(-32603, "Failed to fetch recipe catalog: ${e.message}")
+        }
+        val activeDistroId = prootManager.activeDistroId
+        val activeFamily = prootManager.activeDistro.family
+        val activeArch = when {
+            activeDistroId.endsWith("-x86_64") -> sh.haven.core.local.proot.Arch.X86_64
+            activeDistroId.endsWith("-aarch64") -> sh.haven.core.local.proot.Arch.AARCH64
+            activeDistroId.endsWith("-armv7") -> sh.haven.core.local.proot.Arch.ARM
+            else -> sh.haven.core.local.proot.Arch.current()
+        }
+        val packsArr = JSONArray()
+        for (p in manifest.packs) {
+            val matchesQuery = query.isEmpty() ||
+                p.id.lowercase().contains(query) ||
+                p.label.lowercase().contains(query) ||
+                p.description.lowercase().contains(query)
+            val compatible = p.packages.containsKey(activeFamily) &&
+                activeArch in p.supportedArches &&
+                sh.haven.core.local.proot.matchesGuestDistro(
+                    p.distroRules,
+                    activeDistroId,
+                    prootManager.activeRootfsDir,
+                )
+            if (!matchesQuery || (compatibleOnly && !compatible)) continue
+            packsArr.put(JSONObject().apply {
+                put("id", p.id)
+                put("label", p.label)
+                put("description", p.description)
+                put("alreadyImported", recipeRepository.isImportedPack(p.id))
+                put("compatibleWithActive", compatible)
+                put("families", JSONArray().apply { p.packages.keys.forEach { put(it.name) } })
+                put("supportedArches", JSONArray().apply {
+                    sh.haven.core.local.proot.Arch.entries.filter { it in p.supportedArches }.forEach { put(it.slug) }
+                })
+                put("distroRules", encodeDistroRules(p.distroRules))
+                if (includeScripts) {
+                    val fam = if (p.packages.containsKey(activeFamily)) activeFamily else p.packages.keys.first()
+                    put("scriptPreview", sh.haven.core.local.proot.GuestRecipeManifest.previewPackInstall(p, fam))
+                }
+            })
+        }
+        val servicesArr = JSONArray()
+        for (s in manifest.services) {
+            val matchesQuery = query.isEmpty() ||
+                s.id.lowercase().contains(query) ||
+                s.label.lowercase().contains(query) ||
+                s.description.lowercase().contains(query)
+            val compatible = s.packages.containsKey(activeFamily) &&
+                activeArch in s.supportedArches &&
+                sh.haven.core.local.proot.matchesGuestDistro(
+                    s.distroRules,
+                    activeDistroId,
+                    prootManager.activeRootfsDir,
+                )
+            if (!matchesQuery || (compatibleOnly && !compatible)) continue
+            servicesArr.put(JSONObject().apply {
+                put("id", s.id)
+                put("label", s.label)
+                put("description", s.description)
+                put("port", s.port)
+                put("alreadyImported", recipeRepository.isImportedService(s.id))
+                put("compatibleWithActive", compatible)
+                put("families", JSONArray().apply { s.packages.keys.forEach { put(it.name) } })
+                put("supportedArches", JSONArray().apply {
+                    sh.haven.core.local.proot.Arch.entries.filter { it in s.supportedArches }.forEach { put(it.slug) }
+                })
+                put("distroRules", encodeDistroRules(s.distroRules))
+                if (includeScripts) {
+                    val fam = if (s.packages.containsKey(activeFamily)) activeFamily else s.packages.keys.first()
+                    put("scriptPreview", sh.haven.core.local.proot.GuestRecipeManifest.previewServiceInstall(s, fam))
+                }
+            })
+        }
+        return JSONObject().apply {
+            put("catalogUrl", targetUrl)
+            manifest.sourceRepo?.let { put("sourceRepo", it) }
+            put("activeDistroId", activeDistroId)
+            put("activeFamily", activeFamily.name)
+            put("packCount", packsArr.length())
+            put("serviceCount", servicesArr.length())
+            put("packs", packsArr)
+            put("services", servicesArr)
         }
     }
 

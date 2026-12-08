@@ -476,4 +476,19 @@
     <string name="app_desktop_oci_auto">Авто</string>
     <string name="app_desktop_oci_confirm">Скачать</string>
     <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d МБ</string>
+    <string name="app_recipe_catalog_button">Обзор каталога…</string>
+    <string name="app_recipe_catalog_title">Каталог гостевых рецептов</string>
+    <string name="app_recipe_catalog_description">Просматривайте рецепты окон приложений и служб по URL каталога. Проверяйте сгенерированные shell-скрипты перед добавлением.</string>
+    <string name="app_recipe_catalog_url_label">HTTPS URL каталога</string>
+    <string name="app_recipe_catalog_reload">Загрузить</string>
+    <string name="app_recipe_catalog_reset_url">Сбросить URL</string>
+    <string name="app_recipe_catalog_search_label">Фильтр рецептов</string>
+    <string name="app_recipe_catalog_compatible_only">Совместимые с активным дистрибутивом</string>
+    <string name="app_recipe_catalog_inspect_script">Скрипт</string>
+    <string name="app_recipe_catalog_already_added">Добавлено</string>
+    <string name="app_recipe_catalog_empty">В этом каталоге нет подходящих рецептов.</string>
+    <string name="app_recipe_catalog_add_selected">Добавить выбранные (%1$d)</string>
+    <string name="app_recipe_catalog_packs_heading">Окна приложений (%1$d)</string>
+    <string name="app_recipe_catalog_services_heading">Гостевые службы (%1$d)</string>
+    <string name="app_recipe_catalog_back">Назад</string>
 </resources>

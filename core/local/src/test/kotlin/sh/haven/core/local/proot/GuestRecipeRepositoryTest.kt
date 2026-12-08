@@ -155,4 +155,118 @@ class GuestRecipeRepositoryTest {
             GuestRecipeRepository.decodeAndVerifyManifestBytes(body, expectedSha256 = "not-a-sha")
         }
     }
+
+    @Test
+    fun `persists custom catalog url validates https and supports selective recipe import`() {
+        val dir = Files.createTempDirectory("haven-recipes-catalog-url").toFile()
+        try {
+            val storeFile = File(dir, "proot/imported-recipes.json")
+            val repo = GuestRecipeRepository(storeFile)
+            assertEquals(GuestRecipeRepository.DEFAULT_CATALOG_URL, repo.catalogUrl.value)
+
+            assertThrows(RecipeValidationException::class.java) {
+                repo.setCatalogUrl("http://insecure.example.com/recipes.json")
+            }
+
+            val customUrl = "https://example.org/community/haven-recipes.json"
+            assertEquals(customUrl, repo.setCatalogUrl("  $customUrl  "))
+            assertEquals(customUrl, GuestRecipeRepository(storeFile).catalogUrl.value)
+
+            assertEquals(GuestRecipeRepository.DEFAULT_CATALOG_URL, repo.setCatalogUrl(""))
+            assertEquals(GuestRecipeRepository.DEFAULT_CATALOG_URL, GuestRecipeRepository(storeFile).catalogUrl.value)
+
+            val multiJson = """
+                {
+                  "schemaVersion": 1,
+                  "sourceRepo": "https://example.org/community",
+                  "packs": [
+                    {
+                      "id": "gimp",
+                      "label": "GIMP",
+                      "description": "Image editor.",
+                      "packages": {"APT": ["gimp"]},
+                      "verifyBinary": "usr/bin/gimp",
+                      "appLabel": "GIMP",
+                      "appCommand": "gimp"
+                    },
+                    {
+                      "id": "inkscape",
+                      "label": "Inkscape",
+                      "description": "Vector editor.",
+                      "packages": {"APT": ["inkscape"]},
+                      "verifyBinary": "usr/bin/inkscape",
+                      "appLabel": "Inkscape",
+                      "appCommand": "inkscape"
+                    }
+                  ],
+                  "services": [
+                    {
+                      "id": "redis",
+                      "label": "Redis",
+                      "description": "Key-value store.",
+                      "port": 6379,
+                      "packages": {"APT": ["redis-server"]},
+                      "verifyBinaries": ["usr/bin/redis-server"],
+                      "serviceCommand": "exec redis-server"
+                    }
+                  ]
+                }
+            """.trimIndent()
+
+            assertThrows(RecipeValidationException::class.java) {
+                repo.importJson(multiJson, selectedIds = setOf("missing-id"))
+            }
+            assertThrows(RecipeValidationException::class.java) {
+                repo.importJson(multiJson, selectedIds = emptySet())
+            }
+
+            val summary = repo.importJson(multiJson, selectedIds = setOf("inkscape", "redis"))
+            assertEquals(listOf("inkscape"), summary.packIds)
+            assertEquals(listOf("redis"), summary.serviceIds)
+            assertNull(repo.findPackById("gimp"))
+            assertNotNull(repo.findPackById("inkscape"))
+            assertNotNull(repo.findServicePresetById("redis"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `published docs recipes index json parses cleanly and has no built in collisions`() {
+        var cur: File? = File(System.getProperty("user.dir") ?: ".").canonicalFile
+        var indexFile: File? = null
+        while (cur != null) {
+            val candidate = File(cur, "docs/recipes/index.json")
+            if (candidate.isFile) {
+                indexFile = candidate
+                break
+            }
+            cur = cur.parentFile
+        }
+        val resolved = requireNotNull(indexFile) { "docs/recipes/index.json not found from working directory" }
+        val manifest = GuestRecipeManifest.parse(resolved.readText(Charsets.UTF_8))
+        assertEquals(GuestRecipeManifest.CURRENT_SCHEMA_VERSION, manifest.schemaVersion)
+        assertTrue("Expected published catalog packs", manifest.packs.isNotEmpty())
+        assertTrue("Expected published catalog services", manifest.services.isNotEmpty())
+
+        val dir = Files.createTempDirectory("haven-recipes-index-check").toFile()
+        try {
+            val repo = GuestRecipeRepository(File(dir, "imported-recipes.json"))
+            val summary = repo.importManifest(manifest)
+            assertEquals(manifest.packs.map { it.id }, summary.packIds)
+            assertEquals(manifest.services.map { it.id }, summary.serviceIds)
+            for (pack in manifest.packs) {
+                for (family in pack.packages.keys) {
+                    assertTrue(GuestRecipeManifest.previewPackInstall(pack, family).contains("set -e"))
+                }
+            }
+            for (service in manifest.services) {
+                for (family in service.packages.keys) {
+                    assertTrue(GuestRecipeManifest.previewServiceInstall(service, family).contains("set -e"))
+                }
+            }
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
 }

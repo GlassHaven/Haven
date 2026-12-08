@@ -458,4 +458,19 @@
     <string name="app_desktop_oci_auto">自動</string>
     <string name="app_desktop_oci_confirm">取得</string>
     <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d MB</string>
+    <string name="app_recipe_catalog_button">カタログを参照…</string>
+    <string name="app_recipe_catalog_title">ゲストレシピカタログ</string>
+    <string name="app_recipe_catalog_description">カタログ URL からアプリウィンドウやサービスのレシピを参照します。追加前に生成されたシェルスクリプトを確認できます。</string>
+    <string name="app_recipe_catalog_url_label">カタログ HTTPS URL</string>
+    <string name="app_recipe_catalog_reload">読み込み</string>
+    <string name="app_recipe_catalog_reset_url">URL をリセット</string>
+    <string name="app_recipe_catalog_search_label">レシピを絞り込む</string>
+    <string name="app_recipe_catalog_compatible_only">有効なディストロと互換</string>
+    <string name="app_recipe_catalog_inspect_script">スクリプト</string>
+    <string name="app_recipe_catalog_already_added">追加済み</string>
+    <string name="app_recipe_catalog_empty">一致するレシピがこのカタログにありません。</string>
+    <string name="app_recipe_catalog_add_selected">選択項目を追加 (%1$d)</string>
+    <string name="app_recipe_catalog_packs_heading">アプリウィンドウ (%1$d)</string>
+    <string name="app_recipe_catalog_services_heading">ゲストサービス (%1$d)</string>
+    <string name="app_recipe_catalog_back">戻る</string>
 </resources>

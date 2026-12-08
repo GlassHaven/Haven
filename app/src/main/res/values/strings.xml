@@ -503,4 +503,19 @@
     <string name="app_desktop_oci_auto">Auto</string>
     <string name="app_desktop_oci_confirm">Pull</string>
     <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d MB</string>
+    <string name="app_recipe_catalog_button">Browse catalog…</string>
+    <string name="app_recipe_catalog_title">Guest recipe catalog</string>
+    <string name="app_recipe_catalog_description">Browse app window and service recipes from the catalog URL. Inspect generated guest shell scripts before adding.</string>
+    <string name="app_recipe_catalog_url_label">Catalog HTTPS URL</string>
+    <string name="app_recipe_catalog_reload">Load</string>
+    <string name="app_recipe_catalog_reset_url">Reset URL</string>
+    <string name="app_recipe_catalog_search_label">Filter recipes</string>
+    <string name="app_recipe_catalog_compatible_only">Compatible with active distro</string>
+    <string name="app_recipe_catalog_inspect_script">Script</string>
+    <string name="app_recipe_catalog_already_added">Added</string>
+    <string name="app_recipe_catalog_empty">No matching recipes in this catalog.</string>
+    <string name="app_recipe_catalog_add_selected">Add selected (%1$d)</string>
+    <string name="app_recipe_catalog_packs_heading">App windows (%1$d)</string>
+    <string name="app_recipe_catalog_services_heading">Guest services (%1$d)</string>
+    <string name="app_recipe_catalog_back">Back</string>
 </resources>

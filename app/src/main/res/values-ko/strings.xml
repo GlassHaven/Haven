@@ -468,4 +468,19 @@
     <string name="app_desktop_oci_auto">자동</string>
     <string name="app_desktop_oci_confirm">가져오기</string>
     <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d MB</string>
+    <string name="app_recipe_catalog_button">카탈로그 찾아보기…</string>
+    <string name="app_recipe_catalog_title">게스트 레시피 카탈로그</string>
+    <string name="app_recipe_catalog_description">카탈로그 URL에서 앱 창 및 서비스 레시피를 찾아봅니다. 추가하기 전에 생성된 게스트 셸 스크립트를 확인하세요.</string>
+    <string name="app_recipe_catalog_url_label">카탈로그 HTTPS URL</string>
+    <string name="app_recipe_catalog_reload">불러오기</string>
+    <string name="app_recipe_catalog_reset_url">URL 초기화</string>
+    <string name="app_recipe_catalog_search_label">레시피 필터</string>
+    <string name="app_recipe_catalog_compatible_only">활성 배포판과 호환</string>
+    <string name="app_recipe_catalog_inspect_script">스크립트</string>
+    <string name="app_recipe_catalog_already_added">추가됨</string>
+    <string name="app_recipe_catalog_empty">이 카탈로그에 일치하는 레시피가 없습니다.</string>
+    <string name="app_recipe_catalog_add_selected">선택 항목 추가 (%1$d)</string>
+    <string name="app_recipe_catalog_packs_heading">앱 창 (%1$d)</string>
+    <string name="app_recipe_catalog_services_heading">게스트 서비스 (%1$d)</string>
+    <string name="app_recipe_catalog_back">뒤로</string>
 </resources>

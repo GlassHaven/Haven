@@ -478,4 +478,19 @@
     <string name="app_desktop_oci_auto">تلقائي</string>
     <string name="app_desktop_oci_confirm">سحب</string>
     <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d م.ب</string>
+    <string name="app_recipe_catalog_button">تصفح الفهرس…</string>
+    <string name="app_recipe_catalog_title">فهرس وصفات الضيف</string>
+    <string name="app_recipe_catalog_description">تصفح وصفات نوافذ التطبيقات والخدمات من رابط الفهرس. راجع أوامر الصدفة المولدة قبل الإضافة.</string>
+    <string name="app_recipe_catalog_url_label">رابط HTTPS للفهرس</string>
+    <string name="app_recipe_catalog_reload">تحميل</string>
+    <string name="app_recipe_catalog_reset_url">إعادة تعيين الرابط</string>
+    <string name="app_recipe_catalog_search_label">تصفية الوصفات</string>
+    <string name="app_recipe_catalog_compatible_only">متوافق مع التوزيعة النشطة</string>
+    <string name="app_recipe_catalog_inspect_script">السكربت</string>
+    <string name="app_recipe_catalog_already_added">مضاف</string>
+    <string name="app_recipe_catalog_empty">لا توجد وصفات مطابقة في هذا الفهرس.</string>
+    <string name="app_recipe_catalog_add_selected">إضافة المحدد (%1$d)</string>
+    <string name="app_recipe_catalog_packs_heading">نوافذ التطبيقات (%1$d)</string>
+    <string name="app_recipe_catalog_services_heading">خدمات الضيف (%1$d)</string>
+    <string name="app_recipe_catalog_back">رجوع</string>
 </resources>

@@ -64,8 +64,9 @@ Desktop environments:
 
 Under **Desktop → Manage**, each installed PRoot distro also supports single-app Wayland/Xwayland windows (**App windows**) and supervised loopback daemons (**Guest services**):
 
-- Built-in catalog presets cover GUI apps (`qmmp`, `audacious`, `dosbox`, `fs-uae`, `vice`) and local daemons (`mariadb` on `127.0.0.1:3306`), applying PRoot audio/GL config stanzas and verifying SHA-256 checksums on any auxiliary assets.
-- Tap **Import recipe…** (or call `import_guest_recipes` / `export_guest_recipes` over MCP) to load additional `schemaVersion: 1` JSON recipe manifests from an `https://` URL (with optional 64-hex SHA-256 manifest pinning) or a local `.json` file.
+- Built-in catalog presets cover GUI apps (`qmmp`, `audacious`, `dosbox`, `fs-uae`, `vice`) and local daemons (`mariadb` on `127.0.0.1:3306`, `ollama` on `127.0.0.1:11434`), applying PRoot audio/GL config stanzas and verifying SHA-256 checksums on any auxiliary assets.
+- Tap **Browse catalog…** (or call `browse_guest_recipe_catalog` over MCP) to browse and filter Haven's published `schemaVersion: 1` recipe index (`https://glasshaven.github.io/Haven/recipes/index.json`, backed by `docs/recipes/index.json`) or a persisted custom `https://` catalog URL, inspect any recipe's generated guest shell script, and selectively add chosen app packs or service presets.
+- Tap **Import recipe…** (or call `import_guest_recipes` / `export_guest_recipes` over MCP) to load additional `schemaVersion: 1` JSON recipe manifests directly from an `https://` URL (with optional 64-hex SHA-256 manifest pinning and selective `ids`) or a local `.json` file.
 - Before adding any imported recipe, Haven previews the full generated guest install script and supervised daemon command. Recipes validate package-family keys (`APK`, `APT`, `PACMAN`, `XBPS`), package tokens, rootfs-relative `verifyBinary` / `verifyBinaries` paths, `https://` + 64-hex `sha256` asset pins, optional `postInstallScript` blocks (for both app packs and service presets, running after `sha256sum -c` asset verification), `supportedArches` (`uname -m`), and optional `/etc/os-release` `distroRules` (`osId`, `minVersion`, and per-distro `extraPackages`).
 
 ---

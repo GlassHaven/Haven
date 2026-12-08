@@ -462,4 +462,19 @@
     <string name="app_desktop_oci_auto">Automatisch</string>
     <string name="app_desktop_oci_confirm">Abrufen</string>
     <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d MB</string>
+    <string name="app_recipe_catalog_button">Katalog durchsuchen…</string>
+    <string name="app_recipe_catalog_title">Gast-Rezeptkatalog</string>
+    <string name="app_recipe_catalog_description">App-Fenster- und Dienstrezepte über die Katalog-URL durchsuchen. Generierte Shell-Skripte vor dem Hinzufügen prüfen.</string>
+    <string name="app_recipe_catalog_url_label">Katalog-HTTPS-URL</string>
+    <string name="app_recipe_catalog_reload">Laden</string>
+    <string name="app_recipe_catalog_reset_url">URL zurücksetzen</string>
+    <string name="app_recipe_catalog_search_label">Rezepte filtern</string>
+    <string name="app_recipe_catalog_compatible_only">Kompatibel mit aktiver Distro</string>
+    <string name="app_recipe_catalog_inspect_script">Skript</string>
+    <string name="app_recipe_catalog_already_added">Hinzugefügt</string>
+    <string name="app_recipe_catalog_empty">Keine passenden Rezepte in diesem Katalog.</string>
+    <string name="app_recipe_catalog_add_selected">Auswahl hinzufügen (%1$d)</string>
+    <string name="app_recipe_catalog_packs_heading">App-Fenster (%1$d)</string>
+    <string name="app_recipe_catalog_services_heading">Gastdienste (%1$d)</string>
+    <string name="app_recipe_catalog_back">Zurück</string>
 </resources>

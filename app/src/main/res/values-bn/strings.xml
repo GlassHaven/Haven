@@ -462,4 +462,19 @@
     <string name="app_desktop_oci_auto">স্বয়ংক্রিয়</string>
     <string name="app_desktop_oci_confirm">পুল</string>
     <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d MB</string>
+    <string name="app_recipe_catalog_button">ক্যাটালগ ব্রাউজ করুন…</string>
+    <string name="app_recipe_catalog_title">গেস্ট রেসিপি ক্যাটালগ</string>
+    <string name="app_recipe_catalog_description">ক্যাটালগ URL থেকে অ্যাপ উইন্ডো ও সার্ভিস রেসিপি ব্রাউজ করুন। যোগ করার আগে তৈরিকৃত গেস্ট শেল স্ক্রিপ্ট দেখুন।</string>
+    <string name="app_recipe_catalog_url_label">ক্যাটালগ HTTPS URL</string>
+    <string name="app_recipe_catalog_reload">লোড</string>
+    <string name="app_recipe_catalog_reset_url">URL রিসেট করুন</string>
+    <string name="app_recipe_catalog_search_label">রেসিপি ফিল্টার করুন</string>
+    <string name="app_recipe_catalog_compatible_only">সক্রিয় ডিস্ট্রোর সাথে সামঞ্জস্যপূর্ণ</string>
+    <string name="app_recipe_catalog_inspect_script">স্ক্রিপ্ট</string>
+    <string name="app_recipe_catalog_already_added">যোগ করা হয়েছে</string>
+    <string name="app_recipe_catalog_empty">এই ক্যাটালগে কোনো মিল থাকা রেসিপি নেই।</string>
+    <string name="app_recipe_catalog_add_selected">নির্বাচিত যোগ করুন (%1$d)</string>
+    <string name="app_recipe_catalog_packs_heading">অ্যাপ উইন্ডো (%1$d)</string>
+    <string name="app_recipe_catalog_services_heading">গেস্ট সার্ভিস (%1$d)</string>
+    <string name="app_recipe_catalog_back">পিছনে</string>
 </resources>

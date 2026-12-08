@@ -462,4 +462,19 @@
     <string name="app_desktop_oci_auto">Auto</string>
     <string name="app_desktop_oci_confirm">Télécharger</string>
     <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d Mo</string>
+    <string name="app_recipe_catalog_button">Parcourir le catalogue…</string>
+    <string name="app_recipe_catalog_title">Catalogue de recettes invitées</string>
+    <string name="app_recipe_catalog_description">Parcourez les recettes de fenêtres applicatives et de services depuis l\'URL du catalogue. Inspectez les scripts shell générés avant l\'ajout.</string>
+    <string name="app_recipe_catalog_url_label">URL HTTPS du catalogue</string>
+    <string name="app_recipe_catalog_reload">Charger</string>
+    <string name="app_recipe_catalog_reset_url">Réinitialiser l\'URL</string>
+    <string name="app_recipe_catalog_search_label">Filtrer les recettes</string>
+    <string name="app_recipe_catalog_compatible_only">Compatible avec la distribution active</string>
+    <string name="app_recipe_catalog_inspect_script">Script</string>
+    <string name="app_recipe_catalog_already_added">Ajoutée</string>
+    <string name="app_recipe_catalog_empty">Aucune recette correspondante dans ce catalogue.</string>
+    <string name="app_recipe_catalog_add_selected">Ajouter la sélection (%1$d)</string>
+    <string name="app_recipe_catalog_packs_heading">Fenêtres applicatives (%1$d)</string>
+    <string name="app_recipe_catalog_services_heading">Services invités (%1$d)</string>
+    <string name="app_recipe_catalog_back">Retour</string>
 </resources>

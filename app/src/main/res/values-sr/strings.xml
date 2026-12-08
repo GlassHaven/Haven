@@ -428,5 +428,20 @@
     <string name="app_desktop_oci_auto">Аутоматски</string>
     <string name="app_desktop_oci_confirm">Преузми</string>
     <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d MB</string>
+    <string name="app_recipe_catalog_button">Прегледај каталог…</string>
+    <string name="app_recipe_catalog_title">Каталог гостујућих рецепата</string>
+    <string name="app_recipe_catalog_description">Прегледајте рецепте прозора апликација и сервиса са URL адресе каталога. Проверите генерисане shell скрипте пре додавања.</string>
+    <string name="app_recipe_catalog_url_label">HTTPS URL каталога</string>
+    <string name="app_recipe_catalog_reload">Учитај</string>
+    <string name="app_recipe_catalog_reset_url">Ресетуј URL</string>
+    <string name="app_recipe_catalog_search_label">Филтрирај рецепте</string>
+    <string name="app_recipe_catalog_compatible_only">Компатибилно са активном дистрибуцијом</string>
+    <string name="app_recipe_catalog_inspect_script">Скрипта</string>
+    <string name="app_recipe_catalog_already_added">Додато</string>
+    <string name="app_recipe_catalog_empty">Нема одговарајућих рецепата у овом каталогу.</string>
+    <string name="app_recipe_catalog_add_selected">Додај изабране (%1$d)</string>
+    <string name="app_recipe_catalog_packs_heading">Прозори апликација (%1$d)</string>
+    <string name="app_recipe_catalog_services_heading">Гостујући сервиси (%1$d)</string>
+    <string name="app_recipe_catalog_back">Назад</string>
 </resources>
 

@@ -42,7 +42,7 @@ expand one for its description and arguments. The tag after each name is its
 consent level:
 
 - **asks every call** — side-effectful or sensitive; a consent sheet describing the specific action on every call (87 tools).
-- **asks once per session** — reversible actions and screen-reading; prompts the first time each session, then proceeds (73 tools).
+- **asks once per session** — reversible actions and screen-reading; prompts the first time each session, then proceeds (74 tools).
 - **no per-call prompt** — read-only queries and tap-equivalent UI actions; still behind the endpoint being enabled and the client paired (99 tools).
 
 ## Sections
@@ -54,7 +54,7 @@ consent level:
 - [**Files, media & clipboard**](#sec-files) — 23 tools
 - [**Cloud storage (rclone)**](#sec-rclone) — 15 tools
 - [**Email**](#sec-email) — 15 tools
-- [**Linux guest (proot) & desktops**](#sec-linux) — 61 tools
+- [**Linux guest (proot) & desktops**](#sec-linux) — 62 tools
 - [**Networking — tunnels, port forwarding & egress**](#sec-networking) — 16 tools
 - [**Desktop terminal peering (Mutiny)**](#sec-mutiny) — 6 tools
 - [**USB & host-device brokers**](#sec-usb) — 21 tools
@@ -1308,7 +1308,7 @@ Send a plain-text email from a connected EMAIL profile. Pass profileId (from lis
 
 <a id="sec-linux"></a>
 
-## Linux guest (proot) & desktops (61)
+## Linux guest (proot) & desktops (62)
 
 The on-device Linux distros, their desktop environments and windows, guest services, the audio bridge, and guest-file access.
 
@@ -1316,6 +1316,19 @@ The on-device Linux distros, their desktop environments and windows, guest servi
 <summary><code>attach_notify_to_guest</code> · asks once per session</summary>
 
 Let Linux guest programs post Android notifications: binds the abstract-namespace socket \0haven-notify and stages the `haven-notify` helper into the guest. A guest command `haven-notify "Title" "Body"` (needs socat) then posts a notification on the dedicated 'guest.notifications' channel and prints a one-line JSON ack ({"ok":true,"id":N} or {"ok":false,"error":...}) so a failed delivery is visible. Works in a bare PRoot terminal — no D-Bus or desktop notification daemon. The socket is abstract-namespace, reachable only by processes sharing Haven's network namespace (the guest), not co-resident apps. A token-bucket rate limiter (~1/s, burst 5) caps spam; notifications carry no tap intent (guest-supplied content is not given a launch intent). Requires the master opt-in first: Settings → "Guest notifications" (or the notify_guest_exposure_enabled preference) — once enabled, any guest process can inject content into the notification shade, so the switch is deliberate. The bridge also auto-starts on local session start when enabled; this verb is idempotent and returns bridge status. POST_NOTIFICATIONS must be granted to Haven or posts fail with an ack error.
+
+</details>
+
+<details markdown="1">
+<summary><code>browse_guest_recipe_catalog</code> · asks once per session</summary>
+
+Fetch and filter the remote GuestRecipeManifest catalog (`schemaVersion: 1`, defaulting to Haven's published catalog or the user's configured catalog URL, #891). Read-only: shows compatibility with the active distro, whether each entry is already imported, and optional generated guest shell script previews. Use `import_guest_recipes` with `useCatalog:true` and `ids:[...]` to add chosen entries.
+
+- `compatibleOnly` (boolean) — Only include entries compatible with the active distro's package family, architecture, and `/etc/os-release` rules. Default false.
+- `includeScripts` (boolean) — Include the generated guest shell script preview (`scriptPreview`) for each returned entry. Default false.
+- `query` (string) — Optional case-insensitive filter across id, label, and description.
+- `sha256` (string) — Optional 64-char hex SHA-256 pin verified against the fetched catalog bytes.
+- `url` (string) — Optional HTTPS catalog manifest URL override; defaults to the configured catalog URL.
 
 </details>
 
@@ -1479,10 +1492,14 @@ Import or restore a rootfs tarball as a distro (#284, #793) — "bring your own 
 Import, remove, or clear community Guest App Pack and Guest Service Preset recipes (#891). Supply `json` (manifest JSON text) or `url` (`https://` manifest URL, optionally pinned by `sha256`), or pass `removeId` / `clear:true` to remove imported recipes. Every recipe is validated (schemaVersion 1, safe package tokens, rootfs-relative verify binaries, https + 64-hex sha256 on assets, no shadowing of built-in ids) before persistence.
 
 - `clear` (boolean) — If true, remove all imported custom recipes.
+- `ids` (string[]) — Optional subset of pack/service ids from the manifest to import; omit to import all entries.
 - `json` (string) — Raw GuestRecipeManifest JSON string to validate and import.
 - `removeId` (string) — Remove a single previously imported pack or service recipe by id.
+- `resetCatalogUrl` (boolean) — Reset the persisted recipe catalog URL back to the default catalog.
+- `setCatalogUrl` (string) — Persist a custom default catalog HTTPS URL (pass empty string or `resetCatalogUrl:true` to restore the default).
 - `sha256` (string) — Optional 64-char hex SHA-256 pin verified against the fetched `url` manifest bytes.
 - `url` (string) — HTTPS URL to a GuestRecipeManifest JSON file (max 1 MiB).
+- `useCatalog` (boolean) — If true and neither `json` nor `url` is supplied, fetch from the configured recipe catalog URL.
 
 </details>
 

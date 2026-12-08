@@ -74,7 +74,7 @@ enum class McpToolCategory {
                 "update_system_vm_image", "upgrade_system_vm_qemu",
             ),
             GUEST to listOf(
-                "delete_distro", "delete_system_vm_image", "export_distro", "export_guest_recipes",
+                "browse_guest_recipe_catalog", "delete_distro", "delete_system_vm_image", "export_distro", "export_guest_recipes",
                 "get_audio_bridge_status", "get_custom_binds", "get_proot_install_log",
                 "import_distro", "import_guest_recipes", "inspect_proot", "install_app_pack",
                 "install_distro", "install_service_preset", "list_app_packs", "list_distros",

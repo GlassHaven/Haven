@@ -8754,6 +8754,312 @@
       "sr": "OCI · %1$s · %2$d MB",
       "zh": "OCI · %1$s · %2$d MB"
      }
+    },
+    {
+     "name": "app_recipe_catalog_button",
+     "en": "Browse catalog…",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "تصفح الفهرس…",
+      "bn": "ক্যাটালগ ব্রাউজ করুন…",
+      "de": "Katalog durchsuchen…",
+      "es": "Explorar catálogo…",
+      "fr": "Parcourir le catalogue…",
+      "hi": "कैटलॉग ब्राउज़ करें…",
+      "ja": "カタログを参照…",
+      "ko": "카탈로그 찾아보기…",
+      "pt": "Explorar catálogo…",
+      "ru": "Обзор каталога…",
+      "sr": "Прегледај каталог…",
+      "zh": "浏览目录…"
+     }
+    },
+    {
+     "name": "app_recipe_catalog_title",
+     "en": "Guest recipe catalog",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "فهرس وصفات الضيف",
+      "bn": "গেস্ট রেসিপি ক্যাটালগ",
+      "de": "Gast-Rezeptkatalog",
+      "es": "Catálogo de recetas del invitado",
+      "fr": "Catalogue de recettes invitées",
+      "hi": "गेस्ट रेसिपी कैटलॉग",
+      "ja": "ゲストレシピカタログ",
+      "ko": "게스트 레시피 카탈로그",
+      "pt": "Catálogo de receitas do convidado",
+      "ru": "Каталог гостевых рецептов",
+      "sr": "Каталог гостујућих рецепата",
+      "zh": "访客配方目录"
+     }
+    },
+    {
+     "name": "app_recipe_catalog_description",
+     "en": "Browse app window and service recipes from the catalog URL. Inspect generated guest shell scripts before adding.",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "تصفح وصفات نوافذ التطبيقات والخدمات من رابط الفهرس. راجع أوامر الصدفة المولدة قبل الإضافة.",
+      "bn": "ক্যাটালগ URL থেকে অ্যাপ উইন্ডো ও সার্ভিস রেসিপি ব্রাউজ করুন। যোগ করার আগে তৈরিকৃত গেস্ট শেল স্ক্রিপ্ট দেখুন।",
+      "de": "App-Fenster- und Dienstrezepte über die Katalog-URL durchsuchen. Generierte Shell-Skripte vor dem Hinzufügen prüfen.",
+      "es": "Explora recetas de ventanas de aplicaciones y servicios desde la URL del catálogo. Revisa los scripts generados antes de añadirlos.",
+      "fr": "Parcourez les recettes de fenêtres applicatives et de services depuis l\\'URL du catalogue. Inspectez les scripts shell générés avant l\\'ajout.",
+      "hi": "कैटलॉग URL से ऐप विंडो और सर्विस रेसिपी ब्राउज़ करें। जोड़ने से पहले जनरेट की गई शेल स्क्रिप्ट जांचें।",
+      "ja": "カタログ URL からアプリウィンドウやサービスのレシピを参照します。追加前に生成されたシェルスクリプトを確認できます。",
+      "ko": "카탈로그 URL에서 앱 창 및 서비스 레시피를 찾아봅니다. 추가하기 전에 생성된 게스트 셸 스크립트를 확인하세요.",
+      "pt": "Explore receitas de janelas de aplicativos e serviços pelo URL do catálogo. Inspecione os scripts shell gerados antes de adicionar.",
+      "ru": "Просматривайте рецепты окон приложений и служб по URL каталога. Проверяйте сгенерированные shell-скрипты перед добавлением.",
+      "sr": "Прегледајте рецепте прозора апликација и сервиса са URL адресе каталога. Проверите генерисане shell скрипте пре додавања.",
+      "zh": "从目录 URL 浏览应用窗口和服务配方。添加前可先检查生成的访客 Shell 脚本。"
+     }
+    },
+    {
+     "name": "app_recipe_catalog_url_label",
+     "en": "Catalog HTTPS URL",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "رابط HTTPS للفهرس",
+      "bn": "ক্যাটালগ HTTPS URL",
+      "de": "Katalog-HTTPS-URL",
+      "es": "URL HTTPS del catálogo",
+      "fr": "URL HTTPS du catalogue",
+      "hi": "कैटलॉग HTTPS URL",
+      "ja": "カタログ HTTPS URL",
+      "ko": "카탈로그 HTTPS URL",
+      "pt": "URL HTTPS do catálogo",
+      "ru": "HTTPS URL каталога",
+      "sr": "HTTPS URL каталога",
+      "zh": "目录 HTTPS URL"
+     }
+    },
+    {
+     "name": "app_recipe_catalog_reload",
+     "en": "Load",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "تحميل",
+      "bn": "লোড",
+      "de": "Laden",
+      "es": "Cargar",
+      "fr": "Charger",
+      "hi": "लोड करें",
+      "ja": "読み込み",
+      "ko": "불러오기",
+      "pt": "Carregar",
+      "ru": "Загрузить",
+      "sr": "Учитај",
+      "zh": "加载"
+     }
+    },
+    {
+     "name": "app_recipe_catalog_reset_url",
+     "en": "Reset URL",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "إعادة تعيين الرابط",
+      "bn": "URL রিসেট করুন",
+      "de": "URL zurücksetzen",
+      "es": "Restablecer URL",
+      "fr": "Réinitialiser l\\'URL",
+      "hi": "URL रीसेट करें",
+      "ja": "URL をリセット",
+      "ko": "URL 초기화",
+      "pt": "Redefinir URL",
+      "ru": "Сбросить URL",
+      "sr": "Ресетуј URL",
+      "zh": "重置 URL"
+     }
+    },
+    {
+     "name": "app_recipe_catalog_search_label",
+     "en": "Filter recipes",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "تصفية الوصفات",
+      "bn": "রেসিপি ফিল্টার করুন",
+      "de": "Rezepte filtern",
+      "es": "Filtrar recetas",
+      "fr": "Filtrer les recettes",
+      "hi": "रेसिपी फ़िल्टर करें",
+      "ja": "レシピを絞り込む",
+      "ko": "레시피 필터",
+      "pt": "Filtrar receitas",
+      "ru": "Фильтр рецептов",
+      "sr": "Филтрирај рецепте",
+      "zh": "筛选配方"
+     }
+    },
+    {
+     "name": "app_recipe_catalog_compatible_only",
+     "en": "Compatible with active distro",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "متوافق مع التوزيعة النشطة",
+      "bn": "সক্রিয় ডিস্ট্রোর সাথে সামঞ্জস্যপূর্ণ",
+      "de": "Kompatibel mit aktiver Distro",
+      "es": "Compatible con la distro activa",
+      "fr": "Compatible avec la distribution active",
+      "hi": "सक्रिय डिस्ट्रो के अनुकूल",
+      "ja": "有効なディストロと互換",
+      "ko": "활성 배포판과 호환",
+      "pt": "Compatível com a distro ativa",
+      "ru": "Совместимые с активным дистрибутивом",
+      "sr": "Компатибилно са активном дистрибуцијом",
+      "zh": "与当前发行版兼容"
+     }
+    },
+    {
+     "name": "app_recipe_catalog_inspect_script",
+     "en": "Script",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "السكربت",
+      "bn": "স্ক্রিপ্ট",
+      "de": "Skript",
+      "es": "Script",
+      "fr": "Script",
+      "hi": "स्क्रिप्ट",
+      "ja": "スクリプト",
+      "ko": "스크립트",
+      "pt": "Script",
+      "ru": "Скрипт",
+      "sr": "Скрипта",
+      "zh": "脚本"
+     }
+    },
+    {
+     "name": "app_recipe_catalog_already_added",
+     "en": "Added",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "مضاف",
+      "bn": "যোগ করা হয়েছে",
+      "de": "Hinzugefügt",
+      "es": "Añadida",
+      "fr": "Ajoutée",
+      "hi": "जोड़ा गया",
+      "ja": "追加済み",
+      "ko": "추가됨",
+      "pt": "Adicionada",
+      "ru": "Добавлено",
+      "sr": "Додато",
+      "zh": "已添加"
+     }
+    },
+    {
+     "name": "app_recipe_catalog_empty",
+     "en": "No matching recipes in this catalog.",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "لا توجد وصفات مطابقة في هذا الفهرس.",
+      "bn": "এই ক্যাটালগে কোনো মিল থাকা রেসিপি নেই।",
+      "de": "Keine passenden Rezepte in diesem Katalog.",
+      "es": "No hay recetas coincidentes en este catálogo.",
+      "fr": "Aucune recette correspondante dans ce catalogue.",
+      "hi": "इस कैटलॉग में कोई मेल खाती रेसिपी नहीं है।",
+      "ja": "一致するレシピがこのカタログにありません。",
+      "ko": "이 카탈로그에 일치하는 레시피가 없습니다.",
+      "pt": "Nenhuma receita correspondente neste catálogo.",
+      "ru": "В этом каталоге нет подходящих рецептов.",
+      "sr": "Нема одговарајућих рецепата у овом каталогу.",
+      "zh": "此目录中没有匹配的配方。"
+     }
+    },
+    {
+     "name": "app_recipe_catalog_add_selected",
+     "en": "Add selected (%1$d)",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "إضافة المحدد (%1$d)",
+      "bn": "নির্বাচিত যোগ করুন (%1$d)",
+      "de": "Auswahl hinzufügen (%1$d)",
+      "es": "Añadir seleccionadas (%1$d)",
+      "fr": "Ajouter la sélection (%1$d)",
+      "hi": "चयनित जोड़ें (%1$d)",
+      "ja": "選択項目を追加 (%1$d)",
+      "ko": "선택 항목 추가 (%1$d)",
+      "pt": "Adicionar selecionadas (%1$d)",
+      "ru": "Добавить выбранные (%1$d)",
+      "sr": "Додај изабране (%1$d)",
+      "zh": "添加所选 (%1$d)"
+     }
+    },
+    {
+     "name": "app_recipe_catalog_packs_heading",
+     "en": "App windows (%1$d)",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "نوافذ التطبيقات (%1$d)",
+      "bn": "অ্যাপ উইন্ডো (%1$d)",
+      "de": "App-Fenster (%1$d)",
+      "es": "Ventanas de aplicaciones (%1$d)",
+      "fr": "Fenêtres applicatives (%1$d)",
+      "hi": "ऐप विंडो (%1$d)",
+      "ja": "アプリウィンドウ (%1$d)",
+      "ko": "앱 창 (%1$d)",
+      "pt": "Janelas de aplicativos (%1$d)",
+      "ru": "Окна приложений (%1$d)",
+      "sr": "Прозори апликација (%1$d)",
+      "zh": "应用窗口 (%1$d)"
+     }
+    },
+    {
+     "name": "app_recipe_catalog_services_heading",
+     "en": "Guest services (%1$d)",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "خدمات الضيف (%1$d)",
+      "bn": "গেস্ট সার্ভিস (%1$d)",
+      "de": "Gastdienste (%1$d)",
+      "es": "Servicios del invitado (%1$d)",
+      "fr": "Services invités (%1$d)",
+      "hi": "गेस्ट सेवाएं (%1$d)",
+      "ja": "ゲストサービス (%1$d)",
+      "ko": "게스트 서비스 (%1$d)",
+      "pt": "Serviços do convidado (%1$d)",
+      "ru": "Гостевые службы (%1$d)",
+      "sr": "Гостујући сервиси (%1$d)",
+      "zh": "访客服务 (%1$d)"
+     }
+    },
+    {
+     "name": "app_recipe_catalog_back",
+     "en": "Back",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "رجوع",
+      "bn": "পিছনে",
+      "de": "Zurück",
+      "es": "Atrás",
+      "fr": "Retour",
+      "hi": "वापस",
+      "ja": "戻る",
+      "ko": "뒤로",
+      "pt": "Voltar",
+      "ru": "Назад",
+      "sr": "Назад",
+      "zh": "返回"
+     }
     }
    ]
   },

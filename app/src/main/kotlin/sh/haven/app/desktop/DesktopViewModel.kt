@@ -1377,6 +1377,168 @@ class DesktopViewModel @Inject constructor(
         }
     }
 
+    // --- Browsable Guest Recipe Catalog (#891) ---
+
+    data class RecipeCatalogState(
+        val url: String = sh.haven.core.local.proot.GuestRecipeRepository.DEFAULT_CATALOG_URL,
+        val loading: Boolean = false,
+        val error: String? = null,
+        val manifest: sh.haven.core.local.proot.GuestRecipeManifest? = null,
+        val searchQuery: String = "",
+        val compatibleOnly: Boolean = true,
+        val selectedIds: Set<String> = emptySet(),
+        val inspectingId: String? = null,
+        val inspectingTitle: String? = null,
+        val inspectingScript: String? = null,
+    )
+
+    private val _recipeCatalogState = MutableStateFlow<RecipeCatalogState?>(null)
+    val recipeCatalogState: StateFlow<RecipeCatalogState?> = _recipeCatalogState.asStateFlow()
+
+    fun openRecipeCatalog(
+        fetchFn: ((String) -> sh.haven.core.local.proot.GuestRecipeManifest)? = null,
+    ) {
+        _recipeCatalogState.value = RecipeCatalogState(url = guestRecipeRepository.catalogUrl.value)
+        loadRecipeCatalog(fetchFn)
+    }
+
+    fun dismissRecipeCatalog() {
+        _recipeCatalogState.value = null
+    }
+
+    fun updateRecipeCatalogUrl(url: String) {
+        _recipeCatalogState.update { it?.copy(url = url, error = null) }
+    }
+
+    fun resetRecipeCatalogUrl(
+        fetchFn: ((String) -> sh.haven.core.local.proot.GuestRecipeManifest)? = null,
+    ) {
+        val defaultUrl = guestRecipeRepository.setCatalogUrl(null)
+        _recipeCatalogState.update {
+            it?.copy(
+                url = defaultUrl,
+                error = null,
+                selectedIds = emptySet(),
+                inspectingId = null,
+                inspectingTitle = null,
+                inspectingScript = null,
+            )
+        }
+        loadRecipeCatalog(fetchFn)
+    }
+
+    fun setRecipeCatalogSearch(query: String) {
+        _recipeCatalogState.update { it?.copy(searchQuery = query) }
+    }
+
+    fun setRecipeCatalogCompatibleOnly(compatibleOnly: Boolean) {
+        _recipeCatalogState.update { it?.copy(compatibleOnly = compatibleOnly) }
+    }
+
+    fun toggleRecipeCatalogSelection(id: String) {
+        _recipeCatalogState.update { cur ->
+            if (cur == null) return@update null
+            val next = if (id in cur.selectedIds) cur.selectedIds - id else cur.selectedIds + id
+            cur.copy(selectedIds = next, error = null)
+        }
+    }
+
+    fun inspectRecipeCatalogEntry(id: String) {
+        val snap = _recipeCatalogState.value ?: return
+        val manifest = snap.manifest ?: return
+        val activeFamily = prootManager.activeDistro.family
+        val pack = manifest.packs.firstOrNull { it.id == id }
+        val svc = manifest.services.firstOrNull { it.id == id }
+        val (title, script) = when {
+            pack != null -> {
+                val fam = if (pack.packages.containsKey(activeFamily)) activeFamily else pack.packages.keys.first()
+                pack.label to sh.haven.core.local.proot.GuestRecipeManifest.previewPackInstall(pack, fam)
+            }
+            svc != null -> {
+                val fam = if (svc.packages.containsKey(activeFamily)) activeFamily else svc.packages.keys.first()
+                svc.label to sh.haven.core.local.proot.GuestRecipeManifest.previewServiceInstall(svc, fam)
+            }
+            else -> return
+        }
+        _recipeCatalogState.update {
+            it?.copy(
+                inspectingId = id,
+                inspectingTitle = title,
+                inspectingScript = script,
+            )
+        }
+    }
+
+    fun clearRecipeCatalogInspection() {
+        _recipeCatalogState.update {
+            it?.copy(
+                inspectingId = null,
+                inspectingTitle = null,
+                inspectingScript = null,
+            )
+        }
+    }
+
+    fun loadRecipeCatalog(
+        fetchFn: ((String) -> sh.haven.core.local.proot.GuestRecipeManifest)? = null,
+    ) {
+        val snap = _recipeCatalogState.value ?: return
+        if (snap.loading) return
+        val targetUrl = snap.url.trim().ifEmpty {
+            sh.haven.core.local.proot.GuestRecipeRepository.DEFAULT_CATALOG_URL
+        }
+        _recipeCatalogState.update {
+            it?.copy(
+                url = targetUrl,
+                loading = true,
+                error = null,
+                inspectingId = null,
+                inspectingTitle = null,
+                inspectingScript = null,
+            )
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val savedUrl = guestRecipeRepository.setCatalogUrl(targetUrl)
+                val manifest = (fetchFn ?: { u -> guestRecipeRepository.fetchCatalogManifest(u) }).invoke(savedUrl)
+                val imported = guestRecipeRepository.importedManifest.value
+                val alreadyImported = (imported.packs.map { it.id } + imported.services.map { it.id }).toSet()
+                val validSelectable = (manifest.packs.map { it.id } + manifest.services.map { it.id }).toSet() - alreadyImported
+                _recipeCatalogState.update { cur ->
+                    cur?.copy(
+                        url = savedUrl,
+                        loading = false,
+                        error = null,
+                        manifest = manifest,
+                        selectedIds = cur.selectedIds.intersect(validSelectable),
+                    )
+                }
+            } catch (e: Exception) {
+                _recipeCatalogState.update { cur ->
+                    cur?.copy(loading = false, error = e.message ?: "Failed to load recipe catalog")
+                }
+            }
+        }
+    }
+
+    fun addSelectedCatalogRecipes() {
+        val snap = _recipeCatalogState.value ?: return
+        val manifest = snap.manifest ?: return
+        if (snap.selectedIds.isEmpty() || snap.loading) return
+        viewModelScope.launch(Dispatchers.IO) {
+            try {
+                val res = guestRecipeRepository.importManifest(manifest, snap.selectedIds)
+                val total = res.packIds.size + res.serviceIds.size
+                _recipeCatalogState.value = null
+                _userMessages.emit("Added $total guest recipe(s) from catalog")
+            } catch (e: Exception) {
+                _recipeCatalogState.update { cur ->
+                    cur?.copy(error = e.message ?: "Failed to add selected recipes")
+                }
+            }
+        }
+    }
+
     // --- Installed-app launcher ("Browse installed apps", xfce4-style menu) ---
 
     private val _installedApps = MutableStateFlow<AppScanResult?>(null)

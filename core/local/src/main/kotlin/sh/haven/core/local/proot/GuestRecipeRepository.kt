@@ -38,8 +38,13 @@ class GuestRecipeRepository internal constructor(
 
     private val lock = Any()
 
+    private val catalogUrlFile = File(storeFile.parentFile ?: File("."), "recipe-catalog-url.txt")
+
     private val _importedManifest = MutableStateFlow(loadInitial())
     val importedManifest: StateFlow<GuestRecipeManifest> = _importedManifest.asStateFlow()
+
+    private val _catalogUrl = MutableStateFlow(loadInitialCatalogUrl())
+    val catalogUrl: StateFlow<String> = _catalogUrl.asStateFlow()
 
     fun allPacks(): List<GuestAppPack> =
         GuestAppCatalog.PACKS + _importedManifest.value.packs
@@ -60,46 +65,127 @@ class GuestRecipeRepository internal constructor(
         _importedManifest.value.services.any { it.id == id }
 
     /**
-     * Validate [jsonText] as a [GuestRecipeManifest], ensure no imported entry
-     * shadows a built-in pack or service id, merge (upserting by id) into the
-     * persisted store, and publish the updated [importedManifest].
+     * Persist a custom catalog HTTPS URL, or reset to [DEFAULT_CATALOG_URL] when
+     * [httpsUrl] is null, blank, or equal to [DEFAULT_CATALOG_URL].
      */
-    fun importJson(jsonText: String): ImportSummary = synchronized(lock) {
-        val incoming = GuestRecipeManifest.parse(jsonText)
-        for (p in incoming.packs) {
-            if (GuestAppCatalog.byId(p.id) != null) {
-                throw RecipeValidationException(
-                    "Imported pack id '${p.id}' conflicts with built-in GuestAppCatalog entry",
-                )
+    fun setCatalogUrl(httpsUrl: String?): String = synchronized(lock) {
+        val trimmed = httpsUrl?.trim().orEmpty()
+        if (trimmed.isEmpty() || trimmed == DEFAULT_CATALOG_URL) {
+            catalogUrlFile.delete()
+            _catalogUrl.value = DEFAULT_CATALOG_URL
+            return DEFAULT_CATALOG_URL
+        }
+        validateHttpsUrl(trimmed)
+        catalogUrlFile.parentFile?.mkdirs()
+        catalogUrlFile.writeText(trimmed, Charsets.UTF_8)
+        _catalogUrl.value = trimmed
+        trimmed
+    }
+
+    /**
+     * Fetch and validate a remote recipe catalog manifest (`schemaVersion: 1`).
+     * When fetching [DEFAULT_CATALOG_URL] without a SHA-256 pin and GitHub Pages
+     * returns HTTP 404 (e.g. before a new Pages deploy finishes), falls back to
+     * [FALLBACK_RAW_CATALOG_URL].
+     */
+    fun fetchCatalogManifest(
+        httpsUrl: String = _catalogUrl.value,
+        expectedSha256: String? = null,
+    ): GuestRecipeManifest {
+        val target = httpsUrl.trim().ifEmpty { _catalogUrl.value }
+        val rawJson = try {
+            fetchManifestJson(target, expectedSha256)
+        } catch (e: RecipeValidationException) {
+            if (
+                target == DEFAULT_CATALOG_URL &&
+                expectedSha256.isNullOrBlank() &&
+                e.message?.contains("HTTP 404") == true
+            ) {
+                fetchManifestJson(FALLBACK_RAW_CATALOG_URL, null)
+            } else {
+                throw e
             }
         }
-        for (s in incoming.services) {
-            if (GuestServiceCatalog.byId(s.id) != null) {
+        val manifest = GuestRecipeManifest.parse(rawJson)
+        validateNoBuiltInCollisions(manifest)
+        return manifest
+    }
+
+    /**
+     * Validate [jsonText] as a [GuestRecipeManifest], ensure no imported entry
+     * shadows a built-in pack or service id, optionally restrict to [selectedIds],
+     * merge (upserting by id) into the persisted store, and publish [importedManifest].
+     */
+    fun importJson(
+        jsonText: String,
+        selectedIds: Set<String>? = null,
+    ): ImportSummary = importManifest(GuestRecipeManifest.parse(jsonText), selectedIds)
+
+    /**
+     * Import all entries (or only [selectedIds] when non-null) from an already
+     * parsed [incoming] manifest.
+     */
+    fun importManifest(
+        incoming: GuestRecipeManifest,
+        selectedIds: Set<String>? = null,
+    ): ImportSummary = synchronized(lock) {
+        validateNoBuiltInCollisions(incoming)
+        val filtered = if (selectedIds != null) {
+            val cleanIds = selectedIds.map { it.trim() }.filter { it.isNotEmpty() }.toSet()
+            if (cleanIds.isEmpty()) {
+                throw RecipeValidationException("Select at least one recipe to add")
+            }
+            val availableIds = (incoming.packs.map { it.id } + incoming.services.map { it.id }).toSet()
+            val missing = cleanIds - availableIds
+            if (missing.isNotEmpty()) {
                 throw RecipeValidationException(
-                    "Imported service id '${s.id}' conflicts with built-in GuestServiceCatalog entry",
+                    "Recipe id(s) not found in manifest: ${missing.sorted().joinToString(", ")}",
                 )
             }
+            incoming.copy(
+                packs = incoming.packs.filter { it.id in cleanIds },
+                services = incoming.services.filter { it.id in cleanIds },
+            )
+        } else {
+            incoming
         }
 
         val cur = _importedManifest.value
-        val incomingPackIds = incoming.packs.map { it.id }.toSet()
-        val incomingServiceIds = incoming.services.map { it.id }.toSet()
+        val incomingPackIds = filtered.packs.map { it.id }.toSet()
+        val incomingServiceIds = filtered.services.map { it.id }.toSet()
 
-        val mergedPacks = cur.packs.filterNot { it.id in incomingPackIds } + incoming.packs
-        val mergedServices = cur.services.filterNot { it.id in incomingServiceIds } + incoming.services
+        val mergedPacks = cur.packs.filterNot { it.id in incomingPackIds } + filtered.packs
+        val mergedServices = cur.services.filterNot { it.id in incomingServiceIds } + filtered.services
         val updated = GuestRecipeManifest(
             schemaVersion = GuestRecipeManifest.CURRENT_SCHEMA_VERSION,
-            sourceRepo = incoming.sourceRepo ?: cur.sourceRepo,
+            sourceRepo = filtered.sourceRepo ?: cur.sourceRepo,
             packs = mergedPacks,
             services = mergedServices,
         )
         persistLocked(updated)
         _importedManifest.value = updated
         ImportSummary(
-            packIds = incoming.packs.map { it.id },
-            serviceIds = incoming.services.map { it.id },
+            packIds = filtered.packs.map { it.id },
+            serviceIds = filtered.services.map { it.id },
             sourceRepo = updated.sourceRepo,
         )
+    }
+
+    private fun validateNoBuiltInCollisions(manifest: GuestRecipeManifest) {
+        for (p in manifest.packs) {
+            if (GuestAppCatalog.byId(p.id) != null) {
+                throw RecipeValidationException(
+                    "Imported pack id '${p.id}' conflicts with built-in GuestAppCatalog entry",
+                )
+            }
+        }
+        for (s in manifest.services) {
+            if (GuestServiceCatalog.byId(s.id) != null) {
+                throw RecipeValidationException(
+                    "Imported service id '${s.id}' conflicts with built-in GuestServiceCatalog entry",
+                )
+            }
+        }
     }
 
     /** Remove an imported pack or service by [id]. Built-in entries are unaffected. */
@@ -131,14 +217,7 @@ class GuestRecipeRepository internal constructor(
      */
     fun fetchManifestJson(httpsUrl: String, expectedSha256: String? = null): String {
         val trimmed = httpsUrl.trim()
-        val uri = try {
-            URI(trimmed)
-        } catch (e: Exception) {
-            throw RecipeValidationException("Invalid recipe URL: ${e.message}")
-        }
-        if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) {
-            throw RecipeValidationException("Recipe manifest URL must use https://")
-        }
+        validateHttpsUrl(trimmed)
         var current = URL(trimmed)
         var redirects = 0
         while (true) {
@@ -188,6 +267,22 @@ class GuestRecipeRepository internal constructor(
         }
     }
 
+    private fun loadInitialCatalogUrl(): String {
+        if (!catalogUrlFile.exists()) return DEFAULT_CATALOG_URL
+        return try {
+            val raw = catalogUrlFile.readText(Charsets.UTF_8).trim()
+            if (raw.isEmpty()) {
+                DEFAULT_CATALOG_URL
+            } else {
+                validateHttpsUrl(raw)
+                raw
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "Ignoring invalid $catalogUrlFile", e)
+            DEFAULT_CATALOG_URL
+        }
+    }
+
     private fun loadInitial(): GuestRecipeManifest {
         if (!storeFile.exists()) return GuestRecipeManifest()
         return try {
@@ -210,8 +305,22 @@ class GuestRecipeRepository internal constructor(
 
     companion object {
         const val MAX_MANIFEST_BYTES = 1024 * 1024 // 1 MiB
+        const val DEFAULT_CATALOG_URL = "https://glasshaven.github.io/Haven/recipes/index.json"
+        const val FALLBACK_RAW_CATALOG_URL =
+            "https://raw.githubusercontent.com/GlassHaven/Haven/main/docs/recipes/index.json"
 
         private val SHA256_HEX = Regex("^[0-9a-f]{64}$")
+
+        internal fun validateHttpsUrl(url: String) {
+            val uri = try {
+                URI(url)
+            } catch (e: Exception) {
+                throw RecipeValidationException("Invalid recipe URL: ${e.message}")
+            }
+            if (!uri.scheme.equals("https", ignoreCase = true) || uri.host.isNullOrBlank()) {
+                throw RecipeValidationException("Recipe manifest URL must use https://")
+            }
+        }
 
         internal fun decodeAndVerifyManifestBytes(
             bytes: ByteArray,

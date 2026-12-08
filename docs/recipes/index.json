@@ -1,0 +1,153 @@
+{
+  "schemaVersion": 1,
+  "sourceRepo": "https://github.com/GlassHaven/Haven/tree/main/docs/recipes",
+  "packs": [
+    {
+      "id": "gimp",
+      "label": "GIMP (image editor)",
+      "description": "Raster graphics and photo editor with layers, masks, and brushes.",
+      "packages": {
+        "APK": ["gimp"],
+        "APT": ["gimp"],
+        "PACMAN": ["gimp"],
+        "XBPS": ["gimp"]
+      },
+      "verifyBinary": "usr/bin/gimp",
+      "appLabel": "GIMP",
+      "appCommand": "env LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11 gimp",
+      "fullscreen": true
+    },
+    {
+      "id": "inkscape",
+      "label": "Inkscape (vector graphics)",
+      "description": "SVG vector illustration and diagram editor.",
+      "packages": {
+        "APK": ["inkscape"],
+        "APT": ["inkscape"],
+        "PACMAN": ["inkscape"],
+        "XBPS": ["inkscape"]
+      },
+      "verifyBinary": "usr/bin/inkscape",
+      "appLabel": "Inkscape",
+      "appCommand": "env LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11 inkscape",
+      "fullscreen": true
+    },
+    {
+      "id": "libreoffice",
+      "label": "LibreOffice (office suite)",
+      "description": "Writer, Calc, Impress, and Draw document suite.",
+      "packages": {
+        "APK": ["libreoffice"],
+        "APT": ["libreoffice"],
+        "PACMAN": ["libreoffice-still"],
+        "XBPS": ["libreoffice"]
+      },
+      "verifyBinary": "usr/bin/libreoffice",
+      "appLabel": "LibreOffice",
+      "appCommand": "env SAL_USE_VCLPLUGIN=gtk3 GDK_BACKEND=x11 libreoffice --norestore",
+      "fullscreen": true
+    },
+    {
+      "id": "mpv",
+      "label": "mpv (media player)",
+      "description": "Lightweight audio and video player with on-screen controller and PulseAudio output.",
+      "packages": {
+        "APK": ["mpv"],
+        "APT": ["mpv"],
+        "PACMAN": ["mpv"],
+        "XBPS": ["mpv"]
+      },
+      "verifyBinary": "usr/bin/mpv",
+      "needsAudioBridge": true,
+      "appLabel": "mpv",
+      "appCommand": "env LIBGL_ALWAYS_SOFTWARE=1 mpv --player-operation-mode=pseudo-gui --ao=pulse --vo=x11",
+      "fullscreen": true
+    },
+    {
+      "id": "audacity",
+      "label": "Audacity (audio editor)",
+      "description": "Multi-track waveform audio editor and recorder.",
+      "packages": {
+        "APK": ["audacity"],
+        "APT": ["audacity"],
+        "PACMAN": ["audacity"],
+        "XBPS": ["audacity"]
+      },
+      "verifyBinary": "usr/bin/audacity",
+      "needsAudioBridge": true,
+      "appLabel": "Audacity",
+      "appCommand": "env LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11 audacity",
+      "fullscreen": true
+    },
+    {
+      "id": "kicad",
+      "label": "KiCad (EDA / PCB suite)",
+      "description": "Schematic capture and multi-layer PCB layout workstation.",
+      "supportedArches": ["aarch64", "x86_64"],
+      "packages": {
+        "APK": ["kicad"],
+        "APT": ["kicad"],
+        "PACMAN": ["kicad"],
+        "XBPS": ["kicad"]
+      },
+      "verifyBinary": "usr/bin/kicad",
+      "appLabel": "KiCad",
+      "appCommand": "env LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11 kicad",
+      "fullscreen": true
+    }
+  ],
+  "services": [
+    {
+      "id": "redis",
+      "label": "Redis",
+      "description": "In-memory key-value data store on 127.0.0.1:6379 (redis-cli included).",
+      "port": 6379,
+      "packages": {
+        "APK": ["redis"],
+        "APT": ["redis-server", "redis-tools"],
+        "PACMAN": ["redis"],
+        "XBPS": ["redis"]
+      },
+      "verifyBinaries": [
+        "usr/bin/redis-server",
+        "usr/sbin/redis-server"
+      ],
+      "postInstallScript": "mkdir -p /var/lib/haven-redis",
+      "serviceCommand": "export PATH=\"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH\"\nmkdir -p /var/lib/haven-redis\nDAEMON=$(command -v redis-server)\nexec \"$DAEMON\" --bind 127.0.0.1 --port 6379 --protected-mode yes --dir /var/lib/haven-redis --daemonize no"
+    },
+    {
+      "id": "postgresql",
+      "label": "PostgreSQL",
+      "description": "Relational SQL server on 127.0.0.1:5432 (psql client included).",
+      "port": 5432,
+      "packages": {
+        "APK": ["postgresql", "postgresql-client", "su-exec"],
+        "APT": ["postgresql", "postgresql-client"],
+        "PACMAN": ["postgresql"],
+        "XBPS": ["postgresql", "postgresql-client"]
+      },
+      "verifyBinaries": [
+        "usr/bin/psql"
+      ],
+      "postInstallScript": "mkdir -p /var/lib/haven-postgres /tmp/haven-postgres\nchown -R postgres:postgres /var/lib/haven-postgres /tmp/haven-postgres\nif [ ! -f /var/lib/haven-postgres/PG_VERSION ]; then\n  PG_BIN=$(dirname \"$(command -v initdb || find /usr/lib/postgresql -name initdb 2>/dev/null | sort -V | tail -n 1)\")\n  su -s /bin/sh postgres -c \"\\\"$PG_BIN/initdb\\\" -D /var/lib/haven-postgres --auth-local=trust --auth-host=trust -E UTF8\"\nfi",
+      "serviceCommand": "export PATH=\"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH\"\nmkdir -p /var/lib/haven-postgres /tmp/haven-postgres\nchown -R postgres:postgres /var/lib/haven-postgres /tmp/haven-postgres\nPG_BIN=$(dirname \"$(command -v postgres || find /usr/lib/postgresql -name postgres 2>/dev/null | sort -V | tail -n 1)\")\nexec su -s /bin/sh postgres -c \"\\\"$PG_BIN/postgres\\\" -D /var/lib/haven-postgres -k /tmp/haven-postgres -h 127.0.0.1 -p 5432\""
+    },
+    {
+      "id": "syncthing",
+      "label": "Syncthing",
+      "description": "Continuous peer-to-peer folder synchronization daemon with web UI on 127.0.0.1:8384.",
+      "port": 8384,
+      "packages": {
+        "APK": ["syncthing"],
+        "APT": ["syncthing"],
+        "PACMAN": ["syncthing"],
+        "XBPS": ["syncthing"]
+      },
+      "verifyBinaries": [
+        "usr/bin/syncthing"
+      ],
+      "postInstallScript": "mkdir -p /var/lib/haven-syncthing",
+      "serviceCommand": "export PATH=\"/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin:$PATH\"\nmkdir -p /var/lib/haven-syncthing\nexec syncthing serve --no-browser --no-restart --home=/var/lib/haven-syncthing --gui-address=127.0.0.1:8384"
+    }
+  ]
+}

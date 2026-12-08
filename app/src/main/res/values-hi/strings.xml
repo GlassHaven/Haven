@@ -462,4 +462,19 @@
     <string name="app_desktop_oci_auto">स्वतः</string>
     <string name="app_desktop_oci_confirm">पुल करें</string>
     <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d MB</string>
+    <string name="app_recipe_catalog_button">कैटलॉग ब्राउज़ करें…</string>
+    <string name="app_recipe_catalog_title">गेस्ट रेसिपी कैटलॉग</string>
+    <string name="app_recipe_catalog_description">कैटलॉग URL से ऐप विंडो और सर्विस रेसिपी ब्राउज़ करें। जोड़ने से पहले जनरेट की गई शेल स्क्रिप्ट जांचें।</string>
+    <string name="app_recipe_catalog_url_label">कैटलॉग HTTPS URL</string>
+    <string name="app_recipe_catalog_reload">लोड करें</string>
+    <string name="app_recipe_catalog_reset_url">URL रीसेट करें</string>
+    <string name="app_recipe_catalog_search_label">रेसिपी फ़िल्टर करें</string>
+    <string name="app_recipe_catalog_compatible_only">सक्रिय डिस्ट्रो के अनुकूल</string>
+    <string name="app_recipe_catalog_inspect_script">स्क्रिप्ट</string>
+    <string name="app_recipe_catalog_already_added">जोड़ा गया</string>
+    <string name="app_recipe_catalog_empty">इस कैटलॉग में कोई मेल खाती रेसिपी नहीं है।</string>
+    <string name="app_recipe_catalog_add_selected">चयनित जोड़ें (%1$d)</string>
+    <string name="app_recipe_catalog_packs_heading">ऐप विंडो (%1$d)</string>
+    <string name="app_recipe_catalog_services_heading">गेस्ट सेवाएं (%1$d)</string>
+    <string name="app_recipe_catalog_back">वापस</string>
 </resources>

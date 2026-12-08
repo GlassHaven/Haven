@@ -419,4 +419,88 @@ class DesktopViewModelDistroAddConfirmTest {
             collectJob.cancel()
         }
     }
+
+    @Test
+    fun `recipe catalog browser loads manifest previews script and imports selected entries`() = runTest {
+        val tempDir = java.nio.file.Files.createTempDirectory("haven-vm-catalog").toFile()
+        try {
+            val repoCtx = mockk<android.content.Context>(relaxed = true) {
+                every { filesDir } returns tempDir
+            }
+            val realRepo = sh.haven.core.local.proot.GuestRecipeRepository(repoCtx)
+            every { localSessionManager.guestRecipeRepository } returns realRepo
+            every { prootManager.activeDistro } returns testDistro
+
+            val catalogManifest = sh.haven.core.local.proot.GuestRecipeManifest.parse(
+                """
+                {
+                  "schemaVersion": 1,
+                  "sourceRepo": "https://example.org/recipes",
+                  "packs": [
+                    {
+                      "id": "gimp",
+                      "label": "GIMP",
+                      "description": "Image editor.",
+                      "packages": {"APT": ["gimp"]},
+                      "verifyBinary": "usr/bin/gimp",
+                      "appLabel": "GIMP",
+                      "appCommand": "gimp"
+                    },
+                    {
+                      "id": "inkscape",
+                      "label": "Inkscape",
+                      "description": "Vector editor.",
+                      "packages": {"APT": ["inkscape"]},
+                      "verifyBinary": "usr/bin/inkscape",
+                      "appLabel": "Inkscape",
+                      "appCommand": "inkscape"
+                    }
+                  ],
+                  "services": [
+                    {
+                      "id": "redis",
+                      "label": "Redis",
+                      "description": "In-memory store.",
+                      "port": 6379,
+                      "packages": {"APT": ["redis-server"]},
+                      "verifyBinaries": ["usr/bin/redis-server"],
+                      "serviceCommand": "exec redis-server"
+                    }
+                  ]
+                }
+                """.trimIndent(),
+            )
+
+            vm.openRecipeCatalog(fetchFn = { catalogManifest })
+            val loadDeadline = System.currentTimeMillis() + 2_000L
+            while (vm.recipeCatalogState.value?.manifest == null && System.currentTimeMillis() < loadDeadline) {
+                Thread.sleep(15)
+            }
+            org.junit.Assert.assertNotNull(vm.recipeCatalogState.value?.manifest)
+
+            vm.inspectRecipeCatalogEntry("gimp")
+            assertEquals("gimp", vm.recipeCatalogState.value?.inspectingId)
+            org.junit.Assert.assertTrue(
+                vm.recipeCatalogState.value?.inspectingScript.orEmpty().contains("apt-get install"),
+            )
+            vm.clearRecipeCatalogInspection()
+            assertNull(vm.recipeCatalogState.value?.inspectingScript)
+
+            vm.toggleRecipeCatalogSelection("gimp")
+            vm.toggleRecipeCatalogSelection("redis")
+            assertEquals(setOf("gimp", "redis"), vm.recipeCatalogState.value?.selectedIds)
+
+            vm.addSelectedCatalogRecipes()
+            val importDeadline = System.currentTimeMillis() + 2_000L
+            while (vm.recipeCatalogState.value != null && System.currentTimeMillis() < importDeadline) {
+                Thread.sleep(15)
+            }
+            assertNull(vm.recipeCatalogState.value)
+            org.junit.Assert.assertNotNull(realRepo.findPackById("gimp"))
+            assertNull(realRepo.findPackById("inkscape"))
+            org.junit.Assert.assertNotNull(realRepo.findServicePresetById("redis"))
+        } finally {
+            tempDir.deleteRecursively()
+        }
+    }
 }

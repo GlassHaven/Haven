@@ -458,4 +458,19 @@
     <string name="app_desktop_oci_auto">自动</string>
     <string name="app_desktop_oci_confirm">拉取</string>
     <string name="app_desktop_oci_subtitle">OCI · %1$s · %2$d MB</string>
+    <string name="app_recipe_catalog_button">浏览目录…</string>
+    <string name="app_recipe_catalog_title">访客配方目录</string>
+    <string name="app_recipe_catalog_description">从目录 URL 浏览应用窗口和服务配方。添加前可先检查生成的访客 Shell 脚本。</string>
+    <string name="app_recipe_catalog_url_label">目录 HTTPS URL</string>
+    <string name="app_recipe_catalog_reload">加载</string>
+    <string name="app_recipe_catalog_reset_url">重置 URL</string>
+    <string name="app_recipe_catalog_search_label">筛选配方</string>
+    <string name="app_recipe_catalog_compatible_only">与当前发行版兼容</string>
+    <string name="app_recipe_catalog_inspect_script">脚本</string>
+    <string name="app_recipe_catalog_already_added">已添加</string>
+    <string name="app_recipe_catalog_empty">此目录中没有匹配的配方。</string>
+    <string name="app_recipe_catalog_add_selected">添加所选 (%1$d)</string>
+    <string name="app_recipe_catalog_packs_heading">应用窗口 (%1$d)</string>
+    <string name="app_recipe_catalog_services_heading">访客服务 (%1$d)</string>
+    <string name="app_recipe_catalog_back">返回</string>
 </resources>

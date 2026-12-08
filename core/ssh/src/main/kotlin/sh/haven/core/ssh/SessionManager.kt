@@ -75,6 +75,16 @@ enum class SessionManager(
     );
 
     /**
+     * True only for multiplexers that have distinct `cmd.exe` / PowerShell
+     * templates on Windows OpenSSH ([HERDR], [PSMUX]). POSIX-only managers and
+     * [NONE] produce identical commands regardless of [RemotePlatform] and
+     * must not waste (or risk, on single-channel appliances — #938) an `exec`
+     * channel probe just to learn [RemotePlatform].
+     */
+    val usesWindowsPlatformSyntax: Boolean
+        get() = this == HERDR || this == PSMUX
+
+    /**
      * Attach-or-create command for [platform]'s shell. Windows-native managers
      * (Herdr, psmux) get cmd / PowerShell syntax there; everything else keeps
      * the POSIX template, which is also what [RemotePlatform.UNKNOWN] uses.

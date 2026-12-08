@@ -621,12 +621,27 @@ class SshSessionManager @Inject constructor(
         onDataReceived: (ByteArray, Int, Int) -> Unit = { _, _, _ -> },
         settleMs: Long = SHELL_SETTLE_MS,
     ): ShellOutcome {
-        val session = _sessions.value[sessionId]
+        var session = _sessions.value[sessionId]
             ?: return ShellOutcome.Failed(sessionId, "session not found")
+        // Network-appliance SSH daemons (Huawei VRP `SSH-2.0-HUAWEI-*`, Cisco IOS,
+        // Comware, FortiSSH, etc.) neither have POSIX multiplexers nor tolerate
+        // post-attach `exec` channels (#938); bypass session-manager wrapping
+        // automatically so we open a clean interactive VTY shell and skip the
+        // 1.5 s `verifySessionManagerAttached` exec probe.
+        if (session.sessionManager != SessionManager.NONE &&
+            !session.bypassSessionManager &&
+            RemotePlatform.isSingleShellAppliance(session.client)
+        ) {
+            setBypassSessionManager(sessionId, true)
+            session = _sessions.value[sessionId] ?: session.copy(bypassSessionManager = true)
+        }
         // Learn the host's shell before the session-manager command is built:
         // a Windows OpenSSH login is cmd or PowerShell, where the POSIX
         // `exec sh -c '…'` template fails even with the manager installed.
-        if (session.sessionManager != SessionManager.NONE && session.remoteCommand == null &&
+        // Only probe for managers that actually branch on Windows syntax (#938).
+        if (session.sessionManager.usesWindowsPlatformSyntax &&
+            !session.bypassSessionManager &&
+            session.remoteCommand == null &&
             session.remotePlatform == RemotePlatform.UNKNOWN
         ) {
             val platform = RemotePlatform.detect(session.client)

@@ -4910,9 +4910,16 @@ class ConnectionsViewModel @Inject constructor(
                     sshSessionManager.setChosenSessionName(sessionId, preselectedSessionName)
                 }
 
-                // If session manager supports listing, check for existing sessions
-                val listCmd = sshSessionMgr.listCommandOn(client)
-                if (!profile.tunnelOnly && preselectedSessionName == null && listCmd != null) {
+                // If session manager supports listing, check for existing sessions.
+                // Guard before calling listCommandOn so SessionManager.NONE, tunnelOnly
+                // profiles, and single-shell network appliances (#938) never open an
+                // `exec` channel before the interactive `shell` channel.
+                val listCmd = if (!profile.tunnelOnly && preselectedSessionName == null && sshSessionMgr != SessionManager.NONE) {
+                    sshSessionMgr.listCommandOn(client)
+                } else {
+                    null
+                }
+                if (listCmd != null) {
                     val existingSessions = withContext(Dispatchers.IO) {
                         try {
                             val result = client.execCommand(listCmd)
@@ -4921,6 +4928,31 @@ class ConnectionsViewModel @Inject constructor(
                             } else emptyList()
                         } catch (_: Exception) {
                             emptyList()
+                        }
+                    }
+                    // #938: If an unknown single-channel SSH appliance tore down the
+                    // transport when we opened the optional pre-shell `exec` probe,
+                    // re-establish the transport once with session-manager wrapping
+                    // bypassed rather than failing `openShellChannel` with "session is down".
+                    if (!client.isConnected && !promptedViaKiInThisConnect) {
+                        val storedCfg = sshSessionManager.getSession(sessionId)?.connectionConfig
+                        if (storedCfg != null) {
+                            Log.w(TAG, "Remote closed SSH transport on pre-shell exec probe for ${LogRedact.of(profile.label)}; reconnecting directly to shell (#938)")
+                            sshSessionManager.setBypassSessionManager(sessionId, true)
+                            withContext(Dispatchers.IO) {
+                                val recoveryProxy = if (jumpSessionId != null) {
+                                    sshSessionManager.createProxyJump(jumpSessionId)
+                                } else {
+                                    tunnelResolver.havenProxy(profile)
+                                }
+                                connectWithTrustedHostKey(
+                                    client = client,
+                                    config = storedCfg,
+                                    hostLabel = profile.host,
+                                    proxy = recoveryProxy,
+                                    preConnect = buildKnockHook(profile, verboseLogger),
+                                )
+                            }
                         }
                     }
                     if (existingSessions.isNotEmpty()) {

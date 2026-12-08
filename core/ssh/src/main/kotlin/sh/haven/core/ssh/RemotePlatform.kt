@@ -51,6 +51,38 @@ enum class RemotePlatform {
 
         private const val PROBE_TIMEOUT_MS = 8_000L
 
+        /**
+         * Network-appliance SSH server identification tokens (`SSH-2.0-<software>`)
+         * whose VTY / `stelnet` daemons only allow an interactive `pty-req` +
+         * `shell` channel and immediately tear down the SSH transport when an
+         * `exec` channel request arrives (#938: `SSH-2.0-HUAWEI-1.5` returning
+         * JSch `"session is down"` right after password authentication).
+         */
+        private val SINGLE_SHELL_APPLIANCE_BANNERS = listOf(
+            "huawei",
+            "cisco",
+            "comware",
+            "h3c",
+            "fortissh",
+            "rgos",
+            "ruijie",
+            "zxr10",
+            "zte_",
+            "vrp",
+        )
+
+        fun isSingleShellApplianceBanner(serverVersion: String?): Boolean {
+            if (serverVersion.isNullOrBlank()) return false
+            val software = serverVersion.trim()
+                .removePrefix("SSH-2.0-")
+                .removePrefix("SSH-1.99-")
+                .lowercase()
+            return SINGLE_SHELL_APPLIANCE_BANNERS.any { software.contains(it) }
+        }
+
+        internal fun isSingleShellAppliance(client: SshConnection): Boolean =
+            isSingleShellApplianceBanner(runCatching { client.negotiatedCrypto?.serverVersion }.getOrNull())
+
         fun parseProbe(output: String): RemotePlatform {
             val lines = output.lines().map { it.trim() }.filter { it.isNotEmpty() }
             if (lines.isEmpty()) return UNKNOWN
@@ -76,6 +108,9 @@ enum class RemotePlatform {
          * a failed probe yields [UNKNOWN] (not cached, so a later call retries).
          */
         suspend fun detect(client: SshConnection): RemotePlatform {
+            if (isSingleShellAppliance(client)) {
+                return UNKNOWN
+            }
             cache[client]?.let { return it }
             val detected = try {
                 val r = client.execCommand(PROBE_COMMAND, PROBE_TIMEOUT_MS)
@@ -91,10 +126,25 @@ enum class RemotePlatform {
     }
 }
 
-/** [SessionManager.listCommandFor] for the platform behind [client] (probed once per connection). */
-suspend fun SessionManager.listCommandOn(client: SshConnection): String? =
-    listCommandFor(RemotePlatform.detect(client))
+/**
+ * [SessionManager.listCommandFor] for the platform behind [client].
+ *
+ * Short-circuits before [RemotePlatform.detect] when this manager has no list
+ * command ([SessionManager.NONE]), uses POSIX-only syntax, or is connected to
+ * a single-shell network appliance (#938), avoiding an `exec` channel probe
+ * that tears down `stelnet`/VTY SSH sessions.
+ */
+suspend fun SessionManager.listCommandOn(client: SshConnection): String? {
+    if (listCommand == null) return null
+    if (RemotePlatform.isSingleShellAppliance(client)) return null
+    if (!usesWindowsPlatformSyntax) return listCommand
+    return listCommandFor(RemotePlatform.detect(client))
+}
 
-/** [SessionManager.killCommandFor] for the platform behind [client] (probed once per connection). */
-suspend fun SessionManager.killCommandOn(client: SshConnection, name: String): String? =
-    killCommandFor(name, RemotePlatform.detect(client))
+/** [SessionManager.killCommandFor] for the platform behind [client]; see [listCommandOn]. */
+suspend fun SessionManager.killCommandOn(client: SshConnection, name: String): String? {
+    if (killCommand == null) return null
+    if (RemotePlatform.isSingleShellAppliance(client)) return null
+    if (!usesWindowsPlatformSyntax) return killCommandFor(name, RemotePlatform.UNKNOWN)
+    return killCommandFor(name, RemotePlatform.detect(client))
+}

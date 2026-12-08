@@ -86,4 +86,53 @@ class RemotePlatformTest {
             SessionManager.TMUX.startCommand("n", RemotePlatform.WINDOWS_CMD),
         )
     }
+
+    @Test
+    fun `listCommandOn and killCommandOn never open exec probe for NONE POSIX managers or Huawei appliance banners`() =
+        kotlinx.coroutines.runBlocking {
+            val execCalls = mutableListOf<String>()
+            fun fakeClient(banner: String?, probeStdout: String = "Windows_NT\$PSVersionTable; uname -s\r\n"): SshConnection {
+                val conn = io.mockk.mockk<SshConnection>(relaxed = true)
+                io.mockk.every { conn.negotiatedCrypto } returns SshNegotiatedCrypto(
+                    kexAlgorithm = "diffie-hellman-group-exchange-sha256",
+                    hostKeyAlgorithm = "ecdsa-sha2-nistp256",
+                    cipherC2s = "aes128-ctr",
+                    cipherS2c = "aes128-ctr",
+                    macC2s = "hmac-sha2-256",
+                    macS2c = "hmac-sha2-256",
+                    serverVersion = banner,
+                )
+                io.mockk.coEvery { conn.execCommand(any(), any()) } answers {
+                    execCalls.add(firstArg())
+                    ExecResult(0, probeStdout, "", timedOut = false)
+                }
+                return conn
+            }
+
+            // 1. SessionManager.NONE never opens an exec channel (#938).
+            val linuxClient = fakeClient("SSH-2.0-OpenSSH_9.6")
+            org.junit.Assert.assertNull(SessionManager.NONE.listCommandOn(linuxClient))
+            org.junit.Assert.assertNull(SessionManager.NONE.killCommandOn(linuxClient, "work"))
+            assertTrue("Expected 0 exec probes for SessionManager.NONE, got $execCalls", execCalls.isEmpty())
+
+            // 2. POSIX-only managers (TMUX, ZELLIJ, SCREEN, BYOBU, RMUX) return their listCommand
+            //    without running RemotePlatform.detect's extra exec probe.
+            assertEquals(SessionManager.TMUX.listCommand, SessionManager.TMUX.listCommandOn(linuxClient))
+            assertTrue("Expected 0 platform-probe exec calls for TMUX, got $execCalls", execCalls.isEmpty())
+
+            // 3. Huawei VRP (`SSH-2.0-HUAWEI-1.5`) and Cisco IOS banners skip exec probes even for HERDR/TMUX (#938).
+            val huaweiClient = fakeClient("SSH-2.0-HUAWEI-1.5")
+            assertTrue(RemotePlatform.isSingleShellApplianceBanner("SSH-2.0-HUAWEI-1.5"))
+            assertTrue(RemotePlatform.isSingleShellApplianceBanner("SSH-2.0-Cisco-1.25"))
+            assertFalse(RemotePlatform.isSingleShellApplianceBanner("SSH-2.0-OpenSSH_9.6"))
+            org.junit.Assert.assertNull(SessionManager.TMUX.listCommandOn(huaweiClient))
+            org.junit.Assert.assertNull(SessionManager.HERDR.listCommandOn(huaweiClient))
+            assertEquals(RemotePlatform.UNKNOWN, RemotePlatform.detect(huaweiClient))
+            assertTrue("Expected 0 exec calls against Huawei banner, got $execCalls", execCalls.isEmpty())
+
+            // 4. Windows-aware managers (HERDR, PSMUX) on non-appliance banners still probe RemotePlatform.
+            val winClient = fakeClient("SSH-2.0-OpenSSH_for_Windows_9.5")
+            assertEquals("herdr session list --json 2>nul", SessionManager.HERDR.listCommandOn(winClient))
+            assertEquals(listOf(RemotePlatform.PROBE_COMMAND), execCalls)
+        }
 }

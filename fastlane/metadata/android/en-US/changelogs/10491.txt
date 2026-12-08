@@ -1,0 +1,3 @@
+- Add client-mode stunnel TLS tunnels with custom SNI, system/custom/self-signed CA or SHA-256/SPKI cert pinning, TLS 1.2/1.3 session resumption, and a local SOCKS5 + HTTP proxy listener (#937, thanks excurso).
+- Skip pre-shell SSH exec probes when SessionManager is None or on Huawei stelnet and other single-shell network appliances (#938, thanks fsyxhua).
+- Open the selected OCI/distro rootfs and label instead of reusing another distro-pinned LOCAL profile (#863, thanks DragonXen).

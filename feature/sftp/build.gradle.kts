@@ -8,6 +8,7 @@ plugins {
 android {
     namespace = "sh.haven.feature.sftp"
     compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         minSdk = 26

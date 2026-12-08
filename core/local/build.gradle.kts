@@ -7,6 +7,7 @@ plugins {
 android {
     namespace = "sh.haven.core.local"
     compileSdk = 37
+    compileSdkMinor = 1
     ndkVersion = "29.0.14206865"
 
     defaultConfig {

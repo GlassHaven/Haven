@@ -316,7 +316,7 @@ jobs:
           packages: platform-tools
 
       - name: Install Android platforms, CMake, and NDK
-        run: sdkmanager "platforms;android-36" "platforms;android-37.0" "cmake;3.31.6" "ndk;29.0.14206865"
+        run: sdkmanager "platforms;android-36" "platforms;android-37.0" "platforms;android-37.1" "cmake;3.31.6" "ndk;29.0.14206865"
 
       - name: Install Android Rust and Go binding tools
         run: |

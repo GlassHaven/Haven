@@ -8,6 +8,7 @@ plugins {
 android {
     namespace = "sh.haven.feature.chat"
     compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         minSdk = 26

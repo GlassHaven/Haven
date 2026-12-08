@@ -13,6 +13,7 @@ plugins {
 android {
     namespace = "sh.haven.core.scan"
     compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         minSdk = 26

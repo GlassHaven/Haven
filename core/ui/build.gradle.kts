@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "sh.haven.core.ui"
     compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         minSdk = 26

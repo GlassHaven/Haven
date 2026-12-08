@@ -6,6 +6,7 @@ plugins {
 android {
     namespace = "sh.haven.core.wayland"
     compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         minSdk = 26 // Runtime API check guards features needing 28+

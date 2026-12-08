@@ -78,6 +78,8 @@ import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.ExposedDropdownMenu
+import androidx.compose.material3.ExposedDropdownMenuAnchorType
 import androidx.compose.material3.ExposedDropdownMenuBox
 import androidx.compose.material3.ExposedDropdownMenuDefaults
 import androidx.compose.material3.FilledTonalButton
@@ -2355,7 +2357,7 @@ private fun SyncDialog(
                             label = { Text(stringResource(R.string.sftp_saved_sync_label)) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(savedExpanded) },
                             singleLine = true,
-                            modifier = Modifier.menuAnchor().fillMaxWidth(),
+                            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable).fillMaxWidth(),
                         )
                         ExposedDropdownMenu(
                             expanded = savedExpanded,
@@ -2412,7 +2414,7 @@ private fun SyncDialog(
                             label = { Text(stringResource(R.string.sftp_destination)) },
                             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(remoteExpanded) },
                             singleLine = true,
-                            modifier = Modifier.menuAnchor(),
+                            modifier = Modifier.menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
                         )
                         ExposedDropdownMenu(
                             expanded = remoteExpanded,

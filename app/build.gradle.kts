@@ -8,6 +8,7 @@ plugins {
 android {
     namespace = "sh.haven.app"
     compileSdk = 37
+    compileSdkMinor = 1
 
     defaultConfig {
         applicationId = "sh.haven.app"

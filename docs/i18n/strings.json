@@ -58191,6 +58191,46 @@
      }
     },
     {
+     "name": "tunnel_stunnel_check_host_label",
+     "en": "Certificate hostname (optional)",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "اسم مضيف الشهادة (اختياري)",
+      "bn": "সার্টিফিকেট হোস্টনেম (ঐচ্ছিক)",
+      "de": "Zertifikats-Hostname (optional)",
+      "es": "Nombre de host del certificado (opcional)",
+      "fr": "Nom d\\'hôte du certificat (optionnel)",
+      "hi": "प्रमाणपत्र होस्टनाम (वैकल्पिक)",
+      "ja": "証明書のホスト名（任意）",
+      "ko": "인증서 호스트 이름 (선택)",
+      "pt": "Hostname do certificado (opcional)",
+      "ru": "Имя хоста сертификата (необязательно)",
+      "sr": "Име домаћина сертификата (опционо)",
+      "zh": "证书主机名（可选）"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_check_host_help",
+     "en": "Expected X.509 SAN/CN hostname (stunnel checkHost) when different from SNI. Leave blank to match SNI or server hostname.",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "اسم مضيف X.509 SAN/CN المتوقع (stunnel checkHost) عندما يختلف عن SNI. اتركه فارغًا لمطابقة SNI أو اسم مضيف الخادم.",
+      "bn": "SNI থেকে আলাদা হলে প্রত্যাশিত X.509 SAN/CN হোস্টনেম (stunnel checkHost)। SNI বা সার্ভার হোস্টনেম মেলানোর জন্য খালি রাখুন।",
+      "de": "Erwarteter X.509-SAN/CN-Hostname (stunnel checkHost), falls abweichend vom SNI. Leer lassen, um SNI oder Server-Hostnamen zu prüfen.",
+      "es": "Nombre de host X.509 SAN/CN esperado (stunnel checkHost) cuando difiere del SNI. Déjelo vacío para usar el SNI o el host del servidor.",
+      "fr": "Nom d\\'hôte X.509 SAN/CN attendu (stunnel checkHost) lorsqu\\'il diffère du SNI. Laissez vide pour vérifier le SNI ou l\\'hôte du serveur.",
+      "hi": "SNI से भिन्न होने पर अपेक्षित X.509 SAN/CN होस्टनाम (stunnel checkHost)। SNI या सर्वर होस्टनाम से मिलान करने के लिए खाली छोड़ें।",
+      "ja": "SNI と異なる場合に検証する X.509 SAN/CN ホスト名（stunnel の checkHost）。空欄の場合は SNI またはサーバーのホスト名で検証します。",
+      "ko": "SNI와 다를 때 검증할 예상 X.509 SAN/CN 호스트 이름(stunnel checkHost)입니다. 비워 두면 SNI 또는 서버 호스트 이름과 대조합니다.",
+      "pt": "Hostname X.509 SAN/CN esperado (stunnel checkHost) quando diferente do SNI. Deixe em branco para usar o SNI ou o hostname do servidor.",
+      "ru": "Ожидаемое имя хоста X.509 SAN/CN (stunnel checkHost), если оно отличается от SNI. Оставьте пустым для проверки по SNI или имени сервера.",
+      "sr": "Очекивано X.509 SAN/CN име домаћина (stunnel checkHost) када се разликује од SNI-ја. Оставите празно за проверу према SNI-ју или имену сервера.",
+      "zh": "当与 SNI 不同时用于校验的 X.509 SAN/CN 主机名（对应 stunnel checkHost）。留空则默认按 SNI 或服务器主机名校验。"
+     }
+    },
+    {
      "name": "tunnel_stunnel_upstream_label",
      "en": "Upstream service behind stunnel",
      "comment": "stunnel (TLS) client tunnel (#937)",

@@ -137,12 +137,14 @@ class DesktopViewModelProtectedItemTest {
         } returns BiometricGate.Decision.ALLOW
         vm.deleteSystemVmImage(imageId, "Delete locked item", "Debian 12")
         testDispatcher.scheduler.advanceUntilIdle()
-        // Wait briefly for withContext(Dispatchers.IO) inside deleteSystemVmImage to complete.
-        val deadline = System.currentTimeMillis() + 3_000
+        // Wait for both withContext(Dispatchers.IO) (deleteImage + refreshSystemVmImages)
+        // and the post-IO Main continuation (clearProtectedItem) to complete.
+        val deadline = System.currentTimeMillis() + 5_000
         while (System.currentTimeMillis() < deadline) {
             testDispatcher.scheduler.advanceUntilIdle()
             try {
                 coVerify(exactly = 1) { systemVmManager.deleteImage(imageId) }
+                coVerify(exactly = 1) { preferencesRepository.clearProtectedItem(vmKey) }
                 break
             } catch (_: AssertionError) {
                 Thread.sleep(10)

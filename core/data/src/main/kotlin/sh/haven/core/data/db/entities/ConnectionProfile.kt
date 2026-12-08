@@ -1031,6 +1031,13 @@ data class ConnectionProfile @Ignore constructor(
     /** SAF-backed "local folder" file location (#415) — browses a persisted [safTreeUri] tree. */
     val isSaf: Boolean get() = connectionType == "SAF"
 
+    /**
+     * First-class client-mode `stunnel` TLS tunnel connection (#937) backed by an
+     * embedded [TunnelConfig] (`type == STUNNEL`, linked via [tunnelConfigId]) and
+     * multi-rule `-L` / `-D` port forwards in [PortForwardRule].
+     */
+    val isTls: Boolean get() = connectionType == "TLS"
+
     /** Opt-in UID-0 local filesystem tab (#799) — synthetic in-memory profile, never persisted in Room. */
     val isRoot: Boolean get() = connectionType == "ROOT"
 

@@ -24837,6 +24837,46 @@
       "sr": "Обриши (закључано)",
       "zh": "删除（已锁定）"
      }
+    },
+    {
+     "name": "connections_pf_via_tls_tunnel",
+     "en": "via TLS tunnel",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "عبر نفق TLS",
+      "bn": "TLS টানেলের মাধ্যমে",
+      "de": "über TLS-Tunnel",
+      "es": "vía túnel TLS",
+      "fr": "via tunnel TLS",
+      "hi": "TLS टनल के माध्यम से",
+      "ja": "TLS トンネル経由",
+      "ko": "TLS 터널 경유",
+      "pt": "via túnel TLS",
+      "ru": "через TLS-туннель",
+      "sr": "преко TLS тунела",
+      "zh": "通过 TLS 隧道"
+     }
+    },
+    {
+     "name": "connections_pf_tls_raw_note",
+     "en": "Forwards straight to the fixed backend configured on the remote stunnel server (RAW_TCP mode).",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "يعيد التوجيه مباشرة إلى الخادم الخلفي الثابت المكون على خادم stunnel البعيد (وضع RAW_TCP).",
+      "bn": "দূরবর্তী stunnel সার্ভারে কনফিগার করা নির্ধারিত ব্যাকএন্ডে সরাসরি ফরওয়ার্ড করে (RAW_TCP মোড)।",
+      "de": "Leitet direkt an das feste Backend des entfernten stunnel-Servers weiter (RAW_TCP-Modus).",
+      "es": "Reenvía directamente al backend fijo configurado en el servidor stunnel remoto (modo RAW_TCP).",
+      "fr": "Transfère directement vers le backend fixe configuré sur le serveur stunnel distant (mode RAW_TCP).",
+      "hi": "दूरस्थ stunnel सर्वर पर कॉन्फ़िगर किए गए निश्चित बैकएंड पर सीधे फ़ॉरवर्ड करता है (RAW_TCP मोड)।",
+      "ja": "リモート stunnel サーバーに設定された固定バックエンドへ直接転送します（RAW_TCP モード）。",
+      "ko": "원격 stunnel 서버에 구성된 고정 백엔드로 직접 전달합니다 (RAW_TCP 모드).",
+      "pt": "Encaminha diretamente para o backend fixo configurado no servidor stunnel remoto (modo RAW_TCP).",
+      "ru": "Перенаправляет напрямую на фиксированный бэкенд удалённого сервера stunnel (режим RAW_TCP).",
+      "sr": "Прослеђује директно на фиксни бекенд подешен на удаљеном stunnel серверу (RAW_TCP режим).",
+      "zh": "直接转发到远端 stunnel 服务器配置的固定后端（RAW_TCP 模式）。"
+     }
     }
    ]
   },

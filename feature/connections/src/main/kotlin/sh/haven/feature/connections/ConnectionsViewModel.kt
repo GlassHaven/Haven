@@ -274,7 +274,11 @@ class ConnectionsViewModel @Inject constructor(
     private val pendingAuthPromptHolder: sh.haven.core.data.agent.PendingAuthPromptHolder,
     private val sessionSelectionHolder: sh.haven.core.data.agent.SessionSelectionHolder,
     private val connectionPreflight: sh.haven.core.data.repository.ConnectionPreflight,
+    private val stunnelProfileSessionManager: sh.haven.core.tunnel.StunnelProfileSessionManager,
 ) : ViewModel() {
+
+    val tlsSessions: StateFlow<Map<String, sh.haven.core.tunnel.StunnelProfileSessionManager.SessionState>>
+        get() = stunnelProfileSessionManager.sessions
 
     /**
      * Gate revealing a stored credential behind a biometric/device-credential
@@ -540,7 +544,13 @@ class ConnectionsViewModel @Inject constructor(
      * profile instead.
      */
     val tunnelConfigs: StateFlow<List<sh.haven.core.data.db.entities.TunnelConfig>> =
-        tunnelConfigRepository.observeStandalone()
+        tunnelConfigRepository.observeAll()
+            .map { all ->
+                all.filter {
+                    it.ownerProfileId == null ||
+                        it.type == sh.haven.core.data.db.entities.TunnelConfigType.STUNNEL.name
+                }
+            }
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val globalSessionManagerLabel: StateFlow<String> = preferencesRepository.sessionManager
@@ -673,8 +683,11 @@ class ConnectionsViewModel @Inject constructor(
                 umlGuestManager.sessions,
             ) { smb, local, rclone, guest -> arrayOf(smb, local, rclone, guest) },
             desktopSessionRegistry.statuses,
-            openAiSessionManager.sessions,
-        ) { base, extra, deskMap, openaiMap0 ->
+            combine(
+                openAiSessionManager.sessions,
+                stunnelProfileSessionManager.sessions,
+            ) { oa, tls -> oa to tls },
+        ) { base, extra, deskMap, oaAndTls ->
             @Suppress("UNCHECKED_CAST")
             val sshMap = base[0] as Map<String, SshSessionManager.SessionState>
             @Suppress("UNCHECKED_CAST")
@@ -692,7 +705,9 @@ class ConnectionsViewModel @Inject constructor(
             @Suppress("UNCHECKED_CAST")
             val guestMap = extra[3] as Map<String, sh.haven.core.local.uml.UmlGuestManager.SessionState>
             @Suppress("UNCHECKED_CAST")
-            val openaiMap = openaiMap0 as Map<String, sh.haven.core.openai.OpenAiSessionManager.SessionState>
+            val openaiMap = oaAndTls.first as Map<String, sh.haven.core.openai.OpenAiSessionManager.SessionState>
+            @Suppress("UNCHECKED_CAST")
+            val tlsMap = oaAndTls.second as Map<String, sh.haven.core.tunnel.StunnelProfileSessionManager.SessionState>
             val result = mutableMapOf<String, ProfileStatus>()
 
             // Track which profiles have transport-specific sessions (Mosh/ET/RNS/Local).
@@ -829,6 +844,21 @@ class ConnectionsViewModel @Inject constructor(
                 val existing = result[profileId]
                 if (existing == null || openaiStatus.ordinal < existing.ordinal) {
                     result[profileId] = openaiStatus
+                }
+            }
+
+            // TLS (stunnel) background tunnel profiles (#937)
+            tlsMap.values.groupBy { it.profileId }.forEach { (profileId, states) ->
+                val statuses = states.map { it.status }
+                val tlsStatus = when {
+                    sh.haven.core.tunnel.StunnelProfileSessionManager.SessionState.Status.CONNECTED in statuses -> ProfileStatus.CONNECTED
+                    sh.haven.core.tunnel.StunnelProfileSessionManager.SessionState.Status.CONNECTING in statuses -> ProfileStatus.CONNECTING
+                    sh.haven.core.tunnel.StunnelProfileSessionManager.SessionState.Status.ERROR in statuses -> ProfileStatus.ERROR
+                    else -> ProfileStatus.DISCONNECTED
+                }
+                val existing = result[profileId]
+                if (existing == null || tlsStatus.ordinal < existing.ordinal) {
+                    result[profileId] = tlsStatus
                 }
             }
 
@@ -2107,10 +2137,33 @@ class ConnectionsViewModel @Inject constructor(
     fun saveProfileWithEmbeddedCloudflareTunnel(
         profile: ConnectionProfile,
         cfTunnel: EmbeddedCloudflareTunnelInput?,
+        stunnelBlob: sh.haven.core.tunnel.StunnelConfigBlob? = null,
     ) {
         viewModelScope.launch {
             val existing = repository.getById(profile.id)
-            val saved = if (cfTunnel != null) {
+            val previousEmbedded = if (profile.isTls) {
+                tunnelConfigRepository.findByOwner(profile.id)
+                    ?.let { sh.haven.core.tunnel.StunnelConfigBlob.parse(it.configText) }
+            } else {
+                null
+            }
+            val saved = if (stunnelBlob != null && profile.isTls) {
+                val effectiveLabel = profile.label.ifBlank { "TLS: ${stunnelBlob.host}:${stunnelBlob.port}" }
+                val tunnelId = tunnelConfigRepository.upsertEmbedded(
+                    profileId = profile.id,
+                    type = sh.haven.core.data.db.entities.TunnelConfigType.STUNNEL.name,
+                    label = effectiveLabel,
+                    configText = stunnelBlob.encode(),
+                )
+                profile.copy(
+                    label = effectiveLabel,
+                    host = stunnelBlob.host,
+                    port = stunnelBlob.port,
+                    tunnelConfigId = tunnelId,
+                    proxyType = null,
+                    proxyHost = null,
+                ).also { repository.save(it) }
+            } else if (cfTunnel != null) {
                 val hostname = cfTunnel.hostname.trim()
                     .removePrefix("https://")
                     .removePrefix("http://")
@@ -2140,7 +2193,10 @@ class ConnectionsViewModel @Inject constructor(
                 tunnelConfigRepository.deleteByOwner(profile.id)
                 profile.also { repository.save(it) }
             }
-            if (existing != null && routingOrEndpointChanged(existing, saved)) {
+            if (profile.isTls && previousEmbedded != null && previousEmbedded != stunnelBlob) {
+                stunnelProfileSessionManager.removeAllSessionsForProfile(profile.id)
+                updateServiceNotification()
+            } else if (existing != null && routingOrEndpointChanged(existing, saved)) {
                 disconnectSessionsOnRouteChange(existing, saved)
             }
         }
@@ -2613,10 +2669,21 @@ class ConnectionsViewModel @Inject constructor(
     fun duplicateConnection(id: String) {
         viewModelScope.launch {
             val profile = connections.value.find { it.id == id } ?: return@launch
+            val newId = java.util.UUID.randomUUID().toString()
+            val newLabel = "${profile.label} (copy)"
+            val clonedTunnelId = tunnelConfigRepository.findByOwner(profile.id)?.let { owned ->
+                tunnelConfigRepository.upsertEmbedded(
+                    profileId = newId,
+                    type = owned.type,
+                    label = newLabel,
+                    configText = owned.configText,
+                )
+            }
             val copy = profile.copy(
-                id = java.util.UUID.randomUUID().toString(),
-                label = "${profile.label} (copy)",
+                id = newId,
+                label = newLabel,
                 lastConnected = null,
+                tunnelConfigId = clonedTunnelId ?: profile.tunnelConfigId,
             )
             repository.save(
                 sortOrderAfterSiblings(copy, existing = null, connections.value)
@@ -2649,6 +2716,7 @@ class ConnectionsViewModel @Inject constructor(
             localSessionManager.desktopManager.stopAll()
             updateServiceNotification()
             repository.delete(id)
+            tunnelConfigRepository.deleteByOwner(id)
             preferencesRepository.clearCollapsedParentProfile(id)
             preferencesRepository.clearProtectedItem(key)
             // Symmetric cleanup (#839): drop the underlying rclone.conf section
@@ -3077,6 +3145,10 @@ class ConnectionsViewModel @Inject constructor(
         }
         if (profile.isReticulum) {
             connectReticulum(profile)
+            return
+        }
+        if (profile.isTls) {
+            connectTls(profile)
             return
         }
         // SSH-family: if the saved profile has no username, the user must supply one
@@ -3754,6 +3826,46 @@ class ConnectionsViewModel @Inject constructor(
                 if (e !is AiRouteSilentFailure) {
                     _error.value = "AI endpoint: ${e.message}"
                 }
+                connectionLogRepository.logEvent(
+                    profileId = profile.id,
+                    status = ConnectionLog.Status.FAILED,
+                    durationMs = System.currentTimeMillis() - startedAt,
+                    details = e.message,
+                )
+            } finally {
+                _connectingProfileId.value = null
+            }
+        }
+    }
+
+    private fun connectTls(profile: ConnectionProfile) {
+        viewModelScope.launch {
+            _connectingProfileId.value = profile.id
+            val startedAt = System.currentTimeMillis()
+            try {
+                if (!profile.ephemeral) {
+                    repository.markConnected(profile.id)
+                }
+                val tunnelId = profile.tunnelConfigId
+                    ?: tunnelConfigRepository.findByOwner(profile.id)?.id
+                    ?: throw java.io.IOException("No TLS (stunnel) configuration saved for \"${profile.label}\"")
+                val rules = portForwardRepository.observeForProfile(profile.id).first()
+                val state = stunnelProfileSessionManager.connect(
+                    profileId = profile.id,
+                    label = profile.label,
+                    tunnelConfigId = tunnelId,
+                    rules = rules,
+                )
+                updateServiceNotification()
+                connectionLogRepository.logEvent(
+                    profileId = profile.id,
+                    status = ConnectionLog.Status.CONNECTED,
+                    durationMs = System.currentTimeMillis() - startedAt,
+                    details = "TLS (stunnel) connected (${state.activeForwards.size} port forward(s) active)",
+                )
+            } catch (e: Exception) {
+                Log.e(TAG, "Failed to connect TLS (stunnel) profile", e)
+                _error.value = "TLS (stunnel): ${e.message}"
                 connectionLogRepository.logEvent(
                     profileId = profile.id,
                     status = ConnectionLog.Status.FAILED,
@@ -7191,18 +7303,23 @@ class ConnectionsViewModel @Inject constructor(
 
             portForwardRepository.save(rule)
 
-            // Activate the new/updated forward on the live session
+            // Activate the new/updated forward on the live SSH or TLS session
             if (session != null && rule.enabled) {
                 withContext(Dispatchers.IO) {
                     sshSessionManager.applyPortForwards(session.sessionId, listOf(rule.toForwardInfo()))
                 }
+            }
+            val tlsSession = stunnelProfileSessionManager.getSessionForProfile(rule.profileId)
+            if (tlsSession?.status == sh.haven.core.tunnel.StunnelProfileSessionManager.SessionState.Status.CONNECTED) {
+                runCatching { stunnelProfileSessionManager.upsertRule(rule.profileId, rule) }
+                    .onFailure { e -> _error.value = e.message ?: "Failed to bind TLS port forward" }
             }
         }
     }
 
     fun deletePortForwardRule(ruleId: String, profileId: String) {
         viewModelScope.launch {
-            // Deactivate on live session if connected
+            // Deactivate on live SSH or TLS session if connected
             val session = sshSessionManager.getSessionsForProfile(profileId)
                 .firstOrNull { it.status == SshSessionManager.SessionState.Status.CONNECTED }
             if (session != null) {
@@ -7212,6 +7329,10 @@ class ConnectionsViewModel @Inject constructor(
                         sshSessionManager.removePortForward(session.sessionId, forward)
                     }
                 }
+            }
+            val tlsSession = stunnelProfileSessionManager.getSessionForProfile(profileId)
+            if (tlsSession?.status == sh.haven.core.tunnel.StunnelProfileSessionManager.SessionState.Status.CONNECTED) {
+                runCatching { stunnelProfileSessionManager.removeRule(profileId, ruleId) }
             }
             portForwardRepository.delete(ruleId)
         }

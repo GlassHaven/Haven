@@ -706,4 +706,6 @@
     <string name="connections_auth_delete_title">लॉक किया गया कनेक्शन हटाएं</string>
     <string name="connections_auth_subtitle">%1$s को बदलने के लिए प्रमाणित करें</string>
     <string name="connections_delete_locked_hint">हटाएं (लॉक)</string>
+    <string name="connections_pf_via_tls_tunnel">TLS टनल के माध्यम से</string>
+    <string name="connections_pf_tls_raw_note">दूरस्थ stunnel सर्वर पर कॉन्फ़िगर किए गए निश्चित बैकएंड पर सीधे फ़ॉरवर्ड करता है (RAW_TCP मोड)।</string>
 </resources>

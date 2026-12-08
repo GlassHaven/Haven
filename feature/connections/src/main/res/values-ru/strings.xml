@@ -706,4 +706,6 @@
     <string name="connections_auth_delete_title">Удалить заблокированное подключение</string>
     <string name="connections_auth_subtitle">Подтвердите личность для изменения %1$s</string>
     <string name="connections_delete_locked_hint">Удалить (заблокировано)</string>
+    <string name="connections_pf_via_tls_tunnel">через TLS-туннель</string>
+    <string name="connections_pf_tls_raw_note">Перенаправляет напрямую на фиксированный бэкенд удалённого сервера stunnel (режим RAW_TCP).</string>
 </resources>

@@ -209,7 +209,12 @@ fun ConnectionEditDialog(
      * The third argument is the MCP reverse-tunnel toggle state, reconciled
      * into a port-forward rule by the screen.
      */
-    onSave: (ConnectionProfile, EmbeddedCloudflareTunnelInput?, Boolean) -> Unit,
+    onSave: (
+        ConnectionProfile,
+        EmbeddedCloudflareTunnelInput?,
+        Boolean,
+        sh.haven.core.tunnel.StunnelConfigBlob?,
+    ) -> Unit,
     /**
      * "Connect without saving" (#751): when non-null, a new-connection dialog
      * gains a second action that dials the form's profile as a one-off
@@ -239,6 +244,7 @@ fun ConnectionEditDialog(
         seed?.isRclone == true -> "RCLONE"
         seed?.isEmail == true -> "EMAIL"
         seed?.isOpenai == true -> "OPENAI"
+        seed?.isTls == true -> "TLS"
         seed?.isEternalTerminal == true -> "ET"
         seed?.isMosh == true -> "MOSH"
         seed?.isReticulum == true -> "RETICULUM"
@@ -261,6 +267,7 @@ fun ConnectionEditDialog(
         "RCLONE" -> "RCLONE"
         "EMAIL" -> "EMAIL"
         "OPENAI" -> "OPENAI"
+        "TLS" -> "TLS"
         else -> "SSH"
     }
     var label by rememberSaveable { mutableStateOf(existing?.label ?: "") }
@@ -388,8 +395,51 @@ fun ConnectionEditDialog(
     // otherwise the user opts in by picking "Cloudflare Tunnel" in the
     // route-through dropdown.
     val initialCfBlob = remember(embeddedCloudflareTunnel?.id) {
-        embeddedCloudflareTunnel?.configText?.let {
-            runCatching { sh.haven.core.tunnel.CloudflareAccessConfigBlob.parse(it) }.getOrNull()
+        embeddedCloudflareTunnel
+            ?.takeIf { it.type == sh.haven.core.data.db.entities.TunnelConfigType.CLOUDFLARE_ACCESS.name }
+            ?.configText
+            ?.let {
+                runCatching { sh.haven.core.tunnel.CloudflareAccessConfigBlob.parse(it) }.getOrNull()
+            }
+    }
+    val initialStunnelBlob = remember(embeddedCloudflareTunnel?.id) {
+        embeddedCloudflareTunnel
+            ?.takeIf { it.type == sh.haven.core.data.db.entities.TunnelConfigType.STUNNEL.name }
+            ?.configText
+            ?.let {
+                runCatching { sh.haven.core.tunnel.StunnelConfigBlob.parse(it) }.getOrNull()
+            }
+    }
+    var stunnelForm by remember(existing?.id) {
+        mutableStateOf(
+            if (initialStunnelBlob != null) {
+                sh.haven.feature.tunnel.StunnelForm.from(initialStunnelBlob)
+            } else if (seed?.isTls == true && seed.host.isNotBlank()) {
+                sh.haven.feature.tunnel.StunnelForm(
+                    server = "${seed.host}:${if (seed.port > 0) seed.port else 443}",
+                )
+            } else {
+                sh.haven.feature.tunnel.StunnelForm()
+            },
+        )
+    }
+    var stunnelStateRestored by remember(existing?.id) { mutableStateOf(initialStunnelBlob != null) }
+    LaunchedEffect(initialStunnelBlob) {
+        val blob = initialStunnelBlob ?: return@LaunchedEffect
+        if (stunnelStateRestored) return@LaunchedEffect
+        stunnelStateRestored = true
+        stunnelForm = sh.haven.feature.tunnel.StunnelForm.from(blob)
+    }
+    val dialogCtxForStunnel = LocalContext.current
+    val stunnelCaFileLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        runCatching {
+            val text = dialogCtxForStunnel.contentResolver.openInputStream(uri)?.use {
+                it.readBytes().toString(Charsets.UTF_8)
+            } ?: return@rememberLauncherForActivityResult
+            stunnelForm = stunnelForm.copy(caPem = text)
         }
     }
     var useCloudflareTunnel by rememberSaveable {
@@ -1189,6 +1239,7 @@ fun ConnectionEditDialog(
                     "SSH" to "SSH",
                     "MOSH" to "Mosh",
                     "ET" to "Eternal Terminal",
+                    "TLS" to "TLS (stunnel)",
                     "LOCAL" to "Local Shell",
                     "GUEST" to "Linux Guest (UML)",
                     "BTSERIAL" to "Bluetooth Serial",
@@ -1264,6 +1315,7 @@ fun ConnectionEditDialog(
                                     val defaultPort = when (value) {
                                         "VNC" -> "5900"
                                         "GLKVM" -> "443"
+                                        "TLS" -> "443"
                                         "RDP" -> "3389"
                                         "SPICE" -> "5900"
                                         "SMB" -> "445"
@@ -1298,6 +1350,7 @@ fun ConnectionEditDialog(
                                 "RCLONE" -> "My Google Drive"
                                 "EMAIL" -> "My Mail"
                                 "OPENAI" -> "My AI Endpoint"
+                                "TLS" -> "My TLS Tunnel"
                                 "RETICULUM" -> "My Node"
                                 else -> "My Server"
                             }
@@ -2904,6 +2957,40 @@ fun ConnectionEditDialog(
                         },
                         onCarrierChange = { smbSshProfileId = it },
                     )
+                } else if (connectionType == "TLS") {
+                    val tunnelVm: TunnelViewModel = hiltViewModel()
+                    val stunnelProbeState by tunnelVm.stunnelProbeState.collectAsState()
+                    val stunnelCarriers = remember(tunnelConfigs, existing?.tunnelConfigId, existing?.id) {
+                        tunnelConfigs.filter {
+                            it.id != existing?.tunnelConfigId &&
+                                it.ownerProfileId != existing?.id &&
+                                it.type != sh.haven.core.data.db.entities.TunnelConfigType.CLOUDFLARE_ACCESS.name &&
+                                it.type != sh.haven.core.data.db.entities.TunnelConfigType.STUNNEL.name
+                        }
+                    }
+                    ConnectionSection(stringResource(R.string.connections_section_connection))
+                    sh.haven.feature.tunnel.StunnelFields(
+                        form = stunnelForm,
+                        carrierTunnels = stunnelCarriers,
+                        probeState = stunnelProbeState,
+                        onLoadCaFile = { stunnelCaFileLauncher.launch(arrayOf("*/*")) },
+                        onProbe = { verifyTrust ->
+                            tunnelVm.probeStunnel(stunnelForm, verifyTrust) { fetchedPin ->
+                                stunnelForm = stunnelForm.copy(
+                                    trustMode = if (stunnelForm.trustMode == sh.haven.core.tunnel.StunnelTrustMode.SYSTEM_CA) {
+                                        sh.haven.core.tunnel.StunnelTrustMode.PINNED_CERT
+                                    } else {
+                                        stunnelForm.trustMode
+                                    },
+                                    pinnedSha256 = fetchedPin,
+                                )
+                            }
+                        },
+                        onChange = { stunnelForm = it },
+                        modifier = Modifier.fillMaxWidth(),
+                        scrollable = false,
+                        showLocalPortField = false,
+                    )
                 } else if (connectionType == "SSH") {
                     CollapsibleSection(stringResource(R.string.connections_section_connection), secConnectionExpanded, { secConnectionExpanded = !secConnectionExpanded }) {
                     if (existing == null && onImportSshHosts != null) {
@@ -4285,7 +4372,7 @@ fun ConnectionEditDialog(
                     ConnectionSection(stringResource(R.string.connections_section_routing))
                     routingBody()
                 }
-                if (connectionType in setOf("VNC", "RDP", "SPICE", "GLKVM", "SMB", "EMAIL", "OPENAI")) {
+                if (connectionType in setOf("VNC", "RDP", "SPICE", "GLKVM", "SMB", "EMAIL", "OPENAI", "TLS")) {
                     ConnectionSection(stringResource(R.string.connections_section_port_knock))
                     portKnockBody()
                     ConnectionSection(stringResource(R.string.connections_section_spa))
@@ -4309,9 +4396,14 @@ fun ConnectionEditDialog(
                 portKnockSequence,
                 portKnockDelayMs.toIntOrNull() ?: KnockSequence.DEFAULT_DELAY_MS,
             ).isSuccess
+            val validatedStunnelBlob = if (connectionType == "TLS") {
+                stunnelForm.toValidatedBlob(existing?.tunnelConfigId).getOrNull()
+            } else {
+                null
+            }
             val proxyOk = (connectionType == "SSH" && useCloudflareTunnel) ||
                 (connectionType == "OPENAI" && aiRouteMode != "NONE") ||
-                connectionType in setOf("LOCAL", "GUEST", "BTSERIAL", "BLESERIAL", "USBSERIAL", "RCLONE", "RETICULUM") ||
+                connectionType in setOf("LOCAL", "GUEST", "BTSERIAL", "BLESERIAL", "USBSERIAL", "RCLONE", "RETICULUM", "TLS") ||
                 proxyComplete(proxyType, proxyHost)
             val canSave = knockOk && proxyOk && when (connectionType) {
                 "LOCAL" -> true // No host/auth needed
@@ -4332,6 +4424,7 @@ fun ConnectionEditDialog(
                 "EMAIL" -> emailUsername.isNotBlank() && emailPassword.isNotBlank() &&
                     (!emailProvider.equals("imap", ignoreCase = true) || emailServer.isNotBlank())
                 "OPENAI" -> host.isNotBlank() && aiRouteComplete(aiRouteMode, aiRouteCarrierId)
+                "TLS" -> validatedStunnelBlob != null
                 else -> destinationHash.length == 32 && (localSideband || rnsHost.isNotBlank())
             }
             // Build the profile from the current form state. Shared by Save
@@ -4750,6 +4843,37 @@ fun ConnectionEditDialog(
                             ).withRoutingSelection(
                                 proxyType, proxyHost, proxyPort, proxyUser, proxyPassword, tunnelConfigId,
                             )
+                        } else if (connectionType == "TLS") {
+                            val endpoint = sh.haven.core.tunnel.StunnelConfigBlob.parseEndpoint(stunnelForm.server)
+                            val tlsHost = endpoint?.first ?: host.trim()
+                            val tlsPort = endpoint?.second ?: 443
+                            (existing ?: ConnectionProfile(
+                                label = label,
+                                host = tlsHost,
+                                port = tlsPort,
+                                username = "",
+                            )).copy(
+                                label = label.ifBlank { "TLS: $tlsHost:$tlsPort" },
+                                host = tlsHost,
+                                port = tlsPort,
+                                username = "",
+                                connectionType = "TLS",
+                                colorTag = colorTag,
+                                groupId = groupId,
+                                identityId = null,
+                                portKnockSequence = portKnockSequence.ifBlank { null },
+                                portKnockDelayMs = portKnockDelayMs.toIntOrNull()
+                                    ?.coerceAtLeast(0) ?: KnockSequence.DEFAULT_DELAY_MS,
+                                spaKey = spaKey.ifBlank { null },
+                                spaKeyBase64 = spaKeyBase64,
+                                spaHmacKey = spaHmacKey.ifBlank { null },
+                                spaHmacKeyBase64 = spaHmacKeyBase64,
+                                spaAccessSpec = spaAccessSpec.ifBlank { null },
+                                spaAllowMode = spaAllowMode,
+                                spaExplicitIp = spaExplicitIp.ifBlank { null },
+                                spaPort = spaPort.toIntOrNull()?.takeIf { it in 1..65535 }
+                                    ?: SpaConfig.DEFAULT_SPA_PORT,
+                            )
                         } else if (connectionType == "SSH") {
                             // CF tunnel transport forces port 22 (the tunnel
                             // dial ignores port; this keeps downstream consumers
@@ -4891,7 +5015,7 @@ fun ConnectionEditDialog(
                 // ever being written. Only for the add/prefill dialog — an
                 // edited profile already exists, so "without saving" is
                 // meaningless there.
-                if (onQuickConnect != null && existing == null) {
+                if (onQuickConnect != null && existing == null && connectionType != "TLS") {
                     TextButton(
                         onClick = { onQuickConnect(buildProfile().also { it.ephemeral = true }) },
                         enabled = canSave,
@@ -4920,7 +5044,12 @@ fun ConnectionEditDialog(
                         // toggle is gated on mcpEnabled). For other transports or
                         // when MCP is off, report false so the screen tears down
                         // any stale rule.
-                        onSave(profile, cfInput, mcpReverseTunnel && mcpEnabled && selectedTransport == "SSH")
+                        onSave(
+                            profile,
+                            cfInput,
+                            mcpReverseTunnel && mcpEnabled && selectedTransport == "SSH",
+                            validatedStunnelBlob,
+                        )
                     },
                     enabled = canSave,
                 ) {

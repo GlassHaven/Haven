@@ -163,6 +163,13 @@ object ForegroundSessionParticipantModule {
     }
 
     @Provides @IntoSet
+    fun tls(m: sh.haven.core.tunnel.StunnelProfileSessionManager): ForegroundSessionParticipant = object : ForegroundSessionParticipant {
+        override val activeSessions get() = m.activeSessions.map { SessionInfo(it.profileId, it.label) }
+        override val changes get() = m.sessions.map { }
+        override fun disconnectAll() = m.disconnectAll()
+    }
+
+    @Provides @IntoSet
     fun prootDesktops(m: Lazy<DesktopManager>): ForegroundSessionParticipant = object : ForegroundSessionParticipant {
         override val activeSessions
             get() = m.get().desktops.value.values

@@ -41,6 +41,7 @@ class TransportBindingsTest {
             mail(manager()),
             rclone(manager()),
             openai(manager()),
+            tls(manager()),
         )
     }
 

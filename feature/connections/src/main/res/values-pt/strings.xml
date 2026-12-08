@@ -706,4 +706,6 @@
     <string name="connections_auth_delete_title">Excluir conexão bloqueada</string>
     <string name="connections_auth_subtitle">Autentique-se para modificar %1$s</string>
     <string name="connections_delete_locked_hint">Excluir (bloqueado)</string>
+    <string name="connections_pf_via_tls_tunnel">via túnel TLS</string>
+    <string name="connections_pf_tls_raw_note">Encaminha diretamente para o backend fixo configurado no servidor stunnel remoto (modo RAW_TCP).</string>
 </resources>

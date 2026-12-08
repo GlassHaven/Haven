@@ -105,6 +105,7 @@ class ConnectionsViewModelSessionTest {
     private lateinit var certRenewalGate: sh.haven.core.stepca.CertRenewalGate
     private lateinit var desktopSessionRegistry: sh.haven.core.data.desktop.DesktopSessionRegistry
     private lateinit var biometricGate: sh.haven.core.data.keystore.BiometricGate
+    private lateinit var stunnelProfileSessionManager: sh.haven.core.tunnel.StunnelProfileSessionManager
     private val tunnelResolver: sh.haven.core.tunnel.TunnelResolver = mockk(relaxed = true)
     private lateinit var viewModel: ConnectionsViewModel
 
@@ -115,6 +116,9 @@ class ConnectionsViewModelSessionTest {
         appContext = mockk(relaxed = true)
         desktopSessionRegistry = sh.haven.core.data.desktop.DesktopSessionRegistry()
         biometricGate = mockk(relaxed = true)
+        stunnelProfileSessionManager = mockk(relaxed = true) {
+            every { sessions } returns MutableStateFlow(emptyMap())
+        }
         repository = mockk(relaxed = true) {
             every { observeAll() } returns flowOf(emptyList())
         }
@@ -297,6 +301,7 @@ class ConnectionsViewModelSessionTest {
                     sh.haven.core.data.repository.ConnectionPreflight.Result.Proceed(firstArg())
                 }
             },
+            stunnelProfileSessionManager = stunnelProfileSessionManager,
         )
 
     @After
@@ -2233,5 +2238,67 @@ class ConnectionsViewModelSessionTest {
         testDispatcher.scheduler.advanceUntilIdle()
         coVerify(exactly = 1) { repository.delete(id) }
         coVerify(exactly = 1) { preferencesRepository.clearProtectedItem(key) }
+    }
+
+    @Test
+    fun `TLS transport profile connects with port forwards and hot-updates rules live`() = runTest {
+        val tlsProfile = ConnectionProfile(
+            id = "p-tls-gw",
+            label = "My TLS Tunnel",
+            host = "stunnel.example.com",
+            port = 443,
+            username = "",
+            connectionType = "TLS",
+            tunnelConfigId = "t-stunnel-99",
+        )
+        val rule1 = sh.haven.core.data.db.entities.PortForwardRule(
+            id = "pf-1",
+            profileId = "p-tls-gw",
+            type = sh.haven.core.data.db.entities.PortForwardRule.Type.LOCAL,
+            bindAddress = "127.0.0.1",
+            bindPort = 15432,
+            targetHost = "db.internal",
+            targetPort = 5432,
+        )
+        every { portForwardRepository.observeForProfile("p-tls-gw") } returns flowOf(listOf(rule1))
+        val connectedState = sh.haven.core.tunnel.StunnelProfileSessionManager.SessionState(
+            sessionId = "tls-p-tls-gw",
+            profileId = "p-tls-gw",
+            label = "My TLS Tunnel",
+            status = sh.haven.core.tunnel.StunnelProfileSessionManager.SessionState.Status.CONNECTED,
+        )
+        coEvery {
+            stunnelProfileSessionManager.connect(
+                profileId = "p-tls-gw",
+                label = "My TLS Tunnel",
+                tunnelConfigId = "t-stunnel-99",
+                rules = listOf(rule1),
+            )
+        } returns connectedState
+
+        viewModel.connect(tlsProfile, "")
+        testDispatcher.scheduler.advanceUntilIdle()
+        coVerify(exactly = 1) {
+            stunnelProfileSessionManager.connect("p-tls-gw", "My TLS Tunnel", "t-stunnel-99", listOf(rule1))
+        }
+
+        // Live rule save + delete delegates to stunnelProfileSessionManager when CONNECTED.
+        every { stunnelProfileSessionManager.getSessionForProfile("p-tls-gw") } returns connectedState
+        val rule2 = sh.haven.core.data.db.entities.PortForwardRule(
+            id = "pf-2",
+            profileId = "p-tls-gw",
+            type = sh.haven.core.data.db.entities.PortForwardRule.Type.DYNAMIC,
+            bindAddress = "127.0.0.1",
+            bindPort = 11080,
+        )
+        viewModel.savePortForwardRule(rule2)
+        testDispatcher.scheduler.advanceUntilIdle()
+        coVerify(exactly = 1) { portForwardRepository.save(rule2) }
+        coVerify(exactly = 1) { stunnelProfileSessionManager.upsertRule("p-tls-gw", rule2) }
+
+        viewModel.deletePortForwardRule("pf-1", "p-tls-gw")
+        testDispatcher.scheduler.advanceUntilIdle()
+        coVerify(exactly = 1) { stunnelProfileSessionManager.removeRule("p-tls-gw", "pf-1") }
+        coVerify(exactly = 1) { portForwardRepository.delete("pf-1") }
     }
 }

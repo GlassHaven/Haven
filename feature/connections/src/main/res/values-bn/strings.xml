@@ -706,4 +706,6 @@
     <string name="connections_auth_delete_title">লক করা সংযোগ মুছুন</string>
     <string name="connections_auth_subtitle">%1$s পরিবর্তন করতে প্রমাণীকরণ করুন</string>
     <string name="connections_delete_locked_hint">মুছুন (লক করা)</string>
+    <string name="connections_pf_via_tls_tunnel">TLS টানেলের মাধ্যমে</string>
+    <string name="connections_pf_tls_raw_note">দূরবর্তী stunnel সার্ভারে কনফিগার করা নির্ধারিত ব্যাকএন্ডে সরাসরি ফরওয়ার্ড করে (RAW_TCP মোড)।</string>
 </resources>

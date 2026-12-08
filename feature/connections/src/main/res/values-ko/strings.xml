@@ -698,4 +698,6 @@
     <string name="connections_auth_delete_title">잠긴 연결 삭제</string>
     <string name="connections_auth_subtitle">%1$s 항목을 변경하려면 인증하세요</string>
     <string name="connections_delete_locked_hint">삭제 (잠김)</string>
+    <string name="connections_pf_via_tls_tunnel">TLS 터널 경유</string>
+    <string name="connections_pf_tls_raw_note">원격 stunnel 서버에 구성된 고정 백엔드로 직접 전달합니다 (RAW_TCP 모드).</string>
 </resources>

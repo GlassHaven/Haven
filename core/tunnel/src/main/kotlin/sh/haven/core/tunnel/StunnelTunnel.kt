@@ -190,6 +190,41 @@ class StunnelTunnel(
         return addr
     }
 
+    /**
+     * Perform an immediate TLS handshake and trust/pin check against the remote
+     * `stunnel` listener (#937), warming the shared [SSLContext] session cache so
+     * subsequent port-forward streams resume in 1-RTT.
+     */
+    internal fun verifyHandshake(timeoutMs: Int = DEFAULT_TIMEOUT_MS) {
+        if (closed.get()) throw IOException("stunnel tunnel is closed")
+        openTlsSocket(timeoutMs).use { }
+    }
+
+    /**
+     * Dispatch an accepted `-D` (`DYNAMIC`) proxy client socket onto this
+     * tunnel's dual-protocol SOCKS4/5 + HTTP proxy handler (#937).
+     */
+    internal fun dispatchProxyClient(client: Socket) {
+        if (closed.get()) {
+            runCatching { client.close() }
+            return
+        }
+        val clientHandle = Closeable { runCatching { client.close() } }
+        activeConnections.add(clientHandle)
+        executor.execute {
+            try {
+                handleLocalClient(client)
+            } catch (e: Throwable) {
+                if (!closed.get()) {
+                    Log.d(TAG, "stunnel dynamic-forward stream ended: ${e.message}")
+                }
+            } finally {
+                activeConnections.remove(clientHandle)
+                runCatching { client.close() }
+            }
+        }
+    }
+
     private fun acceptLoop(ss: ServerSocket) {
         while (!closed.get() && !ss.isClosed) {
             val client = try {

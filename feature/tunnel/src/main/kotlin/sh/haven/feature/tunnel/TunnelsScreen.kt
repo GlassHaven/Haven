@@ -1684,7 +1684,7 @@ private fun AnyConnectFields(
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun StunnelFields(
+fun StunnelFields(
     form: StunnelForm,
     carrierTunnels: List<TunnelConfig> = emptyList(),
     probeState: TunnelViewModel.StunnelProbeUiState = TunnelViewModel.StunnelProbeUiState.Idle,
@@ -1692,6 +1692,8 @@ private fun StunnelFields(
     onProbe: (verifyTrust: Boolean) -> Unit,
     onChange: (StunnelForm) -> Unit,
     modifier: Modifier = Modifier,
+    scrollable: Boolean = true,
+    showLocalPortField: Boolean = true,
 ) {
     val mono = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
     var upstreamExpanded by remember { mutableStateOf(false) }
@@ -1716,7 +1718,7 @@ private fun StunnelFields(
     }
 
     Column(
-        modifier = modifier.verticalScroll(rememberScrollState()),
+        modifier = if (scrollable) modifier.verticalScroll(rememberScrollState()) else modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Text(
@@ -1782,17 +1784,19 @@ private fun StunnelFields(
                 }
             }
         }
-        OutlinedTextField(
-            value = form.localPort,
-            onValueChange = { onChange(form.copy(localPort = it.filter(Char::isDigit))) },
-            label = { Text(stringResource(R.string.tunnel_stunnel_local_port_label)) },
-            placeholder = { Text("1080", fontFamily = FontFamily.Monospace) },
-            supportingText = { Text(stringResource(R.string.tunnel_stunnel_local_port_help)) },
-            singleLine = true,
-            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-            modifier = Modifier.fillMaxWidth(),
-            textStyle = mono,
-        )
+        if (showLocalPortField) {
+            OutlinedTextField(
+                value = form.localPort,
+                onValueChange = { onChange(form.copy(localPort = it.filter(Char::isDigit))) },
+                label = { Text(stringResource(R.string.tunnel_stunnel_local_port_label)) },
+                placeholder = { Text("1080", fontFamily = FontFamily.Monospace) },
+                supportingText = { Text(stringResource(R.string.tunnel_stunnel_local_port_help)) },
+                singleLine = true,
+                keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = mono,
+            )
+        }
         ExposedDropdownMenuBox(
             expanded = trustExpanded,
             onExpandedChange = { trustExpanded = it },

@@ -706,4 +706,6 @@
     <string name="connections_auth_delete_title">ロックされた接続を削除</string>
     <string name="connections_auth_subtitle">%1$s を変更するには認証してください</string>
     <string name="connections_delete_locked_hint">削除（ロック中）</string>
+    <string name="connections_pf_via_tls_tunnel">TLS トンネル経由</string>
+    <string name="connections_pf_tls_raw_note">リモート stunnel サーバーに設定された固定バックエンドへ直接転送します（RAW_TCP モード）。</string>
 </resources>

@@ -706,4 +706,6 @@
     <string name="connections_auth_delete_title">Supprimer la connexion verrouillée</string>
     <string name="connections_auth_subtitle">Authentifiez-vous pour modifier %1$s</string>
     <string name="connections_delete_locked_hint">Supprimer (verrouillé)</string>
+    <string name="connections_pf_via_tls_tunnel">via tunnel TLS</string>
+    <string name="connections_pf_tls_raw_note">Transfère directement vers le backend fixe configuré sur le serveur stunnel distant (mode RAW_TCP).</string>
 </resources>

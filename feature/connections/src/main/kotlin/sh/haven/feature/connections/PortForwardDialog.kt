@@ -58,6 +58,8 @@ fun PortForwardDialog(
     onSave: (PortForwardRule) -> Unit,
     onDelete: (String) -> Unit,
     onDismiss: () -> Unit,
+    isTlsTunnel: Boolean = false,
+    tlsRawTcpMode: Boolean = false,
 ) {
     // null = list view, non-null = editing that rule (new rule has a fresh id)
     var editingRule by remember { mutableStateOf<PortForwardRule?>(null) }
@@ -84,6 +86,8 @@ fun PortForwardDialog(
                         initial = currentEdit,
                         profileId = profileId,
                         existingRules = rules,
+                        isTlsTunnel = isTlsTunnel,
+                        tlsRawTcpMode = tlsRawTcpMode,
                         onSave = { rule ->
                             onSave(rule)
                             editingRule = null
@@ -105,6 +109,7 @@ fun PortForwardDialog(
                         PortForwardCard(
                             rule = rule,
                             isActive = activeForward != null,
+                            isTlsTunnel = isTlsTunnel,
                             onEdit = { editingRule = rule },
                             onDelete = { onDelete(rule.id) },
                         )
@@ -140,6 +145,7 @@ private fun PortForwardCard(
     isActive: Boolean,
     onEdit: () -> Unit,
     onDelete: () -> Unit,
+    isTlsTunnel: Boolean = false,
 ) {
     val isLocal = rule.type == PortForwardRule.Type.LOCAL
     val isDynamic = rule.type == PortForwardRule.Type.DYNAMIC
@@ -262,7 +268,13 @@ private fun PortForwardCard(
                             textAlign = TextAlign.Center,
                         )
                         Text(
-                            stringResource(R.string.connections_pf_via_ssh_tunnel),
+                            stringResource(
+                                if (isTlsTunnel) {
+                                    R.string.connections_pf_via_tls_tunnel
+                                } else {
+                                    R.string.connections_pf_via_ssh_tunnel
+                                },
+                            ),
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                             textAlign = TextAlign.Center,
@@ -367,11 +379,18 @@ private fun PortForwardForm(
     initial: PortForwardRule,
     profileId: String,
     existingRules: List<PortForwardRule>,
+    isTlsTunnel: Boolean = false,
+    tlsRawTcpMode: Boolean = false,
     onSave: (PortForwardRule) -> Unit,
     onCancel: () -> Unit,
 ) {
     val isNew = initial.bindPort == 0
-    var type by remember { mutableStateOf(initial.type) }
+    val coercedInitialType = when {
+        isTlsTunnel && tlsRawTcpMode -> PortForwardRule.Type.LOCAL
+        isTlsTunnel && initial.type == PortForwardRule.Type.REMOTE -> PortForwardRule.Type.LOCAL
+        else -> initial.type
+    }
+    var type by remember { mutableStateOf(coercedInitialType) }
     var bindAddress by remember { mutableStateOf(initial.bindAddress) }
     var bindPort by remember { mutableStateOf(if (isNew) "" else initial.bindPort.toString()) }
     var targetHost by remember { mutableStateOf(initial.targetHost) }
@@ -381,6 +400,7 @@ private fun PortForwardForm(
 
     val isLocal = type == PortForwardRule.Type.LOCAL
     val isDynamic = type == PortForwardRule.Type.DYNAMIC
+    val fixedRawTlsTarget = isTlsTunnel && tlsRawTcpMode
     // "Outbound listener" = rule binds on this device (LOCAL or DYNAMIC)
     val listenIsLocal = isLocal || isDynamic
 
@@ -405,7 +425,7 @@ private fun PortForwardForm(
     val bindPortIsWarning = bindPortError != null && bPort != null && bPort in 1..1023 && listenIsLocal
 
     val targetPortError = when {
-        isDynamic -> null
+        isDynamic || fixedRawTlsTarget -> null
         targetPort.isBlank() -> null
         tPort == null -> errNotANumber
         tPort !in 1..65535 -> errPortRange
@@ -413,7 +433,7 @@ private fun PortForwardForm(
     }
 
     val canSave = bPort != null && bPort in 1..65535 &&
-        (isDynamic || (tPort != null && tPort in 1..65535 && targetPortError == null)) &&
+        (isDynamic || fixedRawTlsTarget || (tPort != null && tPort in 1..65535 && targetPortError == null)) &&
         (bindPortIsWarning || bindPortError == null)
 
     Column {
@@ -429,22 +449,26 @@ private fun PortForwardForm(
                 },
                 label = { Text(stringResource(R.string.connections_pf_local)) },
             )
-            FilterChip(
-                selected = type == PortForwardRule.Type.REMOTE,
-                onClick = {
-                    type = PortForwardRule.Type.REMOTE
-                    bindAddress = "0.0.0.0"
-                },
-                label = { Text(stringResource(R.string.connections_pf_remote)) },
-            )
-            FilterChip(
-                selected = isDynamic,
-                onClick = {
-                    type = PortForwardRule.Type.DYNAMIC
-                    bindAddress = "127.0.0.1"
-                },
-                label = { Text(stringResource(R.string.connections_pf_dynamic)) },
-            )
+            if (!isTlsTunnel) {
+                FilterChip(
+                    selected = type == PortForwardRule.Type.REMOTE,
+                    onClick = {
+                        type = PortForwardRule.Type.REMOTE
+                        bindAddress = "0.0.0.0"
+                    },
+                    label = { Text(stringResource(R.string.connections_pf_remote)) },
+                )
+            }
+            if (!fixedRawTlsTarget) {
+                FilterChip(
+                    selected = isDynamic,
+                    onClick = {
+                        type = PortForwardRule.Type.DYNAMIC
+                        bindAddress = "127.0.0.1"
+                    },
+                    label = { Text(stringResource(R.string.connections_pf_dynamic)) },
+                )
+            }
         }
 
         Spacer(modifier = Modifier.height(4.dp))
@@ -501,8 +525,15 @@ private fun PortForwardForm(
 
         Spacer(modifier = Modifier.height(8.dp))
 
-        // Destination side (hidden for DYNAMIC — the SOCKS client chooses the destination per connection)
-        if (!isDynamic) {
+        // Destination side (hidden for DYNAMIC or RAW_TCP TLS)
+        if (fixedRawTlsTarget) {
+            Text(
+                stringResource(R.string.connections_pf_tls_raw_note),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+        } else if (!isDynamic) {
             Text(
                 if (isLocal) {
                     stringResource(R.string.connections_pf_forward_header_local)
@@ -565,14 +596,18 @@ private fun PortForwardForm(
             TextButton(
                 onClick = {
                     val bp = bPort ?: return@TextButton
-                    val tp = if (isDynamic) 0 else (tPort ?: return@TextButton)
+                    val tp = if (isDynamic || fixedRawTlsTarget) 0 else (tPort ?: return@TextButton)
                     onSave(
                         initial.copy(
                             profileId = profileId,
                             type = type,
                             bindAddress = bindAddress,
                             bindPort = bp,
-                            targetHost = if (isDynamic) "" else targetHost,
+                            targetHost = when {
+                                isDynamic -> ""
+                                fixedRawTlsTarget -> ""
+                                else -> targetHost
+                            },
                             targetPort = tp,
                         ),
                     )

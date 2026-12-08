@@ -706,4 +706,6 @@
     <string name="connections_auth_delete_title">Gesperrte Verbindung löschen</string>
     <string name="connections_auth_subtitle">Authentifizieren, um %1$s zu ändern</string>
     <string name="connections_delete_locked_hint">Löschen (gesperrt)</string>
+    <string name="connections_pf_via_tls_tunnel">über TLS-Tunnel</string>
+    <string name="connections_pf_tls_raw_note">Leitet direkt an das feste Backend des entfernten stunnel-Servers weiter (RAW_TCP-Modus).</string>
 </resources>

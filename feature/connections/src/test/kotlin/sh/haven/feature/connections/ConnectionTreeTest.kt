@@ -277,4 +277,29 @@ class ConnectionTreeTest {
         val s3 = toggleCollapsedId(s2, "bastion")
         assertEquals(setOf("mac"), s3)
     }
+
+    @Test fun profilesRoutedThroughTlsConnectionNestUnderTlsProfile() {
+        val tlsGateway = ConnectionProfile(
+            id = "tls-gw",
+            label = "TLS Gateway",
+            host = "proxy.example.com",
+            port = 443,
+            username = "",
+            connectionType = "TLS",
+            tunnelConfigId = "tunnel-stunnel-1",
+        )
+        val innerSsh = ssh("inner-ssh").copy(tunnelConfigId = "tunnel-stunnel-1")
+        val innerRdp = ConnectionProfile(
+            id = "inner-rdp",
+            label = "WinBox",
+            host = "10.0.0.20",
+            port = 3389,
+            username = "admin",
+            connectionType = "RDP",
+            tunnelConfigId = "tunnel-stunnel-1",
+        )
+        val kids = groupDependents(listOf(tlsGateway, innerSsh, innerRdp))
+        assertEquals(listOf("inner-ssh", "inner-rdp"), kids["tls-gw"]?.map { it.id })
+        assertNull(kids["inner-ssh"])
+    }
 }

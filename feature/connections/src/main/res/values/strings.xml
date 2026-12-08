@@ -742,4 +742,6 @@
     <string name="connections_auth_delete_title">Delete locked connection</string>
     <string name="connections_auth_subtitle">Authenticate to modify %1$s</string>
     <string name="connections_delete_locked_hint">Delete (locked)</string>
+    <string name="connections_pf_via_tls_tunnel">via TLS tunnel</string>
+    <string name="connections_pf_tls_raw_note">Forwards straight to the fixed backend configured on the remote stunnel server (RAW_TCP mode).</string>
 </resources>

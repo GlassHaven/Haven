@@ -632,8 +632,8 @@ fun ConnectionsScreen(
                 showAddDialog = false
                 prefillDraft = null
             },
-            onSave = { profile, cfTunnel, mcpTunnel ->
-                viewModel.saveProfileWithEmbeddedCloudflareTunnel(profile, cfTunnel)
+            onSave = { profile, cfTunnel, mcpTunnel, stunnelBlob ->
+                viewModel.saveProfileWithEmbeddedCloudflareTunnel(profile, cfTunnel, stunnelBlob)
                 viewModel.reconcileMcpReverseTunnel(profile.id, mcpTunnel)
                 showAddDialog = false
                 prefillDraft = null
@@ -839,8 +839,8 @@ fun ConnectionsScreen(
                 viewModel.testSpa(host, config)
             },
             onDismiss = { editingProfileId = null },
-            onSave = { updated, cfTunnel, mcpTunnel ->
-                viewModel.saveProfileWithEmbeddedCloudflareTunnel(updated, cfTunnel)
+            onSave = { updated, cfTunnel, mcpTunnel, stunnelBlob ->
+                viewModel.saveProfileWithEmbeddedCloudflareTunnel(updated, cfTunnel, stunnelBlob)
                 viewModel.reconcileMcpReverseTunnel(updated.id, mcpTunnel)
                 editingProfileId = null
             },
@@ -1010,15 +1010,33 @@ fun ConnectionsScreen(
         val pfRulesFlow = remember(profile.id) { viewModel.portForwardRules(profile.id) }
         val pfRules by pfRulesFlow.collectAsState()
         val allSessions by viewModel.sessions.collectAsState()
-        val activeForwards = allSessions.values
-            .filter { it.profileId == profile.id }
-            .flatMap { it.activeForwards }
+        val tlsSessions by viewModel.tlsSessions.collectAsState()
+        val embeddedTlsMode = produceState(initialValue = false, key1 = profile.id, key2 = profile.isTls) {
+            if (profile.isTls) {
+                val owned = viewModel.embeddedCloudflareTunnelFor(profile.id)
+                val blob = owned?.configText?.let { sh.haven.core.tunnel.StunnelConfigBlob.parse(it) }
+                value = blob?.upstreamMode == sh.haven.core.tunnel.StunnelUpstreamMode.RAW_TCP
+            }
+        }
+        val activeForwards = if (profile.isTls) {
+            tlsSessions[profile.id]?.activeForwards.orEmpty()
+        } else {
+            allSessions.values
+                .filter { it.profileId == profile.id }
+                .flatMap { it.activeForwards }
+        }
+        val isRawTcpTls = profile.isTls && (
+            tlsSessions[profile.id]?.upstreamMode == sh.haven.core.tunnel.StunnelUpstreamMode.RAW_TCP ||
+                embeddedTlsMode.value
+            )
 
         PortForwardDialog(
             profileLabel = profile.label,
             profileId = profile.id,
             rules = pfRules,
             activeForwards = activeForwards,
+            isTlsTunnel = profile.isTls,
+            tlsRawTcpMode = isRawTcpTls,
             onSave = { rule -> viewModel.savePortForwardRule(rule) },
             onDelete = { ruleId -> viewModel.deletePortForwardRule(ruleId, profile.id) },
             onDismiss = { portForwardProfile = null },
@@ -1571,6 +1589,7 @@ fun ConnectionsScreen(
                                             profile, profileStatuses[profile.id], sshKeys,
                                             id != null && (id.keyId != null || id.password != null),
                                             viewModel, onNavigateToSmb, onNavigateToRclone, onNavigateToEmail, onNavigateToChat,
+                                            onOpenPortForwards = { portForwardProfile = profile },
                                         ) { connectingProfile = profile }
                                     },
                                     onRename = { newLabel -> viewModel.saveConnection(profile.copy(label = newLabel)) },
@@ -1704,6 +1723,7 @@ fun ConnectionsScreen(
                                                 dep, profileStatuses[dep.id], sshKeys,
                                                 id != null && (id.keyId != null || id.password != null),
                                                 viewModel, onNavigateToSmb, onNavigateToRclone, onNavigateToEmail, onNavigateToChat,
+                                                onOpenPortForwards = { portForwardProfile = dep },
                                             ) { connectingProfile = dep }
                                         },
                                         onRename = { newLabel -> viewModel.saveConnection(dep.copy(label = newLabel)) },
@@ -2004,10 +2024,17 @@ private fun onTapProfile(
     onNavigateToRclone: (String) -> Unit,
     onNavigateToEmail: (String) -> Unit,
     onNavigateToChat: (String) -> Unit,
+    onOpenPortForwards: () -> Unit = {},
     showPasswordDialog: () -> Unit,
 ) {
     if (profile.isLocal) {
         viewModel.connect(profile, "")
+    } else if (profile.isTls) {
+        if (profileStatus == ProfileStatus.CONNECTED) {
+            onOpenPortForwards()
+        } else {
+            viewModel.connect(profile, "")
+        }
     } else if (profileStatus == ProfileStatus.CONNECTED && profile.isEmail) {
         onNavigateToEmail(profile.id)
     } else if (profileStatus == ProfileStatus.CONNECTED && profile.isOpenai) {
@@ -2364,6 +2391,8 @@ private fun ConnectionTreeItem(
                             else -> profile.rcloneProvider ?: stringResource(R.string.connections_rclone_provider_cloud)
                         }
                         Text("$providerLabel \u2022 ${profile.rcloneRemoteName ?: ""}")
+                    } else if (profile.isTls) {
+                        Text("TLS \u2022 ${profile.host}:${profile.port}")
                     } else if (profile.isOpenai) {
                         val via = when {
                             jumpHostLabel != null && indent == 0 -> " " + stringResource(R.string.connections_list_via, jumpHostLabel)
@@ -2551,7 +2580,7 @@ private fun ConnectionTreeItem(
                 leadingIcon = { Icon(Icons.Filled.ContentCopy, null) },
                 onClick = { showMenu = false; onDuplicate() },
             )
-            if (profile.isSsh) {
+            if (profile.isSsh || profile.isTls) {
                 DropdownMenuItem(
                     text = { Text(stringResource(R.string.connections_menu_port_forwards)) },
                     leadingIcon = { Icon(Icons.Filled.SyncAlt, null) },

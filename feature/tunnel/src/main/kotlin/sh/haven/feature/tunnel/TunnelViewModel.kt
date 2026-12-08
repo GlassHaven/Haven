@@ -1112,4 +1112,63 @@ data class StunnelForm(
             )
         }
     }
+
+    fun toValidatedBlob(editingTunnelId: String? = null): Result<StunnelConfigBlob> {
+        val endpoint = StunnelConfigBlob.parseEndpoint(server)
+            ?: return Result.failure(IllegalArgumentException("Enter a valid stunnel server host or host:port (plain http:// is not supported)"))
+        val localPortText = localPort.trim()
+        val parsedLocalPort = if (localPortText.isEmpty()) {
+            0
+        } else {
+            val p = localPortText.toIntOrNull()
+            if (p == null || p !in 0..65535) {
+                return Result.failure(IllegalArgumentException("Local listen port must be between 0 and 65535"))
+            }
+            p
+        }
+        val trimmedCa = caPem.trim()
+        if (trustMode == StunnelTrustMode.CUSTOM_CA && trimmedCa.isEmpty()) {
+            return Result.failure(IllegalArgumentException("Custom CA mode requires at least one PEM certificate"))
+        }
+        if (trustMode == StunnelTrustMode.CUSTOM_CA) {
+            val parsedCerts = runCatching { StunnelTunnel.parsePemCertificates(trimmedCa) }.getOrNull()
+            if (parsedCerts.isNullOrEmpty()) {
+                return Result.failure(IllegalArgumentException("Could not parse any X.509 PEM certificate from the Custom CA field"))
+            }
+        }
+        val rawPin = pinnedSha256.trim()
+        val normalizedPin = if (rawPin.isEmpty()) {
+            ""
+        } else {
+            StunnelConfigBlob.normalizePin(rawPin)
+                ?: return Result.failure(IllegalArgumentException("Certificate pin must be a 64-character SHA-256 hex fingerprint or pin-sha256:<base64>"))
+        }
+        if (trustMode == StunnelTrustMode.PINNED_CERT && normalizedPin.isEmpty()) {
+            return Result.failure(IllegalArgumentException("SHA-256 certificate pin mode requires a certificate fingerprint"))
+        }
+        val trimmedUnderlay = underlayTunnelId.trim()
+        if (editingTunnelId != null && trimmedUnderlay.isNotEmpty() && trimmedUnderlay == editingTunnelId) {
+            return Result.failure(IllegalArgumentException("A tunnel cannot route its underlay through itself"))
+        }
+        val underlayPref = sh.haven.core.tunnel.UnderlayNetworkPreference.parseStrict(underlayNetwork)
+            ?: return Result.failure(IllegalArgumentException("Underlay network must be DEFAULT, WIFI, CELLULAR, or ETHERNET"))
+
+        return Result.success(
+            StunnelConfigBlob(
+                host = endpoint.first,
+                port = endpoint.second,
+                sni = sni.trim(),
+                upstreamMode = upstreamMode,
+                localPort = parsedLocalPort,
+                trustMode = trustMode,
+                caPem = if (trustMode == StunnelTrustMode.CUSTOM_CA) trimmedCa else "",
+                pinnedSha256 = normalizedPin,
+                verifyHostname = verifyHostname,
+                proxyUsername = proxyUsername.trim(),
+                proxyPassword = proxyPassword,
+                underlayTunnelId = trimmedUnderlay,
+                underlayNetwork = underlayPref.storageValue,
+            ),
+        )
+    }
 }

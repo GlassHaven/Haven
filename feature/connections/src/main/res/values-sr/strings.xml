@@ -643,5 +643,7 @@
     <string name="connections_auth_delete_title">Обриши закључану везу</string>
     <string name="connections_auth_subtitle">Потврдите идентитет да измените %1$s</string>
     <string name="connections_delete_locked_hint">Обриши (закључано)</string>
+    <string name="connections_pf_via_tls_tunnel">преко TLS тунела</string>
+    <string name="connections_pf_tls_raw_note">Прослеђује директно на фиксни бекенд подешен на удаљеном stunnel серверу (RAW_TCP режим).</string>
 </resources>
 

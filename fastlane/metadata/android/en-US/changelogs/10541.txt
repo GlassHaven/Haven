@@ -1,0 +1,2 @@
+- Add TLS (stunnel) to New Connection -> Transport on the Connections list with multi-rule Local (-L) and Dynamic (-D SOCKS5/HTTP) Port Forwards, TLS handshake/pin verification, foreground keepalive, and Route through nesting (#937, thanks excurso).
+- Add Pin to top and biometric/device-credential Delete-Lock (long-press menu and left-swipe) across Connections, PRoot distros, and QEMU System VMs, plus confirmation dialogs for VM image deletion (#940, thanks qtgf520).

@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.36
+
+- Expose client-mode `stunnel` as a first-class connection transport (`New Connection -> Transport -> TLS (stunnel)`) on the `Connections` list alongside `Settings -> Tunnels` and `Route through`: add `StunnelProfileSessionManager` with immediate TLS handshake and certificate/pin verification on connect, foreground service keepalive, multi-rule `Local (-L)` and `Dynamic (-D)` dual SOCKS5/HTTP proxy `Port Forwards` with live hot-reload while connected, and `Route through` carrier nesting in the Connections tree (#937, thanks excurso).
+- Add `Pin to top` / `Unpin` and biometric or device-credential `Lock against deletion` / `Unlock` (via long-press menu and left-swipe gesture, persisted in DataStore with zero Room schema migration and fail-closed `BiometricGate` fresh authentication) across `Connections`, PRoot distros, and QEMU System VM images, plus an explicit delete confirmation dialog for unlocked QEMU System VM disk images (#940, thanks qtgf520).
+
 ## v6.0.35
 
 - Default `Settings -> Terminal -> Resize terminal for keyboard` back to `Auto` with inner-pane-aware multiplexer tracking: standalone alternate-screen TUIs (`vim`, `htop`, `mc`, `less`) automatically resize (`SIGWINCH`) above the soft keyboard while plain shells and primary-screen mouse-mode CLIs stay un-reflowed, and Haven-managed `tmux` / `byobu` sessions track session-scoped `#{alternate_on}` and `#{window_panes}` via stripped OSC title markers so single primary-screen `tmux` panes avoid `SIGWINCH` transcript rescrolls while inner TUIs and split panes auto-resize (#936, thanks excurso, AlphaDE).

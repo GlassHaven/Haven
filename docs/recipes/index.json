@@ -94,6 +94,58 @@
       "appLabel": "KiCad",
       "appCommand": "env LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11 kicad",
       "fullscreen": true
+    },
+    {
+      "id": "geany",
+      "label": "Geany (lightweight IDE)",
+      "description": "Fast GTK3 code editor and IDE with syntax highlighting, symbol tree, and build runner.",
+      "packages": {
+        "APK": ["geany"],
+        "APT": ["geany"],
+        "PACMAN": ["geany"],
+        "XBPS": ["geany"]
+      },
+      "verifyBinary": "usr/bin/geany",
+      "appLabel": "Geany",
+      "appCommand": "env LIBGL_ALWAYS_SOFTWARE=1 GDK_BACKEND=x11 geany",
+      "fullscreen": true
+    },
+    {
+      "id": "intellij-idea",
+      "label": "IntelliJ IDEA 2026.3 (JVM IDE)",
+      "description": "JetBrains Java/Kotlin IDE (~1.75 GB download, ~3.5 GB unpacked; requires 4+ GB free RAM on glibc guests).",
+      "supportedArches": ["aarch64", "x86_64"],
+      "packages": {
+        "APT": ["ca-certificates", "curl", "tar", "fontconfig", "libfreetype6", "libx11-6", "libxext6", "libxrender1", "libxtst6", "libxi6"],
+        "PACMAN": ["ca-certificates", "curl", "tar", "fontconfig", "freetype2", "libx11", "libxext", "libxrender", "libxtst", "libxi"],
+        "XBPS": ["ca-certificates", "curl", "tar", "fontconfig", "freetype", "libX11", "libXext", "libXrender", "libXtst", "libXi"]
+      },
+      "verifyBinary": "opt/idea/bin/idea",
+      "configWrites": [
+        {
+          "path": "/root/.config/JetBrains/IntelliJIdea2026.3/idea.properties",
+          "stanza": "ide.browser.jcef.sandbox.enable=false"
+        }
+      ],
+      "postInstallScript": "if [ ! -x /opt/idea/bin/idea ]; then\n  case \"$(uname -m)\" in\n    aarch64|arm64)\n      IDEA_URL=\"https://download.jetbrains.com/idea/idea-2026.3.1-aarch64.tar.gz\"\n      IDEA_SHA256=\"bef5dfd232464f0d0a872ce520ec473e8a0b16faa9e6ed231610d73d8f58c538\"\n      ;;\n    x86_64|amd64)\n      IDEA_URL=\"https://download.jetbrains.com/idea/idea-2026.3.1.tar.gz\"\n      IDEA_SHA256=\"4c7d26bd9241e188f6a419c22d22ce08510fd0a769489573626987bed15ea4f5\"\n      ;;\n    *)\n      echo \"Unsupported architecture for IntelliJ IDEA: $(uname -m)\" >&2\n      exit 1\n      ;;\n  esac\n  STAGE=\"/opt/.haven-idea-stage\"\n  rm -rf \"$STAGE\" && mkdir -p \"$STAGE\"\n  FD3_PATH=\"/proc/self/fd/3\"\n  [ -e \"$FD3_PATH\" ] || FD3_PATH=\"/dev/fd/3\"\n  {\n    curl -fsSL --retry 2 \"$IDEA_URL\" \\\n      | tee \"$FD3_PATH\" \\\n      | tar -xzf - -C \"$STAGE\" --strip-components=1\n  } 3>&1 | {\n    GOT_SHA=$(sha256sum | awk '{print $1}')\n    if [ \"$GOT_SHA\" != \"$IDEA_SHA256\" ]; then\n      rm -rf \"$STAGE\"\n      echo \"IntelliJ IDEA archive SHA-256 mismatch: expected $IDEA_SHA256, got $GOT_SHA\" >&2\n      exit 1\n    fi\n  }\n  [ -x \"$STAGE/bin/idea\" ] || { rm -rf \"$STAGE\"; echo \"IntelliJ IDEA launcher missing after extract\" >&2; exit 1; }\n  rm -rf /opt/idea\n  mv \"$STAGE\" /opt/idea\n  ln -sf /opt/idea/bin/idea /usr/local/bin/idea 2>/dev/null || true\nfi",
+      "appLabel": "IntelliJ IDEA",
+      "appCommand": "env LIBGL_ALWAYS_SOFTWARE=1 _JAVA_AWT_WM_NONREPARENTING=1 /opt/idea/bin/idea",
+      "fullscreen": true
+    },
+    {
+      "id": "sqlitebrowser",
+      "label": "DB Browser for SQLite",
+      "description": "Graphical SQLite database designer, table browser, and SQL query editor.",
+      "packages": {
+        "APK": ["sqlitebrowser"],
+        "APT": ["sqlitebrowser"],
+        "PACMAN": ["sqlitebrowser"],
+        "XBPS": ["sqlitebrowser"]
+      },
+      "verifyBinary": "usr/bin/sqlitebrowser",
+      "appLabel": "DB Browser for SQLite",
+      "appCommand": "env LIBGL_ALWAYS_SOFTWARE=1 QT_QPA_PLATFORM=xcb sqlitebrowser",
+      "fullscreen": true
     }
   ],
   "services": [

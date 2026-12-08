@@ -3038,8 +3038,14 @@ class TerminalViewModel @Inject constructor(
         addSshTabForProfile(activeTab.profileId)
     }
 
-    private fun addLocalTab(activeTab: TerminalTab) =
-        addLocalTabForProfile(activeTab.profileId, activeTab.label)
+    private fun addLocalTab(activeTab: TerminalTab) {
+        val sourceSession = localSessionManager.sessions.value[activeTab.sessionId]
+        addLocalTabForProfile(
+            activeTab.profileId,
+            activeTab.label,
+            prootDistroIdOverride = sourceSession?.prootDistroId,
+        )
+    }
 
     /**
      * Open a local shell tab for [profileId] from scratch, picking the
@@ -3085,8 +3091,13 @@ class TerminalViewModel @Inject constructor(
      * `plain` since #285; this is the same thing for the person holding the phone.
      */
     fun addPlainShellTab(sessionId: String) {
-        localSessionManager.sessions.value[sessionId]?.profileId?.let { profileId ->
-            addLocalTabForProfile(profileId, plain = true)
+        localSessionManager.sessions.value[sessionId]?.let { localSession ->
+            addLocalTabForProfile(
+                localSession.profileId,
+                label = localSession.label,
+                plain = true,
+                prootDistroIdOverride = localSession.prootDistroId,
+            )
             return
         }
         val profileId = sessionManager.getSession(sessionId)?.profileId ?: return
@@ -3104,19 +3115,28 @@ class TerminalViewModel @Inject constructor(
         label: String? = null,
         desktopDeId: String? = null,
         plain: Boolean = false,
+        prootDistroIdOverride: String? = null,
     ) {
         viewModelScope.launch {
             _newTabLoading.value = true
             try {
-                val existingSession = localSessionManager.sessions.value.values
-                    .find { it.profileId == profileId }
                 val profile = connectionRepository.getById(profileId)
+                val requestedDistroId = prootDistroIdOverride?.takeIf { it.isNotBlank() }
+                val existingSession = localSessionManager.sessions.value.values
+                    .find { session ->
+                        session.profileId == profileId &&
+                            (requestedDistroId == null || session.prootDistroId == requestedDistroId)
+                    }
                 val resolvedLabel = label
                     ?: profile?.label
                     ?: profileId.take(8)
-                val shellMode = existingSession?.localShellMode
-                    ?: profile?.resolvedLocalShellMode
-                    ?: ConnectionProfile.LocalShellMode.PROOT
+                val shellMode = if (requestedDistroId != null) {
+                    ConnectionProfile.LocalShellMode.PROOT
+                } else {
+                    existingSession?.localShellMode
+                        ?: profile?.resolvedLocalShellMode
+                        ?: ConnectionProfile.LocalShellMode.PROOT
+                }
                 if (shellMode == ConnectionProfile.LocalShellMode.SHIZUKU) {
                     localSessionManager.ensureShizukuReady()
                 }
@@ -3126,10 +3146,16 @@ class TerminalViewModel @Inject constructor(
                 } else {
                     null
                 }
+                val resolvedDistroId = requestedDistroId
+                    ?: if (profile != null) {
+                        profile.prootDistroId?.takeIf { it.isNotBlank() }
+                    } else {
+                        existingSession?.prootDistroId?.takeIf { it.isNotBlank() }
+                    }
                 val sessionId = localSessionManager.registerSession(
                     profileId, resolvedLabel,
                     useAndroidShell = shellMode == ConnectionProfile.LocalShellMode.ANDROID_SHELL,
-                    prootDistroId = existingSession?.prootDistroId ?: profile?.prootDistroId,
+                    prootDistroId = resolvedDistroId,
                     desktopEnv = desktopEnv,
                     localShellMode = shellMode,
                     localShellRoot = existingSession?.localShellRoot ?: profile?.localShellRoot ?: false,

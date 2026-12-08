@@ -52,6 +52,7 @@ class DesktopViewModelDistroAddConfirmTest {
 
     private val prootManager = mockk<ProotManager>(relaxed = true)
     private val localSessionManager = mockk<LocalSessionManager>(relaxed = true)
+    private val connectionRepository = mockk<ConnectionRepository>(relaxed = true)
     // The VM's init blocks collect these two flows; a relaxed mock returns
     // null for them and the collectors throw, so stub real (empty) ones.
     private val commandBus = sh.haven.core.data.agent.AgentUiCommandBus()
@@ -104,7 +105,7 @@ class DesktopViewModelDistroAddConfirmTest {
             etSessionManager = mockk(relaxed = true),
             connectionLogRepository = mockk(relaxed = true),
             preferencesRepository = mockk(relaxed = true),
-            connectionRepository = mockk(relaxed = true),
+            connectionRepository = connectionRepository,
             tunnelResolver = mockk(relaxed = true),
             portKnocker = mockk(relaxed = true),
             agentUiCommandBus = commandBus,
@@ -322,6 +323,100 @@ class DesktopViewModelDistroAddConfirmTest {
                 allowForeignArchFallback = any(),
                 ociClient = any(),
             )
+        }
+    }
+
+    @Test
+    fun `openShellForDistro ignores profiles pinned to another distro and emits selected OCI distro id and label`() = runTest {
+        val pinnedDebian = sh.haven.core.data.db.entities.ConnectionProfile(
+            id = "p-debian-13",
+            label = "Debian 13",
+            host = "localhost",
+            username = "",
+            port = 0,
+            connectionType = "LOCAL",
+            useAndroidShell = false,
+            prootDistroId = "debian-trixie",
+        )
+        val storedProfiles = mutableListOf(pinnedDebian)
+        coEvery { connectionRepository.getAll() } answers { storedProfiles.toList() }
+        coEvery { connectionRepository.save(any()) } answers {
+            val saved = firstArg<sh.haven.core.data.db.entities.ConnectionProfile>()
+            storedProfiles.add(saved)
+        }
+        val ociUbuntu = Distro(
+            id = "oci-ubuntu-24.04",
+            label = "ubuntu:24.04",
+            family = PackageFamily.APT,
+            rootfsSources = emptyMap(),
+            baselinePackages = emptyList(),
+            sizeEstimateMb = 78,
+        )
+        every { prootManager.installedDistros } returns listOf(ociUbuntu)
+
+        val emitted = java.util.concurrent.CopyOnWriteArrayList<DesktopViewModel.LocalShellRequest>()
+        val collectJob = CoroutineScope(UnconfinedTestDispatcher()).launch {
+            vm.openLocalShellRequests.collect { emitted.add(it) }
+        }
+        try {
+            vm.openShellForDistro("oci-ubuntu-24.04")
+            val deadline = System.currentTimeMillis() + 2_000L
+            while (emitted.isEmpty() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(15)
+            }
+            assertEquals(1, emitted.size)
+            val req = emitted.single()
+            org.junit.Assert.assertNotEquals("Must not reuse profile pinned to debian-trixie", "p-debian-13", req.profileId)
+            assertEquals("oci-ubuntu-24.04", req.prootDistroId)
+            assertEquals("ubuntu:24.04", req.label)
+            io.mockk.verify(exactly = 1) { prootManager.setActiveDistroId("oci-ubuntu-24.04") }
+        } finally {
+            collectJob.cancel()
+        }
+    }
+
+    @Test
+    fun `openShellForDistro reuses existing profile when explicitly pinned to target distro`() = runTest {
+        val pinnedDebian = sh.haven.core.data.db.entities.ConnectionProfile(
+            id = "p-debian-13",
+            label = "Debian 13",
+            host = "localhost",
+            username = "",
+            port = 0,
+            connectionType = "LOCAL",
+            useAndroidShell = false,
+            prootDistroId = "debian-trixie",
+        )
+        val pinnedUbuntu = sh.haven.core.data.db.entities.ConnectionProfile(
+            id = "p-ubuntu-24",
+            label = "Ubuntu 24.04 Container",
+            host = "localhost",
+            username = "",
+            port = 0,
+            connectionType = "LOCAL",
+            useAndroidShell = false,
+            prootDistroId = "oci-ubuntu-24.04",
+        )
+        coEvery { connectionRepository.getAll() } returns listOf(pinnedDebian, pinnedUbuntu)
+
+        val emitted = java.util.concurrent.CopyOnWriteArrayList<DesktopViewModel.LocalShellRequest>()
+        val collectJob = CoroutineScope(UnconfinedTestDispatcher()).launch {
+            vm.openLocalShellRequests.collect { emitted.add(it) }
+        }
+        try {
+            vm.openShellForDistro("oci-ubuntu-24.04")
+            val deadline = System.currentTimeMillis() + 2_000L
+            while (emitted.isEmpty() && System.currentTimeMillis() < deadline) {
+                Thread.sleep(15)
+            }
+            assertEquals(1, emitted.size)
+            val req = emitted.single()
+            assertEquals("p-ubuntu-24", req.profileId)
+            assertEquals("oci-ubuntu-24.04", req.prootDistroId)
+            assertEquals("Ubuntu 24.04 Container", req.label)
+            coVerify(exactly = 0) { connectionRepository.save(any()) }
+        } finally {
+            collectJob.cancel()
         }
     }
 }

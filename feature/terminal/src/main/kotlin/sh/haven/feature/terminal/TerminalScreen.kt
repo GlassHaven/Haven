@@ -650,6 +650,9 @@ fun TerminalScreen(
     newSessionProfileId: String? = null,
     openLocalShellProfileId: String? = null,
     openLocalShellDeId: String? = null,
+    openLocalShellDistroId: String? = null,
+    openLocalShellLabel: String? = null,
+    openLocalShellNonce: Long = 0L,
     isActive: Boolean = false,
     terminalModifier: Modifier = Modifier,
     fontSize: Int = UserPreferencesRepository.DEFAULT_FONT_SIZE,
@@ -1308,9 +1311,14 @@ fun TerminalScreen(
     // it while this screen is composed, so a request fired from the Desktop
     // tab was dropped before TerminalScreen existed. Consuming a pending id
     // here runs once the screen is composed after the pager switch.
-    LaunchedEffect(openLocalShellProfileId) {
+    LaunchedEffect(openLocalShellProfileId, openLocalShellNonce) {
         if (openLocalShellProfileId != null) {
-            viewModel.addLocalTabForProfile(openLocalShellProfileId, desktopDeId = openLocalShellDeId)
+            viewModel.addLocalTabForProfile(
+                openLocalShellProfileId,
+                label = openLocalShellLabel,
+                desktopDeId = openLocalShellDeId,
+                prootDistroIdOverride = openLocalShellDistroId,
+            )
         }
     }
 

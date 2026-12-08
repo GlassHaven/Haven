@@ -45,6 +45,7 @@ class TerminalViewModelTest {
     private lateinit var moshSessionManager: MoshSessionManager
     private lateinit var etSessionManager: EtSessionManager
     private lateinit var localSessionManager: LocalSessionManager
+    private lateinit var localSessions: MutableStateFlow<Map<String, LocalSessionManager.SessionState>>
     private lateinit var umlGuestManager: sh.haven.core.local.uml.UmlGuestManager
     private lateinit var btSerialSessionManager: sh.haven.core.btserial.BtSerialSessionManager
     private lateinit var bleSerialSessionManager: sh.haven.core.bleserial.BleSerialSessionManager
@@ -69,8 +70,9 @@ class TerminalViewModelTest {
         etSessionManager = mockk<EtSessionManager>(relaxed = true) {
             every { sessions } returns MutableStateFlow(emptyMap())
         }
+        localSessions = MutableStateFlow(emptyMap())
         localSessionManager = mockk<LocalSessionManager>(relaxed = true) {
-            every { sessions } returns MutableStateFlow(emptyMap())
+            every { sessions } returns localSessions
         }
         umlGuestManager = mockk<sh.haven.core.local.uml.UmlGuestManager>(relaxed = true) {
             every { sessions } returns MutableStateFlow(emptyMap())
@@ -1270,6 +1272,80 @@ class TerminalViewModelTest {
             } finally {
                 latch.countDown()
                 sessionManager.disconnectAll()
+            }
+        }
+
+    @Test
+    fun `addLocalTabForProfile honours prootDistroIdOverride instead of inheriting older tab distro on shared Local Shell profile`() =
+        runTest(testDispatcher) {
+            val unpinnedLocalShell = sh.haven.core.data.db.entities.ConnectionProfile(
+                id = "p-local-shell",
+                label = "Local Shell",
+                host = "localhost",
+                username = "",
+                port = 0,
+                connectionType = "LOCAL",
+                useAndroidShell = false,
+                prootDistroId = null,
+            )
+            coEvery { connectionRepository.getById("p-local-shell") } returns unpinnedLocalShell
+            localSessions.value = mapOf(
+                "s-debian" to LocalSessionManager.SessionState(
+                    sessionId = "s-debian",
+                    profileId = "p-local-shell",
+                    label = "debian:trixie-slim",
+                    status = LocalSessionManager.SessionState.Status.CONNECTING,
+                    prootDistroId = "oci-debian-trixie-slim",
+                ),
+            )
+            every {
+                localSessionManager.registerSession(
+                    any(), any(), any(), any(), any(), any(), any(), any(), any(), any(), any(),
+                )
+            } returns "s-ubuntu"
+
+            viewModel.addLocalTabForProfile(
+                profileId = "p-local-shell",
+                label = "ubuntu:24.04",
+                prootDistroIdOverride = "oci-ubuntu-24.04",
+            )
+            advanceUntilIdle()
+
+            verify(exactly = 1) {
+                localSessionManager.registerSession(
+                    profileId = "p-local-shell",
+                    label = "ubuntu:24.04",
+                    useAndroidShell = false,
+                    prootDistroId = "oci-ubuntu-24.04",
+                    desktopEnv = any(),
+                    localShellMode = sh.haven.core.data.db.entities.ConnectionProfile.LocalShellMode.PROOT,
+                    localShellRoot = false,
+                    localWorkingDir = null,
+                    localColorPrompt = false,
+                    localCustomPs1 = null,
+                    localShellCommand = null,
+                )
+            }
+
+            // Without an override, opening the unpinned "Local Shell" profile
+            // leaves prootDistroId null (follows global activeDistroId) rather
+            // than inheriting s-debian's pinned distro.
+            viewModel.addLocalTabForProfile(profileId = "p-local-shell")
+            advanceUntilIdle()
+            verify(exactly = 1) {
+                localSessionManager.registerSession(
+                    profileId = "p-local-shell",
+                    label = "Local Shell",
+                    useAndroidShell = false,
+                    prootDistroId = null,
+                    desktopEnv = any(),
+                    localShellMode = sh.haven.core.data.db.entities.ConnectionProfile.LocalShellMode.PROOT,
+                    localShellRoot = false,
+                    localWorkingDir = null,
+                    localColorPrompt = false,
+                    localCustomPs1 = null,
+                    localShellCommand = null,
+                )
             }
         }
 }

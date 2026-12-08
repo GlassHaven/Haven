@@ -604,6 +604,10 @@ class LocalSessionManager @Inject constructor(
         return if (!useAndroidShell && prootBinary != null && prootManager.isRootfsInstalledFor(targetDistro)) {
             // PRoot with the target distro's rootfs
             val rootfsDir = prootManager.rootfsDirFor(targetDistro)
+            Log.d(
+                TAG,
+                "Preparing guest session: distro=$targetDistro rootfs=${rootfsDir.name} active=${prootManager.activeDistroId}",
+            )
 
             // Android has no /etc/resolv.conf, so Haven owns the guest's. Rewrite it
             // on every launch from the configured DNS mode (#446) so changing the

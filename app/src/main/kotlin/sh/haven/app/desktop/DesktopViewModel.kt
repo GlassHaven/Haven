@@ -238,20 +238,68 @@ class DesktopViewModel @Inject constructor(
      * shouldn't re-open a shell. See GlassHaven/Haven#168.
      */
     /** A request to open a local shell tab, optionally joining a running desktop (#285). */
-    data class LocalShellRequest(val profileId: String, val desktopDeId: String? = null)
+    data class LocalShellRequest(
+        val profileId: String,
+        val desktopDeId: String? = null,
+        val prootDistroId: String? = null,
+        val label: String? = null,
+        val requestNonce: Long = System.nanoTime(),
+    )
 
     private val _openLocalShellRequests = MutableSharedFlow<LocalShellRequest>(extraBufferCapacity = 4)
     val openLocalShellRequests: SharedFlow<LocalShellRequest> = _openLocalShellRequests.asSharedFlow()
 
     /**
+     * Resolve a `LOCAL` PRoot carrier profile for [distroId] (#863 follow-up):
+     * 1. Prefer a profile explicitly pinned to [distroId].
+     * 2. Otherwise reuse the canonical unpinned "Local Shell" profile (or any
+     *    unpinned `LOCAL` PRoot profile whose `prootDistroId` is null/blank).
+     *    Never reuse a profile pinned to a DIFFERENT distro, which would
+     *    override `activeDistroId` and open the wrong rootfs + title.
+     * 3. Seed the canonical unpinned "Local Shell" profile if none exists.
+     */
+    internal suspend fun resolveLocalProotProfileForDistro(distroId: String): ConnectionProfile {
+        val localProot = connectionRepository.getAll().filter {
+            it.connectionType == "LOCAL" && it.isProotShell
+        }
+        localProot.firstOrNull { it.prootDistroId == distroId }?.let { return it }
+        localProot.firstOrNull {
+            it.prootDistroId.isNullOrBlank() && it.label == "Local Shell"
+        }?.let { return it }
+        localProot.firstOrNull { it.prootDistroId.isNullOrBlank() }?.let { return it }
+
+        val seeded = ConnectionProfile(
+            label = "Local Shell",
+            host = "localhost",
+            username = "",
+            port = 0,
+            connectionType = "LOCAL",
+            useAndroidShell = false,
+        )
+        connectionRepository.save(seeded)
+        return connectionRepository.getAll().firstOrNull {
+            it.connectionType == "LOCAL" &&
+                it.label == "Local Shell" &&
+                it.isProotShell &&
+                it.prootDistroId.isNullOrBlank()
+        } ?: seeded
+    }
+
+    private fun resolveDistroLabel(distroId: String): String =
+        prootManager.installedDistros.firstOrNull { it.id == distroId }?.label
+            ?: sh.haven.core.local.proot.DistroCatalog.lookup(distroId)?.label
+            ?: distroId
+
+    /**
      * Open a terminal tab into the given distro. Restores the entry-point
      * removed in v5.38.0 when the Connections topbar lost its "Alpine
-     * console" icon — see GlassHaven/Haven#168. Reuses the single canonical
-     * "Local Shell" profile (mirrors McpTools.openLocalShell so the agent
-     * and the user reach the same place) and switches the active distro
-     * to [distroId] first, so the proot session boots into the right rootfs.
+     * console" icon — see GlassHaven/Haven#168. Reuses a profile pinned to
+     * [distroId] or the canonical unpinned "Local Shell" profile (#863),
+     * switches the active distro to [distroId], and passes [distroId] + its
+     * display label on [LocalShellRequest] so the tab binds to the selected
+     * rootfs even if multiple distro tabs share "Local Shell".
      *
-     * Emits the resolved profile id on [openLocalShellRequests] rather than
+     * Emits the request on [openLocalShellRequests] rather than
      * the AgentUiCommandBus: the bus is replay=0 and TerminalViewModel only
      * collects it while TerminalScreen is composed, so a request fired from
      * the Desktop tab (Terminal not in the pager's composition window) was
@@ -263,56 +311,49 @@ class DesktopViewModel @Inject constructor(
             if (prootManager.activeDistroId != distroId) {
                 prootManager.setActiveDistroId(distroId)
             }
-            val all = connectionRepository.getAll()
-            val profile = all.firstOrNull {
-                it.connectionType == "LOCAL" && it.isProotShell
-            } ?: run {
-                val seeded = ConnectionProfile(
-                    label = "Local Shell",
-                    host = "localhost",
-                    username = "",
-                    port = 0,
-                    connectionType = "LOCAL",
-                    useAndroidShell = false,
-                )
-                connectionRepository.save(seeded)
-                connectionRepository.getAll().firstOrNull {
-                    it.connectionType == "LOCAL" && it.label == "Local Shell" && it.isProotShell
-                } ?: seeded
+            val profile = resolveLocalProotProfileForDistro(distroId)
+            val label = if (profile.prootDistroId == distroId) {
+                profile.label
+            } else {
+                resolveDistroLabel(distroId)
             }
-            _openLocalShellRequests.emit(LocalShellRequest(profile.id))
+            _openLocalShellRequests.emit(
+                LocalShellRequest(
+                    profileId = profile.id,
+                    prootDistroId = distroId,
+                    label = label,
+                ),
+            )
         }
     }
 
     /**
      * Open a terminal tab whose environment joins the RUNNING desktop [de]
      * (#285) — DISPLAY / WAYLAND_DISPLAY / XDG_RUNTIME_DIR — so the user can
-     * drive the desktop's apps from a shell. Reuses the canonical "Local Shell"
-     * profile; unlike [openShellForDistro] it does NOT switch the active distro
+     * drive the desktop's apps from a shell. Reuses a profile matching the
+     * active distro or the canonical unpinned "Local Shell" profile (#863);
+     * unlike [openShellForDistro] it does NOT switch the active distro
      * (desktops run on the active distro, and their sockets live in the shared
      * cacheDir). The deId rides the request so the terminal resolves and merges
      * the desktop env at session creation.
      */
     fun openTerminalInDesktop(de: ProotManager.DesktopEnvironment) {
         viewModelScope.launch(Dispatchers.IO) {
-            val all = connectionRepository.getAll()
-            val profile = all.firstOrNull {
-                it.connectionType == "LOCAL" && it.isProotShell
-            } ?: run {
-                val seeded = ConnectionProfile(
-                    label = "Local Shell",
-                    host = "localhost",
-                    username = "",
-                    port = 0,
-                    connectionType = "LOCAL",
-                    useAndroidShell = false,
-                )
-                connectionRepository.save(seeded)
-                connectionRepository.getAll().firstOrNull {
-                    it.connectionType == "LOCAL" && it.label == "Local Shell" && it.isProotShell
-                } ?: seeded
+            val targetDistroId = prootManager.activeDistroId
+            val profile = resolveLocalProotProfileForDistro(targetDistroId)
+            val label = if (profile.prootDistroId == targetDistroId) {
+                profile.label
+            } else {
+                resolveDistroLabel(targetDistroId)
             }
-            _openLocalShellRequests.emit(LocalShellRequest(profile.id, de.spec.id))
+            _openLocalShellRequests.emit(
+                LocalShellRequest(
+                    profileId = profile.id,
+                    desktopDeId = de.spec.id,
+                    prootDistroId = targetDistroId,
+                    label = label,
+                ),
+            )
         }
     }
 

@@ -209,10 +209,6 @@ fun ConnectionsScreen(
     val identities by viewModel.identities.collectAsState()
     val totpSecrets by viewModel.totpSecrets.collectAsState()
     val tunnelConfigs by viewModel.tunnelConfigs.collectAsState()
-    // Installed distros for a LOCAL profile's "open in" picker. Snapshotted
-    // for this screen's lifetime — installs are rare and re-entering the
-    // screen refreshes it.
-    val availableLocalDistros = remember { viewModel.installedLocalDistros() }
     val availableUsbDevices = remember { viewModel.availableUsbDevices() }
     val shareStorageWithGuest by viewModel.shareStorageWithGuest.collectAsState()
     var showTunnelsScreen by remember { mutableStateOf(false) }
@@ -353,6 +349,12 @@ fun ConnectionsScreen(
     var showVmSetup by rememberSaveable { mutableStateOf(false) }
     var editingProfileId by rememberSaveable { mutableStateOf<String?>(null) }
     val editingProfile = editingProfileId?.let { id -> connections.firstOrNull { it.id == id } }
+    // Refresh installed distros whenever the Add/Edit dialog opens so newly
+    // pulled OCI images or distros installed on Desktop -> Manage appear
+    // immediately without leaving the pager (#863).
+    val availableLocalDistros = remember(showAddDialog, editingProfileId) {
+        viewModel.installedLocalDistros()
+    }
     var connectingProfile by remember { mutableStateOf<ConnectionProfile?>(null) }
     var deployingProfile by remember { mutableStateOf<ConnectionProfile?>(null) }
     var portForwardProfile by remember { mutableStateOf<ConnectionProfile?>(null) }

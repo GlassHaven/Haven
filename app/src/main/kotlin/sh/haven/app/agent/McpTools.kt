@@ -5205,34 +5205,53 @@ class McpTools private constructor(
         // We deliberately do NOT trigger a rootfs install from here — that's a
         // long-running install step that belongs behind explicit user consent in
         // the UI; if the rootfs is missing PRoot falls back to /system/bin/sh.
-        val existing = connectionRepository.getAll().firstOrNull {
-            it.connectionType == "LOCAL" && it.resolvedLocalShellMode == shellMode
+        val candidates = connectionRepository.getAll().filter {
+            it.connectionType == "LOCAL" &&
+                it.resolvedLocalShellMode == shellMode &&
+                (shellMode != ConnectionProfile.LocalShellMode.PROOT || it.prootDistroId.isNullOrBlank())
         }
+        val existing = candidates.firstOrNull { it.label == defaultLabel }
+            ?: candidates.firstOrNull()
         val profile = existing ?: run {
             val seeded = ConnectionProfile(
                 label = defaultLabel, host = "localhost", username = "", port = 0, connectionType = "LOCAL",
                 useAndroidShell = shellMode == ConnectionProfile.LocalShellMode.ANDROID_SHELL, localShellMode = shellMode.name,
             )
             connectionRepository.save(seeded)
-            connectionRepository.getAll()
-                .firstOrNull { it.connectionType == "LOCAL" && it.label == defaultLabel && it.resolvedLocalShellMode == shellMode }
-                ?: seeded
+            connectionRepository.getAll().firstOrNull {
+                it.connectionType == "LOCAL" &&
+                    it.label == defaultLabel &&
+                    it.resolvedLocalShellMode == shellMode &&
+                    (shellMode != ConnectionProfile.LocalShellMode.PROOT || it.prootDistroId.isNullOrBlank())
+            } ?: seeded
         }
         // Reuse a connected session for this profile if one is already
         // alive — there's no point spinning up a second PRoot when the
         // existing one is exactly what the agent wants. Multiple shells
         // on the same profile is a valid pattern, but the simple "give
         // me a sessionId I can type into" use case is best served by
-        // the shortest path.
+        // the shortest path. When in PROOT mode, only reuse a session
+        // whose effective distro matches the current activeDistroId (#863).
+        val activeDistroId = localSessionManager.prootManager.activeDistroId
         val alive = if (reuse) {
-            localSessionManager.getSessionsForProfile(profile.id)
-                .firstOrNull { it.status == LocalSessionManager.SessionState.Status.CONNECTED }
+            localSessionManager.getSessionsForProfile(profile.id).firstOrNull { session ->
+                session.status == LocalSessionManager.SessionState.Status.CONNECTED &&
+                    (
+                        shellMode != ConnectionProfile.LocalShellMode.PROOT ||
+                            (session.prootDistroId ?: activeDistroId) == activeDistroId
+                        )
+            }
         } else null
         val sessionId = alive?.sessionId ?: run {
+            val sessionDistroId = if (shellMode == ConnectionProfile.LocalShellMode.PROOT) {
+                profile.prootDistroId ?: activeDistroId.takeIf { it.isNotBlank() }
+            } else {
+                profile.prootDistroId
+            }
             // Keep CONNECTING until headless handles are installed and
             // startHeadlessShell attaches atomically under sessionAttachLock (#555).
             localSessionManager.registerSession(
-                profile.id, profile.label, shellMode == ConnectionProfile.LocalShellMode.ANDROID_SHELL, profile.prootDistroId,
+                profile.id, profile.label, shellMode == ConnectionProfile.LocalShellMode.ANDROID_SHELL, sessionDistroId,
                 desktopEnv = desktopEnv, localShellMode = shellMode, localShellRoot = profile.localShellRoot, localWorkingDir = profile.localWorkingDir,
                 localColorPrompt = profile.localColorPrompt, localCustomPs1 = profile.localCustomPs1, localShellCommand = profile.localShellCommand,
             )

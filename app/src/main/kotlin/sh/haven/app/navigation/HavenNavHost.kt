@@ -616,6 +616,12 @@ fun HavenNavHost(
     var pendingLocalShellProfileId by rememberSaveable { mutableStateOf<String?>(null) }
     // Desktop id to join (DISPLAY/WAYLAND_DISPLAY) when the pending shell opens (#285).
     var pendingLocalShellDeId by rememberSaveable { mutableStateOf<String?>(null) }
+    // Explicit distro id, tab label, and request nonce (#863) so opening
+    // distinct distros through the shared unpinned "Local Shell" profile binds
+    // each tab to its selected rootfs and re-triggers even within the 6s clear window.
+    var pendingLocalShellDistroId by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingLocalShellLabel by rememberSaveable { mutableStateOf<String?>(null) }
+    var pendingLocalShellNonce by rememberSaveable { mutableStateOf(0L) }
 
     // SMB auto-connect params
     var pendingSmbProfileId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -636,6 +642,9 @@ fun HavenNavHost(
         desktopViewModel.openLocalShellRequests.collect { req ->
             pendingLocalShellProfileId = req.profileId
             pendingLocalShellDeId = req.desktopDeId
+            pendingLocalShellDistroId = req.prootDistroId
+            pendingLocalShellLabel = req.label
+            pendingLocalShellNonce = req.requestNonce
             requestScreen(Screen.Terminal)
         }
     }
@@ -807,6 +816,9 @@ fun HavenNavHost(
                         newSessionProfileId = pendingNewSessionProfileId,
                         openLocalShellProfileId = pendingLocalShellProfileId,
                         openLocalShellDeId = pendingLocalShellDeId,
+                        openLocalShellDistroId = pendingLocalShellDistroId,
+                        openLocalShellLabel = pendingLocalShellLabel,
+                        openLocalShellNonce = pendingLocalShellNonce,
                         isActive = pagerState.settledPage == pageOf(Screen.Terminal),
                         fontSize = terminalFontSize,
                         horizontalPaddingDp = terminalHorizontalPadding,
@@ -914,11 +926,13 @@ fun HavenNavHost(
                             pendingNewSessionProfileId = null
                         }
                     }
-                    LaunchedEffect(pendingLocalShellProfileId) {
+                    LaunchedEffect(pendingLocalShellProfileId, pendingLocalShellNonce) {
                         if (pendingLocalShellProfileId != null) {
                             kotlinx.coroutines.delay(6000)
                             pendingLocalShellProfileId = null
                             pendingLocalShellDeId = null
+                            pendingLocalShellDistroId = null
+                            pendingLocalShellLabel = null
                         }
                     }
                 }

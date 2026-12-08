@@ -506,6 +506,84 @@ class LocalSessionManager @Inject constructor(
     }
 
     /**
+     * Find or seed the canonical unpinned `LOCAL` carrier profile for [shellMode]
+     * (never hijacking a distro-pinned PRoot profile, #863), and either reuse a
+     * connected session matching [ProotManager.activeDistroId] or register a new
+     * `CONNECTING` session ready for headless attachment (#555).
+     */
+    suspend fun resolveOrRegisterAgentShell(
+        connectionRepository: sh.haven.core.data.repository.ConnectionRepository,
+        shellMode: ConnectionProfile.LocalShellMode,
+        reuse: Boolean,
+        desktopEnv: Map<String, String>?,
+    ): Triple<ConnectionProfile, String, SessionState?> {
+        if (shellMode == ConnectionProfile.LocalShellMode.SHIZUKU) ensureShizukuReady()
+        val defaultLabel = when (shellMode) {
+            ConnectionProfile.LocalShellMode.SHIZUKU -> "Shizuku Shell"
+            ConnectionProfile.LocalShellMode.ANDROID_SHELL -> "Android Shell"
+            ConnectionProfile.LocalShellMode.PROOT -> "Local Shell"
+        }
+        val candidates = connectionRepository.getAll().filter {
+            it.connectionType == "LOCAL" &&
+                it.resolvedLocalShellMode == shellMode &&
+                (shellMode != ConnectionProfile.LocalShellMode.PROOT || it.prootDistroId.isNullOrBlank())
+        }
+        val profile = candidates.firstOrNull { it.label == defaultLabel }
+            ?: candidates.firstOrNull()
+            ?: run {
+                val seeded = ConnectionProfile(
+                    label = defaultLabel,
+                    host = "localhost",
+                    username = "",
+                    port = 0,
+                    connectionType = "LOCAL",
+                    useAndroidShell = shellMode == ConnectionProfile.LocalShellMode.ANDROID_SHELL,
+                    localShellMode = shellMode.name,
+                )
+                connectionRepository.save(seeded)
+                connectionRepository.getAll().firstOrNull {
+                    it.connectionType == "LOCAL" &&
+                        it.label == defaultLabel &&
+                        it.resolvedLocalShellMode == shellMode &&
+                        (shellMode != ConnectionProfile.LocalShellMode.PROOT || it.prootDistroId.isNullOrBlank())
+                } ?: seeded
+            }
+        val activeDistroId = prootManager.activeDistroId
+        val alive = if (reuse) {
+            getSessionsForProfile(profile.id).firstOrNull { session ->
+                session.status == SessionState.Status.CONNECTED &&
+                    (
+                        shellMode != ConnectionProfile.LocalShellMode.PROOT ||
+                            (session.prootDistroId ?: activeDistroId) == activeDistroId
+                        )
+            }
+        } else {
+            null
+        }
+        val sessionId = alive?.sessionId ?: run {
+            val sessionDistroId = if (shellMode == ConnectionProfile.LocalShellMode.PROOT) {
+                profile.prootDistroId ?: activeDistroId.takeIf { it.isNotBlank() }
+            } else {
+                profile.prootDistroId
+            }
+            registerSession(
+                profile.id,
+                profile.label,
+                shellMode == ConnectionProfile.LocalShellMode.ANDROID_SHELL,
+                sessionDistroId,
+                desktopEnv = desktopEnv,
+                localShellMode = shellMode,
+                localShellRoot = profile.localShellRoot,
+                localWorkingDir = profile.localWorkingDir,
+                localColorPrompt = profile.localColorPrompt,
+                localCustomPs1 = profile.localCustomPs1,
+                localShellCommand = profile.localShellCommand,
+            )
+        }
+        return Triple(profile, sessionId, alive)
+    }
+
+    /**
      * Remove DISCONNECTED (process-exited) local sessions for [profileId] and
      * free their agent-scrollback rings. Live (CONNECTING / CONNECTED) sessions
      * are untouched. Called from [registerSession] so dead shells for the

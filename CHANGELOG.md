@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.32
+
+- Add an in-app Guest Recipe Catalog browser (`Browse catalog...` next to `Import recipe...` on both `App windows` and `Guest services` in `Desktop -> Manage`, plus `browse_guest_recipe_catalog` and selective `ids` / `useCatalog` / `setCatalogUrl` support on `import_guest_recipes` over MCP) backed by a validated `schemaVersion: 1` catalog index at `docs/recipes/index.json` (`https://glasshaven.github.io/Haven/recipes/index.json`, with `raw.githubusercontent.com` fallback and persisted custom `https://` catalog URLs), seeded with 6 GUI App Packs (`gimp`, `inkscape`, `libreoffice`, `mpv`, `audacity`, `kicad`) and 3 loopback Guest Service Presets (`redis`, `postgresql`, `syncthing`), with active-distro compatibility filtering, per-recipe shell script inspection before adding, and multi-select import (#891, thanks pixel4696).
+
 ## v6.0.31
 
 - Add client-mode `stunnel` TLS tunneling (`Tunnels`, connection profile `Route through`, and `create_tunnel` `type=STUNNEL` over MCP) with custom TLS SNI decoupled from the dial host/IP, system CA / custom CA or self-signed leaf PEM / SHA-256 X.509 DER and `pin-sha256:` SPKI pinning, inline `Test TLS` and `Fetch & pin cert`, TLS 1.2 and TLS 1.3 session resumption across streams via a shared `SSLContext` and Conscrypt session tickets, a dual-protocol `127.0.0.1:<localPort>` listener accepting both SOCKS4/5 and HTTP `CONNECT` / forward-proxy requests in `SOCKS5` and `HTTP_PROXY` upstream modes, `RAW_TCP` passthrough mode, and optional carrier-tunnel or physical-network underlay binding (#937, thanks excurso).

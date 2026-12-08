@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.34
+
+- Add a direct `Settings -> Tunnels` section that opens `TunnelsScreen` without editing a connection profile first, matching the existing desktop routing guidance across all 13 locales and making standalone local proxy and VPN tunnels (`WireGuard`, `Tailscale`, `NetBird`, `OpenVPN`, `AnyConnect`, `Yggdrasil`, and `stunnel`) reachable directly from `Settings` (#937, thanks excurso).
+- Expand the published Guest Recipe Catalog (`docs/recipes/index.json`) with `intellij-idea` (SHA-256-verified streaming installer for JetBrains IntelliJ IDEA 2026.3.1 on `aarch64` and `x86_64` glibc guests with rootless PRoot JCEF sandbox override and non-reparenting WM env flag), `geany` (lightweight GTK3 IDE across `APK`, `APT`, `PACMAN`, and `XBPS`), and `sqlitebrowser` (`DB Browser for SQLite` across `APK`, `APT`, `PACMAN`, and `XBPS`) (#841, #734, #891, thanks sugerpersion).
+
 ## v6.0.33
 
 - Auto-select the `sshlib` SSH engine when a connection profile uses a post-quantum or hybrid `ssh-mldsa*` key without an explicit engine override, add on-device `ML-DSA-44 + Ed25519` (`ssh-mldsa44-ed25519`) OpenSSH v1 key generation in `Keys -> Generate SSH Key` and MCP `generate_ssh_key` (`keyType="mldsa44-ed25519"`), keep `ssh-mldsa*` host-key and public-key algorithms enabled on `sshlib` when `Refuse RSA` is active, and surface actionable `sshlib` guidance if JSch encounters an ML-DSA key on a forced-JSch profile (#939, thanks federicofantini).

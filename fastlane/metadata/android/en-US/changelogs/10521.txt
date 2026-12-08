@@ -1,0 +1,2 @@
+- Add a direct Settings -> Tunnels entry for configuring standalone WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil, and stunnel tunnels and local proxies without editing a connection profile first (#937, thanks excurso).
+- Add IntelliJ IDEA 2026.3 (aarch64/x86_64 glibc), Geany, and DB Browser for SQLite to the published Guest Recipe Catalog (#841, #734, thanks sugerpersion).

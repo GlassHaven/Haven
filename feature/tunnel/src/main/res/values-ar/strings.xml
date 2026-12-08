@@ -106,4 +106,32 @@
     <string name="tunnel_underlay_network_cellular">شبكة خلوية</string>
     <string name="tunnel_underlay_network_ethernet">Ethernet</string>
     <string name="tunnel_underlay_on_network">على %1$s</string>
+    <string name="tunnel_stunnel_help">اتصل بمستمع stunnel على الخادم عبر TLS 1.2/1.3 مع SNI مخصّص، والتحقق من الشهادة أو تثبيت بصمة SHA-256، واستئناف جلسات TLS. يوفّر وكيل SOCKS5 / HTTP محلياً على 127.0.0.1 ويمرّر اتصالات Haven دون ملف ثنائي أصلي أو VPN على مستوى النظام.</string>
+    <string name="tunnel_stunnel_server_label">الخادم (المضيف:المنفذ)</string>
+    <string name="tunnel_stunnel_server_help">عنوان stunnel البعيد، مثل proxy.example.com:443 أو 203.0.113.10:8443.</string>
+    <string name="tunnel_stunnel_sni_label">SNI مخصّص (اختياري)</string>
+    <string name="tunnel_stunnel_sni_help">اسم خادم TLS المرسل في ClientHello. اتركه فارغاً لاستخدام اسم مضيف الخادم (أو حذفه لعناوين IP المباشرة).</string>
+    <string name="tunnel_stunnel_upstream_label">الخدمة الخلفية وراء stunnel</string>
+    <string name="tunnel_stunnel_upstream_socks5">وكيل SOCKS5 (protocol = socks / dante / microsocks)</string>
+    <string name="tunnel_stunnel_upstream_http">وكيل HTTP (Squid / Tinyproxy / HTTP CONNECT)</string>
+    <string name="tunnel_stunnel_upstream_raw">TCP خام (خدمة ثابتة، مثل sshd)</string>
+    <string name="tunnel_stunnel_upstream_help">في وضعي SOCKS5 ووكيل HTTP، يقبل مستمع Haven المحلي على 127.0.0.1 كلاً من حركة SOCKS5 ووكيل HTTP على المنفذ نفسه.</string>
+    <string name="tunnel_stunnel_local_port_label">منفذ الاستماع المحلي (اختياري)</string>
+    <string name="tunnel_stunnel_local_port_help">منفذ ثابت على 127.0.0.1 (مثل 1080 أو 8080). اتركه فارغاً أو 0 لاختيار منفذ تلقائي.</string>
+    <string name="tunnel_stunnel_trust_label">التحقق من الشهادة</string>
+    <string name="tunnel_stunnel_trust_system">جهات تصديق النظام الموثوقة</string>
+    <string name="tunnel_stunnel_trust_custom_ca">CA مخصّص أو PEM موقّع ذاتياً</string>
+    <string name="tunnel_stunnel_trust_pinned">تثبيت بصمة شهادة SHA-256</string>
+    <string name="tunnel_stunnel_ca_pem_label">جهة تصديق موثوقة أو شهادة موقّعة ذاتياً (PEM)</string>
+    <string name="tunnel_stunnel_load_ca_file">تحميل شهادة PEM…</string>
+    <string name="tunnel_stunnel_verify_host_label">التحقق من اسم مضيف الشهادة</string>
+    <string name="tunnel_stunnel_verify_host_help">مطابقة SAN/CN في الشهادة مع SNI المخصّص (أو الخادم عند ترك SNI فارغاً). أوقف هذا فقط للشهادات الموقّعة ذاتياً ذات CN مختلف.</string>
+    <string name="tunnel_stunnel_pin_label">بصمة شهادة SHA-256</string>
+    <string name="tunnel_stunnel_pin_optional_label">بصمة شهادة SHA-256 (اختياري)</string>
+    <string name="tunnel_stunnel_pin_help">بصمة SHA-256 سداسية عشرية من 64 حرفاً (يُسمح بالنقطتين) أو تجزئة SPKI بصيغة pin-sha256:….</string>
+    <string name="tunnel_stunnel_fetch_pin">جلب الشهادة وتثبيتها</string>
+    <string name="tunnel_stunnel_test">اختبار TLS</string>
+    <string name="tunnel_stunnel_testing">جارٍ اختبار TLS…</string>
+    <string name="tunnel_stunnel_proxy_user_label">اسم مستخدم الوكيل الخلفي (اختياري)</string>
+    <string name="tunnel_stunnel_proxy_pass_label">كلمة مرور الوكيل الخلفي (اختياري)</string>
 </resources>

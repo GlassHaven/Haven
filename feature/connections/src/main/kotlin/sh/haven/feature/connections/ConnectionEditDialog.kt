@@ -765,6 +765,18 @@ fun ConnectionEditDialog(
                                 DropdownMenuItem(
                                     text = {
                                         Text(
+                                            "+ New stunnel (TLS) tunnel",
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    },
+                                    onClick = {
+                                        proxyExpanded = false
+                                        onManageTunnels(sh.haven.core.data.db.entities.TunnelConfigType.STUNNEL)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
                                             stringResource(R.string.connections_action_manage_tunnels),
                                             color = MaterialTheme.colorScheme.primary,
                                         )
@@ -5100,6 +5112,7 @@ private fun friendlyTunnelTypeLabel(t: sh.haven.core.data.db.entities.TunnelConf
         sh.haven.core.data.db.entities.TunnelConfigType.YGGDRASIL -> "Yggdrasil"
         sh.haven.core.data.db.entities.TunnelConfigType.OPENVPN -> "OpenVPN"
         sh.haven.core.data.db.entities.TunnelConfigType.ANYCONNECT -> "AnyConnect"
+        sh.haven.core.data.db.entities.TunnelConfigType.STUNNEL -> "stunnel (TLS)"
     }
 
 /**

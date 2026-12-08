@@ -49,6 +49,8 @@ internal fun underlayTunnelIdOf(config: TunnelConfig): String? = when (config.ty
         YggdrasilConfigBlob.parse(config.configText)?.underlayTunnelId?.takeIf { it.isNotBlank() }
     TunnelConfigType.ANYCONNECT ->
         AnyConnectConfigBlob.parse(config.configText)?.underlayTunnelId?.takeIf { it.isNotBlank() }
+    TunnelConfigType.STUNNEL ->
+        StunnelConfigBlob.parse(config.configText)?.underlayTunnelId?.takeIf { it.isNotBlank() }
     else -> null
 }
 
@@ -619,6 +621,23 @@ class DefaultTunnelFactory @Inject constructor(
                 parsed
             }
             YggdrasilTunnel(configJSON = String(effective.encode(), Charsets.UTF_8))
+        }
+        TunnelConfigType.STUNNEL -> {
+            val parsed = StunnelConfigBlob.parse(config.configText)
+                ?: throw IOException(
+                    "stunnel '${config.label}' has an invalid config — edit or re-add the tunnel",
+                )
+            val underlayPref = UnderlayNetworkPreference.fromStorage(parsed.underlayNetwork)
+            val networkHandle = if (carrierSocksAddr == null && underlayPref != UnderlayNetworkPreference.DEFAULT) {
+                underlayNetworkResolver.resolveRequiredHandle(underlayPref, config.label)
+            } else {
+                0L
+            }
+            StunnelTunnel(
+                config = parsed,
+                carrierSocksAddr = carrierSocksAddr,
+                underlayNetworkHandle = networkHandle,
+            )
         }
     }
 

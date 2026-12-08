@@ -57257,6 +57257,566 @@
       "sr": "на %1$s",
       "zh": "绑定 %1$s"
      }
+    },
+    {
+     "name": "tunnel_stunnel_help",
+     "en": "Connect to a server-side stunnel listener over TLS 1.2/1.3 with custom SNI, CA or SHA-256 certificate pinning, and TLS session resumption. Exposes a local SOCKS5 / HTTP proxy on 127.0.0.1 and routes Haven connection profiles without a native binary or system VPN.",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "اتصل بمستمع stunnel على الخادم عبر TLS 1.2/1.3 مع SNI مخصّص، والتحقق من الشهادة أو تثبيت بصمة SHA-256، واستئناف جلسات TLS. يوفّر وكيل SOCKS5 / HTTP محلياً على 127.0.0.1 ويمرّر اتصالات Haven دون ملف ثنائي أصلي أو VPN على مستوى النظام.",
+      "bn": "কাস্টম SNI, CA বা SHA-256 সার্টিফিকেট পিনিং এবং TLS সেশন রিজাম্পশনসহ TLS 1.2/1.3 এর মাধ্যমে সার্ভার-সাইড stunnel লিসেনারে সংযুক্ত হন। কোনো নেটিভ বাইনারি বা সিস্টেম VPN ছাড়াই 127.0.0.1-এ লোকাল SOCKS5 / HTTP প্রক্সি চালু করে এবং Haven প্রোফাইল রাউট করে।",
+      "de": "Verbindet sich über TLS 1.2/1.3 mit einem serverseitigen stunnel-Listener – inklusive benutzerdefiniertem SNI, CA-Prüfung oder SHA-256-Zertifikats-Pinning und TLS-Session-Resumption. Stellt lokal auf 127.0.0.1 einen SOCKS5-/HTTP-Proxy bereit und routet Haven-Verbindungsprofile ohne natives Binary oder System-VPN.",
+      "es": "Conecta con un servidor stunnel mediante TLS 1.2/1.3 con SNI personalizado, validación por CA o fijación de certificado SHA-256 y reanudación de sesiones TLS. Expone un proxy local SOCKS5 / HTTP en 127.0.0.1 y enruta perfiles de Haven sin binario nativo ni VPN del sistema.",
+      "fr": "Connectez-vous à un serveur stunnel en TLS 1.2/1.3 avec SNI personnalisé, vérification par CA ou épinglage SHA-256 et reprise de session TLS. Expose un proxy local SOCKS5 / HTTP sur 127.0.0.1 et route les profils Haven sans binaire natif ni VPN système.",
+      "hi": "कस्टम SNI, CA या SHA-256 सर्टिफ़िकेट पिनिंग और TLS सेशन रिज़म्पशन के साथ TLS 1.2/1.3 पर सर्वर-साइड stunnel लिसनर से कनेक्ट करें। बिना नेटिव बाइनरी या सिस्टम VPN के 127.0.0.1 पर लोकल SOCKS5 / HTTP प्रॉक्सी चलाता है और Haven प्रोफ़ाइल रूट करता है।",
+      "ja": "カスタム SNI、CA 検証または SHA-256 証明書ピンニング、TLS セッション再開を備えた TLS 1.2/1.3 でサーバー側の stunnel リスナーに接続します。ネイティブバイナリやシステム VPN なしで 127.0.0.1 にローカル SOCKS5 / HTTP プロキシを公開し、Haven の接続プロファイルをルーティングします。",
+      "ko": "사용자 지정 SNI, CA 검증 또는 SHA-256 인증서 고정(피닝), TLS 세션 재개를 지원하는 TLS 1.2/1.3으로 서버 측 stunnel 리스너에 연결합니다. 네이티브 바이너리나 시스템 VPN 없이 127.0.0.1에 로컬 SOCKS5 / HTTP 프록시를 열고 Haven 연결 프로필을 라우팅합니다.",
+      "pt": "Conecte-se a um servidor stunnel via TLS 1.2/1.3 com SNI personalizado, validação por CA ou fixação de certificado SHA-256 e retomada de sessão TLS. Expõe um proxy local SOCKS5 / HTTP em 127.0.0.1 e roteia perfis de conexão do Haven sem binário nativo nem VPN do sistema.",
+      "ru": "Подключение к серверному stunnel по TLS 1.2/1.3 с пользовательским SNI, проверкой CA или привязкой отпечатка SHA-256 и возобновлением сессий TLS. Поднимает локальный прокси SOCKS5 / HTTP на 127.0.0.1 и маршрутизирует профили Haven без нативного бинарника и системного VPN.",
+      "sr": "Повежите се на серверски stunnel преко TLS 1.2/1.3 уз прилагођени SNI, проверу CA или везивање SHA-256 отиска сертификата и наставак TLS сесије. Отвара локални SOCKS5 / HTTP прокси на 127.0.0.1 и усмерава Haven профиле без изворног бинарног фајла или системског VPN-а.",
+      "zh": "通过 TLS 1.2/1.3 连接服务端 stunnel 监听端口，支持自定义 SNI、CA 验证或 SHA-256 证书固定以及 TLS 会话恢复。无需原生二进制文件或系统级 VPN，即可在 127.0.0.1 提供本地 SOCKS5 / HTTP 代理并转发 Haven 连接配置。"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_server_label",
+     "en": "Server (host:port)",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "الخادم (المضيف:المنفذ)",
+      "bn": "সার্ভার (host:port)",
+      "de": "Server (Host:Port)",
+      "es": "Servidor (host:puerto)",
+      "fr": "Serveur (hôte:port)",
+      "hi": "सर्वर (host:port)",
+      "ja": "サーバー (host:port)",
+      "ko": "서버 (host:port)",
+      "pt": "Servidor (host:porta)",
+      "ru": "Сервер (хост:порт)",
+      "sr": "Сервер (хост:порт)",
+      "zh": "服务器 (host:port)"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_server_help",
+     "en": "Remote stunnel endpoint, e.g. proxy.example.com:443 or 203.0.113.10:8443.",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "عنوان stunnel البعيد، مثل proxy.example.com:443 أو 203.0.113.10:8443.",
+      "bn": "রিমোট stunnel এন্ডপয়েন্ট, যেমন proxy.example.com:443 বা 203.0.113.10:8443।",
+      "de": "Entfernter stunnel-Endpunkt, z. B. proxy.example.com:443 oder 203.0.113.10:8443.",
+      "es": "Destino stunnel remoto, p. ej. proxy.example.com:443 o 203.0.113.10:8443.",
+      "fr": "Point de terminaison stunnel distant, p. ex. proxy.example.com:443 ou 203.0.113.10:8443.",
+      "hi": "रिमोट stunnel एंडपॉइंट, जैसे proxy.example.com:443 या 203.0.113.10:8443।",
+      "ja": "リモートの stunnel エンドポイント（例: proxy.example.com:443 または 203.0.113.10:8443）。",
+      "ko": "원격 stunnel 엔드포인트 (예: proxy.example.com:443 또는 203.0.113.10:8443).",
+      "pt": "Endpoint stunnel remoto, ex.: proxy.example.com:443 ou 203.0.113.10:8443.",
+      "ru": "Удалённый адрес stunnel, например proxy.example.com:443 или 203.0.113.10:8443.",
+      "sr": "Удаљена stunnel адреса, нпр. proxy.example.com:443 или 203.0.113.10:8443.",
+      "zh": "远程 stunnel 地址，例如 proxy.example.com:443 或 203.0.113.10:8443。"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_sni_label",
+     "en": "Custom SNI (optional)",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "SNI مخصّص (اختياري)",
+      "bn": "কাস্টম SNI (ঐচ্ছিক)",
+      "de": "Benutzerdefinierter SNI (optional)",
+      "es": "SNI personalizado (opcional)",
+      "fr": "SNI personnalisé (optionnel)",
+      "hi": "कस्टम SNI (वैकल्पिक)",
+      "ja": "カスタム SNI（任意）",
+      "ko": "사용자 지정 SNI (선택)",
+      "pt": "SNI personalizado (opcional)",
+      "ru": "Пользовательский SNI (необязательно)",
+      "sr": "Прилагођени SNI (опционо)",
+      "zh": "自定义 SNI（可选）"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_sni_help",
+     "en": "TLS Server Name Indication sent in ClientHello. Leave blank to use the server hostname (or omit SNI for bare IP addresses).",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "اسم خادم TLS المرسل في ClientHello. اتركه فارغاً لاستخدام اسم مضيف الخادم (أو حذفه لعناوين IP المباشرة).",
+      "bn": "ClientHello-তে পাঠানো TLS Server Name Indication। সার্ভার হোস্টনেম ব্যবহার করতে খালি রাখুন (বা সরাসরি IP ঠিকানার ক্ষেত্রে বাদ দিন)।",
+      "de": "Im ClientHello gesendete TLS Server Name Indication. Leer lassen, um den Server-Hostnamen zu verwenden (bei reinen IP-Adressen wird kein SNI gesendet).",
+      "es": "Indicador de nombre de servidor TLS enviado en ClientHello. Déjalo vacío para usar el nombre del servidor (u omitirlo en direcciones IP literales).",
+      "fr": "Indication du nom de serveur TLS envoyée dans ClientHello. Laissez vide pour utiliser le nom d\\'hôte du serveur (ou l\\'omettre pour une adresse IP).",
+      "hi": "ClientHello में भेजा जाने वाला TLS Server Name Indication। सर्वर होस्टनेम के लिए खाली छोड़ें (या सीधे IP पते के लिए छोड़ दिया जाता है)।",
+      "ja": "ClientHello で送信する TLS Server Name Indication。空欄の場合はサーバーのホスト名を使用します（IP アドレス直接指定時は省略）。",
+      "ko": "ClientHello에 전송할 TLS Server Name Indication입니다. 비워 두면 서버 호스트 이름을 사용합니다(순수 IP 주소는 생략).",
+      "pt": "TLS Server Name Indication enviado no ClientHello. Deixe em branco para usar o hostname do servidor (ou omitir em IPs literais).",
+      "ru": "Имя сервера TLS (SNI) в ClientHello. Оставьте пустым, чтобы использовать имя хоста сервера (для IP-адресов не отправляется).",
+      "sr": "TLS Server Name Indication послат у ClientHello поруци. Оставите празно да се користи име сервера (или изостави за чисте IP адресе).",
+      "zh": "在 ClientHello 中发送的 TLS 服务器名称指示。留空则使用服务器主机名（纯 IP 地址自动省略 SNI）。"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_upstream_label",
+     "en": "Upstream service behind stunnel",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "الخدمة الخلفية وراء stunnel",
+      "bn": "stunnel-এর পেছনের আপস্ট্রিম সার্ভিস",
+      "de": "Dienst hinter stunnel",
+      "es": "Servicio detrás de stunnel",
+      "fr": "Service en amont derrière stunnel",
+      "hi": "stunnel के पीछे अपस्ट्रीम सेवा",
+      "ja": "stunnel 背後の上流サービス",
+      "ko": "stunnel 뒤의 업스트림 서비스",
+      "pt": "Serviço atrás do stunnel",
+      "ru": "Сервис за stunnel",
+      "sr": "Сервис иза stunnel-а",
+      "zh": "stunnel 后端上游服务"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_upstream_socks5",
+     "en": "SOCKS5 proxy (protocol = socks / dante / microsocks)",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "وكيل SOCKS5 (protocol = socks / dante / microsocks)",
+      "bn": "SOCKS5 প্রক্সি (protocol = socks / dante / microsocks)",
+      "de": "SOCKS5-Proxy (protocol = socks / dante / microsocks)",
+      "es": "Proxy SOCKS5 (protocol = socks / dante / microsocks)",
+      "fr": "Proxy SOCKS5 (protocol = socks / dante / microsocks)",
+      "hi": "SOCKS5 प्रॉक्सी (protocol = socks / dante / microsocks)",
+      "ja": "SOCKS5 プロキシ (protocol = socks / dante / microsocks)",
+      "ko": "SOCKS5 프록시 (protocol = socks / dante / microsocks)",
+      "pt": "Proxy SOCKS5 (protocol = socks / dante / microsocks)",
+      "ru": "Прокси SOCKS5 (protocol = socks / dante / microsocks)",
+      "sr": "SOCKS5 прокси (protocol = socks / dante / microsocks)",
+      "zh": "SOCKS5 代理 (protocol = socks / dante / microsocks)"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_upstream_http",
+     "en": "HTTP proxy (Squid / Tinyproxy / HTTP CONNECT)",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "وكيل HTTP (Squid / Tinyproxy / HTTP CONNECT)",
+      "bn": "HTTP প্রক্সি (Squid / Tinyproxy / HTTP CONNECT)",
+      "de": "HTTP-Proxy (Squid / Tinyproxy / HTTP CONNECT)",
+      "es": "Proxy HTTP (Squid / Tinyproxy / HTTP CONNECT)",
+      "fr": "Proxy HTTP (Squid / Tinyproxy / HTTP CONNECT)",
+      "hi": "HTTP प्रॉक्सी (Squid / Tinyproxy / HTTP CONNECT)",
+      "ja": "HTTP プロキシ (Squid / Tinyproxy / HTTP CONNECT)",
+      "ko": "HTTP 프록시 (Squid / Tinyproxy / HTTP CONNECT)",
+      "pt": "Proxy HTTP (Squid / Tinyproxy / HTTP CONNECT)",
+      "ru": "HTTP-прокси (Squid / Tinyproxy / HTTP CONNECT)",
+      "sr": "HTTP прокси (Squid / Tinyproxy / HTTP CONNECT)",
+      "zh": "HTTP 代理 (Squid / Tinyproxy / HTTP CONNECT)"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_upstream_raw",
+     "en": "Raw TCP (fixed service, e.g. sshd)",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "TCP خام (خدمة ثابتة، مثل sshd)",
+      "bn": "Raw TCP (নির্দিষ্ট সার্ভিস, যেমন sshd)",
+      "de": "Raw TCP (fester Dienst, z. B. sshd)",
+      "es": "TCP puro (servicio fijo, p. ej. sshd)",
+      "fr": "TCP brut (service fixe, p. ex. sshd)",
+      "hi": "Raw TCP (निश्चित सेवा, जैसे sshd)",
+      "ja": "Raw TCP（固定サービス、例: sshd）",
+      "ko": "Raw TCP (고정 서비스, 예: sshd)",
+      "pt": "TCP bruto (serviço fixo, ex.: sshd)",
+      "ru": "Чистый TCP (фиксированный сервис, напр. sshd)",
+      "sr": "Сирови TCP (фиксни сервис, нпр. sshd)",
+      "zh": "原始 TCP（固定服务，如 sshd）"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_upstream_help",
+     "en": "In SOCKS5 and HTTP proxy modes, Haven\\'s local 127.0.0.1 listener accepts both SOCKS5 and HTTP proxy traffic on the same port.",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "في وضعي SOCKS5 ووكيل HTTP، يقبل مستمع Haven المحلي على 127.0.0.1 كلاً من حركة SOCKS5 ووكيل HTTP على المنفذ نفسه.",
+      "bn": "SOCKS5 ও HTTP প্রক্সি মোডে Haven-এর লোকাল 127.0.0.1 লিসেনার একই পোর্টে SOCKS5 এবং HTTP প্রক্সি ট্রাফিক উভয়ই গ্রহণ করে।",
+      "de": "Im SOCKS5- und HTTP-Proxy-Modus akzeptiert Havens lokaler Listener auf 127.0.0.1 sowohl SOCKS5- als auch HTTP-Proxy-Verkehr auf demselben Port.",
+      "es": "En los modos SOCKS5 y proxy HTTP, el puerto local 127.0.0.1 de Haven acepta tráfico SOCKS5 y proxy HTTP simultáneamente.",
+      "fr": "En mode SOCKS5 ou proxy HTTP, l\\'écouteur local 127.0.0.1 de Haven accepte à la fois le trafic SOCKS5 et proxy HTTP sur le même port.",
+      "hi": "SOCKS5 और HTTP प्रॉक्सी मोड में Haven का लोकल 127.0.0.1 लिसनर एक ही पोर्ट पर SOCKS5 और HTTP प्रॉक्सी दोनों ट्रैफ़िक स्वीकार करता है।",
+      "ja": "SOCKS5 および HTTP プロキシモードでは、Haven のローカル 127.0.0.1 リスナーは同じポートで SOCKS5 と HTTP プロキシの両方の通信を受け付けます。",
+      "ko": "SOCKS5 및 HTTP 프록시 모드에서는 Haven의 로컬 127.0.0.1 리스너가 동일한 포트에서 SOCKS5와 HTTP 프록시 트래픽을 모두 처리합니다.",
+      "pt": "Nos modos SOCKS5 e proxy HTTP, a porta local 127.0.0.1 do Haven aceita tráfego SOCKS5 e proxy HTTP na mesma porta.",
+      "ru": "В режимах SOCKS5 и HTTP-прокси локальный порт 127.0.0.1 в Haven принимает как SOCKS5, так и HTTP-прокси трафик на одном порту.",
+      "sr": "У SOCKS5 и HTTP прокси режимима, локални 127.0.0.1 порт у Haven-у прихвата и SOCKS5 и HTTP прокси саобраћај на истом порту.",
+      "zh": "在 SOCKS5 与 HTTP 代理模式下，Haven 的本地 127.0.0.1 监听端口可在同一端口同时接收 SOCKS5 和 HTTP 代理流量。"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_local_port_label",
+     "en": "Local listen port (optional)",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "منفذ الاستماع المحلي (اختياري)",
+      "bn": "লোকাল লিসেন পোর্ট (ঐচ্ছিক)",
+      "de": "Lokaler Port (optional)",
+      "es": "Puerto local de escucha (opcional)",
+      "fr": "Port d\\'écoute local (optionnel)",
+      "hi": "लोकल लिसन पोर्ट (वैकल्पिक)",
+      "ja": "ローカル待受ポート（任意）",
+      "ko": "로컬 수신 포트 (선택)",
+      "pt": "Porta local de escuta (opcional)",
+      "ru": "Локальный порт (необязательно)",
+      "sr": "Локални порт за слушање (опционо)",
+      "zh": "本地监听端口（可选）"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_local_port_help",
+     "en": "Fixed port on 127.0.0.1 (e.g. 1080 or 8080). Leave blank or 0 for an automatic port.",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "منفذ ثابت على 127.0.0.1 (مثل 1080 أو 8080). اتركه فارغاً أو 0 لاختيار منفذ تلقائي.",
+      "bn": "127.0.0.1-এ নির্দিষ্ট পোর্ট (যেমন 1080 বা 8080)। স্বয়ংক্রিয় পোর্টের জন্য খালি বা 0 রাখুন।",
+      "de": "Fester Port auf 127.0.0.1 (z. B. 1080 oder 8080). Leer lassen oder 0 für automatische Portwahl.",
+      "es": "Puerto fijo en 127.0.0.1 (p. ej. 1080 u 8080). Déjalo vacío o en 0 para asignar uno automático.",
+      "fr": "Port fixe sur 127.0.0.1 (p. ex. 1080 ou 8080). Laissez vide ou à 0 pour un port automatique.",
+      "hi": "127.0.0.1 पर निश्चित पोर्ट (जैसे 1080 या 8080)। स्वचालित पोर्ट के लिए खाली या 0 छोड़ें।",
+      "ja": "127.0.0.1 上の固定ポート（例: 1080 や 8080）。空欄または 0 で自動割り当てになります。",
+      "ko": "127.0.0.1의 고정 포트(예: 1080 또는 8080). 자동 포트를 사용하려면 비워 두거나 0으로 두세요.",
+      "pt": "Porta fixa em 127.0.0.1 (ex.: 1080 ou 8080). Deixe em branco ou 0 para porta automática.",
+      "ru": "Фиксированный порт на 127.0.0.1 (например, 1080 или 8080). Оставьте пустым или 0 для автовыбора.",
+      "sr": "Фиксни порт на 127.0.0.1 (нпр. 1080 или 8080). Оставите празно или 0 за аутоматски порт.",
+      "zh": "127.0.0.1 上的固定端口（如 1080 或 8080）。留空或填 0 则自动分配端口。"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_trust_label",
+     "en": "Certificate verification",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "التحقق من الشهادة",
+      "bn": "সার্টিফিকেট যাচাইকরণ",
+      "de": "Zertifikatsprüfung",
+      "es": "Verificación del certificado",
+      "fr": "Vérification du certificat",
+      "hi": "सर्टिफ़िकेट सत्यापन",
+      "ja": "証明書の検証",
+      "ko": "인증서 검증",
+      "pt": "Verificação de certificado",
+      "ru": "Проверка сертификата",
+      "sr": "Провера сертификата",
+      "zh": "证书验证方式"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_trust_system",
+     "en": "System trusted CAs",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "جهات تصديق النظام الموثوقة",
+      "bn": "সিস্টেমের বিশ্বস্ত CA",
+      "de": "Vertrauenswürdige System-CAs",
+      "es": "CA de confianza del sistema",
+      "fr": "Autorités de certification du système",
+      "hi": "सिस्टम के विश्वसनीय CA",
+      "ja": "システムの信頼済み CA",
+      "ko": "시스템 신뢰 CA",
+      "pt": "CAs confiáveis do sistema",
+      "ru": "Доверенные CA системы",
+      "sr": "Системски поуздани CA",
+      "zh": "系统受信任 CA"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_trust_custom_ca",
+     "en": "Custom CA or self-signed PEM",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "CA مخصّص أو PEM موقّع ذاتياً",
+      "bn": "কাস্টম CA বা স্ব-স্বাক্ষরিত PEM",
+      "de": "Eigene CA oder selbstsigniertes PEM",
+      "es": "CA personalizada o PEM autofirmado",
+      "fr": "CA personnalisée ou PEM auto-signé",
+      "hi": "कस्टम CA या स्व-हस्ताक्षरित PEM",
+      "ja": "カスタム CA または自己署名 PEM",
+      "ko": "사용자 지정 CA 또는 자체 서명 PEM",
+      "pt": "CA personalizada ou PEM autoassinado",
+      "ru": "Свой CA или самоподписанный PEM",
+      "sr": "Прилагођени CA или самопотписани PEM",
+      "zh": "自定义 CA 或自签名 PEM"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_trust_pinned",
+     "en": "SHA-256 certificate pin",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "تثبيت بصمة شهادة SHA-256",
+      "bn": "SHA-256 সার্টিফিকেট পিন",
+      "de": "SHA-256-Zertifikats-Pin",
+      "es": "Pin de certificado SHA-256",
+      "fr": "Épinglage SHA-256 du certificat",
+      "hi": "SHA-256 सर्टिफ़िकेट पिन",
+      "ja": "SHA-256 証明書ピン",
+      "ko": "SHA-256 인증서 핀",
+      "pt": "Pin de certificado SHA-256",
+      "ru": "Привязка сертификата SHA-256",
+      "sr": "SHA-256 пин сертификата",
+      "zh": "SHA-256 证书指纹固定"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_ca_pem_label",
+     "en": "Trusted CA or self-signed certificate (PEM)",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "جهة تصديق موثوقة أو شهادة موقّعة ذاتياً (PEM)",
+      "bn": "বিশ্বস্ত CA বা স্ব-স্বাক্ষরিত সার্টিফিকেট (PEM)",
+      "de": "Vertrauenswürdige CA oder selbstsigniertes Zertifikat (PEM)",
+      "es": "CA de confianza o certificado autofirmado (PEM)",
+      "fr": "CA de confiance ou certificat auto-signé (PEM)",
+      "hi": "विश्वसनीय CA या स्व-हस्ताक्षरित सर्टिफ़िकेट (PEM)",
+      "ja": "信頼する CA または自己署名証明書 (PEM)",
+      "ko": "신뢰할 CA 또는 자체 서명 인증서 (PEM)",
+      "pt": "CA confiável ou certificado autoassinado (PEM)",
+      "ru": "Доверенный CA или самоподписанный сертификат (PEM)",
+      "sr": "Поуздани CA или самопотписани сертификат (PEM)",
+      "zh": "受信任 CA 或自签名证书 (PEM)"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_load_ca_file",
+     "en": "Load PEM certificate…",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "تحميل شهادة PEM…",
+      "bn": "PEM সার্টিফিকেট লোড করুন…",
+      "de": "PEM-Zertifikat laden…",
+      "es": "Cargar certificado PEM…",
+      "fr": "Charger un certificat PEM…",
+      "hi": "PEM सर्टिफ़िकेट लोड करें…",
+      "ja": "PEM 証明書を読み込む…",
+      "ko": "PEM 인증서 불러오기…",
+      "pt": "Carregar certificado PEM…",
+      "ru": "Загрузить PEM-сертификат…",
+      "sr": "Учитај PEM сертификат…",
+      "zh": "加载 PEM 证书…"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_verify_host_label",
+     "en": "Verify certificate hostname",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "التحقق من اسم مضيف الشهادة",
+      "bn": "সার্টিফিকেট হোস্টনেম যাচাই করুন",
+      "de": "Zertifikats-Hostnamen prüfen",
+      "es": "Verificar nombre de host del certificado",
+      "fr": "Vérifier le nom d\\'hôte du certificat",
+      "hi": "सर्टिफ़िकेट होस्टनेम सत्यापित करें",
+      "ja": "証明書のホスト名を検証",
+      "ko": "인증서 호스트 이름 확인",
+      "pt": "Verificar hostname do certificado",
+      "ru": "Проверять имя хоста в сертификате",
+      "sr": "Провери име хоста у сертификату",
+      "zh": "验证证书主机名"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_verify_host_help",
+     "en": "Match certificate SAN/CN against Custom SNI (or Server when SNI is blank). Turn off only for self-signed certificates with an unrelated CN.",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "مطابقة SAN/CN في الشهادة مع SNI المخصّص (أو الخادم عند ترك SNI فارغاً). أوقف هذا فقط للشهادات الموقّعة ذاتياً ذات CN مختلف.",
+      "bn": "কাস্টম SNI (বা SNI খালি থাকলে সার্ভার)-এর সাথে সার্টিফিকেটের SAN/CN মিলিয়ে দেখুন। কেবল ভিন্ন CN-যুক্ত স্ব-স্বাক্ষরিত সার্টিফিকেটের জন্য বন্ধ করুন।",
+      "de": "Prüft SAN/CN des Zertifikats gegen den benutzerdefinierten SNI (bzw. den Server, wenn SNI leer ist). Nur bei selbstsignierten Zertifikaten mit abweichendem CN deaktivieren.",
+      "es": "Compara SAN/CN del certificado con el SNI personalizado (o el servidor si SNI está vacío). Desactívalo solo para certificados autofirmados con otro CN.",
+      "fr": "Compare le SAN/CN du certificat au SNI personnalisé (ou au serveur si le SNI est vide). Désactivez uniquement pour un certificat auto-signé dont le CN diffère.",
+      "hi": "सर्टिफ़िकेट SAN/CN को कस्टम SNI (या SNI खाली होने पर सर्वर) से मिलाएँ। केवल अलग CN वाले स्व-हस्ताक्षरित सर्टिफ़िकेट के लिए बंद करें।",
+      "ja": "証明書の SAN/CN をカスタム SNI（空欄時はサーバー名）と照合します。無関係な CN を持つ自己署名証明書の場合のみオフにしてください。",
+      "ko": "인증서 SAN/CN을 사용자 지정 SNI(비어 있으면 서버)와 대조합니다. 다른 CN을 가진 자체 서명 인증서에만 끄세요.",
+      "pt": "Compara o SAN/CN do certificado com o SNI personalizado (ou o servidor se o SNI estiver vazio). Desative apenas para certificados autoassinados com outro CN.",
+      "ru": "Сверять SAN/CN сертификата с пользовательским SNI (или адресом сервера, если SNI пуст). Отключайте только для самоподписанных сертификатов с другим CN.",
+      "sr": "Упореди SAN/CN сертификата са прилагођеним SNI-јем (или сервером када је SNI празан). Искључите само за самопотписане сертификате са другачијим CN-ом.",
+      "zh": "将证书 SAN/CN 与自定义 SNI（SNI 为空时为服务器主机名）进行匹配。仅在自签名证书 CN 不一致时关闭。"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_pin_label",
+     "en": "Certificate SHA-256 pin",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "بصمة شهادة SHA-256",
+      "bn": "সার্টিফিকেট SHA-256 পিন",
+      "de": "SHA-256-Zertifikats-Pin",
+      "es": "Pin SHA-256 del certificado",
+      "fr": "Empreinte SHA-256 du certificat",
+      "hi": "सर्टिफ़िकेट SHA-256 पिन",
+      "ja": "証明書 SHA-256 ピン",
+      "ko": "인증서 SHA-256 핀",
+      "pt": "Pin SHA-256 do certificado",
+      "ru": "SHA-256 отпечаток сертификата",
+      "sr": "SHA-256 пин сертификата",
+      "zh": "证书 SHA-256 指纹"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_pin_optional_label",
+     "en": "Certificate SHA-256 pin (optional)",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "بصمة شهادة SHA-256 (اختياري)",
+      "bn": "সার্টিফিকেট SHA-256 পিন (ঐচ্ছিক)",
+      "de": "SHA-256-Zertifikats-Pin (optional)",
+      "es": "Pin SHA-256 del certificado (opcional)",
+      "fr": "Empreinte SHA-256 du certificat (optionnel)",
+      "hi": "सर्टिफ़िकेट SHA-256 पिन (वैकल्पिक)",
+      "ja": "証明書 SHA-256 ピン（任意）",
+      "ko": "인증서 SHA-256 핀 (선택)",
+      "pt": "Pin SHA-256 do certificado (opcional)",
+      "ru": "SHA-256 отпечаток сертификата (необязательно)",
+      "sr": "SHA-256 пин сертификата (опционо)",
+      "zh": "证书 SHA-256 指纹（可选）"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_pin_help",
+     "en": "64-character SHA-256 hex fingerprint (colons allowed) or pin-sha256:… SPKI hash.",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "بصمة SHA-256 سداسية عشرية من 64 حرفاً (يُسمح بالنقطتين) أو تجزئة SPKI بصيغة pin-sha256:….",
+      "bn": "64-অক্ষরের SHA-256 হেক্স ফিঙ্গারপ্রিন্ট (কোলন অনুমোদিত) অথবা pin-sha256:… SPKI হ্যাশ।",
+      "de": "64-stelliger SHA-256-Hex-Fingerabdruck (Doppelpunkte erlaubt) oder pin-sha256:… SPKI-Hash.",
+      "es": "Huella hexadecimal SHA-256 de 64 caracteres (se permiten dos puntos) o hash SPKI pin-sha256:….",
+      "fr": "Empreinte hexadécimale SHA-256 de 64 caractères (deux-points acceptés) ou hachage SPKI pin-sha256:….",
+      "hi": "64-वर्णों का SHA-256 हेक्स फ़िंगरप्रिंट (कोलन मान्य) या pin-sha256:… SPKI हैश।",
+      "ja": "64 文字の SHA-256 16進フィンガープリント（コロン区切り可）または pin-sha256:… SPKI ハッシュ。",
+      "ko": "64자리 SHA-256 16진수 지문(콜론 허용) 또는 pin-sha256:… SPKI 해시.",
+      "pt": "Impressão digital hexadecimal SHA-256 de 64 caracteres (dois-pontos permitidos) ou hash SPKI pin-sha256:….",
+      "ru": "64-символьный шестнадцатеричный отпечаток SHA-256 (можно с двоеточиями) или SPKI-хеш pin-sha256:….",
+      "sr": "SHA-256 хексадецимални отисак од 64 знака (двотачке су дозвољене) или pin-sha256:… SPKI хеш.",
+      "zh": "64 位十六进制 SHA-256 指纹（允许冒号分隔）或 pin-sha256:… SPKI 哈希。"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_fetch_pin",
+     "en": "Fetch &amp; pin cert",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "جلب الشهادة وتثبيتها",
+      "bn": "সার্টিফিকেট এনে পিন করুন",
+      "de": "Zertifikat abrufen &amp; pinnen",
+      "es": "Obtener y fijar cert.",
+      "fr": "Récupérer et épingler",
+      "hi": "सर्टिफ़िकेट लाएँ और पिन करें",
+      "ja": "証明書を取得してピン留め",
+      "ko": "인증서 가져오기 및 고정",
+      "pt": "Obter e fixar cert.",
+      "ru": "Получить и закрепить",
+      "sr": "Преузми и закачи серт.",
+      "zh": "获取并固定证书"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_test",
+     "en": "Test TLS",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "اختبار TLS",
+      "bn": "TLS পরীক্ষা করুন",
+      "de": "TLS testen",
+      "es": "Probar TLS",
+      "fr": "Tester TLS",
+      "hi": "TLS जाँचें",
+      "ja": "TLS テスト",
+      "ko": "TLS 테스트",
+      "pt": "Testar TLS",
+      "ru": "Проверить TLS",
+      "sr": "Тестирај TLS",
+      "zh": "测试 TLS"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_testing",
+     "en": "Testing TLS…",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "جارٍ اختبار TLS…",
+      "bn": "TLS পরীক্ষা হচ্ছে…",
+      "de": "Teste TLS…",
+      "es": "Probando TLS…",
+      "fr": "Test TLS…",
+      "hi": "TLS जाँचा जा रहा है…",
+      "ja": "TLS をテスト中…",
+      "ko": "TLS 테스트 중…",
+      "pt": "Testando TLS…",
+      "ru": "Проверка TLS…",
+      "sr": "Тестирање TLS-а…",
+      "zh": "正在测试 TLS…"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_proxy_user_label",
+     "en": "Upstream proxy username (optional)",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "اسم مستخدم الوكيل الخلفي (اختياري)",
+      "bn": "আপস্ট্রিম প্রক্সি ইউজারনেম (ঐচ্ছিক)",
+      "de": "Upstream-Proxy-Benutzername (optional)",
+      "es": "Usuario del proxy remoto (opcional)",
+      "fr": "Nom d\\'utilisateur du proxy amont (optionnel)",
+      "hi": "अपस्ट्रीम प्रॉक्सी यूज़रनेम (वैकल्पिक)",
+      "ja": "上流プロキシのユーザー名（任意）",
+      "ko": "업스트림 프록시 사용자 이름 (선택)",
+      "pt": "Usuário do proxy remoto (opcional)",
+      "ru": "Имя пользователя прокси (необязательно)",
+      "sr": "Корисничко име удаљеног проксија (опционо)",
+      "zh": "上游代理用户名（可选）"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_proxy_pass_label",
+     "en": "Upstream proxy password (optional)",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "كلمة مرور الوكيل الخلفي (اختياري)",
+      "bn": "আপস্ট্রিম প্রক্সি পাসওয়ার্ড (ঐচ্ছিক)",
+      "de": "Upstream-Proxy-Passwort (optional)",
+      "es": "Contraseña del proxy remoto (opcional)",
+      "fr": "Mot de passe du proxy amont (optionnel)",
+      "hi": "अपस्ट्रीम प्रॉक्सी पासवर्ड (वैकल्पिक)",
+      "ja": "上流プロキシのパスワード（任意）",
+      "ko": "업스트림 프록시 비밀번호 (선택)",
+      "pt": "Senha do proxy remoto (opcional)",
+      "ru": "Пароль прокси (необязательно)",
+      "sr": "Лозинка удаљеног проксија (опционо)",
+      "zh": "上游代理密码（可选）"
+     }
     }
    ]
   },

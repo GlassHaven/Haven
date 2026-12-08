@@ -22,6 +22,10 @@ import sh.haven.core.data.repository.TunnelConfigRepository
 import sh.haven.core.tunnel.AnyConnectConfigBlob
 import sh.haven.core.tunnel.AnyConnectSessionController
 import sh.haven.core.tunnel.CloudflareAccessTunnel
+import sh.haven.core.tunnel.StunnelConfigBlob
+import sh.haven.core.tunnel.StunnelTrustMode
+import sh.haven.core.tunnel.StunnelTunnel
+import sh.haven.core.tunnel.StunnelUpstreamMode
 import sh.haven.core.tunnel.TunnelForwardProtocol
 import sh.haven.core.tunnel.TunnelManager
 import sh.haven.core.tunnel.TunnelPortForwardManager
@@ -98,7 +102,9 @@ class TunnelViewModel @Inject constructor(
                     _error.value = "Tunnel no longer exists"
                 } else {
                     val socksPort = portForwardManager.socksPorts.value[id]
-                    _message.value = if (socksPort != null) {
+                    _message.value = if (socksPort != null && tunnel is StunnelTunnel) {
+                        "Tunnel connected (SOCKS5 / HTTP 127.0.0.1:$socksPort · QEMU 10.0.2.2:$socksPort)"
+                    } else if (socksPort != null) {
                         "Tunnel connected (SOCKS5 127.0.0.1:$socksPort · QEMU 10.0.2.2:$socksPort)"
                     } else {
                         "Tunnel connected"
@@ -213,6 +219,91 @@ class TunnelViewModel @Inject constructor(
 
     fun resetCfTestResult() {
         _cfTestResult.value = CloudflareTunnelTestResult.Idle
+    }
+
+    sealed class StunnelProbeUiState {
+        data object Idle : StunnelProbeUiState()
+        data object Running : StunnelProbeUiState()
+        data class Success(val message: String, val leafSha256: String) : StunnelProbeUiState()
+        data class Failure(val message: String) : StunnelProbeUiState()
+    }
+
+    private val _stunnelProbeState = MutableStateFlow<StunnelProbeUiState>(StunnelProbeUiState.Idle)
+    val stunnelProbeState: StateFlow<StunnelProbeUiState> = _stunnelProbeState.asStateFlow()
+
+    fun resetStunnelProbe() {
+        _stunnelProbeState.value = StunnelProbeUiState.Idle
+    }
+
+    /**
+     * Probe the remote `stunnel` TLS listener (#937):
+     * - When [verifyTrust] is true ("Test TLS"), validates the configured CA / pin,
+     *   hostname, SNI, and TLS 1.2/1.3 session resumption.
+     * - When [verifyTrust] is false ("Fetch & pin cert"), inspects the server's leaf
+     *   certificate SHA-256 fingerprint and hands it back to [onPinFetched].
+     */
+    fun probeStunnel(
+        form: StunnelForm,
+        verifyTrust: Boolean,
+        onPinFetched: ((String) -> Unit)? = null,
+    ) {
+        val parsedEndpoint = StunnelConfigBlob.parseEndpoint(form.server)
+        if (parsedEndpoint == null) {
+            _stunnelProbeState.value = StunnelProbeUiState.Failure(
+                "Enter a valid stunnel server host or host:port (plain http:// is not supported)",
+            )
+            return
+        }
+        val blob = if (verifyTrust) {
+            validateStunnel(label = "probe", form = form, reportToProbeState = true) ?: return
+        } else {
+            StunnelConfigBlob(
+                host = parsedEndpoint.first,
+                port = parsedEndpoint.second,
+                sni = form.sni.trim(),
+            )
+        }
+        _stunnelProbeState.value = StunnelProbeUiState.Running
+        viewModelScope.launch {
+            val syntheticId = "stunnel-test:${blob.host}:${blob.port}"
+            val started = System.currentTimeMillis()
+            try {
+                val result = withContext(Dispatchers.IO) {
+                    StunnelTunnel.probeServer(
+                        config = blob,
+                        verifyTrust = verifyTrust,
+                        checkResumption = verifyTrust,
+                        timeoutMs = 8_000,
+                    )
+                }
+                if (!verifyTrust) {
+                    onPinFetched?.invoke(result.leafSha256)
+                }
+                val resumeTag = if (verifyTrust) {
+                    if (result.sessionResumed) " · session resumption OK" else " · new session (no ticket reuse)"
+                } else {
+                    " · SHA-256 pinned"
+                }
+                val sniTag = result.sniSent.takeIf { it.isNotEmpty() }?.let { " · SNI $it" }.orEmpty()
+                val summary = "${result.protocol} (${result.cipherSuite})$sniTag$resumeTag\n${result.leafSubject}\nSHA-256: ${result.leafSha256}"
+                _stunnelProbeState.value = StunnelProbeUiState.Success(summary, result.leafSha256)
+                connectionLogRepository.logEvent(
+                    profileId = syntheticId,
+                    status = ConnectionLog.Status.CONNECTED,
+                    durationMs = System.currentTimeMillis() - started,
+                    details = "stunnel TLS probe: ${result.protocol} ${result.cipherSuite}$resumeTag",
+                )
+            } catch (e: Throwable) {
+                val msg = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
+                _stunnelProbeState.value = StunnelProbeUiState.Failure(msg)
+                connectionLogRepository.logEvent(
+                    profileId = syntheticId,
+                    status = ConnectionLog.Status.FAILED,
+                    durationMs = System.currentTimeMillis() - started,
+                    details = "stunnel TLS probe failed: $msg",
+                )
+            }
+        }
     }
 
     /**
@@ -797,6 +888,99 @@ class TunnelViewModel @Inject constructor(
         update(id, label, blob.encode())
     }
 
+    /** Create a client-mode `stunnel` TLS tunnel config (#937). */
+    fun addStunnelConfig(label: String, form: StunnelForm) {
+        val blob = validateStunnel(label, form) ?: return
+        save(label, TunnelConfigType.STUNNEL, blob.encode())
+    }
+
+    /** Overwrite an existing `stunnel` TLS tunnel config in place (#937). */
+    fun updateStunnelConfig(id: String, label: String, form: StunnelForm) {
+        val blob = validateStunnel(label, form, editingId = id) ?: return
+        viewModelScope.launch {
+            val old = repository.getById(id)
+                ?.takeIf { it.typeEnum == TunnelConfigType.STUNNEL }
+                ?.let { StunnelConfigBlob.parse(it.configText) }
+            val wasStandalone = id in connectedIds.value
+            if (old != null && old != blob && wasStandalone) {
+                runCatching { portForwardManager.disconnectStandalone(id) }
+            }
+            update(id, label, blob.encode())
+        }
+    }
+
+    private fun validateStunnel(
+        label: String,
+        form: StunnelForm,
+        editingId: String? = null,
+        reportToProbeState: Boolean = false,
+    ): StunnelConfigBlob? {
+        fun fail(msg: String): StunnelConfigBlob? {
+            if (reportToProbeState) {
+                _stunnelProbeState.value = StunnelProbeUiState.Failure(msg)
+            } else {
+                _error.value = msg
+            }
+            return null
+        }
+
+        if (label.isBlank()) return fail("Label is required")
+        val endpoint = StunnelConfigBlob.parseEndpoint(form.server)
+            ?: return fail("Enter a valid stunnel server host or host:port (plain http:// is not supported)")
+        val localPortText = form.localPort.trim()
+        val localPort = if (localPortText.isEmpty()) {
+            0
+        } else {
+            val p = localPortText.toIntOrNull()
+            if (p == null || p !in 0..65535) {
+                return fail("Local listen port must be between 0 and 65535")
+            }
+            p
+        }
+        val caPem = form.caPem.trim()
+        if (form.trustMode == StunnelTrustMode.CUSTOM_CA && caPem.isEmpty()) {
+            return fail("Custom CA mode requires at least one PEM certificate")
+        }
+        if (form.trustMode == StunnelTrustMode.CUSTOM_CA) {
+            val parsedCerts = runCatching { StunnelTunnel.parsePemCertificates(caPem) }.getOrNull()
+            if (parsedCerts.isNullOrEmpty()) {
+                return fail("Could not parse any X.509 PEM certificate from the Custom CA field")
+            }
+        }
+        val rawPin = form.pinnedSha256.trim()
+        val normalizedPin = if (rawPin.isEmpty()) {
+            ""
+        } else {
+            StunnelConfigBlob.normalizePin(rawPin)
+                ?: return fail("Certificate pin must be a 64-character SHA-256 hex fingerprint or pin-sha256:<base64>")
+        }
+        if (form.trustMode == StunnelTrustMode.PINNED_CERT && normalizedPin.isEmpty()) {
+            return fail("SHA-256 certificate pin mode requires a certificate fingerprint")
+        }
+        val trimmedUnderlay = form.underlayTunnelId.trim()
+        if (editingId != null && trimmedUnderlay.isNotEmpty() && trimmedUnderlay == editingId) {
+            return fail("A tunnel cannot route its underlay through itself")
+        }
+        val underlayPref = sh.haven.core.tunnel.UnderlayNetworkPreference.parseStrict(form.underlayNetwork)
+            ?: return fail("Underlay network must be DEFAULT, WIFI, CELLULAR, or ETHERNET")
+
+        return StunnelConfigBlob(
+            host = endpoint.first,
+            port = endpoint.second,
+            sni = form.sni.trim(),
+            upstreamMode = form.upstreamMode,
+            localPort = localPort,
+            trustMode = form.trustMode,
+            caPem = if (form.trustMode == StunnelTrustMode.CUSTOM_CA) caPem else "",
+            pinnedSha256 = normalizedPin,
+            verifyHostname = form.verifyHostname,
+            proxyUsername = form.proxyUsername.trim(),
+            proxyPassword = form.proxyPassword,
+            underlayTunnelId = trimmedUnderlay,
+            underlayNetwork = underlayPref.storageValue,
+        )
+    }
+
     /**
      * Shared overwrite path. Id/key fields all come from the CURRENT row (a
      * re-fetched [TunnelConfig]), not from the caller — the dialog locks the
@@ -884,5 +1068,48 @@ data class AnyConnectForm(
             underlayTunnelId = blob?.underlayTunnelId.orEmpty(),
             underlayNetwork = blob?.underlayNetwork.orEmpty(),
         )
+    }
+}
+
+/**
+ * Form state for the client-mode `stunnel` TLS tunnel add/edit dialog (#937).
+ */
+data class StunnelForm(
+    val server: String = "",
+    val sni: String = "",
+    val upstreamMode: StunnelUpstreamMode = StunnelUpstreamMode.SOCKS5,
+    val localPort: String = "",
+    val trustMode: StunnelTrustMode = StunnelTrustMode.SYSTEM_CA,
+    val caPem: String = "",
+    val pinnedSha256: String = "",
+    val verifyHostname: Boolean = true,
+    val proxyUsername: String = "",
+    val proxyPassword: String = "",
+    val underlayTunnelId: String = "",
+    val underlayNetwork: String = "",
+) {
+    companion object {
+        fun from(blob: StunnelConfigBlob?): StunnelForm {
+            if (blob == null) return StunnelForm()
+            val formattedServer = if (blob.host.contains(':')) {
+                "[${blob.host}]:${blob.port}"
+            } else {
+                "${blob.host}:${blob.port}"
+            }
+            return StunnelForm(
+                server = formattedServer,
+                sni = blob.sni,
+                upstreamMode = blob.upstreamMode,
+                localPort = blob.localPort.takeIf { it > 0 }?.toString().orEmpty(),
+                trustMode = blob.trustMode,
+                caPem = blob.caPem,
+                pinnedSha256 = blob.pinnedSha256,
+                verifyHostname = blob.verifyHostname,
+                proxyUsername = blob.proxyUsername,
+                proxyPassword = blob.proxyPassword,
+                underlayTunnelId = blob.underlayTunnelId,
+                underlayNetwork = blob.underlayNetwork,
+            )
+        }
     }
 }

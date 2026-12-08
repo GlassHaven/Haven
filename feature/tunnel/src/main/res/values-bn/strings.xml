@@ -104,4 +104,32 @@
     <string name="tunnel_underlay_network_cellular">সেলুলার</string>
     <string name="tunnel_underlay_network_ethernet">ইথারনেট</string>
     <string name="tunnel_underlay_on_network">%1$s এ</string>
+    <string name="tunnel_stunnel_help">কাস্টম SNI, CA বা SHA-256 সার্টিফিকেট পিনিং এবং TLS সেশন রিজাম্পশনসহ TLS 1.2/1.3 এর মাধ্যমে সার্ভার-সাইড stunnel লিসেনারে সংযুক্ত হন। কোনো নেটিভ বাইনারি বা সিস্টেম VPN ছাড়াই 127.0.0.1-এ লোকাল SOCKS5 / HTTP প্রক্সি চালু করে এবং Haven প্রোফাইল রাউট করে।</string>
+    <string name="tunnel_stunnel_server_label">সার্ভার (host:port)</string>
+    <string name="tunnel_stunnel_server_help">রিমোট stunnel এন্ডপয়েন্ট, যেমন proxy.example.com:443 বা 203.0.113.10:8443।</string>
+    <string name="tunnel_stunnel_sni_label">কাস্টম SNI (ঐচ্ছিক)</string>
+    <string name="tunnel_stunnel_sni_help">ClientHello-তে পাঠানো TLS Server Name Indication। সার্ভার হোস্টনেম ব্যবহার করতে খালি রাখুন (বা সরাসরি IP ঠিকানার ক্ষেত্রে বাদ দিন)।</string>
+    <string name="tunnel_stunnel_upstream_label">stunnel-এর পেছনের আপস্ট্রিম সার্ভিস</string>
+    <string name="tunnel_stunnel_upstream_socks5">SOCKS5 প্রক্সি (protocol = socks / dante / microsocks)</string>
+    <string name="tunnel_stunnel_upstream_http">HTTP প্রক্সি (Squid / Tinyproxy / HTTP CONNECT)</string>
+    <string name="tunnel_stunnel_upstream_raw">Raw TCP (নির্দিষ্ট সার্ভিস, যেমন sshd)</string>
+    <string name="tunnel_stunnel_upstream_help">SOCKS5 ও HTTP প্রক্সি মোডে Haven-এর লোকাল 127.0.0.1 লিসেনার একই পোর্টে SOCKS5 এবং HTTP প্রক্সি ট্রাফিক উভয়ই গ্রহণ করে।</string>
+    <string name="tunnel_stunnel_local_port_label">লোকাল লিসেন পোর্ট (ঐচ্ছিক)</string>
+    <string name="tunnel_stunnel_local_port_help">127.0.0.1-এ নির্দিষ্ট পোর্ট (যেমন 1080 বা 8080)। স্বয়ংক্রিয় পোর্টের জন্য খালি বা 0 রাখুন।</string>
+    <string name="tunnel_stunnel_trust_label">সার্টিফিকেট যাচাইকরণ</string>
+    <string name="tunnel_stunnel_trust_system">সিস্টেমের বিশ্বস্ত CA</string>
+    <string name="tunnel_stunnel_trust_custom_ca">কাস্টম CA বা স্ব-স্বাক্ষরিত PEM</string>
+    <string name="tunnel_stunnel_trust_pinned">SHA-256 সার্টিফিকেট পিন</string>
+    <string name="tunnel_stunnel_ca_pem_label">বিশ্বস্ত CA বা স্ব-স্বাক্ষরিত সার্টিফিকেট (PEM)</string>
+    <string name="tunnel_stunnel_load_ca_file">PEM সার্টিফিকেট লোড করুন…</string>
+    <string name="tunnel_stunnel_verify_host_label">সার্টিফিকেট হোস্টনেম যাচাই করুন</string>
+    <string name="tunnel_stunnel_verify_host_help">কাস্টম SNI (বা SNI খালি থাকলে সার্ভার)-এর সাথে সার্টিফিকেটের SAN/CN মিলিয়ে দেখুন। কেবল ভিন্ন CN-যুক্ত স্ব-স্বাক্ষরিত সার্টিফিকেটের জন্য বন্ধ করুন।</string>
+    <string name="tunnel_stunnel_pin_label">সার্টিফিকেট SHA-256 পিন</string>
+    <string name="tunnel_stunnel_pin_optional_label">সার্টিফিকেট SHA-256 পিন (ঐচ্ছিক)</string>
+    <string name="tunnel_stunnel_pin_help">64-অক্ষরের SHA-256 হেক্স ফিঙ্গারপ্রিন্ট (কোলন অনুমোদিত) অথবা pin-sha256:… SPKI হ্যাশ।</string>
+    <string name="tunnel_stunnel_fetch_pin">সার্টিফিকেট এনে পিন করুন</string>
+    <string name="tunnel_stunnel_test">TLS পরীক্ষা করুন</string>
+    <string name="tunnel_stunnel_testing">TLS পরীক্ষা হচ্ছে…</string>
+    <string name="tunnel_stunnel_proxy_user_label">আপস্ট্রিম প্রক্সি ইউজারনেম (ঐচ্ছিক)</string>
+    <string name="tunnel_stunnel_proxy_pass_label">আপস্ট্রিম প্রক্সি পাসওয়ার্ড (ঐচ্ছিক)</string>
 </resources>

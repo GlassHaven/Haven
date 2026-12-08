@@ -104,4 +104,32 @@
     <string name="tunnel_underlay_network_cellular">모바일 데이터</string>
     <string name="tunnel_underlay_network_ethernet">이더넷</string>
     <string name="tunnel_underlay_on_network">%1$s 사용</string>
+    <string name="tunnel_stunnel_help">사용자 지정 SNI, CA 검증 또는 SHA-256 인증서 고정(피닝), TLS 세션 재개를 지원하는 TLS 1.2/1.3으로 서버 측 stunnel 리스너에 연결합니다. 네이티브 바이너리나 시스템 VPN 없이 127.0.0.1에 로컬 SOCKS5 / HTTP 프록시를 열고 Haven 연결 프로필을 라우팅합니다.</string>
+    <string name="tunnel_stunnel_server_label">서버 (host:port)</string>
+    <string name="tunnel_stunnel_server_help">원격 stunnel 엔드포인트 (예: proxy.example.com:443 또는 203.0.113.10:8443).</string>
+    <string name="tunnel_stunnel_sni_label">사용자 지정 SNI (선택)</string>
+    <string name="tunnel_stunnel_sni_help">ClientHello에 전송할 TLS Server Name Indication입니다. 비워 두면 서버 호스트 이름을 사용합니다(순수 IP 주소는 생략).</string>
+    <string name="tunnel_stunnel_upstream_label">stunnel 뒤의 업스트림 서비스</string>
+    <string name="tunnel_stunnel_upstream_socks5">SOCKS5 프록시 (protocol = socks / dante / microsocks)</string>
+    <string name="tunnel_stunnel_upstream_http">HTTP 프록시 (Squid / Tinyproxy / HTTP CONNECT)</string>
+    <string name="tunnel_stunnel_upstream_raw">Raw TCP (고정 서비스, 예: sshd)</string>
+    <string name="tunnel_stunnel_upstream_help">SOCKS5 및 HTTP 프록시 모드에서는 Haven의 로컬 127.0.0.1 리스너가 동일한 포트에서 SOCKS5와 HTTP 프록시 트래픽을 모두 처리합니다.</string>
+    <string name="tunnel_stunnel_local_port_label">로컬 수신 포트 (선택)</string>
+    <string name="tunnel_stunnel_local_port_help">127.0.0.1의 고정 포트(예: 1080 또는 8080). 자동 포트를 사용하려면 비워 두거나 0으로 두세요.</string>
+    <string name="tunnel_stunnel_trust_label">인증서 검증</string>
+    <string name="tunnel_stunnel_trust_system">시스템 신뢰 CA</string>
+    <string name="tunnel_stunnel_trust_custom_ca">사용자 지정 CA 또는 자체 서명 PEM</string>
+    <string name="tunnel_stunnel_trust_pinned">SHA-256 인증서 핀</string>
+    <string name="tunnel_stunnel_ca_pem_label">신뢰할 CA 또는 자체 서명 인증서 (PEM)</string>
+    <string name="tunnel_stunnel_load_ca_file">PEM 인증서 불러오기…</string>
+    <string name="tunnel_stunnel_verify_host_label">인증서 호스트 이름 확인</string>
+    <string name="tunnel_stunnel_verify_host_help">인증서 SAN/CN을 사용자 지정 SNI(비어 있으면 서버)와 대조합니다. 다른 CN을 가진 자체 서명 인증서에만 끄세요.</string>
+    <string name="tunnel_stunnel_pin_label">인증서 SHA-256 핀</string>
+    <string name="tunnel_stunnel_pin_optional_label">인증서 SHA-256 핀 (선택)</string>
+    <string name="tunnel_stunnel_pin_help">64자리 SHA-256 16진수 지문(콜론 허용) 또는 pin-sha256:… SPKI 해시.</string>
+    <string name="tunnel_stunnel_fetch_pin">인증서 가져오기 및 고정</string>
+    <string name="tunnel_stunnel_test">TLS 테스트</string>
+    <string name="tunnel_stunnel_testing">TLS 테스트 중…</string>
+    <string name="tunnel_stunnel_proxy_user_label">업스트림 프록시 사용자 이름 (선택)</string>
+    <string name="tunnel_stunnel_proxy_pass_label">업스트림 프록시 비밀번호 (선택)</string>
 </resources>

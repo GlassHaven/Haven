@@ -113,4 +113,32 @@
     <string name="tunnel_underlay_network_cellular">Мобильная сеть</string>
     <string name="tunnel_underlay_network_ethernet">Ethernet</string>
     <string name="tunnel_underlay_on_network">через %1$s</string>
+    <string name="tunnel_stunnel_help">Подключение к серверному stunnel по TLS 1.2/1.3 с пользовательским SNI, проверкой CA или привязкой отпечатка SHA-256 и возобновлением сессий TLS. Поднимает локальный прокси SOCKS5 / HTTP на 127.0.0.1 и маршрутизирует профили Haven без нативного бинарника и системного VPN.</string>
+    <string name="tunnel_stunnel_server_label">Сервер (хост:порт)</string>
+    <string name="tunnel_stunnel_server_help">Удалённый адрес stunnel, например proxy.example.com:443 или 203.0.113.10:8443.</string>
+    <string name="tunnel_stunnel_sni_label">Пользовательский SNI (необязательно)</string>
+    <string name="tunnel_stunnel_sni_help">Имя сервера TLS (SNI) в ClientHello. Оставьте пустым, чтобы использовать имя хоста сервера (для IP-адресов не отправляется).</string>
+    <string name="tunnel_stunnel_upstream_label">Сервис за stunnel</string>
+    <string name="tunnel_stunnel_upstream_socks5">Прокси SOCKS5 (protocol = socks / dante / microsocks)</string>
+    <string name="tunnel_stunnel_upstream_http">HTTP-прокси (Squid / Tinyproxy / HTTP CONNECT)</string>
+    <string name="tunnel_stunnel_upstream_raw">Чистый TCP (фиксированный сервис, напр. sshd)</string>
+    <string name="tunnel_stunnel_upstream_help">В режимах SOCKS5 и HTTP-прокси локальный порт 127.0.0.1 в Haven принимает как SOCKS5, так и HTTP-прокси трафик на одном порту.</string>
+    <string name="tunnel_stunnel_local_port_label">Локальный порт (необязательно)</string>
+    <string name="tunnel_stunnel_local_port_help">Фиксированный порт на 127.0.0.1 (например, 1080 или 8080). Оставьте пустым или 0 для автовыбора.</string>
+    <string name="tunnel_stunnel_trust_label">Проверка сертификата</string>
+    <string name="tunnel_stunnel_trust_system">Доверенные CA системы</string>
+    <string name="tunnel_stunnel_trust_custom_ca">Свой CA или самоподписанный PEM</string>
+    <string name="tunnel_stunnel_trust_pinned">Привязка сертификата SHA-256</string>
+    <string name="tunnel_stunnel_ca_pem_label">Доверенный CA или самоподписанный сертификат (PEM)</string>
+    <string name="tunnel_stunnel_load_ca_file">Загрузить PEM-сертификат…</string>
+    <string name="tunnel_stunnel_verify_host_label">Проверять имя хоста в сертификате</string>
+    <string name="tunnel_stunnel_verify_host_help">Сверять SAN/CN сертификата с пользовательским SNI (или адресом сервера, если SNI пуст). Отключайте только для самоподписанных сертификатов с другим CN.</string>
+    <string name="tunnel_stunnel_pin_label">SHA-256 отпечаток сертификата</string>
+    <string name="tunnel_stunnel_pin_optional_label">SHA-256 отпечаток сертификата (необязательно)</string>
+    <string name="tunnel_stunnel_pin_help">64-символьный шестнадцатеричный отпечаток SHA-256 (можно с двоеточиями) или SPKI-хеш pin-sha256:….</string>
+    <string name="tunnel_stunnel_fetch_pin">Получить и закрепить</string>
+    <string name="tunnel_stunnel_test">Проверить TLS</string>
+    <string name="tunnel_stunnel_testing">Проверка TLS…</string>
+    <string name="tunnel_stunnel_proxy_user_label">Имя пользователя прокси (необязательно)</string>
+    <string name="tunnel_stunnel_proxy_pass_label">Пароль прокси (необязательно)</string>
 </resources>

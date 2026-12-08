@@ -104,5 +104,33 @@
     <string name="tunnel_underlay_network_cellular">Мобилна мрежа</string>
     <string name="tunnel_underlay_network_ethernet">Ethernet</string>
     <string name="tunnel_underlay_on_network">на %1$s</string>
+    <string name="tunnel_stunnel_help">Повежите се на серверски stunnel преко TLS 1.2/1.3 уз прилагођени SNI, проверу CA или везивање SHA-256 отиска сертификата и наставак TLS сесије. Отвара локални SOCKS5 / HTTP прокси на 127.0.0.1 и усмерава Haven профиле без изворног бинарног фајла или системског VPN-а.</string>
+    <string name="tunnel_stunnel_server_label">Сервер (хост:порт)</string>
+    <string name="tunnel_stunnel_server_help">Удаљена stunnel адреса, нпр. proxy.example.com:443 или 203.0.113.10:8443.</string>
+    <string name="tunnel_stunnel_sni_label">Прилагођени SNI (опционо)</string>
+    <string name="tunnel_stunnel_sni_help">TLS Server Name Indication послат у ClientHello поруци. Оставите празно да се користи име сервера (или изостави за чисте IP адресе).</string>
+    <string name="tunnel_stunnel_upstream_label">Сервис иза stunnel-а</string>
+    <string name="tunnel_stunnel_upstream_socks5">SOCKS5 прокси (protocol = socks / dante / microsocks)</string>
+    <string name="tunnel_stunnel_upstream_http">HTTP прокси (Squid / Tinyproxy / HTTP CONNECT)</string>
+    <string name="tunnel_stunnel_upstream_raw">Сирови TCP (фиксни сервис, нпр. sshd)</string>
+    <string name="tunnel_stunnel_upstream_help">У SOCKS5 и HTTP прокси режимима, локални 127.0.0.1 порт у Haven-у прихвата и SOCKS5 и HTTP прокси саобраћај на истом порту.</string>
+    <string name="tunnel_stunnel_local_port_label">Локални порт за слушање (опционо)</string>
+    <string name="tunnel_stunnel_local_port_help">Фиксни порт на 127.0.0.1 (нпр. 1080 или 8080). Оставите празно или 0 за аутоматски порт.</string>
+    <string name="tunnel_stunnel_trust_label">Провера сертификата</string>
+    <string name="tunnel_stunnel_trust_system">Системски поуздани CA</string>
+    <string name="tunnel_stunnel_trust_custom_ca">Прилагођени CA или самопотписани PEM</string>
+    <string name="tunnel_stunnel_trust_pinned">SHA-256 пин сертификата</string>
+    <string name="tunnel_stunnel_ca_pem_label">Поуздани CA или самопотписани сертификат (PEM)</string>
+    <string name="tunnel_stunnel_load_ca_file">Учитај PEM сертификат…</string>
+    <string name="tunnel_stunnel_verify_host_label">Провери име хоста у сертификату</string>
+    <string name="tunnel_stunnel_verify_host_help">Упореди SAN/CN сертификата са прилагођеним SNI-јем (или сервером када је SNI празан). Искључите само за самопотписане сертификате са другачијим CN-ом.</string>
+    <string name="tunnel_stunnel_pin_label">SHA-256 пин сертификата</string>
+    <string name="tunnel_stunnel_pin_optional_label">SHA-256 пин сертификата (опционо)</string>
+    <string name="tunnel_stunnel_pin_help">SHA-256 хексадецимални отисак од 64 знака (двотачке су дозвољене) или pin-sha256:… SPKI хеш.</string>
+    <string name="tunnel_stunnel_fetch_pin">Преузми и закачи серт.</string>
+    <string name="tunnel_stunnel_test">Тестирај TLS</string>
+    <string name="tunnel_stunnel_testing">Тестирање TLS-а…</string>
+    <string name="tunnel_stunnel_proxy_user_label">Корисничко име удаљеног проксија (опционо)</string>
+    <string name="tunnel_stunnel_proxy_pass_label">Лозинка удаљеног проксија (опционо)</string>
 </resources>
 

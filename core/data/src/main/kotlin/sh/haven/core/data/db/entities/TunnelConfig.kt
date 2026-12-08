@@ -90,13 +90,22 @@ enum class TunnelConfigType {
      *  only profiles that pick this tunnel route over the mesh. Payload is
      *  [sh.haven.core.tunnel.YggdrasilConfigBlob] JSON. */
     YGGDRASIL,
+
+    /** Client-mode `stunnel` TLS tunnel wrapping SOCKS5, HTTP proxy, or raw TCP
+     *  streams in TLS 1.2/1.3 (custom SNI, system or custom/self-signed CA PEM,
+     *  SHA-256 certificate pinning, and shared-context + Conscrypt session-ticket
+     *  resumption). No native binary and no VpnService; exposes a localhost
+     *  SOCKS5 / HTTP proxy listener and [sh.haven.core.tunnel.Tunnel.dial] for
+     *  connection profiles and port forwards. Payload is
+     *  [sh.haven.core.tunnel.StunnelConfigBlob] JSON. See GH #937. */
+    STUNNEL,
     ;
 
     /** True when the userspace tunnel backend supports inbound `listenTcp(port)` for MCP hosting. */
     val supportsInboundListenTcp: Boolean
         get() = when (this) {
             WIREGUARD, TAILSCALE, NETBIRD, YGGDRASIL, OPENVPN, ANYCONNECT -> true
-            CLOUDFLARE_ACCESS -> false
+            CLOUDFLARE_ACCESS, STUNNEL -> false
         }
 
     /**
@@ -106,7 +115,7 @@ enum class TunnelConfigType {
     val isEndToEndEncryptedOverlay: Boolean
         get() = when (this) {
             WIREGUARD, TAILSCALE, NETBIRD, YGGDRASIL -> true
-            OPENVPN, ANYCONNECT, CLOUDFLARE_ACCESS -> false
+            OPENVPN, ANYCONNECT, CLOUDFLARE_ACCESS, STUNNEL -> false
         }
 
     companion object {

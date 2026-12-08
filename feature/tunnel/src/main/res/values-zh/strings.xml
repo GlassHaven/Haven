@@ -106,4 +106,32 @@
     <string name="tunnel_underlay_network_cellular">移动数据</string>
     <string name="tunnel_underlay_network_ethernet">以太网</string>
     <string name="tunnel_underlay_on_network">绑定 %1$s</string>
+    <string name="tunnel_stunnel_help">通过 TLS 1.2/1.3 连接服务端 stunnel 监听端口，支持自定义 SNI、CA 验证或 SHA-256 证书固定以及 TLS 会话恢复。无需原生二进制文件或系统级 VPN，即可在 127.0.0.1 提供本地 SOCKS5 / HTTP 代理并转发 Haven 连接配置。</string>
+    <string name="tunnel_stunnel_server_label">服务器 (host:port)</string>
+    <string name="tunnel_stunnel_server_help">远程 stunnel 地址，例如 proxy.example.com:443 或 203.0.113.10:8443。</string>
+    <string name="tunnel_stunnel_sni_label">自定义 SNI（可选）</string>
+    <string name="tunnel_stunnel_sni_help">在 ClientHello 中发送的 TLS 服务器名称指示。留空则使用服务器主机名（纯 IP 地址自动省略 SNI）。</string>
+    <string name="tunnel_stunnel_upstream_label">stunnel 后端上游服务</string>
+    <string name="tunnel_stunnel_upstream_socks5">SOCKS5 代理 (protocol = socks / dante / microsocks)</string>
+    <string name="tunnel_stunnel_upstream_http">HTTP 代理 (Squid / Tinyproxy / HTTP CONNECT)</string>
+    <string name="tunnel_stunnel_upstream_raw">原始 TCP（固定服务，如 sshd）</string>
+    <string name="tunnel_stunnel_upstream_help">在 SOCKS5 与 HTTP 代理模式下，Haven 的本地 127.0.0.1 监听端口可在同一端口同时接收 SOCKS5 和 HTTP 代理流量。</string>
+    <string name="tunnel_stunnel_local_port_label">本地监听端口（可选）</string>
+    <string name="tunnel_stunnel_local_port_help">127.0.0.1 上的固定端口（如 1080 或 8080）。留空或填 0 则自动分配端口。</string>
+    <string name="tunnel_stunnel_trust_label">证书验证方式</string>
+    <string name="tunnel_stunnel_trust_system">系统受信任 CA</string>
+    <string name="tunnel_stunnel_trust_custom_ca">自定义 CA 或自签名 PEM</string>
+    <string name="tunnel_stunnel_trust_pinned">SHA-256 证书指纹固定</string>
+    <string name="tunnel_stunnel_ca_pem_label">受信任 CA 或自签名证书 (PEM)</string>
+    <string name="tunnel_stunnel_load_ca_file">加载 PEM 证书…</string>
+    <string name="tunnel_stunnel_verify_host_label">验证证书主机名</string>
+    <string name="tunnel_stunnel_verify_host_help">将证书 SAN/CN 与自定义 SNI（SNI 为空时为服务器主机名）进行匹配。仅在自签名证书 CN 不一致时关闭。</string>
+    <string name="tunnel_stunnel_pin_label">证书 SHA-256 指纹</string>
+    <string name="tunnel_stunnel_pin_optional_label">证书 SHA-256 指纹（可选）</string>
+    <string name="tunnel_stunnel_pin_help">64 位十六进制 SHA-256 指纹（允许冒号分隔）或 pin-sha256:… SPKI 哈希。</string>
+    <string name="tunnel_stunnel_fetch_pin">获取并固定证书</string>
+    <string name="tunnel_stunnel_test">测试 TLS</string>
+    <string name="tunnel_stunnel_testing">正在测试 TLS…</string>
+    <string name="tunnel_stunnel_proxy_user_label">上游代理用户名（可选）</string>
+    <string name="tunnel_stunnel_proxy_pass_label">上游代理密码（可选）</string>
 </resources>

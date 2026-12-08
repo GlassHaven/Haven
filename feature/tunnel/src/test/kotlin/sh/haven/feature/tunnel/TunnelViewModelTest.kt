@@ -491,4 +491,57 @@ class TunnelViewModelTest {
         assertEquals("WIFI", AnyConnectConfigBlob.parse(savedAc.captured.configText)!!.underlayNetwork)
         coVerify(exactly = 1) { sessions.disconnect("t1", signOut = false) }
     }
+
+    @Test
+    fun addAndUpdateStunnel_validatesPinAndPersistsConfigBlob() = runTest {
+        // Missing pin in PINNED_CERT mode is rejected
+        viewModel.addStunnelConfig(
+            label = "Home stunnel",
+            form = StunnelForm(
+                server = "proxy.example.com:8443",
+                sni = "cdn.example.com",
+                trustMode = sh.haven.core.tunnel.StunnelTrustMode.PINNED_CERT,
+                pinnedSha256 = "",
+            ),
+        )
+        advanceUntilIdle()
+        assertEquals("SHA-256 certificate pin mode requires a certificate fingerprint", viewModel.error.value)
+        coVerify(exactly = 0) { repository.save(any()) }
+
+        viewModel.dismissError()
+        val pin = "0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+        val saved = slot<TunnelConfig>()
+        coEvery { repository.save(capture(saved)) } just runs
+        viewModel.addStunnelConfig(
+            label = "Home stunnel",
+            form = StunnelForm(
+                server = "proxy.example.com:8443",
+                sni = "cdn.example.com",
+                upstreamMode = sh.haven.core.tunnel.StunnelUpstreamMode.SOCKS5,
+                localPort = "1080",
+                trustMode = sh.haven.core.tunnel.StunnelTrustMode.PINNED_CERT,
+                pinnedSha256 = "SHA256:${pin.uppercase()}",
+                underlayNetwork = "WIFI",
+            ),
+        )
+        advanceUntilIdle()
+        assertEquals(TunnelConfigType.STUNNEL.name, saved.captured.type)
+        val parsed = sh.haven.core.tunnel.StunnelConfigBlob.parse(saved.captured.configText)!!
+        assertEquals("proxy.example.com", parsed.host)
+        assertEquals(8443, parsed.port)
+        assertEquals("cdn.example.com", parsed.sni)
+        assertEquals(1080, parsed.localPort)
+        assertEquals(pin, parsed.pinnedSha256)
+        assertEquals("WIFI", parsed.underlayNetwork)
+
+        // Self-underlay routing on update is rejected
+        coEvery { repository.getById("st-1") } returns saved.captured.copy(id = "st-1")
+        viewModel.updateStunnelConfig(
+            id = "st-1",
+            label = "Home stunnel",
+            form = StunnelForm.from(parsed).copy(underlayTunnelId = "st-1"),
+        )
+        advanceUntilIdle()
+        assertEquals("A tunnel cannot route its underlay through itself", viewModel.error.value)
+    }
 }

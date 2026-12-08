@@ -454,14 +454,25 @@ class TunnelPortForwardManager(
             val byIdMarker = File(dir, GUEST_SOCKS_BY_ID_MARKER)
             val firstPort = socksMap.values.firstOrNull()
             if (firstPort != null) {
-                marker.writeText("127.0.0.1:$firstPort\n")
-                byIdMarker.writeText(
+                writeTextAtomically(marker, "127.0.0.1:$firstPort\n")
+                writeTextAtomically(
+                    byIdMarker,
                     socksMap.entries.joinToString(separator = "") { (id, port) -> "$id=$port\n" },
                 )
             } else {
                 marker.delete()
                 byIdMarker.delete()
             }
+        }
+    }
+
+    private fun writeTextAtomically(target: File, content: String) {
+        if (target.isFile && runCatching { target.readText() }.getOrNull() == content) return
+        val tmp = File(target.parentFile, "${target.name}.tmp")
+        tmp.writeText(content)
+        if (!tmp.renameTo(target)) {
+            target.writeText(content)
+            tmp.delete()
         }
     }
 

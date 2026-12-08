@@ -113,4 +113,32 @@
     <string name="tunnel_underlay_network_cellular">モバイル通信</string>
     <string name="tunnel_underlay_network_ethernet">Ethernet</string>
     <string name="tunnel_underlay_on_network">%1$s 上</string>
+    <string name="tunnel_stunnel_help">カスタム SNI、CA 検証または SHA-256 証明書ピンニング、TLS セッション再開を備えた TLS 1.2/1.3 でサーバー側の stunnel リスナーに接続します。ネイティブバイナリやシステム VPN なしで 127.0.0.1 にローカル SOCKS5 / HTTP プロキシを公開し、Haven の接続プロファイルをルーティングします。</string>
+    <string name="tunnel_stunnel_server_label">サーバー (host:port)</string>
+    <string name="tunnel_stunnel_server_help">リモートの stunnel エンドポイント（例: proxy.example.com:443 または 203.0.113.10:8443）。</string>
+    <string name="tunnel_stunnel_sni_label">カスタム SNI（任意）</string>
+    <string name="tunnel_stunnel_sni_help">ClientHello で送信する TLS Server Name Indication。空欄の場合はサーバーのホスト名を使用します（IP アドレス直接指定時は省略）。</string>
+    <string name="tunnel_stunnel_upstream_label">stunnel 背後の上流サービス</string>
+    <string name="tunnel_stunnel_upstream_socks5">SOCKS5 プロキシ (protocol = socks / dante / microsocks)</string>
+    <string name="tunnel_stunnel_upstream_http">HTTP プロキシ (Squid / Tinyproxy / HTTP CONNECT)</string>
+    <string name="tunnel_stunnel_upstream_raw">Raw TCP（固定サービス、例: sshd）</string>
+    <string name="tunnel_stunnel_upstream_help">SOCKS5 および HTTP プロキシモードでは、Haven のローカル 127.0.0.1 リスナーは同じポートで SOCKS5 と HTTP プロキシの両方の通信を受け付けます。</string>
+    <string name="tunnel_stunnel_local_port_label">ローカル待受ポート（任意）</string>
+    <string name="tunnel_stunnel_local_port_help">127.0.0.1 上の固定ポート（例: 1080 や 8080）。空欄または 0 で自動割り当てになります。</string>
+    <string name="tunnel_stunnel_trust_label">証明書の検証</string>
+    <string name="tunnel_stunnel_trust_system">システムの信頼済み CA</string>
+    <string name="tunnel_stunnel_trust_custom_ca">カスタム CA または自己署名 PEM</string>
+    <string name="tunnel_stunnel_trust_pinned">SHA-256 証明書ピン</string>
+    <string name="tunnel_stunnel_ca_pem_label">信頼する CA または自己署名証明書 (PEM)</string>
+    <string name="tunnel_stunnel_load_ca_file">PEM 証明書を読み込む…</string>
+    <string name="tunnel_stunnel_verify_host_label">証明書のホスト名を検証</string>
+    <string name="tunnel_stunnel_verify_host_help">証明書の SAN/CN をカスタム SNI（空欄時はサーバー名）と照合します。無関係な CN を持つ自己署名証明書の場合のみオフにしてください。</string>
+    <string name="tunnel_stunnel_pin_label">証明書 SHA-256 ピン</string>
+    <string name="tunnel_stunnel_pin_optional_label">証明書 SHA-256 ピン（任意）</string>
+    <string name="tunnel_stunnel_pin_help">64 文字の SHA-256 16進フィンガープリント（コロン区切り可）または pin-sha256:… SPKI ハッシュ。</string>
+    <string name="tunnel_stunnel_fetch_pin">証明書を取得してピン留め</string>
+    <string name="tunnel_stunnel_test">TLS テスト</string>
+    <string name="tunnel_stunnel_testing">TLS をテスト中…</string>
+    <string name="tunnel_stunnel_proxy_user_label">上流プロキシのユーザー名（任意）</string>
+    <string name="tunnel_stunnel_proxy_pass_label">上流プロキシのパスワード（任意）</string>
 </resources>

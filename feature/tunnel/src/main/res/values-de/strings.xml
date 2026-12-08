@@ -113,4 +113,32 @@
     <string name="tunnel_underlay_network_cellular">Mobilfunk</string>
     <string name="tunnel_underlay_network_ethernet">Ethernet</string>
     <string name="tunnel_underlay_on_network">auf %1$s</string>
+    <string name="tunnel_stunnel_help">Verbindet sich über TLS 1.2/1.3 mit einem serverseitigen stunnel-Listener – inklusive benutzerdefiniertem SNI, CA-Prüfung oder SHA-256-Zertifikats-Pinning und TLS-Session-Resumption. Stellt lokal auf 127.0.0.1 einen SOCKS5-/HTTP-Proxy bereit und routet Haven-Verbindungsprofile ohne natives Binary oder System-VPN.</string>
+    <string name="tunnel_stunnel_server_label">Server (Host:Port)</string>
+    <string name="tunnel_stunnel_server_help">Entfernter stunnel-Endpunkt, z. B. proxy.example.com:443 oder 203.0.113.10:8443.</string>
+    <string name="tunnel_stunnel_sni_label">Benutzerdefinierter SNI (optional)</string>
+    <string name="tunnel_stunnel_sni_help">Im ClientHello gesendete TLS Server Name Indication. Leer lassen, um den Server-Hostnamen zu verwenden (bei reinen IP-Adressen wird kein SNI gesendet).</string>
+    <string name="tunnel_stunnel_upstream_label">Dienst hinter stunnel</string>
+    <string name="tunnel_stunnel_upstream_socks5">SOCKS5-Proxy (protocol = socks / dante / microsocks)</string>
+    <string name="tunnel_stunnel_upstream_http">HTTP-Proxy (Squid / Tinyproxy / HTTP CONNECT)</string>
+    <string name="tunnel_stunnel_upstream_raw">Raw TCP (fester Dienst, z. B. sshd)</string>
+    <string name="tunnel_stunnel_upstream_help">Im SOCKS5- und HTTP-Proxy-Modus akzeptiert Havens lokaler Listener auf 127.0.0.1 sowohl SOCKS5- als auch HTTP-Proxy-Verkehr auf demselben Port.</string>
+    <string name="tunnel_stunnel_local_port_label">Lokaler Port (optional)</string>
+    <string name="tunnel_stunnel_local_port_help">Fester Port auf 127.0.0.1 (z. B. 1080 oder 8080). Leer lassen oder 0 für automatische Portwahl.</string>
+    <string name="tunnel_stunnel_trust_label">Zertifikatsprüfung</string>
+    <string name="tunnel_stunnel_trust_system">Vertrauenswürdige System-CAs</string>
+    <string name="tunnel_stunnel_trust_custom_ca">Eigene CA oder selbstsigniertes PEM</string>
+    <string name="tunnel_stunnel_trust_pinned">SHA-256-Zertifikats-Pin</string>
+    <string name="tunnel_stunnel_ca_pem_label">Vertrauenswürdige CA oder selbstsigniertes Zertifikat (PEM)</string>
+    <string name="tunnel_stunnel_load_ca_file">PEM-Zertifikat laden…</string>
+    <string name="tunnel_stunnel_verify_host_label">Zertifikats-Hostnamen prüfen</string>
+    <string name="tunnel_stunnel_verify_host_help">Prüft SAN/CN des Zertifikats gegen den benutzerdefinierten SNI (bzw. den Server, wenn SNI leer ist). Nur bei selbstsignierten Zertifikaten mit abweichendem CN deaktivieren.</string>
+    <string name="tunnel_stunnel_pin_label">SHA-256-Zertifikats-Pin</string>
+    <string name="tunnel_stunnel_pin_optional_label">SHA-256-Zertifikats-Pin (optional)</string>
+    <string name="tunnel_stunnel_pin_help">64-stelliger SHA-256-Hex-Fingerabdruck (Doppelpunkte erlaubt) oder pin-sha256:… SPKI-Hash.</string>
+    <string name="tunnel_stunnel_fetch_pin">Zertifikat abrufen &amp; pinnen</string>
+    <string name="tunnel_stunnel_test">TLS testen</string>
+    <string name="tunnel_stunnel_testing">Teste TLS…</string>
+    <string name="tunnel_stunnel_proxy_user_label">Upstream-Proxy-Benutzername (optional)</string>
+    <string name="tunnel_stunnel_proxy_pass_label">Upstream-Proxy-Passwort (optional)</string>
 </resources>

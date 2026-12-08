@@ -36,10 +36,10 @@ internal class TunnelToolProvider(
         ) { _ -> listLiveTunnels() },
 
         "create_tunnel" to ToolHandler(
-            description = "Add a new WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN, AnyConnect, or Cloudflare Tunnel config. WIREGUARD: pass `configText` (wg-quick INI body). TAILSCALE: pass `tailscaleAuthKey` (and optional `tailscaleControlUrl` for Headscale). NETBIRD: pass `netbirdSetupKey` (and optional `netbirdManagementUrl` for a self-hosted management server, `netbirdRosenpass` for peers requiring post-quantum Rosenpass key exchange). YGGDRASIL: pass `yggdrasilPeers` (whitespace-separated outbound peer URIs like tls://host:port); optional `yggdrasilPrivateKey` (hex ed25519; empty generates a fresh identity), `yggdrasilListen` (whitespace-separated inbound peering URIs), `yggdrasilIfMTU`, and `yggdrasilGroupPassword` for a private sub-network. The mesh is a decentralized IPv6 overlay (200::/7) with no coordination server; backends dial mesh IPv6 literals through it. OPENVPN: pass `ovpnConfigText` (a full .ovpn profile); optional `ovpnUsername`/`ovpnPassword` when the profile uses auth-user-pass without inline credentials. ANYCONNECT (Cisco AnyConnect or ocserv): pass `anyconnectServer` and `anyconnectUsername`, usually `anyconnectPassword`; optional `anyconnectGroup`, a second factor via `anyconnectOtpSecret` (TOTP) or `anyconnectSecondaryPassword` (e.g. push), and `anyconnectServerCert` (pin-sha256:...) for self-signed gateways. CLOUDFLARE_ACCESS: pass `accessHostname`; for Access-protected routes also pass `accessJwt` (from `cloudflared access token --app https://<host>`); optional `accessJumpDestination` for bastion-mode multi-target tunnels. Returns the new tunnel id, which can then be passed to set_profile_routing.",
+            description = "Add a new WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN, AnyConnect, stunnel (TLS), or Cloudflare Tunnel config. WIREGUARD: pass `configText` (wg-quick INI body). TAILSCALE: pass `tailscaleAuthKey` (and optional `tailscaleControlUrl` for Headscale). NETBIRD: pass `netbirdSetupKey` (and optional `netbirdManagementUrl` for a self-hosted management server, `netbirdRosenpass` for peers requiring post-quantum Rosenpass key exchange). YGGDRASIL: pass `yggdrasilPeers` (whitespace-separated outbound peer URIs like tls://host:port); optional `yggdrasilPrivateKey` (hex ed25519; empty generates a fresh identity), `yggdrasilListen` (whitespace-separated inbound peering URIs), `yggdrasilIfMTU`, and `yggdrasilGroupPassword` for a private sub-network. The mesh is a decentralized IPv6 overlay (200::/7) with no coordination server; backends dial mesh IPv6 literals through it. OPENVPN: pass `ovpnConfigText` (a full .ovpn profile); optional `ovpnUsername`/`ovpnPassword` when the profile uses auth-user-pass without inline credentials. ANYCONNECT (Cisco AnyConnect or ocserv): pass `anyconnectServer` and `anyconnectUsername`, usually `anyconnectPassword`; optional `anyconnectGroup`, a second factor via `anyconnectOtpSecret` (TOTP) or `anyconnectSecondaryPassword` (e.g. push), and `anyconnectServerCert` (pin-sha256:...) for self-signed gateways. STUNNEL (client-mode TLS wrapper for server-side stunnel, #937): pass `stunnelServer` (host or host:port, default 443); optional `stunnelSni` (custom SNI), `stunnelUpstreamMode` (SOCKS5 [default], HTTP_PROXY, or RAW_TCP), `stunnelLocalPort` (0 = ephemeral or fixed 1..65535 on 127.0.0.1), `stunnelTrustMode` (SYSTEM_CA [default], CUSTOM_CA, or PINNED_CERT), `stunnelCaPem`, `stunnelPinnedSha256` (64-hex SHA-256 or pin-sha256:<base64>), `stunnelVerifyHostname` (default true), `stunnelProxyUsername`/`stunnelProxyPassword`, `stunnelUnderlayTunnelId`, and `stunnelUnderlayNetwork`. CLOUDFLARE_ACCESS: pass `accessHostname`; for Access-protected routes also pass `accessJwt` (from `cloudflared access token --app https://<host>`); optional `accessJumpDestination` for bastion-mode multi-target tunnels. Returns the new tunnel id, which can then be passed to set_profile_routing.",
             inputSchema = objectSchema {
                 string("label", "User-facing label (also used to derive the tunnel hostname).", required = true)
-                string("type", "WIREGUARD, TAILSCALE, NETBIRD, YGGDRASIL, OPENVPN, ANYCONNECT, or CLOUDFLARE_ACCESS.", required = true)
+                string("type", "WIREGUARD, TAILSCALE, NETBIRD, YGGDRASIL, OPENVPN, ANYCONNECT, STUNNEL, or CLOUDFLARE_ACCESS.", required = true)
                 string("configText", "WireGuard wg-quick INI body. Required when type=WIREGUARD.")
                 string("wireguardUnderlayNetwork", "Optional physical Android network to bind WireGuard underlay UDP sockets and endpoint DNS resolution to when the phone's default route points elsewhere (#876): WIFI, CELLULAR, or ETHERNET (omit or DEFAULT for system default route).")
                 string("tailscaleAuthKey", "Tailscale single-use authkey (tskey-auth-...). Required when type=TAILSCALE.")
@@ -71,6 +71,18 @@ internal class TunnelToolProvider(
                 string("accessTeamDomain", "Cloudflare Access team domain (myteam.cloudflareaccess.com). Optional; only meaningful for Access-protected routes.")
                 integer("accessExpiresAt", "Optional explicit JWT expiry (Unix epoch seconds). Defaults to parsing the `exp` claim out of accessJwt.")
                 string("accessJumpDestination", "Optional `Cf-Access-Jump-Destination` value for bastion-mode multi-target tunnels (e.g. internal-host:22).")
+                string("stunnelServer", "Remote stunnel endpoint (`host`, `host:port`, `[ipv6]:port`; defaults to port 443). Required when type=STUNNEL (#937).")
+                string("stunnelSni", "Optional custom TLS SNI server_name override for STUNNEL. Defaults to stunnelServer host when blank (or omitted for bare IP literals).")
+                string("stunnelUpstreamMode", "Protocol behind server-side stunnel: SOCKS5 (default, supports stunnel `protocol = socks` and external SOCKS5 proxies), HTTP_PROXY, or RAW_TCP.")
+                integer("stunnelLocalPort", "Optional fixed local 127.0.0.1 bind port (0 = OS-assigned ephemeral port; 1..65535 = fixed port such as 1080 or 8080).")
+                string("stunnelTrustMode", "Server certificate verification mode for STUNNEL: SYSTEM_CA (default), CUSTOM_CA, or PINNED_CERT.")
+                string("stunnelCaPem", "PEM-encoded trusted CA or self-signed server certificate(s). Required when stunnelTrustMode=CUSTOM_CA.")
+                string("stunnelPinnedSha256", "64-hex SHA-256 certificate fingerprint (colons allowed) or `pin-sha256:<base64>` SPKI hash. Required when stunnelTrustMode=PINNED_CERT; optional additional pin in SYSTEM_CA/CUSTOM_CA.")
+                boolean("stunnelVerifyHostname", "Verify X.509 SAN/CN against stunnelSni (or stunnelServer host) in CUSTOM_CA mode. Optional, default true.")
+                string("stunnelProxyUsername", "Optional upstream SOCKS5 (RFC 1929) or HTTP Basic proxy username.")
+                string("stunnelProxyPassword", "Optional upstream SOCKS5 (RFC 1929) or HTTP Basic proxy password.")
+                string("stunnelUnderlayTunnelId", "Optional saved carrier tunnel id (from list_tunnels) whose SOCKS5 listener carries outbound stunnel TLS connections (#876).")
+                string("stunnelUnderlayNetwork", "Optional physical Android network to bind direct stunnel TLS sockets to (#876): WIFI, CELLULAR, or ETHERNET (omit or DEFAULT for system default route; ignored when stunnelUnderlayTunnelId is set).")
             },
             consentLevel = ConsentLevel.EVERY_CALL,
             summarise = { args ->
@@ -135,9 +147,10 @@ internal class TunnelToolProvider(
             "YGGDRASIL" -> TunnelConfigType.YGGDRASIL
             "OPENVPN" -> TunnelConfigType.OPENVPN
             "ANYCONNECT" -> TunnelConfigType.ANYCONNECT
+            "STUNNEL" -> TunnelConfigType.STUNNEL
             "CLOUDFLARE_ACCESS" -> TunnelConfigType.CLOUDFLARE_ACCESS
             else -> throw IllegalArgumentException(
-                "type must be WIREGUARD, TAILSCALE, NETBIRD, YGGDRASIL, OPENVPN, ANYCONNECT, or CLOUDFLARE_ACCESS"
+                "type must be WIREGUARD, TAILSCALE, NETBIRD, YGGDRASIL, OPENVPN, ANYCONNECT, STUNNEL, or CLOUDFLARE_ACCESS"
             )
         }
         val configBytes: ByteArray = when (type) {
@@ -263,6 +276,65 @@ internal class TunnelToolProvider(
                     secondaryPassword = args.optString("anyconnectSecondaryPassword"),
                     serverCert = args.optString("anyconnectServerCert").trim(),
                     underlayTunnelId = args.optString("anyconnectUnderlayTunnelId").trim(),
+                    underlayNetwork = underlayPref.storageValue,
+                ).encode()
+            }
+            TunnelConfigType.STUNNEL -> {
+                val rawServer = args.optString("stunnelServer")
+                val (host, port) = sh.haven.core.tunnel.StunnelConfigBlob.parseEndpoint(rawServer)
+                    ?: throw IllegalArgumentException(
+                        "stunnelServer required for STUNNEL type (host or host:port, e.g. proxy.example.com:443)"
+                    )
+                val upstreamMode = sh.haven.core.tunnel.StunnelUpstreamMode.parseStrict(
+                    args.optString("stunnelUpstreamMode"),
+                ) ?: throw IllegalArgumentException(
+                    "stunnelUpstreamMode must be SOCKS5, HTTP_PROXY, or RAW_TCP"
+                )
+                val localPort = args.optInt("stunnelLocalPort", 0)
+                if (localPort !in 0..65535) {
+                    throw IllegalArgumentException("stunnelLocalPort must be between 0 and 65535")
+                }
+                val trustMode = sh.haven.core.tunnel.StunnelTrustMode.parseStrict(
+                    args.optString("stunnelTrustMode"),
+                ) ?: throw IllegalArgumentException(
+                    "stunnelTrustMode must be SYSTEM_CA, CUSTOM_CA, or PINNED_CERT"
+                )
+                val caPem = args.optString("stunnelCaPem").trim()
+                if (trustMode == sh.haven.core.tunnel.StunnelTrustMode.CUSTOM_CA && caPem.isEmpty()) {
+                    throw IllegalArgumentException("stunnelCaPem required when stunnelTrustMode=CUSTOM_CA")
+                }
+                val rawPin = args.optString("stunnelPinnedSha256").trim()
+                val normalizedPin = if (rawPin.isEmpty()) {
+                    ""
+                } else {
+                    sh.haven.core.tunnel.StunnelConfigBlob.normalizePin(rawPin)
+                        ?: throw IllegalArgumentException(
+                            "stunnelPinnedSha256 must be a 64-character SHA-256 hex fingerprint or pin-sha256:<base64>"
+                        )
+                }
+                if (trustMode == sh.haven.core.tunnel.StunnelTrustMode.PINNED_CERT && normalizedPin.isEmpty()) {
+                    throw IllegalArgumentException(
+                        "stunnelPinnedSha256 required when stunnelTrustMode=PINNED_CERT"
+                    )
+                }
+                val underlayPref = sh.haven.core.tunnel.UnderlayNetworkPreference.parseStrict(
+                    args.optString("stunnelUnderlayNetwork"),
+                ) ?: throw IllegalArgumentException(
+                    "stunnelUnderlayNetwork must be DEFAULT, WIFI, CELLULAR, or ETHERNET"
+                )
+                sh.haven.core.tunnel.StunnelConfigBlob(
+                    host = host,
+                    port = port,
+                    sni = args.optString("stunnelSni").trim(),
+                    upstreamMode = upstreamMode,
+                    localPort = localPort,
+                    trustMode = trustMode,
+                    caPem = caPem,
+                    pinnedSha256 = normalizedPin,
+                    verifyHostname = args.optBoolean("stunnelVerifyHostname", true),
+                    proxyUsername = args.optString("stunnelProxyUsername").trim(),
+                    proxyPassword = args.optString("stunnelProxyPassword"),
+                    underlayTunnelId = args.optString("stunnelUnderlayTunnelId").trim(),
                     underlayNetwork = underlayPref.storageValue,
                 ).encode()
             }

@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.40
+
+- Fix a `TLS (stunnel)` connection staying idle, with its own `Port Forwards` never bound, while another connection was routed through it via `Route through`: `StunnelProfileSessionManager` now follows the live tunnel, verifies the TLS handshake, binds the connection's enabled forwards on it, and reports the connection as connected for as long as that tunnel is up; disconnecting the row keeps it idle until the tunnel is next brought up, and tapping the row takes it over as a leased session (#956, thanks excurso).
+
 ## v6.0.39
 
 - Fix NetBird tunnels against hosted management servers failing at startup with `read initial settings: invalid msg, required network map`: `nbbridge` `GrpcClient.GetNetworkMap` now decodes a `NetworkMapEnvelope` (`Version == ComponentNetworkMap`) via `networkmap.EnvelopeToNetworkMap` when the legacy `NetworkMap` field is nil, keeping legacy self-hosted server responses unchanged (#953, thanks durkadoctor).

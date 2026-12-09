@@ -1,0 +1,1 @@
+Fix a TLS (stunnel) connection staying idle, with its own Port Forwards never bound, while another connection is routed through it: it now reports connected and binds its forwards for as long as that tunnel is up (#956)

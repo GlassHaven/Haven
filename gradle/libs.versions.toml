@@ -1,5 +1,5 @@
 [versions]
-kotlin = "2.4.21"
+kotlin = "2.5.0"
 agp = "9.4.1"
 compose-bom = "2026.12.00"
 hilt = "2.61"
@@ -78,6 +78,10 @@ androidx-hilt-compiler = { group = "androidx.hilt", name = "hilt-compiler", vers
 # Hilt
 hilt-android = { group = "com.google.dagger", name = "hilt-android", version.ref = "hilt" }
 hilt-compiler = { group = "com.google.dagger", name = "hilt-compiler", version.ref = "hilt" }
+# Pinned onto the `ksp` and `annotationProcessor` processor classpaths by the root
+# build script: Hilt's compiler carries a `kotlin-metadata-jvm` that lags behind the
+# newest Kotlin release (https://github.com/google/dagger/issues/5415).
+kotlin-metadata-jvm = { group = "org.jetbrains.kotlin", name = "kotlin-metadata-jvm", version.ref = "kotlin" }
 hilt-navigation-compose = { group = "androidx.hilt", name = "hilt-navigation-compose", version = "1.4.0" }
 
 # Room

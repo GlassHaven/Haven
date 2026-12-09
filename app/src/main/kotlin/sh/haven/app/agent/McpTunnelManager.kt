@@ -97,7 +97,7 @@ class McpTunnelManager @Inject constructor(
      * a no-op if already running for the same port; restarts if the port
      * changed (e.g. the MCP server fell back from 8730 to 8731).
      */
-    fun start(mcpPort: Int) = synchronized(lock) {
+    fun start(mcpPort: Int): Unit = synchronized(lock) {
         if (job?.isActive == true && currentPort == mcpPort) return
         stopLocked()
         currentPort = mcpPort
@@ -215,7 +215,7 @@ class McpTunnelManager @Inject constructor(
      * service's forward lingers (harmless — it just refuses connections) until
      * the next reconnect rebuilds the set from scratch in [establish].
      */
-    fun refreshForwards() = synchronized(lock) {
+    fun refreshForwards(): Unit = synchronized(lock) {
         val sid = sessionId
         if (sid == null) {
             // No headless session yet — establish() may have found nothing

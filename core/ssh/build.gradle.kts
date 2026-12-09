@@ -23,6 +23,14 @@ android {
         unitTests.isReturnDefaultValues = true
     }
 
+    // Opt-in rig for the hybrid host key tests: -Dtest.haven.sshRigPort=<port> and the other
+    // test.haven.sshRig* properties (see SshHybridHostKeyRigTest). Without them those tests skip.
+    tasks.withType<Test>().configureEach {
+        System.getProperties().stringPropertyNames()
+            .filter { it.startsWith("test.haven.sshRig") }
+            .forEach { systemProperty(it, System.getProperty(it)) }
+    }
+
     // The SSH Authentication API is a bound AIDL service (#487). The
     // interface is vendored rather than pulled from JitPack, but the binder
     // still resolves it by its original name, so it has to be compiled here.

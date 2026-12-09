@@ -407,6 +407,38 @@ jobs:
           bash host/linux-sandbox/install.sh --check
           python3 -I host/linux-sandbox/test_sandbox_bundle.py
 
+  # #957: OpenSSH 10.6 can be set up with ssh-mldsa44-ed25519 as its only host
+  # key type. The rig tests in core:ssh (SshHybridHostKeyRigTest) skip themselves
+  # unless the rig properties are set, so this job is the only place they run:
+  # against a real OpenSSH of that version in Docker, on the runner's loopback.
+  ssh-hybrid-rig:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b11  # v7.0.1
+        with:
+          submodules: false
+      - uses: ./.github/actions/init-submodules-with-retry
+      - uses: ./.github/actions/setup-toolchain
+      - name: Start an OpenSSH 10.6 server that offers only the hybrid host key
+        run: |
+          set -eu
+          docker build -t haven-ssh-hybrid-rig core/ssh/src/test/resources/hybrid-sshd
+          docker run -d --rm --name hybrid-rig -p 127.0.0.1:2222:22 haven-ssh-hybrid-rig
+          for i in $(seq 1 30); do
+            if (exec 3<>/dev/tcp/127.0.0.1/2222) 2>/dev/null; then break; fi
+            sleep 1
+          done
+          docker logs hybrid-rig | grep -m1 "Server listening"
+      - name: Run the hybrid host key rig tests
+        run: >-
+          ./gradlew :core:ssh:testDebugUnitTest
+          --tests "sh.haven.core.ssh.SshHybridHostKeyRigTest"
+          -PskipWaylandNatives=true -PskipFfmpegNatives=true -PskipUml=true
+          -Dtest.haven.sshRigPort=2222
+          -Dtest.haven.sshRigUser=root
+          -Dtest.haven.sshRigPassword=rigpassword
+
   # Full Android lint is slow (~13 min) and rarely catches a per-commit
   # regression the tests don't — so it runs on PRs and the nightly schedule,
   # not on every direct main push. The fast source gates above still run

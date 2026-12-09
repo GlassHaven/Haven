@@ -301,7 +301,6 @@ require (
 	go4.org/netipx v0.0.0-20260823151212-3075585bcbeb // indirect
 	golang.org/x/exp v0.0.0-20260908205506-85c1c2202aba // indirect
 	golang.org/x/image v0.47.0 // indirect
-	golang.org/x/mobile v0.0.0-20261011034528-197770444867 // indirect
 	golang.org/x/mod v0.43.0 // indirect
 	golang.org/x/oauth2 v0.37.0 // indirect
 	golang.org/x/sync v0.25.0 // indirect
@@ -350,6 +349,6 @@ replace github.com/dexidp/dex/api/v2 => github.com/netbirdio/dex/api/v2 v2.0.0-2
 
 replace github.com/mailru/easyjson => github.com/netbirdio/easyjson v0.9.0
 
-replace github.com/netbirdio/netbird => github.com/GlassOnTin/netbird v0.0.0-20261203182400-2c58d7d98312
+replace github.com/netbirdio/netbird => github.com/GlassOnTin/netbird v0.0.0-20261209003443-00d6780abfd0
 
 replace cunicu.li/go-rosenpass => github.com/GlassOnTin/go-rosenpass v0.0.0-20261119213733-a4759ecf1451

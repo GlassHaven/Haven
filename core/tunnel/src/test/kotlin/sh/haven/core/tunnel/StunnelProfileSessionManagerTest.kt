@@ -1,8 +1,12 @@
 package sh.haven.core.tunnel
 
 import io.mockk.coEvery
+import io.mockk.every
 import io.mockk.mockk
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeout
 import org.junit.AfterClass
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -12,12 +16,14 @@ import org.junit.Test
 import sh.haven.core.data.db.entities.PortForwardRule
 import sh.haven.core.data.db.entities.TunnelConfig
 import sh.haven.core.data.db.entities.TunnelConfigType
+import sh.haven.core.data.repository.PortForwardRepository
 import sh.haven.core.data.repository.TunnelConfigRepository
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream
 import java.io.File
+import java.io.IOException
 import java.io.InputStream
 import java.net.InetAddress
 import java.net.Socket
@@ -216,7 +222,7 @@ class StunnelProfileSessionManagerTest {
                     StunnelTunnel(requireNotNull(StunnelConfigBlob.parse(config.configText)))
             }
             val tunnelManager = TunnelManager(repo, factory)
-            val manager = StunnelProfileSessionManager(tunnelManager)
+            val manager = StunnelProfileSessionManager(tunnelManager, repo, emptyForwards())
 
             val ruleDb = PortForwardRule(
                 id = "r-local-db",
@@ -342,7 +348,7 @@ class StunnelProfileSessionManagerTest {
                     StunnelTunnel(requireNotNull(StunnelConfigBlob.parse(config.configText)))
             }
             val tunnelManager = TunnelManager(repo, factory)
-            val manager = StunnelProfileSessionManager(tunnelManager)
+            val manager = StunnelProfileSessionManager(tunnelManager, repo, emptyForwards())
 
             try {
                 manager.connect("p-tls-rogue", "Untrusted Gateway", "t-stunnel-rogue", emptyList())
@@ -354,6 +360,183 @@ class StunnelProfileSessionManagerTest {
             val errState = requireNotNull(manager.getSessionForProfile("p-tls-rogue"))
             assertEquals(StunnelProfileSessionManager.SessionState.Status.ERROR, errState.status)
             assertTrue(tunnelManager.live.value.isEmpty())
+        }
+    }
+
+    @Test
+    fun `a dependent bringing the TLS tunnel live connects the owning TLS profile and binds its port forwards`() = runBlocking {
+        TlsSocks5TestServer(serverKeyStore).use { server ->
+            val (tunnelManager, manager) = carriedRig(server.port, "t-stunnel-1", "p-tls-1", dbRule("p-tls-1"))
+
+            try {
+                // Another profile routes through the TLS connection (#937): it acquires the
+                // tunnel under its own id, and nothing calls [StunnelProfileSessionManager.connect].
+                val dependent = requireNotNull(tunnelManager.acquire("t-stunnel-1", "p-ssh-1"))
+                dependent.dial("db.internal", 5432, 5_000).close()
+
+                val state = awaitSession(manager, "p-tls-1", StunnelProfileSessionManager.SessionState.Status.CONNECTED)
+                assertEquals("TLS Gateway", state.label)
+                assertEquals(listOf("r-local-db"), state.activeForwards.map { it.ruleId })
+                // Carried, not leased: the dependent is still the tunnel's only holder.
+                assertEquals(1, tunnelManager.dependentCount("t-stunnel-1"))
+
+                val dbPort = state.activeForwards.single().actualBoundPort
+                Socket("127.0.0.1", dbPort).use { client ->
+                    client.getOutputStream().write("select-1\n".toByteArray())
+                    client.getOutputStream().flush()
+                    assertEquals("ECHO:db.internal:5432:select-1", readLineAscii(client.getInputStream()))
+                }
+
+                // The dependent disconnects: the tunnel goes down and the TLS connection follows it.
+                tunnelManager.release("p-ssh-1")
+                awaitNoSession(manager, "p-tls-1")
+                assertTrue(tunnelManager.live.value.isEmpty())
+                assertPortClosed(dbPort)
+            } finally {
+                manager.disconnectAll()
+            }
+        }
+    }
+
+    @Test
+    fun `a user disconnect keeps a carried TLS profile idle until its tunnel is next brought up`() = runBlocking {
+        TlsSocks5TestServer(serverKeyStore).use { server ->
+            val repo = mockk<TunnelConfigRepository> {
+                coEvery { getById("t-stunnel-1") } returns stunnelRow("t-stunnel-1", "p-tls-1", server.port)
+                coEvery { getById("t-stunnel-2") } returns stunnelRow("t-stunnel-2", "p-tls-2", server.port)
+            }
+            val forwards = mockk<PortForwardRepository> {
+                every { observeForProfile(any()) } returns flowOf(emptyList())
+            }
+            val tunnelManager = TunnelManager(repo, stunnelFactory())
+            val manager = StunnelProfileSessionManager(tunnelManager, repo, forwards)
+
+            try {
+                tunnelManager.acquire("t-stunnel-1", "p-ssh-1")
+                awaitSession(manager, "p-tls-1", StunnelProfileSessionManager.SessionState.Status.CONNECTED)
+
+                // Disconnect from the TLS row while the dependent still holds the tunnel.
+                manager.removeAllSessionsForProfile("p-tls-1")
+                assertEquals(null, manager.getSessionForProfile("p-tls-1"))
+
+                // A later live change (another tunnel coming up) must not bring it back.
+                tunnelManager.acquire("t-stunnel-2", "p-ssh-2")
+                awaitSession(manager, "p-tls-2", StunnelProfileSessionManager.SessionState.Status.CONNECTED)
+                assertEquals(null, manager.getSessionForProfile("p-tls-1"))
+
+                // The tunnel going down clears the dismissal: the next cold start carries it again.
+                tunnelManager.release("p-ssh-1")
+                assertTrue("t-stunnel-1" !in tunnelManager.live.value.keys)
+                tunnelManager.acquire("t-stunnel-1", "p-ssh-3")
+                assertEquals(
+                    StunnelProfileSessionManager.SessionState.Status.CONNECTED,
+                    awaitSession(manager, "p-tls-1", StunnelProfileSessionManager.SessionState.Status.CONNECTED).status,
+                )
+            } finally {
+                manager.disconnectAll()
+            }
+        }
+    }
+
+    @Test
+    fun `tapping a carried TLS profile takes it over as a leased session that outlives the dependent`() = runBlocking {
+        TlsSocks5TestServer(serverKeyStore).use { server ->
+            val (tunnelManager, manager) = carriedRig(server.port, "t-stunnel-1", "p-tls-1", dbRule("p-tls-1"))
+
+            try {
+                tunnelManager.acquire("t-stunnel-1", "p-ssh-1")
+                awaitSession(manager, "p-tls-1", StunnelProfileSessionManager.SessionState.Status.CONNECTED)
+
+                val state = manager.connect(
+                    profileId = "p-tls-1",
+                    label = "TLS Gateway",
+                    tunnelConfigId = "t-stunnel-1",
+                    rules = listOf(dbRule("p-tls-1")),
+                )
+                assertEquals(StunnelProfileSessionManager.SessionState.Status.CONNECTED, state.status)
+                assertEquals(2, tunnelManager.dependentCount("t-stunnel-1"))
+
+                // The dependent leaves: a user-opened session keeps the tunnel and its forward.
+                tunnelManager.release("p-ssh-1")
+                assertEquals(1, tunnelManager.dependentCount("t-stunnel-1"))
+                assertEquals(StunnelProfileSessionManager.SessionState.Status.CONNECTED, manager.getSessionForProfile("p-tls-1")?.status)
+                assertEquals(listOf("r-local-db"), manager.getSessionForProfile("p-tls-1")?.activeForwards?.map { it.ruleId })
+            } finally {
+                manager.disconnectAll()
+            }
+        }
+    }
+
+    private fun emptyForwards() = mockk<PortForwardRepository> {
+        every { observeForProfile(any()) } returns flowOf(emptyList())
+    }
+
+    private fun dbRule(profileId: String) = PortForwardRule(
+        id = "r-local-db",
+        profileId = profileId,
+        type = PortForwardRule.Type.LOCAL,
+        bindAddress = "127.0.0.1",
+        bindPort = 0,
+        targetHost = "db.internal",
+        targetPort = 5432,
+    )
+
+    private fun stunnelRow(id: String, ownerProfileId: String, serverPort: Int) = TunnelConfig(
+        id = id,
+        label = "TLS Gateway",
+        type = TunnelConfigType.STUNNEL.name,
+        configText = StunnelConfigBlob(
+            host = "127.0.0.1",
+            port = serverPort,
+            sni = "stunnel.example.test",
+            upstreamMode = StunnelUpstreamMode.SOCKS5,
+            trustMode = StunnelTrustMode.CUSTOM_CA,
+            caPem = serverPem,
+        ).encode(),
+        ownerProfileId = ownerProfileId,
+    )
+
+    private fun stunnelFactory() = object : TunnelFactory {
+        override fun create(config: TunnelConfig): Tunnel =
+            StunnelTunnel(requireNotNull(StunnelConfigBlob.parse(config.configText)))
+    }
+
+    private fun carriedRig(
+        serverPort: Int,
+        tunnelConfigId: String,
+        ownerProfileId: String,
+        rule: PortForwardRule,
+    ): Pair<TunnelManager, StunnelProfileSessionManager> {
+        val repo = mockk<TunnelConfigRepository> {
+            coEvery { getById(tunnelConfigId) } returns stunnelRow(tunnelConfigId, ownerProfileId, serverPort)
+        }
+        val forwards = mockk<PortForwardRepository> {
+            every { observeForProfile(ownerProfileId) } returns flowOf(listOf(rule))
+        }
+        val tunnelManager = TunnelManager(repo, stunnelFactory())
+        val manager = StunnelProfileSessionManager(tunnelManager, repo, forwards)
+        return tunnelManager to manager
+    }
+
+    private suspend fun awaitSession(
+        manager: StunnelProfileSessionManager,
+        profileId: String,
+        status: StunnelProfileSessionManager.SessionState.Status,
+    ): StunnelProfileSessionManager.SessionState =
+        withTimeout(5_000) {
+            manager.sessions.first { it[profileId]?.status == status }[profileId]
+        } ?: error("no $status session for $profileId")
+
+    private suspend fun awaitNoSession(manager: StunnelProfileSessionManager, profileId: String) {
+        withTimeout(5_000) { manager.sessions.first { it[profileId] == null } }
+    }
+
+    private fun assertPortClosed(port: Int) {
+        try {
+            Socket("127.0.0.1", port).use { }
+            fail("Expected port $port to be closed")
+        } catch (_: IOException) {
+            // expected: nothing is listening
         }
     }
 }

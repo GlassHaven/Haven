@@ -9,6 +9,7 @@ import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.isActive
 import kotlinx.coroutines.launch
@@ -16,6 +17,9 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import sh.haven.core.data.db.entities.PortForwardRule
+import sh.haven.core.data.db.entities.TunnelConfig
+import sh.haven.core.data.repository.PortForwardRepository
+import sh.haven.core.data.repository.TunnelConfigRepository
 import sh.haven.core.redact.LogRedact
 import sh.haven.core.ssh.SshSessionManager
 import java.io.Closeable
@@ -41,14 +45,28 @@ private const val TAG = "StunnelProfileSession"
  * [PortForwardRule]s (`-L` `LOCAL` and `-D` `DYNAMIC`), exposing live
  * [SshSessionManager.PortForwardInfo] state for `PortForwardDialog` and
  * participating in foreground service keepalive + `SessionManagerRegistry`.
+ *
+ * A `TLS` profile also owns an embedded stunnel [TunnelConfig] that other
+ * profiles can pick under `Route through`. A profile routed that way acquires
+ * the tunnel under its own id, so [TunnelManager.live] is the one place a
+ * carried TLS connection shows up; this manager follows it (#956): while the
+ * tunnel is up for another profile, the `TLS` row reports `CONNECTED` and its
+ * own port forwards are bound on the live tunnel, and both go away when the
+ * tunnel does.
  */
 @Singleton
 class StunnelProfileSessionManager(
     private val tunnelManager: TunnelManager,
+    private val tunnelConfigRepository: TunnelConfigRepository,
+    private val portForwardRepository: PortForwardRepository,
     private val ioDispatcher: CoroutineDispatcher = Dispatchers.IO,
 ) {
     @Inject
-    constructor(tunnelManager: TunnelManager) : this(tunnelManager, Dispatchers.IO)
+    constructor(
+        tunnelManager: TunnelManager,
+        tunnelConfigRepository: TunnelConfigRepository,
+        portForwardRepository: PortForwardRepository,
+    ) : this(tunnelManager, tunnelConfigRepository, portForwardRepository, Dispatchers.IO)
 
     data class SessionState(
         val sessionId: String,
@@ -58,6 +76,8 @@ class StunnelProfileSessionManager(
         val upstreamMode: StunnelUpstreamMode = StunnelUpstreamMode.SOCKS5,
         val activeForwards: List<SshSessionManager.PortForwardInfo> = emptyList(),
         val errorMessage: String? = null,
+        /** True while another profile's traffic holds the tunnel up (#956); the session holds no lease of its own. */
+        val carried: Boolean = false,
     ) {
         enum class Status { CONNECTING, CONNECTED, DISCONNECTED, ERROR }
     }
@@ -84,8 +104,15 @@ class StunnelProfileSessionManager(
         val label: String,
         val tunnelConfigId: String,
         val tunnel: Tunnel,
+        /** True while the tunnel is held by another profile, not by this session's own lease. */
+        val carried: Boolean = false,
         val rules: ConcurrentHashMap<String, RunningRule> = ConcurrentHashMap(),
-    )
+    ) {
+        fun closeRules() {
+            rules.values.forEach { it.close() }
+            rules.clear()
+        }
+    }
 
     private val scope = CoroutineScope(SupervisorJob() + ioDispatcher)
     private val bridgePool = Executors.newCachedThreadPool { r ->
@@ -94,8 +121,21 @@ class StunnelProfileSessionManager(
     private val mutex = Mutex()
     private val runtimes = ConcurrentHashMap<String, ActiveProfileRuntime>()
 
+    /**
+     * `TLS` profiles the user disconnected while another profile still held
+     * their tunnel, keyed to the [Tunnel] instance that was live then. The
+     * row stays idle for as long as that instance is the live one; the next
+     * time the tunnel is brought up it is a new instance and is carried again.
+     * Guarded by [mutex].
+     */
+    private val dismissedCarriers = HashMap<String, Tunnel>()
+
     private val _sessions = MutableStateFlow<Map<String, SessionState>>(emptyMap())
     val sessions: StateFlow<Map<String, SessionState>> = _sessions.asStateFlow()
+
+    init {
+        scope.launch { tunnelManager.live.collect { syncCarriedSessions(it) } }
+    }
 
     val activeSessions: List<SessionState>
         get() = _sessions.value.values.filter {
@@ -104,6 +144,116 @@ class StunnelProfileSessionManager(
         }
 
     fun getSessionForProfile(profileId: String): SessionState? = _sessions.value[profileId]
+
+    /**
+     * Follow [TunnelManager.live] for `TLS` profiles whose tunnel another
+     * profile brought up. A carried session takes no lease of its own, so
+     * the tunnel still goes down with its last real holder and the session
+     * goes with it; a revived tunnel (same config, new [Tunnel] instance)
+     * rebinds on the new handle.
+     */
+    private suspend fun syncCarriedSessions(live: Map<String, Tunnel>) {
+        // A runtime already on this tunnel instance has nothing to look up (the
+        // config read decrypts at rest, so it stays off the common path).
+        val tracked = mutex.withLock {
+            runtimes.values
+                .filter { live[it.tunnelConfigId] === it.tunnel }
+                .mapTo(HashSet()) { it.tunnelConfigId }
+        }
+        val owned = HashMap<String, TunnelConfig>()
+        for ((configId, tunnel) in live) {
+            if (tunnel !is StunnelTunnel || configId in tracked) continue
+            val config = tunnelConfigRepository.getById(configId) ?: continue
+            if (config.ownerProfileId != null) owned[configId] = config
+        }
+
+        val adopted = mutableListOf<ActiveProfileRuntime>()
+        mutex.withLock {
+            dismissedCarriers.values.retainAll(live.values)
+            runtimes.values
+                .filter { it.carried && live[it.tunnelConfigId] !== it.tunnel }
+                .forEach { runtime ->
+                    runtimes.remove(runtime.profileId)
+                    runtime.closeRules()
+                    _sessions.update { current ->
+                        if (current[runtime.profileId]?.carried == true) current - runtime.profileId else current
+                    }
+                }
+
+            for ((configId, config) in owned) {
+                val owner = config.ownerProfileId ?: continue
+                val tunnel = live.getValue(configId)
+                // Dismissed for this instance only; a new instance means the tunnel went down since.
+                if (dismissedCarriers[owner] === tunnel) continue
+                dismissedCarriers.remove(owner)
+                if (runtimes.containsKey(owner)) continue
+                // A tap on the row owns the profile's status while it connects or is connected.
+                val status = _sessions.value[owner]?.status
+                if (status == SessionState.Status.CONNECTING || status == SessionState.Status.CONNECTED) continue
+
+                // Claim the slot before the handshake and binds so a concurrent tap
+                // tears this runtime down instead of racing it for the forward ports.
+                val runtime = ActiveProfileRuntime(
+                    profileId = owner,
+                    label = config.label,
+                    tunnelConfigId = configId,
+                    tunnel = tunnel,
+                    carried = true,
+                )
+                runtimes[owner] = runtime
+                adopted += runtime
+            }
+        }
+
+        for (runtime in adopted) {
+            val stunnel = runtime.tunnel as? StunnelTunnel
+            val upstreamMode = stunnel?.config?.upstreamMode ?: StunnelUpstreamMode.SOCKS5
+            val remote = LogRedact.host(stunnel?.config?.host, stunnel?.config?.port ?: 0)
+            // The row may only go green once the TLS handshake is known to succeed.
+            val verified = runCatching { stunnel?.verifyHandshake() }
+            val rules = verified.fold(
+                onSuccess = {
+                    runCatching { portForwardRepository.observeForProfile(runtime.profileId).first() }
+                        .onFailure { Log.w(TAG, "Could not read port forwards for carried TLS profile ${runtime.profileId}: ${it.message}") }
+                        .getOrDefault(emptyList())
+                },
+                onFailure = { emptyList() },
+            )
+            // The handshake runs outside the lock; binds and the publish take it so a
+            // tap that tears this runtime down cannot collide with its forward ports.
+            mutex.withLock {
+                if (runtimes[runtime.profileId] !== runtime) return@withLock
+                verified.exceptionOrNull()?.let { e ->
+                    Log.w(TAG, "Not carrying TLS profile ${runtime.profileId} ($remote): ${e.message}")
+                    runtimes.remove(runtime.profileId)
+                    dismissedCarriers[runtime.profileId] = runtime.tunnel
+                    return@withLock
+                }
+
+                val bound = mutableListOf<SshSessionManager.PortForwardInfo>()
+                for (rule in rules) {
+                    if (!rule.enabled) continue
+                    try {
+                        bindRuleInternal(runtime, rule, upstreamMode)?.let { bound += it }
+                    } catch (e: Throwable) {
+                        Log.w(TAG, "Skipping port forward ${rule.id} on carried TLS profile ${runtime.profileId}: ${e.message}")
+                    }
+                }
+                Log.i(TAG, "TLS profile ${runtime.profileId} carried by another profile's tunnel ($remote); ${bound.size} port forward(s) active")
+                _sessions.update { current ->
+                    current + (runtime.profileId to SessionState(
+                        sessionId = sessionIdFor(runtime.profileId),
+                        profileId = runtime.profileId,
+                        label = runtime.label,
+                        status = SessionState.Status.CONNECTED,
+                        upstreamMode = upstreamMode,
+                        activeForwards = bound.toList(),
+                        carried = true,
+                    ))
+                }
+            }
+        }
+    }
 
     suspend fun connect(
         profileId: String,
@@ -150,8 +300,7 @@ class StunnelProfileSessionManager(
                     bindRuleInternal(runtime, rule, upstreamMode)?.let { boundInfos += it }
                 }
             } catch (e: Throwable) {
-                runtime.rules.values.forEach { it.close() }
-                runtime.rules.clear()
+                runtime.closeRules()
                 tunnelManager.release(depId)
                 throw e
             }
@@ -219,10 +368,15 @@ class StunnelProfileSessionManager(
     }
 
     private suspend fun teardownInternal(profileId: String, markDisconnected: Boolean) {
-        val existing = mutex.withLock { runtimes.remove(profileId) }
+        val existing = mutex.withLock {
+            runtimes.remove(profileId)?.also { runtime ->
+                // A disconnect holds for as long as the tunnel instance it ended
+                // stays live; the tunnel being brought up again is a new instance.
+                if (markDisconnected) dismissedCarriers[profileId] = runtime.tunnel
+            }
+        }
         if (existing != null) {
-            existing.rules.values.forEach { it.close() }
-            existing.rules.clear()
+            existing.closeRules()
             runCatching { tunnelManager.release(dependentId(profileId)) }
         }
         if (markDisconnected) {

@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.39
+
+- Fix NetBird tunnels against hosted management servers failing at startup with `read initial settings: invalid msg, required network map`: `nbbridge` `GrpcClient.GetNetworkMap` now decodes a `NetworkMapEnvelope` (`Version == ComponentNetworkMap`) via `networkmap.EnvelopeToNetworkMap` when the legacy `NetworkMap` field is nil, keeping legacy self-hosted server responses unchanged (#953, thanks durkadoctor).
+
 ## v6.0.38
 
 - Add daemonless `Dockerfile` builds (`OciDockerfileBuilder`: single- and multi-stage `FROM ... AS`, `COPY --from`, `.dockerignore` glob filtering, `ARG`/`ENV` interpolation, `WORKDIR`, `COPY`, `ADD` local archive extraction and URL download, `RUN` inside PRoot/`chroot-ng`, `USER`, `EXPOSE`, `ENTRYPOINT`, and `CMD`), multi-service `docker-compose.yml` project execution (`ComposeFileParser` and `OciContainerManager`: separate-folder relative `build:` contexts, `.env` and `env_file:` interpolation, guest-aware `-b` bind mounts, `/etc/hosts` `127.0.0.1` service-name aliases, `depends_on` ordering, loopback TCP port relays, disk-backed rolling logs, and `/proc` descendant tracee reaping on `down`/`stop`), an in-guest `docker` / `docker-compose` / `haven-docker` CLI (`libhaven-oci.so` over a `SO_PEERCRED`-verified Unix socket), and MCP `build_oci_distro` and `compose_oci_project` tools (#863, thanks DragonXen).

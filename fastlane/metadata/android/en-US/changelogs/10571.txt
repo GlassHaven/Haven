@@ -1,0 +1,1 @@
+Fix NetBird against hosted management servers: initial-settings handshake no longer fails with 'read initial settings: invalid msg, required network map' (#953).

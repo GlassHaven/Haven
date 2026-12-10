@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.41
+
+- Add share intake (`ACTION_SEND` / `SEND_MULTIPLE`, any MIME type): sharing a file from any app into Haven copies it into the public Downloads folder (the same directory the Files tab's `Downloads` volume lists, so it appears immediately) and opens the Files tab there with a snackbar naming what was saved; name collisions become `name (1).ext` instead of overwriting, and on devices where Haven lacks "All files access" the copy goes through `MediaStore.Downloads` with `IS_PENDING` held for the duration of the write, so scoped storage is covered and no partial file is ever visible to other apps (#959, thanks pixel4696).
+
 ## v6.0.40
 
 - Fix a `TLS (stunnel)` connection staying idle, with its own `Port Forwards` never bound, while another connection was routed through it via `Route through`: `StunnelProfileSessionManager` now follows the live tunnel, verifies the TLS handshake, binds the connection's enabled forwards on it, and reports the connection as connected for as long as that tunnel is up; disconnecting the row keeps it idle until the tunnel is next brought up, and tapping the row takes it over as a leased session (#956, thanks excurso).

@@ -425,11 +425,18 @@ jobs:
           set -eu
           docker build -t haven-ssh-hybrid-rig core/ssh/src/test/resources/hybrid-sshd
           docker run -d --rm --name hybrid-rig -p 127.0.0.1:2222:22 haven-ssh-hybrid-rig
+          # sshd runs with -e (logs to stderr) and docker logs forwards the
+          # container's stderr to the client's stderr, so 2>&1 is required or
+          # grep sees empty stdin. Wait for that log line itself: a TCP probe
+          # succeeds the moment docker-proxy binds the host port, before sshd
+          # is listening, which raced the grep on the first CI run.
           for i in $(seq 1 30); do
-            if (exec 3<>/dev/tcp/127.0.0.1/2222) 2>/dev/null; then break; fi
+            if docker logs hybrid-rig 2>&1 | grep -q "Server listening"; then break; fi
             sleep 1
           done
-          docker logs hybrid-rig | grep -m1 "Server listening"
+          docker logs hybrid-rig 2>&1 | grep "Server listening"
+          docker cp hybrid-rig:/rig-user-key /tmp/rig-user-key
+          chmod 600 /tmp/rig-user-key
       - name: Run the hybrid host key rig tests
         run: >-
           ./gradlew :core:ssh:testDebugUnitTest
@@ -437,7 +444,7 @@ jobs:
           -PskipWaylandNatives=true -PskipFfmpegNatives=true -PskipUml=true
           -Dtest.haven.sshRigPort=2222
           -Dtest.haven.sshRigUser=root
-          -Dtest.haven.sshRigPassword=rigpassword
+          -Dtest.haven.sshRigKey=/tmp/rig-user-key
 
   # Full Android lint is slow (~13 min) and rarely catches a per-commit
   # regression the tests don't — so it runs on PRs and the nightly schedule,

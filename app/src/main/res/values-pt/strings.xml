@@ -32,6 +32,10 @@
     <string name="common_github">GitHub</string>
     <string name="common_support">Suporte</string>
     <string name="common_unlock">Desbloquear</string>
+    <string name="share_intake_saved_one">Salvo em Downloads: %1$s</string>
+    <string name="share_intake_saved_many">%1$d arquivos salvos em Downloads</string>
+    <string name="share_intake_partial">%1$d de %2$d arquivos salvos em Downloads</string>
+    <string name="share_intake_failed">Não foi possível salvar o arquivo compartilhado em Downloads</string>
 
     <!-- Battery optimization -->
     <string name="battery_title">Manter conexões ativas?</string>

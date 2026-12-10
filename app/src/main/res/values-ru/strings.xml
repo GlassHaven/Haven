@@ -32,6 +32,10 @@
     <string name="common_github">GitHub</string>
     <string name="common_support">Поддержка</string>
     <string name="common_unlock">Разблокировать</string>
+    <string name="share_intake_saved_one">Сохранено в «Загрузки»: %1$s</string>
+    <string name="share_intake_saved_many">Сохранено файлов в «Загрузки»: %1$d</string>
+    <string name="share_intake_partial">Сохранено %1$d из %2$d файлов в «Загрузки»</string>
+    <string name="share_intake_failed">Не удалось сохранить файл в «Загрузки»</string>
 
     <!-- Battery optimization -->
     <string name="battery_title">Поддерживать соединения?</string>

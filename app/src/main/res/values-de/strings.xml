@@ -32,6 +32,10 @@
     <string name="common_github">GitHub</string>
     <string name="common_support">Support</string>
     <string name="common_unlock">Entsperren</string>
+    <string name="share_intake_saved_one">In Downloads gespeichert: %1$s</string>
+    <string name="share_intake_saved_many">%1$d Dateien in Downloads gespeichert</string>
+    <string name="share_intake_partial">%1$d von %2$d Dateien in Downloads gespeichert</string>
+    <string name="share_intake_failed">Die freigegebene Datei konnte nicht in Downloads gespeichert werden</string>
 
     <!-- Battery optimization -->
     <string name="battery_title">Verbindungen aufrechterhalten?</string>

@@ -32,6 +32,10 @@
     <string name="common_github">GitHub</string>
     <string name="common_support">支持</string>
     <string name="common_unlock">解锁</string>
+    <string name="share_intake_saved_one">已保存到下载内容：%1$s</string>
+    <string name="share_intake_saved_many">已将 %1$d 个文件保存到下载内容</string>
+    <string name="share_intake_partial">已将 %1$d/%2$d 个文件保存到下载内容</string>
+    <string name="share_intake_failed">无法将共享文件保存到下载内容</string>
 
     <!-- Battery optimization -->
     <string name="battery_title">保持连接？</string>

@@ -32,6 +32,10 @@
     <string name="common_github">GitHub</string>
     <string name="common_support">الدعم</string>
     <string name="common_unlock">فتح القفل</string>
+    <string name="share_intake_saved_one">تم الحفظ في التنزيلات: %1$s</string>
+    <string name="share_intake_saved_many">تم حفظ %1$d ملفات في التنزيلات</string>
+    <string name="share_intake_partial">تم حفظ %1$d من أصل %2$d ملفات في التنزيلات</string>
+    <string name="share_intake_failed">تعذّر حفظ الملف المشترك في التنزيلات</string>
 
     <!-- Battery optimization -->
     <string name="battery_title">إبقاء الاتصالات نشطة؟</string>

@@ -32,6 +32,10 @@
     <string name="common_github">GitHub</string>
     <string name="common_support">Support</string>
     <string name="common_unlock">Déverrouiller</string>
+    <string name="share_intake_saved_one">Enregistré dans Téléchargements : %1$s</string>
+    <string name="share_intake_saved_many">%1$d fichiers enregistrés dans Téléchargements</string>
+    <string name="share_intake_partial">%1$d fichiers sur %2$d enregistrés dans Téléchargements</string>
+    <string name="share_intake_failed">Échec de sauvegarde du fichier partagé dans Téléchargements</string>
 
     <!-- Battery optimization -->
     <string name="battery_title">Maintenir les connexions ?</string>

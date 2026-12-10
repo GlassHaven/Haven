@@ -32,6 +32,10 @@
     <string name="common_github">GitHub</string>
     <string name="common_support">सहायता</string>
     <string name="common_unlock">अनलॉक करें</string>
+    <string name="share_intake_saved_one">डाउनलोड में सहेजा गया: %1$s</string>
+    <string name="share_intake_saved_many">डाउनलोड में %1$d फ़ाइलें सहेजी गईं</string>
+    <string name="share_intake_partial">डाउनलोड में %2$d में से %1$d फ़ाइलें सहेजी गईं</string>
+    <string name="share_intake_failed">साझा फ़ाइल डाउनलोड में सहेजी नहीं जा सकी</string>
 
     <!-- Battery optimization -->
     <string name="battery_title">कनेक्शन सक्रिय रखें?</string>

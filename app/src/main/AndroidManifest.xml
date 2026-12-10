@@ -128,6 +128,30 @@
             </intent-filter>
         </activity>
 
+        <!-- Share intake (#959): ACTION_SEND / SEND_MULTIPLE from any app.
+             Translucent like DeepLinkActivity — ShareIntakeActivity copies the
+             streams into public Downloads (where the Files tab already shows
+             them) and forwards the result to MainActivity, which opens Files
+             there. Exported with a */* filter so archivers, file managers and
+             browsers all offer Haven as a destination. -->
+        <activity
+            android:name=".ShareIntakeActivity"
+            android:exported="true"
+            android:excludeFromRecents="true"
+            android:taskAffinity=""
+            android:theme="@android:style/Theme.Translucent.NoTitleBar">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+            <intent-filter>
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
+
         <activity
             android:name=".backup.PullBackupShortcutActivity"
             android:exported="false"

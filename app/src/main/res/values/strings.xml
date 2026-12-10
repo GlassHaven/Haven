@@ -37,6 +37,12 @@
     <string name="common_support">Support</string>
     <string name="common_unlock">Unlock</string>
 
+    <!-- Share intake (#959) -->
+    <string name="share_intake_saved_one">Saved to Downloads: %1$s</string>
+    <string name="share_intake_saved_many">Saved %1$d files to Downloads</string>
+    <string name="share_intake_partial">Saved %1$d of %2$d files to Downloads</string>
+    <string name="share_intake_failed">Could not save the shared file to Downloads</string>
+
     <!-- Battery optimization -->
     <string name="battery_title">Keep connections alive?</string>
     <string name="battery_message">Android may close background SSH connections to save battery. Disabling battery optimization for Haven prevents this.</string>

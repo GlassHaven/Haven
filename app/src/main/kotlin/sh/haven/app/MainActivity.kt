@@ -212,6 +212,35 @@ class MainActivity : AppCompatActivity() {
         handleOpenAgentLogExtra(intent)
         handleTaskerRunIntent(intent)
         handleBackupShortcutIntent(intent)
+        handleShareIntakeResult(intent)
+    }
+
+    /**
+     * Share-intake result (#959): ShareIntakeActivity copied files shared
+     * from another app into public Downloads and forwards here with the
+     * destination directory and a localized message. Opens the Files tab
+     * there and shows the snackbar. Extras are consumed so a rotation — or
+     * the second delivery path (direct handoff vs forwarded intent, see
+     * ShareIntakeActivity) — cannot re-fire it.
+     */
+    fun handleShareIntakeResult(intent: Intent?) {
+        val dir = intent?.getStringExtra(ShareIntakeActivity.EXTRA_SHARE_RESULT_DIR) ?: return
+        val message = intent.getStringExtra(ShareIntakeActivity.EXTRA_SHARE_RESULT_MESSAGE)
+        intent.removeExtra(ShareIntakeActivity.EXTRA_SHARE_RESULT_DIR)
+        intent.removeExtra(ShareIntakeActivity.EXTRA_SHARE_RESULT_MESSAGE)
+        MainScope().launch {
+            agentUiCommandBus.emit(
+                sh.haven.core.data.agent.AgentUiCommand.NavigateToSftpPath("local", dir),
+            )
+        }
+        message?.let {
+            userMessageBus.emit(
+                sh.haven.core.data.message.UserMessage(
+                    it,
+                    sh.haven.core.data.message.UserMessage.Severity.INFO,
+                ),
+            )
+        }
     }
 
     /**
@@ -542,6 +571,7 @@ class MainActivity : AppCompatActivity() {
         handleOpenAgentLogExtra(intent)
         handleTaskerRunIntent(intent)
         handleBackupShortcutIntent(intent)
+        handleShareIntakeResult(intent)
         setContent {
             // Tasker overlay run (#367): deferred here so the ConnectionsViewModel
             // is subscribed to the command bus before the coordinator connects.

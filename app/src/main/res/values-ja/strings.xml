@@ -32,6 +32,10 @@
     <string name="common_github">GitHub</string>
     <string name="common_support">サポート</string>
     <string name="common_unlock">ロック解除</string>
+    <string name="share_intake_saved_one">ダウンロードに保存しました: %1$s</string>
+    <string name="share_intake_saved_many">%1$d 件のファイルをダウンロードに保存しました</string>
+    <string name="share_intake_partial">%2$d 件中 %1$d 件のファイルをダウンロードに保存しました</string>
+    <string name="share_intake_failed">共有ファイルをダウンロードに保存できませんでした</string>
 
     <!-- Battery optimization -->
     <string name="battery_title">接続を維持しますか？</string>

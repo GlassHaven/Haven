@@ -599,6 +599,89 @@
      }
     },
     {
+     "name": "share_intake_saved_one",
+     "en": "Saved to Downloads: %1$s",
+     "comment": "Share intake (#959)",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "تم الحفظ في التنزيلات: %1$s",
+      "bn": "ডাউনলোডে সংরক্ষিত হয়েছে: %1$s",
+      "de": "In Downloads gespeichert: %1$s",
+      "es": "Guardado en Descargas: %1$s",
+      "fr": "Enregistré dans Téléchargements : %1$s",
+      "hi": "डाउनलोड में सहेजा गया: %1$s",
+      "ja": "ダウンロードに保存しました: %1$s",
+      "ko": "다운로드에 저장됨: %1$s",
+      "pt": "Salvo em Downloads: %1$s",
+      "ru": "Сохранено в «Загрузки»: %1$s",
+      "zh": "已保存到下载内容：%1$s"
+     }
+    },
+    {
+     "name": "share_intake_saved_many",
+     "en": "Saved %1$d files to Downloads",
+     "comment": "Share intake (#959)",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "تم حفظ %1$d ملفات في التنزيلات",
+      "bn": "ডাউনলোডে %1$dটি ফাইল সংরক্ষিত হয়েছে",
+      "de": "%1$d Dateien in Downloads gespeichert",
+      "es": "Se guardaron %1$d archivos en Descargas",
+      "fr": "%1$d fichiers enregistrés dans Téléchargements",
+      "hi": "डाउनलोड में %1$d फ़ाइलें सहेजी गईं",
+      "ja": "%1$d 件のファイルをダウンロードに保存しました",
+      "ko": "파일 %1$d개를 다운로드에 저장했습니다",
+      "pt": "%1$d arquivos salvos em Downloads",
+      "ru": "Сохранено файлов в «Загрузки»: %1$d",
+      "zh": "已将 %1$d 个文件保存到下载内容"
+     }
+    },
+    {
+     "name": "share_intake_partial",
+     "en": "Saved %1$d of %2$d files to Downloads",
+     "comment": "Share intake (#959)",
+     "args": [
+      "%1$d",
+      "%2$d"
+     ],
+     "t": {
+      "ar": "تم حفظ %1$d من أصل %2$d ملفات في التنزيلات",
+      "bn": "ডাউনলোডে %2$dটির মধ্যে %1$dটি ফাইল সংরক্ষিত হয়েছে",
+      "de": "%1$d von %2$d Dateien in Downloads gespeichert",
+      "es": "Se guardaron %1$d de %2$d archivos en Descargas",
+      "fr": "%1$d fichiers sur %2$d enregistrés dans Téléchargements",
+      "hi": "डाउनलोड में %2$d में से %1$d फ़ाइलें सहेजी गईं",
+      "ja": "%2$d 件中 %1$d 件のファイルをダウンロードに保存しました",
+      "ko": "파일 %2$d개 중 %1$d개를 다운로드에 저장했습니다",
+      "pt": "%1$d de %2$d arquivos salvos em Downloads",
+      "ru": "Сохранено %1$d из %2$d файлов в «Загрузки»",
+      "zh": "已将 %1$d/%2$d 个文件保存到下载内容"
+     }
+    },
+    {
+     "name": "share_intake_failed",
+     "en": "Could not save the shared file to Downloads",
+     "comment": "Share intake (#959)",
+     "args": [],
+     "t": {
+      "ar": "تعذّر حفظ الملف المشترك في التنزيلات",
+      "bn": "শেয়ার করা ফাইলটি ডাউনলোডে সংরক্ষণ করা যায়নি",
+      "de": "Die freigegebene Datei konnte nicht in Downloads gespeichert werden",
+      "es": "No se pudo guardar el archivo compartido en Descargas",
+      "fr": "Échec de sauvegarde du fichier partagé dans Téléchargements",
+      "hi": "साझा फ़ाइल डाउनलोड में सहेजी नहीं जा सकी",
+      "ja": "共有ファイルをダウンロードに保存できませんでした",
+      "ko": "공유한 파일을 다운로드에 저장할 수 없습니다",
+      "pt": "Não foi possível salvar o arquivo compartilhado em Downloads",
+      "ru": "Не удалось сохранить файл в «Загрузки»",
+      "zh": "无法将共享文件保存到下载内容"
+     }
+    },
+    {
      "name": "battery_title",
      "en": "Keep connections alive?",
      "comment": "Battery optimization",

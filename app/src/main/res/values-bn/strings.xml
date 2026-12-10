@@ -32,6 +32,10 @@
     <string name="common_github">GitHub</string>
     <string name="common_support">সাপোর্ট</string>
     <string name="common_unlock">আনলক</string>
+    <string name="share_intake_saved_one">ডাউনলোডে সংরক্ষিত হয়েছে: %1$s</string>
+    <string name="share_intake_saved_many">ডাউনলোডে %1$dটি ফাইল সংরক্ষিত হয়েছে</string>
+    <string name="share_intake_partial">ডাউনলোডে %2$dটির মধ্যে %1$dটি ফাইল সংরক্ষিত হয়েছে</string>
+    <string name="share_intake_failed">শেয়ার করা ফাইলটি ডাউনলোডে সংরক্ষণ করা যায়নি</string>
 
     <!-- Battery optimization -->
     <string name="battery_title">সংযোগ সক্রিয় রাখবেন?</string>

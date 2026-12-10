@@ -532,11 +532,25 @@ class StunnelProfileSessionManagerTest {
     }
 
     private fun assertPortClosed(port: Int) {
-        try {
-            Socket("127.0.0.1", port).use { }
-            fail("Expected port $port to be closed")
-        } catch (_: IOException) {
-            // expected: nothing is listening
+        // ServerSocket.close() does not unbind the port while a thread is
+        // blocked in accept(): the in-flight syscall holds the socket's last
+        // reference, and the kernel releases the port only when that thread is
+        // rescheduled and the syscall returns. Measured on a loaded runner:
+        // 0.3-3.3 ms of continued accepts after close() returned (9/50 trials
+        // under full CPU load, 0/50 idle). Poll until refused instead of
+        // asserting instantly; a regression that never closes still fails.
+        val deadline = System.currentTimeMillis() + 5_000
+        while (true) {
+            try {
+                Socket("127.0.0.1", port).use { }
+                // Still accepting: the blocked accept() has not returned yet.
+            } catch (_: IOException) {
+                return // refused: nothing is listening
+            }
+            if (System.currentTimeMillis() >= deadline) {
+                fail("Expected port $port to be closed within 5s")
+            }
+            Thread.sleep(25)
         }
     }
 }

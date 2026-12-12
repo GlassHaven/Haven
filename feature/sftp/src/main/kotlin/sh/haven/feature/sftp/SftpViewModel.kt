@@ -17,6 +17,7 @@ import sh.haven.core.ssh.sftp.SftpWriteMode
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.CoroutineDispatcher
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.delay
@@ -45,6 +46,20 @@ import sh.haven.core.data.preferences.UserPreferencesRepository
 import sh.haven.core.data.repository.ConnectionLogRepository
 import sh.haven.core.data.repository.ConnectionRepository
 import sh.haven.core.et.EtSessionManager
+import sh.haven.core.local.proot.ArchiveFormat
+import sh.haven.core.local.proot.ArchiveRoute
+import sh.haven.core.local.proot.ArchiveRouteBlock
+import sh.haven.core.local.proot.SevenZipListOutcome
+import sh.haven.core.local.proot.ZipEntryClassification
+import sh.haven.core.local.proot.ZipEntryInfo
+import sh.haven.core.local.proot.ZipExtractOutcome
+import sh.haven.core.local.proot.ZipNameEncoding
+import sh.haven.core.local.proot.detectArchiveFormat
+import sh.haven.core.local.proot.extract7zSafely
+import sh.haven.core.local.proot.extractZipSafely
+import sh.haven.core.local.proot.list7zEntries
+import sh.haven.core.local.proot.listZipEntries
+import sh.haven.core.local.proot.routeArchive
 import sh.haven.core.mosh.MoshSessionManager
 import sh.haven.core.rclone.RcloneClient
 import sh.haven.core.rclone.RcloneSessionManager
@@ -56,6 +71,9 @@ import sh.haven.core.smb.SmbSessionManager
 import sh.haven.core.ssh.SshClient
 import sh.haven.core.ssh.SshSessionManager
 import sh.haven.core.ssh.SshSessionManager.SessionState
+import sh.haven.feature.archive.ArchiveEntryUi
+import sh.haven.feature.archive.ArchiveExtractionUiState
+import sh.haven.feature.archive.ArchiveListPhase
 import sh.haven.feature.sftp.transport.FileBackend
 import sh.haven.feature.sftp.transport.LocalFileBackend
 import sh.haven.feature.sftp.transport.RcloneFileBackend
@@ -895,6 +913,231 @@ class SftpViewModel @Inject constructor(
         _editorFile.value = EditorFileState.Closed
         editorEntry = null
     }
+
+    // region: #959 archive extraction
+
+    /**
+     * #959 Part B — the Files-tab archive overlay. State is owned here
+     * following the [EditorFileState] pattern; the screen renders
+     * [sh.haven.feature.archive.ExtractScreen] while this is non-null.
+     */
+    private val _archiveExtraction = MutableStateFlow<ArchiveExtractionUiState?>(null)
+    val archiveExtraction: StateFlow<ArchiveExtractionUiState?> = _archiveExtraction.asStateFlow()
+
+    /**
+     * Internal seam: listing/extraction is blocking file I/O that runs on
+     * [Dispatchers.IO] in production; unit tests swap in a test dispatcher
+     * (backendOverride precedent).
+     */
+    @VisibleForTesting
+    internal var archiveIoDispatcher: CoroutineDispatcher = Dispatchers.IO
+
+    private var archiveEntry: SftpEntry? = null
+
+    /**
+     * Open the extraction overlay for [entry]. Guarded to local profiles and
+     * archive-looking names; the format is then sniffed authoritatively from
+     * the file header — the extension gate only decides whether the menu item
+     * appears (the listing does no per-row disk I/O).
+     */
+    fun openArchiveExtraction(entry: SftpEntry) {
+        if (entry.isDirectory) return
+        if (!isLocalProfile()) return
+        if (!isArchiveFileName(entry.name)) return
+        archiveEntry = entry
+        _archiveExtraction.value = ArchiveExtractionUiState(
+            archiveName = entry.name,
+            destinationPath = previewExtractDestination(entry.path),
+        )
+        listArchiveEntries(entry)
+    }
+
+    private fun isArchiveFileName(name: String): Boolean {
+        val lower = name.lowercase()
+        return lower.endsWith(".zip") || lower.endsWith(".7z") || lower.endsWith(".rar")
+    }
+
+    /** Sibling `<name>-extracted/` preview for the destination row. */
+    private fun previewExtractDestination(path: String): String {
+        val file = java.io.File(path)
+        val parent = file.absoluteFile.parentFile ?: return ""
+        return java.io.File(parent, "${file.nameWithoutExtension}-extracted").path
+    }
+
+    /**
+     * Sniff the format, list entries, and route — on [archiveIoDispatcher].
+     * Routing decisions come from [routeArchive]; guest tool availability is
+     * a false constant until #959 step 8 wires the install prompt, so
+     * guest-only archives (RAR, ZipCrypto zips, header-encrypted 7z) surface
+     * the localized block message instead of an extract control.
+     */
+    private fun listArchiveEntries(entry: SftpEntry, encoding: ZipNameEncoding = ZipNameEncoding.CP437) {
+        viewModelScope.launch(archiveIoDispatcher) {
+            val file = java.io.File(entry.path)
+            try {
+                val phase: ArchiveListPhase
+                var routeBlock: ArchiveRouteBlock? = null
+                when (val format = detectArchiveFormat(file)) {
+                    ArchiveFormat.ZIP -> {
+                        // ZipFormatException is internal to core:local — the
+                        // outer catch handles it generically.
+                        val entries = listZipEntries(file, encoding)
+                        val decision = routeArchive(
+                            ArchiveFormat.ZIP,
+                            zipHasZipCrypto = entries.any { it.classification == ZipEntryClassification.ZIP_CRYPTO },
+                        )
+                        routeBlock = decision.blockedBy
+                        phase = if (decision.route == ArchiveRoute.NATIVE) {
+                            ArchiveListPhase.Loaded(entries.map { it.toArchiveEntryUi() })
+                        } else {
+                            ArchiveListPhase.Loaded(emptyList())
+                        }
+                    }
+                    ArchiveFormat.SEVEN_ZIP -> {
+                        phase = when (val outcome = list7zEntries(file)) {
+                            is SevenZipListOutcome.Success -> {
+                                routeBlock = routeArchive(ArchiveFormat.SEVEN_ZIP).blockedBy
+                                ArchiveListPhase.Loaded(
+                                    outcome.entries.map {
+                                        ArchiveEntryUi(it.name, it.size, it.isDirectory, encrypted = false)
+                                    },
+                                )
+                            }
+                            SevenZipListOutcome.HeaderEncrypted -> {
+                                routeBlock = routeArchive(
+                                    ArchiveFormat.SEVEN_ZIP,
+                                    sevenZipHeaderEncrypted = true,
+                                ).blockedBy
+                                ArchiveListPhase.Loaded(emptyList())
+                            }
+                            is SevenZipListOutcome.Failure -> ArchiveListPhase.Failed(outcome.reason)
+                        }
+                    }
+                    ArchiveFormat.RAR -> {
+                        routeBlock = routeArchive(ArchiveFormat.RAR).blockedBy
+                        phase = ArchiveListPhase.Loaded(emptyList())
+                    }
+                    null -> phase = ArchiveListPhase.Failed("Not a supported archive format")
+                }
+                val previous = _archiveExtraction.value
+                _archiveExtraction.value = ArchiveExtractionUiState(
+                    archiveName = entry.name,
+                    listPhase = phase,
+                    destinationPath = previewExtractDestination(entry.path),
+                    password = previous?.password ?: "",
+                    showPassword = previous?.showPassword ?: false,
+                    selectedEncoding = encoding,
+                    routeBlock = routeBlock,
+                )
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _archiveExtraction.value = _archiveExtraction.value?.copy(
+                    listPhase = ArchiveListPhase.Failed(e.message ?: "Could not read the archive"),
+                )
+            }
+        }
+    }
+
+    private fun ZipEntryInfo.toArchiveEntryUi() = ArchiveEntryUi(
+        name = name,
+        sizeBytes = uncompressedSize,
+        isDirectory = isDirectory,
+        encrypted = classification != ZipEntryClassification.PLAIN,
+    )
+
+    fun onArchivePasswordChange(password: String) {
+        _archiveExtraction.value = _archiveExtraction.value?.copy(password = password)
+    }
+
+    /** Re-list with a different name encoding (display-only; extraction keeps byte-transparent decoding). */
+    fun onArchiveEncodingChange(encoding: ZipNameEncoding) {
+        val entry = archiveEntry ?: return
+        listArchiveEntries(entry, encoding)
+    }
+
+    /**
+     * Extract on [archiveIoDispatcher] into a fresh sibling `<name>-extracted/`
+     * directory (collision suffixes -2, -3, …). WinZip AES entries come back
+     * as [ZipExtractOutcome.NeedsPassword] — the overlay flips to show the
+     * password field and the user retries. 7z has no content encryption, so
+     * [extract7zSafely] takes no password.
+     */
+    fun extractArchive() {
+        val state = _archiveExtraction.value ?: return
+        if (state.isExtracting || state.routeBlock != null) return
+        if (state.listPhase !is ArchiveListPhase.Loaded) return
+        val entry = archiveEntry ?: return
+        _archiveExtraction.value = state.copy(isExtracting = true, failureReason = null)
+        viewModelScope.launch(archiveIoDispatcher) {
+            val file = java.io.File(entry.path)
+            try {
+                val dest = uniqueExtractDestination(file)
+                val outcome = when (detectArchiveFormat(file)) {
+                    ArchiveFormat.SEVEN_ZIP -> extract7zSafely(file, dest)
+                    else -> extractZipSafely(
+                        zip = file,
+                        targetDir = dest,
+                        password = state.password.ifBlank { null },
+                    )
+                }
+                _archiveExtraction.value = when (outcome) {
+                    is ZipExtractOutcome.Success -> _archiveExtraction.value?.copy(
+                        isExtracting = false,
+                        extractedTo = dest.path,
+                        failureReason = null,
+                    )
+                    is ZipExtractOutcome.NeedsPassword -> _archiveExtraction.value?.copy(
+                        isExtracting = false,
+                        showPassword = true,
+                    )
+                    is ZipExtractOutcome.Failure -> _archiveExtraction.value?.copy(
+                        isExtracting = false,
+                        failureReason = outcome.reason,
+                    )
+                }
+            } catch (e: Exception) {
+                if (e is CancellationException) throw e
+                _archiveExtraction.value = _archiveExtraction.value?.copy(
+                    isExtracting = false,
+                    failureReason = e.message ?: "Extraction failed",
+                )
+            }
+        }
+    }
+
+    /**
+     * Sibling `<name>-extracted/`; appends -2, -3, … when it already exists.
+     * ShareIntakeNames lives in the app module and is not importable here, so
+     * the collision loop is reimplemented (plan §step 6).
+     */
+    private fun uniqueExtractDestination(file: java.io.File): java.io.File {
+        val parent = file.absoluteFile.parentFile ?: java.io.File(".")
+        var candidate = java.io.File(parent, "${file.nameWithoutExtension}-extracted")
+        var suffix = 2
+        while (candidate.exists()) {
+            candidate = java.io.File(parent, "${file.nameWithoutExtension}-extracted-$suffix")
+            suffix++
+        }
+        return candidate
+    }
+
+    /** Close the overlay and land the Files tab on the extracted directory. */
+    fun openArchiveExtracted() {
+        val dest = _archiveExtraction.value?.extractedTo ?: return
+        closeArchiveExtraction()
+        navigateTo(dest)
+    }
+
+    fun closeArchiveExtraction() {
+        _archiveExtraction.value = null
+        archiveEntry = null
+    }
+
+    fun dismissArchiveFailure() {
+        _archiveExtraction.value = _archiveExtraction.value?.copy(failureReason = null)
+    }
+
+    // endregion
 
     /** Markdown preview overlay state: a `.md` file rendered for reading. */
     sealed class MarkdownPreviewFileState {
@@ -1940,7 +2183,14 @@ class SftpViewModel @Inject constructor(
     }
 
     /** Whether the active profile is the local filesystem. */
-    fun isLocalProfile(): Boolean = _isLocalProfile.value
+    /**
+     * Internal seam so the #959 archive gate can be unit-tested without
+     * driving [selectProfile] (backendOverride precedent).
+     */
+    @VisibleForTesting
+    internal var isLocalProfileOverride: Boolean? = null
+
+    fun isLocalProfile(): Boolean = isLocalProfileOverride ?: _isLocalProfile.value
     fun isRootProfile(): Boolean = _isRootProfile.value
     fun isSmbProfile(): Boolean = _isSmbProfile.value
 

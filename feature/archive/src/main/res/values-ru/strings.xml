@@ -19,4 +19,9 @@
     <string name="archive_block_zip_crypto">Устаревшее шифрование ZipCrypto не поддерживается нативно. Установите гостевые инструменты архивации в дистрибутиве Linux, чтобы извлечь этот архив.</string>
     <string name="archive_block_seven_zip_header">У этого 7z-архива зашифрованный заголовок, который не поддерживается нативно. Установите гостевые инструменты архивации в дистрибутиве Linux, чтобы извлечь его.</string>
     <string name="archive_block_rar">Архивы RAR требуют гостевые инструменты архивации. Установите их в дистрибутиве Linux, чтобы извлечь этот архив.</string>
+    <string name="archive_block_tools_unsupported">Этот архив нельзя извлечь на этом устройстве: гостевые инструменты архивации недоступны для этого дистрибутива или отключён общий доступ к хранилищу для гостя.</string>
+    <string name="archive_guest_only">Этот архив можно извлечь только гостевыми инструментами архивации.</string>
+    <string name="archive_install_tools">Установить гостевые инструменты</string>
+    <string name="archive_installing_tools">Установка гостевых инструментов архивации…</string>
+    <string name="archive_install_tools_failed">Не удалось установить: %1$s</string>
 </resources>

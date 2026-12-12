@@ -19,4 +19,9 @@
     <string name="archive_block_zip_crypto">El cifrado heredado ZipCrypto no se admite de forma nativa. Instala las herramientas de archivo de invitado en una distribución Linux para extraer este archivo.</string>
     <string name="archive_block_seven_zip_header">Este archivo 7z tiene una cabecera cifrada, que no se admite de forma nativa. Instala las herramientas de archivo de invitado en una distribución Linux para extraerlo.</string>
     <string name="archive_block_rar">Los archivos RAR requieren las herramientas de archivo de invitado. Instálalas en una distribución Linux para extraer este archivo.</string>
+    <string name="archive_block_tools_unsupported">Este archivo no se puede extraer en este dispositivo: las herramientas de archivo de invitado no están disponibles para esta distribución, o el almacenamiento compartido con el invitado está desactivado.</string>
+    <string name="archive_guest_only">Este archivo solo se puede extraer con las herramientas de archivo de invitado.</string>
+    <string name="archive_install_tools">Instalar herramientas de invitado</string>
+    <string name="archive_installing_tools">Instalando las herramientas de archivo de invitado…</string>
+    <string name="archive_install_tools_failed">Error de instalación: %1$s</string>
 </resources>

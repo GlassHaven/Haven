@@ -19,4 +19,9 @@
     <string name="archive_block_zip_crypto">Legacy-ZipCrypto-Verschlüsselung wird nicht nativ unterstützt. Installiere die Gast-Archiv-Tools in einer Linux-Distribution, um dieses Archiv zu entpacken.</string>
     <string name="archive_block_seven_zip_header">Dieses 7z-Archiv hat einen verschlüsselten Header, was nicht nativ unterstützt wird. Installiere die Gast-Archiv-Tools in einer Linux-Distribution, um es zu entpacken.</string>
     <string name="archive_block_rar">RAR-Archive benötigen die Gast-Archiv-Tools. Installiere sie in einer Linux-Distribution, um dieses Archiv zu entpacken.</string>
+    <string name="archive_block_tools_unsupported">Dieses Archiv kann auf diesem Gerät nicht entpackt werden: Die Gast-Archiv-Tools sind für diese Distribution nicht verfügbar oder die Speicherfreigabe mit dem Gast ist deaktiviert.</string>
+    <string name="archive_guest_only">Dieses Archiv kann nur mit den Gast-Archiv-Tools entpackt werden.</string>
+    <string name="archive_install_tools">Gast-Tools installieren</string>
+    <string name="archive_installing_tools">Die Gast-Archiv-Tools werden installiert…</string>
+    <string name="archive_install_tools_failed">Installation fehlgeschlagen: %1$s</string>
 </resources>

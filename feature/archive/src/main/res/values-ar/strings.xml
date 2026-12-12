@@ -19,4 +19,9 @@
     <string name="archive_block_zip_crypto">تشفير ZipCrypto القديم غير مدعوم أصليًا. ثبّت أدوات الأرشفة للضيف في توزيعة Linux لاستخراج هذا الأرشيف.</string>
     <string name="archive_block_seven_zip_header">يحتوي هذا الأرشيف 7z على رأس مشفّر، وهو غير مدعوم أصليًا. ثبّت أدوات الأرشفة للضيف في توزيعة Linux لاستخراج هذا الأرشيف.</string>
     <string name="archive_block_rar">تحتاج أرشيفات RAR إلى أدوات الأرشفة للضيف. ثبّتها في توزيعة Linux لاستخراج هذا الأرشيف.</string>
+    <string name="archive_block_tools_unsupported">لا يمكن استخراج هذا الأرشيف على هذا الجهاز: أدوات الأرشفة للضيف غير متاحة لهذه التوزيعة، أو أن مشاركة التخزين مع الضيف معطّلة.</string>
+    <string name="archive_guest_only">لا يمكن استخراج هذا الأرشيف إلا بأدوات الأرشفة للضيف.</string>
+    <string name="archive_install_tools">تثبيت أدوات الضيف</string>
+    <string name="archive_installing_tools">جارٍ تثبيت أدوات الأرشفة للضيف…</string>
+    <string name="archive_install_tools_failed">فشل التثبيت: %1$s</string>
 </resources>

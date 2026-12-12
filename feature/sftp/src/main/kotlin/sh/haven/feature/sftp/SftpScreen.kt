@@ -444,6 +444,7 @@ fun SftpScreen(
             onPasswordChange = { viewModel.onArchivePasswordChange(it) },
             onEncodingChange = { viewModel.onArchiveEncodingChange(it) },
             onExtract = { viewModel.extractArchive() },
+            onInstallGuestTools = { viewModel.installGuestArchiveTools() },
             onOpenExtracted = { viewModel.openArchiveExtracted() },
             onDismissFailure = { viewModel.dismissArchiveFailure() },
         )

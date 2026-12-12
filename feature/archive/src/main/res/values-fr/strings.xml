@@ -19,4 +19,9 @@
     <string name="archive_block_zip_crypto">Le chiffrement hérité ZipCrypto n’est pas pris en charge nativement. Installez les outils d’archive invités dans une distribution Linux pour extraire cette archive.</string>
     <string name="archive_block_seven_zip_header">Cette archive 7z possède un en-tête chiffré, ce qui n’est pas pris en charge nativement. Installez les outils d’archive invités dans une distribution Linux pour l’extraire.</string>
     <string name="archive_block_rar">Les archives RAR nécessitent les outils d’archive invités. Installez-les dans une distribution Linux pour extraire cette archive.</string>
+    <string name="archive_block_tools_unsupported">Cette archive ne peut pas être extraite sur cet appareil : les outils d’archive invités ne sont pas disponibles pour cette distribution, ou le partage de stockage avec l’invité est désactivé.</string>
+    <string name="archive_guest_only">Cette archive ne peut être extraite qu’avec les outils d’archive invités.</string>
+    <string name="archive_install_tools">Installer les outils invités</string>
+    <string name="archive_installing_tools">Installation des outils d’archive invités…</string>
+    <string name="archive_install_tools_failed">Échec de l’installation : %1$s</string>
 </resources>

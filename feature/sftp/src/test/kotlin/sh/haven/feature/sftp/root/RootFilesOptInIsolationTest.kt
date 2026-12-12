@@ -27,6 +27,7 @@ import sh.haven.core.data.agent.AgentUiCommand
 import sh.haven.core.data.agent.AgentUiCommandBus
 import sh.haven.core.data.preferences.UserPreferencesRepository
 import sh.haven.core.data.repository.ConnectionRepository
+import sh.haven.core.local.LocalSessionManager
 import sh.haven.feature.sftp.SftpViewModel
 import sh.haven.feature.sftp.transport.LocalFileBackend
 import sh.haven.feature.sftp.transport.TransportSelector
@@ -231,6 +232,7 @@ class RootFilesOptInIsolationTest {
             chatAttachBroker = mockk(relaxed = true) { every { pending } returns MutableStateFlow(false) },
             servedFileTracker = mockk(relaxed = true) { every { active } returns MutableStateFlow(emptySet()) },
             rootFsClient = realClient,
+            localSessionManager = mockk(relaxed = true),
             appContext = app,
         )
     }

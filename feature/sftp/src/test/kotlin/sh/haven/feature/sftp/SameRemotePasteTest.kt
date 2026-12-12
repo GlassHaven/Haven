@@ -24,6 +24,7 @@ import org.junit.Test
 import sh.haven.core.data.agent.AgentUiCommandBus
 import sh.haven.core.data.db.PasteQueueDao
 import sh.haven.core.data.preferences.UserPreferencesRepository
+import sh.haven.core.local.LocalSessionManager
 import sh.haven.core.ssh.ExecResult
 import sh.haven.core.ssh.SshConnection
 import sh.haven.core.ssh.SshSessionManager
@@ -106,6 +107,7 @@ class SameRemotePasteTest {
             chatAttachBroker = mockk(relaxed = true),
             servedFileTracker = mockk(relaxed = true),
             rootFsClient = mockk(relaxed = true),
+            localSessionManager = mockk(relaxed = true),
             appContext = app,
         ).also { it.backendOverride = { fakeBackend } }
     }

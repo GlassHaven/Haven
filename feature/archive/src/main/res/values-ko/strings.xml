@@ -19,4 +19,9 @@
     <string name="archive_block_zip_crypto">레거시 ZipCrypto 암호화는 네이티브에서 지원되지 않습니다. Linux 배포판에 게스트 아카이브 도구를 설치한 후 압축을 풀으세요.</string>
     <string name="archive_block_seven_zip_header">이 7z 아카이브의 헤더가 암호화되어 네이티브에서 지원되지 않습니다. Linux 배포판에 게스트 아카이브 도구를 설치한 후 압축을 풀으세요.</string>
     <string name="archive_block_rar">RAR 아카이브에는 게스트 아카이브 도구가 필요합니다. Linux 배포판에 설치한 후 압축을 풀으세요.</string>
+    <string name="archive_block_tools_unsupported">이 아카이브는 이 기기에서 압축을 풀 수 없습니다: 이 배포판에서 게스트 아카이브 도구를 사용할 수 없거나 게스트와 저장소 공유가 꺼져 있습니다.</string>
+    <string name="archive_guest_only">이 아카이브는 게스트 아카이브 도구로만 압축을 풀 수 있습니다.</string>
+    <string name="archive_install_tools">게스트 도구 설치</string>
+    <string name="archive_installing_tools">게스트 아카이브 도구 설치 중…</string>
+    <string name="archive_install_tools_failed">설치 실패: %1$s</string>
 </resources>

@@ -19,4 +19,9 @@
     <string name="archive_block_zip_crypto">旧式 ZipCrypto 加密不受原生支持。请在 Linux 发行版中安装客机归档工具后再解压此压缩包。</string>
     <string name="archive_block_seven_zip_header">此 7z 压缩包的头部已加密，不受原生支持。请在 Linux 发行版中安装客机归档工具后再解压。</string>
     <string name="archive_block_rar">RAR 压缩包需要客机归档工具。请在 Linux 发行版中安装后再解压此压缩包。</string>
+    <string name="archive_block_tools_unsupported">此压缩包无法在此设备上解压：此发行版不提供客机归档工具，或与客机的存储共享已关闭。</string>
+    <string name="archive_guest_only">此压缩包只能使用客机归档工具解压。</string>
+    <string name="archive_install_tools">安装客机工具</string>
+    <string name="archive_installing_tools">正在安装客机归档工具…</string>
+    <string name="archive_install_tools_failed">安装失败：%1$s</string>
 </resources>

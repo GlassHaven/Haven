@@ -19,4 +19,9 @@
     <string name="archive_block_zip_crypto">A criptografia legada ZipCrypto não é compatível nativamente. Instale as ferramentas de arquivo convidado em uma distribuição Linux para extrair este arquivo.</string>
     <string name="archive_block_seven_zip_header">Este arquivo 7z tem um cabeçalho criptografado, o que não é compatível nativamente. Instale as ferramentas de arquivo convidado em uma distribuição Linux para extraí-lo.</string>
     <string name="archive_block_rar">Arquivos RAR exigem as ferramentas de arquivo convidado. Instale-as em uma distribuição Linux para extrair este arquivo.</string>
+    <string name="archive_block_tools_unsupported">Este arquivo não pode ser extraído neste dispositivo: as ferramentas de arquivo convidado não estão disponíveis para esta distribuição, ou o compartilhamento de armazenamento com o convidado está desativado.</string>
+    <string name="archive_guest_only">Este arquivo só pode ser extraído com as ferramentas de arquivo convidado.</string>
+    <string name="archive_install_tools">Instalar ferramentas convidadas</string>
+    <string name="archive_installing_tools">Instalando as ferramentas de arquivo convidado…</string>
+    <string name="archive_install_tools_failed">Falha na instalação: %1$s</string>
 </resources>

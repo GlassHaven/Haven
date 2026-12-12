@@ -19,4 +19,9 @@
     <string name="archive_block_zip_crypto">旧式の ZipCrypto 暗号化はネイティブではサポートされていません。Linux ディストリビューションにゲストアーカイブツールをインストールして展開してください。</string>
     <string name="archive_block_seven_zip_header">この 7z アーカイブのヘッダーは暗号化されており、ネイティブではサポートされていません。Linux ディストリビューションにゲストアーカイブツールをインストールして展開してください。</string>
     <string name="archive_block_rar">RAR アーカイブにはゲストアーカイブツールが必要です。Linux ディストリビューションにインストールして展開してください。</string>
+    <string name="archive_block_tools_unsupported">このアーカイブはこのデバイスでは展開できません：このディストリビューションでゲストアーカイブツールが利用できないか、ゲストとのストレージ共有が無効です。</string>
+    <string name="archive_guest_only">このアーカイブはゲストアーカイブツールでのみ展開できます。</string>
+    <string name="archive_install_tools">ゲストツールをインストール</string>
+    <string name="archive_installing_tools">ゲストアーカイブツールをインストール中…</string>
+    <string name="archive_install_tools_failed">インストールに失敗しました: %1$s</string>
 </resources>

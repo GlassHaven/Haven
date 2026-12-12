@@ -11433,6 +11433,103 @@
       "sr": "RAR архиви захтевају гостујуће алатке за архивирање. Инсталирајте их у Линукс дистрибуцији да бисте распаковали архиву.",
       "zh": "RAR 压缩包需要客机归档工具。请在 Linux 发行版中安装后再解压此压缩包。"
      }
+    },
+    {
+     "name": "archive_block_tools_unsupported",
+     "en": "This archive cannot be extracted on this device: the guest archive tools are not available for this distro, or storage sharing with the guest is off.",
+     "comment": "#959 archive extraction",
+     "args": [],
+     "t": {
+      "ar": "لا يمكن استخراج هذا الأرشيف على هذا الجهاز: أدوات الأرشفة للضيف غير متاحة لهذه التوزيعة، أو أن مشاركة التخزين مع الضيف معطّلة.",
+      "bn": "এই আর্কাইভটি এই ডিভাইসে নিষ্কাশন করা যাবে না: এই ডিস্ট্রোর জন্য গেস্ট আর্কাইভ টুল পাওয়া যাচ্ছে না, অথবা গেস্টের সাথে স্টোরেজ শেয়ারিং বন্ধ আছে।",
+      "de": "Dieses Archiv kann auf diesem Gerät nicht entpackt werden: Die Gast-Archiv-Tools sind für diese Distribution nicht verfügbar oder die Speicherfreigabe mit dem Gast ist deaktiviert.",
+      "es": "Este archivo no se puede extraer en este dispositivo: las herramientas de archivo de invitado no están disponibles para esta distribución, o el almacenamiento compartido con el invitado está desactivado.",
+      "fr": "Cette archive ne peut pas être extraite sur cet appareil : les outils d’archive invités ne sont pas disponibles pour cette distribution, ou le partage de stockage avec l’invité est désactivé.",
+      "hi": "इस संग्रह को इस डिवाइस पर नहीं निकाला जा सकता: इस डिस्ट्रो के लिए गेस्ट आर्काइव टूल्स उपलब्ध नहीं हैं, या गेस्ट के साथ स्टोरेज शेयरिंग बंद है।",
+      "ja": "このアーカイブはこのデバイスでは展開できません：このディストリビューションでゲストアーカイブツールが利用できないか、ゲストとのストレージ共有が無効です。",
+      "ko": "이 아카이브는 이 기기에서 압축을 풀 수 없습니다: 이 배포판에서 게스트 아카이브 도구를 사용할 수 없거나 게스트와 저장소 공유가 꺼져 있습니다.",
+      "pt": "Este arquivo não pode ser extraído neste dispositivo: as ferramentas de arquivo convidado não estão disponíveis para esta distribuição, ou o compartilhamento de armazenamento com o convidado está desativado.",
+      "ru": "Этот архив нельзя извлечь на этом устройстве: гостевые инструменты архивации недоступны для этого дистрибутива или отключён общий доступ к хранилищу для гостя.",
+      "zh": "此压缩包无法在此设备上解压：此发行版不提供客机归档工具，或与客机的存储共享已关闭。"
+     }
+    },
+    {
+     "name": "archive_guest_only",
+     "en": "This archive can only be extracted with the guest archive tools.",
+     "comment": "#959 archive extraction",
+     "args": [],
+     "t": {
+      "ar": "لا يمكن استخراج هذا الأرشيف إلا بأدوات الأرشفة للضيف.",
+      "bn": "এই আর্কাইভটি কেবল গেস্ট আর্কাইভ টুল দিয়েই নিষ্কাশন করা যাবে।",
+      "de": "Dieses Archiv kann nur mit den Gast-Archiv-Tools entpackt werden.",
+      "es": "Este archivo solo se puede extraer con las herramientas de archivo de invitado.",
+      "fr": "Cette archive ne peut être extraite qu’avec les outils d’archive invités.",
+      "hi": "इस संग्रह को केवल गेस्ट आर्काइव टूल्स से ही निकाला जा सकता है।",
+      "ja": "このアーカイブはゲストアーカイブツールでのみ展開できます。",
+      "ko": "이 아카이브는 게스트 아카이브 도구로만 압축을 풀 수 있습니다.",
+      "pt": "Este arquivo só pode ser extraído com as ferramentas de arquivo convidado.",
+      "ru": "Этот архив можно извлечь только гостевыми инструментами архивации.",
+      "zh": "此压缩包只能使用客机归档工具解压。"
+     }
+    },
+    {
+     "name": "archive_install_tools",
+     "en": "Install guest tools",
+     "comment": "#959 archive extraction",
+     "args": [],
+     "t": {
+      "ar": "تثبيت أدوات الضيف",
+      "bn": "গেস্ট টুল ইনস্টল করুন",
+      "de": "Gast-Tools installieren",
+      "es": "Instalar herramientas de invitado",
+      "fr": "Installer les outils invités",
+      "hi": "गेस्ट टूल्स इंस्टॉल करें",
+      "ja": "ゲストツールをインストール",
+      "ko": "게스트 도구 설치",
+      "pt": "Instalar ferramentas convidadas",
+      "ru": "Установить гостевые инструменты",
+      "zh": "安装客机工具"
+     }
+    },
+    {
+     "name": "archive_installing_tools",
+     "en": "Installing the guest archive tools…",
+     "comment": "#959 archive extraction",
+     "args": [],
+     "t": {
+      "ar": "جارٍ تثبيت أدوات الأرشفة للضيف…",
+      "bn": "গেস্ট আর্কাইভ টুল ইনস্টল হচ্ছে…",
+      "de": "Die Gast-Archiv-Tools werden installiert…",
+      "es": "Instalando las herramientas de archivo de invitado…",
+      "fr": "Installation des outils d’archive invités…",
+      "hi": "गेस्ट आर्काइव टूल्स इंस्टॉल हो रहे हैं…",
+      "ja": "ゲストアーカイブツールをインストール中…",
+      "ko": "게스트 아카이브 도구 설치 중…",
+      "pt": "Instalando as ferramentas de arquivo convidado…",
+      "ru": "Установка гостевых инструментов архивации…",
+      "zh": "正在安装客机归档工具…"
+     }
+    },
+    {
+     "name": "archive_install_tools_failed",
+     "en": "Install failed: %1$s",
+     "comment": "#959 archive extraction",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "فشل التثبيت: %1$s",
+      "bn": "ইনস্টল ব্যর্থ হয়েছে: %1$s",
+      "de": "Installation fehlgeschlagen: %1$s",
+      "es": "Error de instalación: %1$s",
+      "fr": "Échec de l’installation : %1$s",
+      "hi": "इंस्टॉल विफल रहा: %1$s",
+      "ja": "インストールに失敗しました: %1$s",
+      "ko": "설치 실패: %1$s",
+      "pt": "Falha na instalação: %1$s",
+      "ru": "Не удалось установить: %1$s",
+      "zh": "安装失败：%1$s"
+     }
     }
    ]
   },

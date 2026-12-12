@@ -19,4 +19,9 @@
     <string name="archive_block_zip_crypto">पुरानी ZipCrypto एन्क्रिप्शन नेटिव रूप से समर्थित नहीं है। इस संग्रह को निकालने के लिए किसी Linux डिस्ट्रो में गेस्ट आर्काइव टूल्स इंस्टॉल करें।</string>
     <string name="archive_block_seven_zip_header">इस 7z संग्रह का हेडर एन्क्रिप्टेड है, जो नेटिव रूप से समर्थित नहीं है। इसे निकालने के लिए किसी Linux डिस्ट्रो में गेस्ट आर्काइव टूल्स इंस्टॉल करें।</string>
     <string name="archive_block_rar">RAR संग्रहों को गेस्ट आर्काइव टूल्स की आवश्यकता है। इसे निकालने के लिए किसी Linux डिस्ट्रो में इंस्टॉल करें।</string>
+    <string name="archive_block_tools_unsupported">इस संग्रह को इस डिवाइस पर नहीं निकाला जा सकता: इस डिस्ट्रो के लिए गेस्ट आर्काइव टूल्स उपलब्ध नहीं हैं, या गेस्ट के साथ स्टोरेज शेयरिंग बंद है।</string>
+    <string name="archive_guest_only">इस संग्रह को केवल गेस्ट आर्काइव टूल्स से ही निकाला जा सकता है।</string>
+    <string name="archive_install_tools">गेस्ट टूल्स इंस्टॉल करें</string>
+    <string name="archive_installing_tools">गेस्ट आर्काइव टूल्स इंस्टॉल हो रहे हैं…</string>
+    <string name="archive_install_tools_failed">इंस्टॉल विफल रहा: %1$s</string>
 </resources>

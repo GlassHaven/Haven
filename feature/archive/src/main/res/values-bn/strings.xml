@@ -19,4 +19,9 @@
     <string name="archive_block_zip_crypto">পুরনো ZipCrypto এনক্রিপশন নেটিভভাবে সমর্থিত নয়। এই আর্কাইভ নিষ্কাশন করতে একটি Linux ডিস্ট্রোতে গেস্ট আর্কাইভ টুল ইনস্টল করুন।</string>
     <string name="archive_block_seven_zip_header">এই 7z আর্কাইভের হেডার এনক্রিপ্টেড, যা নেটিভভাবে সমর্থিত নয়। এটি নিষ্কাশন করতে একটি Linux ডিস্ট্রোতে গেস্ট আর্কাইভ টুল ইনস্টল করুন।</string>
     <string name="archive_block_rar">RAR আর্কাইভের জন্য গেস্ট আর্কাইভ টুল প্রয়োজন। এটি নিষ্কাশন করতে একটি Linux ডিস্ট্রোতে সেটি ইনস্টল করুন।</string>
+    <string name="archive_block_tools_unsupported">এই আর্কাইভটি এই ডিভাইসে নিষ্কাশন করা যাবে না: এই ডিস্ট্রোর জন্য গেস্ট আর্কাইভ টুল পাওয়া যাচ্ছে না, অথবা গেস্টের সাথে স্টোরেজ শেয়ারিং বন্ধ আছে।</string>
+    <string name="archive_guest_only">এই আর্কাইভটি কেবল গেস্ট আর্কাইভ টুল দিয়েই নিষ্কাশন করা যাবে।</string>
+    <string name="archive_install_tools">গেস্ট টুল ইনস্টল করুন</string>
+    <string name="archive_installing_tools">গেস্ট আর্কাইভ টুল ইনস্টল হচ্ছে…</string>
+    <string name="archive_install_tools_failed">ইনস্টল ব্যর্থ হয়েছে: %1$s</string>
 </resources>

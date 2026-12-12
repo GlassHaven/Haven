@@ -19,4 +19,9 @@
     <string name="archive_block_zip_crypto">Legacy ZipCrypto encryption is not supported natively. Install the guest archive tools in a Linux distro to extract this archive.</string>
     <string name="archive_block_seven_zip_header">This 7z archive has an encrypted header, which is not supported natively. Install the guest archive tools in a Linux distro to extract it.</string>
     <string name="archive_block_rar">RAR archives require the guest archive tools. Install them in a Linux distro to extract this archive.</string>
+    <string name="archive_block_tools_unsupported">This archive cannot be extracted on this device: the guest archive tools are not available for this distro, or storage sharing with the guest is off.</string>
+    <string name="archive_guest_only">This archive can only be extracted with the guest archive tools.</string>
+    <string name="archive_install_tools">Install guest tools</string>
+    <string name="archive_installing_tools">Installing the guest archive tools…</string>
+    <string name="archive_install_tools_failed">Install failed: %1$s</string>
 </resources>

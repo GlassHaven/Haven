@@ -3,9 +3,11 @@ package sh.haven.core.local.proot
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
+import org.junit.Assert.fail
 import org.junit.Test
 import java.io.File
 import java.nio.file.Files
+import java.util.zip.CRC32
 import java.util.zip.ZipEntry
 import java.util.zip.ZipOutputStream
 
@@ -15,6 +17,11 @@ import java.util.zip.ZipOutputStream
  * written), absolute-path refusal, symlink entries inert (never created as
  * links, and nothing resolves through a pre-existing outside symlink),
  * per-entry and total size caps, and the plain happy path.
+ *
+ * The hand-rolled parser's rulings get their own pins: central-directory-only
+ * truth for streamed (data-descriptor) entries, zip64, comment-aware EOCD
+ * scan, multi-disk refusal, metadata caps, blank-name skipping, CRC policy
+ * (verify when non-zero, skip when zero — WinZip AE-2), and duplicate names.
  */
 class SafeZipExtractorTest {
 
@@ -222,5 +229,317 @@ class SafeZipExtractorTest {
         } finally {
             dir.deleteRecursively()
         }
+    }
+
+    // region parser pins (step 1)
+
+    @Test
+    fun `a streamed entry carries a data descriptor and zeroed local sizes`() {
+        val dir = tempDir("haven-zip-dd")
+        try {
+            val zip = File(dir, "dd.zip")
+            val content = "streamed".toByteArray()
+            buildZip(zip, listOf("f.txt" to content))
+            val bytes = zip.readBytes()
+            // The first local header sits at offset 0: flag bit 3 set, sizes
+            // zeroed — the central directory is the only trustworthy source.
+            assertEquals(0x04034b50L, le32(bytes, 0))
+            val flags = le16(bytes, 6)
+            assertTrue("expected the data-descriptor flag (bit 3)", flags and 0x0008 != 0)
+            assertEquals(0L, le32(bytes, 18))
+            assertEquals(0L, le32(bytes, 22))
+            // Central-directory record carries the truth.
+            val eocd = findEocd(bytes)
+            val cdOff = le32(bytes, eocd + 16).toInt()
+            assertEquals(content.size.toLong(), le32(bytes, cdOff + 24)) // usize
+            assertTrue("compressed size should be set", le32(bytes, cdOff + 20) > 0)
+            // And the archive extracts through the descriptor path.
+            val outcome = extractZipSafely(zip, File(dir, "out"))
+            assertTrue("expected success, got $outcome", outcome is ZipExtractOutcome.Success)
+            assertEquals("streamed", File(File(dir, "out"), "f.txt").readText())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a zip64 archive extracts correctly`() {
+        val dir = tempDir("haven-zip-z64")
+        try {
+            // Hand-crafted fixture (zip64.zip): neither android.jar nor the
+            // host JDKs expose Zip64Mode, and CPython's force_zip64 skips
+            // the extension for small entries — so the sentinel-bearing
+            // archive is packed byte-wise and committed as a resource.
+            val zip = resourceToTemp("zip64.zip", dir)
+            val bytes = zip.readBytes()
+            // The zip64 EOCD record and its locator must be present, and the
+            // regular EOCD must carry the sentinels that trigger the zip64 path.
+            assertTrue("expected a zip64 EOCD record", containsSig(bytes, 0x06064b50))
+            assertTrue("expected a zip64 EOCD locator", containsSig(bytes, 0x07064b50))
+            val eocd = findEocd(bytes)
+            assertEquals(0xFFFFFFFFL, le32(bytes, eocd + 12))
+            assertEquals(0xFFFFFFFFL, le32(bytes, eocd + 16))
+            val outcome = extractZipSafely(zip, File(dir, "out"))
+            assertTrue("expected success, got $outcome", outcome is ZipExtractOutcome.Success)
+            outcome as ZipExtractOutcome.Success
+            assertEquals(1, outcome.files)
+            assertEquals(13L, outcome.bytes)
+            assertEquals("zip64 payload", File(File(dir, "out"), "big.txt").readText())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `an archive comment is skipped, and a lying comment length is refused`() {
+        val dir = tempDir("haven-zip-comment")
+        try {
+            val zip = File(dir, "commented.zip")
+            ZipOutputStream(zip.outputStream()).use { zos ->
+                zos.setComment("a comment long enough to exercise the EOCD backward scan")
+                zos.putNextEntry(ZipEntry("c.txt"))
+                zos.write("commented".toByteArray())
+                zos.closeEntry()
+            }
+            val outcome = extractZipSafely(zip, File(dir, "out"))
+            assertTrue("expected success, got $outcome", outcome is ZipExtractOutcome.Success)
+            assertEquals("commented", File(File(dir, "out"), "c.txt").readText())
+
+            // A recorded comment length that does not match the remaining
+            // bytes must not be trusted: no valid EOCD remains.
+            val bytes = zip.readBytes()
+            val eocd = findEocd(bytes)
+            bytes[eocd + 20] = 0xFF.toByte()
+            bytes[eocd + 21] = 0xFF.toByte()
+            zip.writeBytes(bytes)
+            val bad = extractZipSafely(zip, File(dir, "out2"))
+            assertTrue("expected failure, got $bad", bad is ZipExtractOutcome.Failure)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a multi-disk archive is refused`() {
+        val dir = tempDir("haven-zip-multidisk")
+        try {
+            val zip = File(dir, "split.zip")
+            buildZip(zip, listOf("f.txt" to "x".toByteArray()))
+            val bytes = zip.readBytes()
+            val eocd = findEocd(bytes)
+            bytes[eocd + 4] = 1 // number of this disk
+            zip.writeBytes(bytes)
+            val outcome = extractZipSafely(zip, File(dir, "out"))
+            assertTrue("expected failure, got $outcome", outcome is ZipExtractOutcome.Failure)
+            assertFalse(File(dir, "out").exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `the central-directory metadata caps are enforced`() {
+        val dir = tempDir("haven-zip-caps")
+        try {
+            val zip = File(dir, "caps.zip")
+            buildZip(
+                zip,
+                listOf(
+                    "one.txt" to "1".toByteArray(),
+                    "two.txt" to "2".toByteArray(),
+                ),
+            )
+            try {
+                parseZip(zip, maxEntries = 1)
+                fail("expected a ZipFormatException for the entry-count cap")
+            } catch (e: ZipFormatException) {
+                assertTrue("unexpected message: ${e.message}", e.message!!.contains("entries"))
+            }
+            try {
+                parseZip(zip, maxCdBytes = 10)
+                fail("expected a ZipFormatException for the central-directory cap")
+            } catch (e: ZipFormatException) {
+                assertTrue("unexpected message: ${e.message}", e.message!!.contains("central directory"))
+            }
+            assertEquals(2, parseZip(zip).size)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a blank entry name is skipped`() {
+        val dir = tempDir("haven-zip-blank")
+        try {
+            val zip = File(dir, "blank.zip")
+            buildZip(
+                zip,
+                listOf(
+                    " " to "ignored".toByteArray(),
+                    "kept.txt" to "kept".toByteArray(),
+                ),
+            )
+            val target = File(dir, "out")
+            val outcome = extractZipSafely(zip, target)
+            assertTrue("expected success, got $outcome", outcome is ZipExtractOutcome.Success)
+            outcome as ZipExtractOutcome.Success
+            assertEquals(1, outcome.files)
+            assertEquals("kept", File(target, "kept.txt").readText())
+            assertFalse(File(target, " ").exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a tampered stored entry fails CRC verification`() {
+        val dir = tempDir("haven-zip-crc")
+        try {
+            val zip = File(dir, "crc.zip")
+            val content = "TAMPER-ME-PLEASE".toByteArray()
+            val crcValue = CRC32().apply { update(content) }.value
+            ZipOutputStream(zip.outputStream()).use { zos ->
+                val entry = ZipEntry("f.txt").apply {
+                    method = ZipEntry.STORED
+                    size = content.size.toLong()
+                    compressedSize = content.size.toLong()
+                    crc = crcValue
+                }
+                zos.putNextEntry(entry)
+                zos.write(content)
+                zos.closeEntry()
+            }
+            // Flip one stored content byte in place (stored data appears once).
+            val bytes = zip.readBytes()
+            val at = indexOf(bytes, content)
+            assertTrue("content bytes not found in the archive", at >= 0)
+            bytes[at] = (bytes[at].toInt() xor 0x01).toByte()
+            zip.writeBytes(bytes)
+            val target = File(dir, "out")
+            val outcome = extractZipSafely(zip, target)
+            assertTrue("expected failure, got $outcome", outcome is ZipExtractOutcome.Failure)
+            assertFalse(File(target, "f.txt").exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `a zero stored CRC skips verification`() {
+        val dir = tempDir("haven-zip-crc0")
+        try {
+            val zip = File(dir, "crc0.zip")
+            buildZip(zip, listOf("f.txt" to "no crc stored".toByteArray()))
+            // Zero the first central-directory record's CRC field (WinZip
+            // AE-2 style): the entry must extract without verification.
+            val bytes = zip.readBytes()
+            val eocd = findEocd(bytes)
+            val cdOff = le32(bytes, eocd + 16).toInt()
+            for (i in 0 until 4) bytes[cdOff + 16 + i] = 0
+            zip.writeBytes(bytes)
+            val target = File(dir, "out")
+            val outcome = extractZipSafely(zip, target)
+            assertTrue("expected success, got $outcome", outcome is ZipExtractOutcome.Success)
+            assertEquals("no crc stored", File(target, "f.txt").readText())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `duplicate entry names stay legal`() {
+        val dir = tempDir("haven-zip-dup")
+        try {
+            val zip = File(dir, "dup.zip")
+            buildZip(zip, listOf("dup.txt" to "payload".toByteArray()))
+            // ZipOutputStream refuses duplicate names, so the second central
+            // directory record is duplicated by hand — both records point at
+            // the same local header, exactly like producers that write the
+            // same name twice.
+            val bytes = zip.readBytes()
+            val eocd = findEocd(bytes)
+            val cdOff = le32(bytes, eocd + 16).toInt()
+            val cdSize = le32(bytes, eocd + 12).toInt()
+            val nameLen = le16(bytes, cdOff + 28)
+            val extraLen = le16(bytes, cdOff + 30)
+            val commentLen = le16(bytes, cdOff + 32)
+            val recLen = 46 + nameLen + extraLen + commentLen
+            val record = bytes.copyOfRange(cdOff, cdOff + recLen)
+            val patched = bytes.copyOf(bytes.size + recLen)
+            System.arraycopy(bytes, eocd, patched, eocd + recLen, bytes.size - eocd)
+            System.arraycopy(record, 0, patched, cdOff + cdSize, recLen)
+            val newEocd = eocd + recLen
+            val entries = le16(patched, newEocd + 10) + 1
+            patched[newEocd + 10] = (entries and 0xFF).toByte()
+            patched[newEocd + 11] = ((entries shr 8) and 0xFF).toByte()
+            val newCdSize = cdSize + recLen
+            for (i in 0 until 4) {
+                patched[newEocd + 12 + i] = ((newCdSize shr (8 * i)) and 0xFF).toByte()
+            }
+            val dup = File(dir, "dup2.zip")
+            dup.writeBytes(patched)
+            val target = File(dir, "out")
+            val outcome = extractZipSafely(dup, target)
+            assertTrue("expected success, got $outcome", outcome is ZipExtractOutcome.Success)
+            outcome as ZipExtractOutcome.Success
+            assertEquals(2, outcome.files)
+            assertEquals("payload", File(target, "dup.txt").readText())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    // endregion
+
+    private fun resourceToTemp(name: String, dir: File): File {
+        val out = File(dir, name)
+        javaClass.getResourceAsStream("/zip/$name").use { input ->
+            requireNotNull(input) { "fixture /zip/$name missing" }
+            out.outputStream().use { input.copyTo(it) }
+        }
+        return out
+    }
+
+    private fun le16(bytes: ByteArray, at: Int): Int =
+        (bytes[at].toInt() and 0xFF) or ((bytes[at + 1].toInt() and 0xFF) shl 8)
+
+    private fun le32(bytes: ByteArray, at: Int): Long =
+        (bytes[at].toLong() and 0xFF) or
+            ((bytes[at + 1].toLong() and 0xFF) shl 8) or
+            ((bytes[at + 2].toLong() and 0xFF) shl 16) or
+            ((bytes[at + 3].toLong() and 0xFF) shl 24)
+
+    private fun findEocd(bytes: ByteArray): Int {
+        var i = bytes.size - 22
+        while (i >= 0) {
+            if (bytes[i] == 0x50.toByte() && bytes[i + 1] == 0x4b.toByte() &&
+                bytes[i + 2] == 0x05.toByte() && bytes[i + 3] == 0x06.toByte()
+            ) {
+                return i
+            }
+            i--
+        }
+        throw AssertionError("no EOCD found")
+    }
+
+    private fun containsSig(bytes: ByteArray, sig: Int): Boolean =
+        indexOf(
+            bytes,
+            byteArrayOf(
+                (sig and 0xFF).toByte(),
+                ((sig shr 8) and 0xFF).toByte(),
+                ((sig shr 16) and 0xFF).toByte(),
+                ((sig shr 24) and 0xFF).toByte(),
+            ),
+        ) >= 0
+
+    private fun indexOf(haystack: ByteArray, needle: ByteArray): Int {
+        outer@ for (i in 0..haystack.size - needle.size) {
+            for (j in needle.indices) {
+                if (haystack[i + j] != needle[j]) continue@outer
+            }
+            return i
+        }
+        return -1
     }
 }

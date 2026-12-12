@@ -16,7 +16,11 @@ import java.util.zip.InflaterInputStream
  * Clean-room 7z reader. Freely-licensable in-APK extraction for the formats
  * 7-Zip writes with methods we can decode from bundled (0BSD xz-java) and JDK
  * primitives: LZMA2, LZMA1, raw Deflate and store/Copy. RAR is out of scope
- * (unRAR is license-restricted); encrypted archives are out of scope.
+ * (unRAR is license-restricted). Header-encrypted archives (`-mhe=on`) are
+ * detected and reported — [list7zEntries] returns
+ * [SevenZipListOutcome.HeaderEncrypted], [extract7zSafely] refuses before
+ * writing — and routed to the guest tools by [routeArchive]; 7z has no
+ * content encryption, so the header is the only encrypted part there is.
  *
  * Hygiene mirrors [extractZipSafely]: a pre-pass refuses absolute paths and
  * zip-slip (and over-declared sizes) before a single byte is written, entries
@@ -48,6 +52,11 @@ fun extract7zSafely(
                     "Could not read the archive: ${e.message ?: e.javaClass.simpleName}",
                 )
             }
+            if (model.headerEncrypted) {
+                return@use ZipExtractOutcome.Failure(
+                    "The archive header is encrypted; native 7z extraction cannot read it",
+                )
+            }
             prepassSevenZip(model, root, limits)?.let { return@use it }
             if (!targetDir.exists() && !targetDir.mkdirs() && !targetDir.exists()) {
                 return@use ZipExtractOutcome.Failure(
@@ -58,6 +67,65 @@ fun extract7zSafely(
         }
     } catch (e: Exception) {
         ZipExtractOutcome.Failure("Could not read the archive: ${e.message ?: e.javaClass.simpleName}")
+    }
+}
+
+/** One [list7zEntries] entry, decoded for display. */
+data class SevenZipEntryInfo(
+    val name: String,
+    val size: Long,
+    val isDirectory: Boolean,
+)
+
+/** What the native reader can do with a 7z archive — the listing outcome and router input. */
+sealed interface SevenZipListOutcome {
+    /** Parsed; [entries] are the archive's files and directories, in archive order. */
+    data class Success(val entries: List<SevenZipEntryInfo>) : SevenZipListOutcome
+
+    /**
+     * Header-encrypted (`7z a -mhe=on`): names and sizes live inside the
+     * cipher wrapper. 7z has no content encryption, so this is the only
+     * encrypted-7z case there is.
+     */
+    data object HeaderEncrypted : SevenZipListOutcome
+
+    /** Corrupt, unreadable, missing, or unsupported (multi-coder folders, etc.). */
+    data class Failure(val reason: String) : SevenZipListOutcome
+}
+
+/**
+ * List a 7z archive's entries without extracting them — the read-side
+ * counterpart of [extract7zSafely], for the archive UI's entry listing and
+ * the router's encrypted-header detection.
+ *
+ * The same caps and refusals apply as extraction (listing is attack surface):
+ * a corrupt, over-cap, or unsupported archive is a [SevenZipListOutcome.Failure],
+ * never a throw, and a header-encrypted archive is
+ * [SevenZipListOutcome.HeaderEncrypted]. Blocking file I/O: dispatch from
+ * the UI.
+ */
+fun list7zEntries(file: File): SevenZipListOutcome {
+    if (!file.isFile) return SevenZipListOutcome.Failure("Archive not found: ${file.path}")
+    return try {
+        RandomAccessFile(file, "r").use { raf ->
+            val model = parseSevenZip(raf)
+            if (model.headerEncrypted) {
+                SevenZipListOutcome.HeaderEncrypted
+            } else {
+                SevenZipListOutcome.Success(
+                    model.entries.map { e ->
+                        val size = if (e.folderIndex >= 0) {
+                            model.folders[e.folderIndex].substreamSizes.getOrNull(e.subIndex) ?: 0L
+                        } else {
+                            0L // directories and empty files carry no substream
+                        }
+                        SevenZipEntryInfo(name = e.name, size = size, isDirectory = e.isDirectory)
+                    },
+                )
+            }
+        }
+    } catch (e: Exception) {
+        SevenZipListOutcome.Failure("Could not read the archive: ${e.message ?: e.javaClass.simpleName}")
     }
 }
 
@@ -95,6 +163,12 @@ private class EntryModel(
 private class SevenZipModel(
     val folders: List<FolderModel>,
     val entries: List<EntryModel>,
+    /**
+     * True for a header-encrypted archive (`7z a -mhe=on`): the names, sizes
+     * and timestamps live inside the cipher wrapper, so [folders] and
+     * [entries] are empty and nothing could be read in the clear.
+     */
+    val headerEncrypted: Boolean = false,
 )
 
 // endregion
@@ -220,7 +294,14 @@ private fun parseSevenZip(raf: RandomAccessFile): SevenZipModel {
     // Branch on the first header byte: 0x01 plain, 0x17 encoded (LZMA1/etc. blob).
     val headerBytes = when (block[0].toInt() and 0xFF) {
         0x01 -> block
-        0x17 -> decodeEncodedHeader(raf, block)
+        0x17 -> {
+            if (peekHeaderEncryption(block)) {
+                // Header-encrypted wrapper: report it instead of decoding —
+                // the cipher needs a password this reader does not take.
+                return SevenZipModel(emptyList(), emptyList(), headerEncrypted = true)
+            }
+            decodeEncodedHeader(raf, block)
+        }
         else -> throw SevenZipFormatException(
             "unsupported 7z header type 0x%02x".format(block[0].toInt() and 0xFF),
         )
@@ -266,6 +347,71 @@ private fun MetaReader.u64Fixed(): Long {
     var v = 0L
     for (i in 0 until 8) v = v or ((byte().toLong() and 0xFF) shl (8 * i))
     return v
+}
+
+/**
+ * The 7z header-encryption cipher coder id, written by 7-Zip for
+ * `7z a -mhe=on` archives: a wrapper folder whose coders are this cipher
+ * plus the header compressor. 7z has no *content* encryption — 7-Zip
+ * refuses `-m=AES256` on entry data (E_INVALIDARG) — so the header is the
+ * only part an encrypted 7z hides.
+ */
+private val SEVEN_ZIP_HEADER_CIPHER_ID = byteArrayOf(0x06, 0xF1.toByte(), 0x07, 0x01)
+
+/**
+ * Bounded scan of an encoded-header (0x17) wrapper's StreamsInfo: walk the
+ * first folder's coders looking for [SEVEN_ZIP_HEADER_CIPHER_ID]. Deliberately
+ * stops at the coders — a multi-coder folder stores bind-pair / packed-stream
+ * framing between the last coder and kCodersUnPackSize whose exact layout no
+ * fixture pins, and detection never needs those bytes: a cipher is always a
+ * coder id, and the wrapper always has a single folder.
+ *
+ * Never throws — a malformed or unexpected wrapper reports "not detected"
+ * and lets the regular parse produce the precise error.
+ */
+private fun peekHeaderEncryption(block: ByteArray): Boolean {
+    val r = MetaReader(block, 1) // skip the 0x17 kEncodedHeader byte
+    return try {
+        if (r.peek() == 0x06) { // PackInfo — consume through its kEnd
+            r.byte()
+            r.u64() // packPos
+            val numPack = r.u64()
+            if (numPack < 1 || numPack > 4) return false // a wrapper has one pack stream
+            if (r.peek() == 0x09) { // pack sizes
+                r.byte()
+                repeat(numPack.toInt()) { r.u64() }
+            }
+            if (r.peek() == 0x0A) { // pack-stream CRCs
+                r.byte()
+                parseDigests(r, numPack.toInt())
+            }
+            r.expect(0x00)
+        }
+        if (r.peek() != 0x07) return false // UnpackInfo
+        r.byte()
+        if (r.peek() != 0x0B) return false // kFolder
+        r.byte()
+        r.u64() // numFolders — only the first folder can hold the wrapper
+        if (r.byte() != 0) return false // external coders
+        val numCoders = r.u64()
+        if (numCoders < 1 || numCoders > 16) return false
+        for (i in 0 until numCoders.toInt()) {
+            val flags = r.byte()
+            val idSize = flags and 0x0F
+            if (idSize == 0 || idSize > 16) return false
+            val id = r.take(idSize)
+            if (flags and 0x10 != 0) return false // complex coder: stop scanning
+            if (flags and 0x20 != 0) {
+                val propsSize = r.u64()
+                if (propsSize < 0 || propsSize > (1 shl 20)) return false
+                r.take(propsSize.toInt())
+            }
+            if (id.contentEquals(SEVEN_ZIP_HEADER_CIPHER_ID)) return true
+        }
+        false
+    } catch (e: Exception) {
+        false
+    }
 }
 
 private fun decodeEncodedHeader(raf: RandomAccessFile, block: ByteArray): ByteArray {

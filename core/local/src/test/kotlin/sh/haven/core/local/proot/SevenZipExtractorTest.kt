@@ -227,4 +227,84 @@ class SevenZipExtractorTest {
     }
 
     // endregion
+
+    // region: listing & routing support
+
+    @Test
+    fun `listing a stored 7z reports both entries with their sizes`() {
+        val dir = tempDir("haven-7z-list-store")
+        try {
+            val archive = copyFixture(dir, "store.7z")
+            val outcome = list7zEntries(archive)
+            assertTrue("expected success, got $outcome", outcome is SevenZipListOutcome.Success)
+            val entries = (outcome as SevenZipListOutcome.Success).entries
+            val byName = entries.associate { it.name to it.size }
+            assertEquals(setOf("plain.txt", "second.txt"), byName.keys)
+            assertEquals(15L, byName["plain.txt"])
+            assertEquals(25L, byName["second.txt"])
+            assertTrue(entries.none { it.isDirectory })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `listing an lzma2 plain-header 7z reports the single entry`() {
+        val dir = tempDir("haven-7z-list-lzma2")
+        try {
+            val archive = copyFixture(dir, "lzma2-plain-header.7z")
+            val outcome = list7zEntries(archive)
+            assertTrue("expected success, got $outcome", outcome is SevenZipListOutcome.Success)
+            val entries = (outcome as SevenZipListOutcome.Success).entries
+            assertEquals(1, entries.size)
+            assertEquals("comp.txt", entries[0].name)
+            assertEquals(1164890L, entries[0].size)
+            assertFalse(entries[0].isDirectory)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `listing a header-encrypted 7z reports HeaderEncrypted`() {
+        val dir = tempDir("haven-7z-list-mhe")
+        try {
+            val archive = copyFixture(dir, "encrypted-mhe.7z")
+            val outcome = list7zEntries(archive)
+            assertEquals(SevenZipListOutcome.HeaderEncrypted, outcome)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `extracting a header-encrypted 7z fails without creating the target directory`() {
+        val dir = tempDir("haven-7z-mhe-extract")
+        try {
+            val archive = copyFixture(dir, "encrypted-mhe.7z")
+            val target = File(dir, "out")
+            val outcome = extract7zSafely(archive, target)
+            assertTrue("expected failure, got $outcome", outcome is ZipExtractOutcome.Failure)
+            assertTrue(
+                "the refusal should mention encryption: $outcome",
+                (outcome as ZipExtractOutcome.Failure).reason.contains("encrypted"),
+            )
+            assertFalse("the target directory must not be created", target.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `listing a missing 7z is a failure, not a throw`() {
+        val dir = tempDir("haven-7z-list-missing")
+        try {
+            val outcome = list7zEntries(File(dir, "nope.7z"))
+            assertTrue("expected failure, got $outcome", outcome is SevenZipListOutcome.Failure)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    // endregion
 }

@@ -3,10 +3,12 @@ package sh.haven.core.usb.massstorage
 import org.junit.Assert.assertArrayEquals
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import java.io.DataInputStream
 import java.io.DataOutputStream
+import java.net.BindException
 import java.net.InetAddress
 import java.net.InetSocketAddress
 import java.net.ServerSocket
@@ -321,11 +323,26 @@ class NbdServerTest {
         val port = server.port
         assertTrue(port > 0)
         server.stop()
-        // The port must be free again: bind it in the test process.
-        val probe = ServerSocket()
-        probe.reuseAddress = true
-        probe.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), port))
-        probe.close()
+        // The port must be free again: bind it in the test process. On a
+        // loaded runner the kernel may hand the just-freed ephemeral port to
+        // another transient socket, and SO_REUSEADDR does not preempt a live
+        // socket — so retry briefly. A listener that stop() truly failed to
+        // close outlasts the retries and still fails the assertion.
+        var bindError: BindException? = null
+        for (attempt in 0 until 40) {
+            try {
+                ServerSocket().use { probe ->
+                    probe.reuseAddress = true
+                    probe.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), port))
+                }
+                bindError = null
+                break
+            } catch (e: BindException) {
+                bindError = e
+                Thread.sleep(50)
+            }
+        }
+        assertNull("port $port was still bound after 40 attempts", bindError)
         assertFalse(server.isRunning)
     }
 

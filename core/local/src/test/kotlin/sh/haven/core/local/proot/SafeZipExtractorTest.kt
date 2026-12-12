@@ -6,6 +6,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Assert.fail
 import org.junit.Test
 import java.io.File
+import java.nio.charset.Charset
 import java.nio.file.Files
 import java.util.zip.CRC32
 import java.util.zip.ZipEntry
@@ -22,6 +23,11 @@ import java.util.zip.ZipOutputStream
  * truth for streamed (data-descriptor) entries, zip64, comment-aware EOCD
  * scan, multi-disk refusal, metadata caps, blank-name skipping, CRC policy
  * (verify when non-zero, skip when zero — WinZip AE-2), and duplicate names.
+ *
+ * The listing surface (#959 step 2) gets its own pins: CP437 name decoding
+ * through the hand-rolled table, UTF-8-flag precedence over the selector,
+ * the AES / ZipCrypto / plain classification badges, and the runtime
+ * charset filter.
  */
 class SafeZipExtractorTest {
 
@@ -486,6 +492,108 @@ class SafeZipExtractorTest {
             assertEquals("payload", File(target, "dup.txt").readText())
         } finally {
             dir.deleteRecursively()
+        }
+    }
+
+    // endregion
+
+    // region listing pins (step 2)
+
+    @Test
+    fun `listing decodes cp437 names with the cp437 selector and by default`() {
+        val dir = tempDir("haven-zip-list-cp437")
+        try {
+            val zip = resourceToTemp("cp437-name.zip", dir)
+            val entries = listZipEntries(zip)
+            assertEquals(listOf("Çäöüñ.txt", "plain.txt"), entries.map { it.name })
+            val explicit = listZipEntries(zip, ZipNameEncoding.CP437)
+            assertEquals(entries.map { it.name }, explicit.map { it.name })
+            assertTrue(entries.all { it.classification == ZipEntryClassification.PLAIN })
+            assertTrue(entries.none { it.isDirectory })
+            assertTrue(entries.all { it.method == 0 && it.flags and 0x0001 == 0 })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `listing replaces undecodable cp437 bytes under the utf8 selector`() {
+        val dir = tempDir("haven-zip-list-utf8")
+        try {
+            val zip = resourceToTemp("cp437-name.zip", dir)
+            val entries = listZipEntries(zip, ZipNameEncoding.UTF_8)
+            // The five CP437 high bytes are invalid UTF-8: one replacement
+            // char each, and demonstrably not the CP437 decoding.
+            assertEquals("\uFFFD\uFFFD\uFFFD\uFFFD\uFFFD.txt", entries[0].name)
+            assertEquals("plain.txt", entries[1].name)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `utf8-flagged entries decode as utf8 regardless of selector`() {
+        val dir = tempDir("haven-zip-list-utf8flag")
+        try {
+            val zip = File(dir, "utf8.zip")
+            buildZip(zip, listOf("café.txt" to "x".toByteArray()))
+            // The JDK sets the language-encoding flag (bit 11) and writes the
+            // name as UTF-8; the flag must win over the selector.
+            assertEquals("café.txt", listZipEntries(zip, ZipNameEncoding.CP437)[0].name)
+            assertEquals("café.txt", listZipEntries(zip, ZipNameEncoding.UTF_8)[0].name)
+            assertEquals("café.txt", listZipEntries(zip, ZipNameEncoding.ISO_8859_1)[0].name)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `classification badges aes zipcrypto and plain entries`() {
+        val dir = tempDir("haven-zip-list-class")
+        try {
+            val aes = resourceToTemp("aes128-deflate.zip", dir)
+            val aesEntries = listZipEntries(aes)
+            assertTrue("aes fixture should have entries", aesEntries.isNotEmpty())
+            // Directory entries are never encrypted; only the file entries are AES.
+            val aesFiles = aesEntries.filter { !it.isDirectory }
+            assertTrue(aesFiles.isNotEmpty())
+            assertTrue(aesFiles.all { it.classification == ZipEntryClassification.AES })
+            assertTrue(aesFiles.all { it.method == 99 && it.flags and 0x0001 != 0 })
+            assertTrue(
+                "directory entries stay plain",
+                aesEntries.filter { it.isDirectory }.all { it.classification == ZipEntryClassification.PLAIN },
+            )
+
+            val zc = resourceToTemp("zipcrypto.zip", dir)
+            val zcEntries = listZipEntries(zc)
+            assertTrue("zipcrypto fixture should have entries", zcEntries.isNotEmpty())
+            assertTrue(zcEntries.all { it.classification == ZipEntryClassification.ZIP_CRYPTO })
+            assertTrue(zcEntries.all { it.method != 99 && it.flags and 0x0001 != 0 })
+
+            val plainZip = File(dir, "plain.zip")
+            buildZip(plainZip, listOf("dir/" to null, "dir/a.txt" to "a".toByteArray()))
+            val plain = listZipEntries(plainZip)
+            assertEquals(2, plain.size)
+            assertTrue(plain[0].isDirectory)
+            assertFalse(plain[1].isDirectory)
+            assertTrue(plain.all { it.classification == ZipEntryClassification.PLAIN })
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `runtime charset filter matches the registry except for hand-rolled cp437`() {
+        // CP437 and UTF-8 are always available (hand-rolled table / spec-required).
+        assertTrue(ZipNameEncoding.CP437.isSupportedOnThisRuntime)
+        assertTrue(ZipNameEncoding.UTF_8.isSupportedOnThisRuntime)
+        for (e in ZipNameEncoding.entries) {
+            if (e == ZipNameEncoding.CP437) continue
+            assertEquals(
+                "support mismatch for ${e.charsetName}",
+                Charset.isSupported(e.charsetName),
+                e.isSupportedOnThisRuntime,
+            )
         }
     }
 

@@ -2,6 +2,7 @@ package sh.haven.core.local.proot
 
 import java.io.File
 import java.io.RandomAccessFile
+import java.nio.charset.Charset
 import java.util.zip.CRC32
 import java.util.zip.Inflater
 
@@ -142,10 +143,153 @@ fun extractZipSafely(
     }
 }
 
+// region: listing
+
+/**
+ * How to decode entry-name raw bytes for archives that do NOT set the UTF-8
+ * language-encoding flag. The choice is display-only — extraction keeps its
+ * byte-transparent decoding — and the UI should filter options through
+ * [ZipNameEncoding.isSupportedOnThisRuntime]: Android's charset registry
+ * carries none of the CJK charsets and no CP437 at all.
+ */
+enum class ZipNameEncoding(val charsetName: String) {
+    /**
+     * IBM PC OEM code page, decoded through the hand-rolled table below —
+     * always available, because neither the Android nor the JDK charset
+     * registry includes CP437.
+     */
+    CP437("CP437"),
+
+    /** The language-encoding flag's charset; wins over the selector when the flag is set. */
+    UTF_8("UTF-8"),
+
+    /** Byte-transparent fallback; always available. */
+    ISO_8859_1("ISO-8859-1"),
+
+    GBK("GBK"),
+    GB18030("GB18030"),
+    SHIFT_JIS("Shift_JIS"),
+    EUC_JP("EUC-JP"),
+    BIG5("Big5"),
+    ;
+
+    /**
+     * CP437 is always supported (hand-rolled table); the rest depend on the
+     * runtime's charset registry, so a full-charset JVM offers more than a
+     * phone does.
+     */
+    val isSupportedOnThisRuntime: Boolean
+        get() = this == CP437 || Charset.isSupported(charsetName)
+}
+
+/** What the native reader can do with an entry — a listing badge and router input. */
+enum class ZipEntryClassification {
+    /** Not encrypted; the native reader extracts it. */
+    PLAIN,
+
+    /** WinZip AES (compression method 99). Listed only for now; decryption is a later step. */
+    AES,
+
+    /**
+     * The encryption flag on any method other than 99 — in practice legacy
+     * ZipCrypto. Not decryptable natively.
+     */
+    ZIP_CRYPTO,
+}
+
+/** One [listZipEntries] entry, decoded for display. */
+data class ZipEntryInfo(
+    val name: String,
+    val compressedSize: Long,
+    val uncompressedSize: Long,
+    val method: Int,
+    val flags: Int,
+    val isDirectory: Boolean,
+    val classification: ZipEntryClassification,
+)
+
+/**
+ * List a zip archive's entries without extracting them — the read-side
+ * counterpart of [extractZipSafely], for the archive UI's entry listing,
+ * encoding-selector preview, and encrypted-entry badges.
+ *
+ * Names decode per [nameEncoding]: an entry carrying the UTF-8
+ * language-encoding flag always decodes as UTF-8; every other entry decodes
+ * with the selected charset (CP437 through the hand-rolled table). An
+ * encoding the runtime does not support falls back to ISO-8859-1, so
+ * listing never fails on charset availability.
+ *
+ * The metadata caps apply here too — listing is attack surface — and a
+ * corrupt, multi-disk, or over-cap archive throws [ZipFormatException].
+ * Blocking file I/O: dispatch from the UI.
+ */
+fun listZipEntries(
+    file: File,
+    nameEncoding: ZipNameEncoding = ZipNameEncoding.CP437,
+): List<ZipEntryInfo> = parseZip(file).map { e ->
+    val classification = when {
+        e.flags and FLAG_ENCRYPTED == 0 -> ZipEntryClassification.PLAIN
+        e.method == METHOD_AES -> ZipEntryClassification.AES
+        else -> ZipEntryClassification.ZIP_CRYPTO
+    }
+    ZipEntryInfo(
+        name = decodeZipNameFor(raw = e.rawName, flags = e.flags, encoding = nameEncoding),
+        compressedSize = e.compressedSize,
+        uncompressedSize = e.uncompressedSize,
+        method = e.method,
+        flags = e.flags,
+        isDirectory = e.isDirectory,
+        classification = classification,
+    )
+}
+
+/**
+ * CP437 → Unicode, indexed by byte. Android's charset registry has no
+ * CP437, so OEM-era names cannot be decoded through `Charset`; this table
+ * is the fallback. Cross-checked against the standard code page: glibc and
+ * CPython agree on all 256 slots, and re-encoding these characters
+ * reproduces bytes 0x00–0xFF exactly.
+ */
+private val CP437_TABLE: CharArray = charArrayOf(
+        '\u0000', '\u0001', '\u0002', '\u0003', '\u0004', '\u0005', '\u0006', '\u0007', '\u0008', '\u0009', '\u000a', '\u000b', '\u000c', '\u000d', '\u000e', '\u000f',
+        '\u0010', '\u0011', '\u0012', '\u0013', '\u0014', '\u0015', '\u0016', '\u0017', '\u0018', '\u0019', '\u001a', '\u001b', '\u001c', '\u001d', '\u001e', '\u001f',
+        ' ', '!', '\u0022', '#', '\u0024', '%', '&', '\u0027', '(', ')', '*', '+', ',', '-', '.', '/',
+        '0', '1', '2', '3', '4', '5', '6', '7', '8', '9', ':', ';', '<', '=', '>', '?',
+        '@', 'A', 'B', 'C', 'D', 'E', 'F', 'G', 'H', 'I', 'J', 'K', 'L', 'M', 'N', 'O',
+        'P', 'Q', 'R', 'S', 'T', 'U', 'V', 'W', 'X', 'Y', 'Z', '[', '\u005c', ']', '^', '_',
+        '`', 'a', 'b', 'c', 'd', 'e', 'f', 'g', 'h', 'i', 'j', 'k', 'l', 'm', 'n', 'o',
+        'p', 'q', 'r', 's', 't', 'u', 'v', 'w', 'x', 'y', 'z', '{', '|', '}', '~', '\u007f',
+        'Ç', 'ü', 'é', 'â', 'ä', 'à', 'å', 'ç', 'ê', 'ë', 'è', 'ï', 'î', 'ì', 'Ä', 'Å',
+        'É', 'æ', 'Æ', 'ô', 'ö', 'ò', 'û', 'ù', 'ÿ', 'Ö', 'Ü', '¢', '£', '¥', '₧', 'ƒ',
+        'á', 'í', 'ó', 'ú', 'ñ', 'Ñ', 'ª', 'º', '¿', '⌐', '¬', '½', '¼', '¡', '«', '»',
+        '░', '▒', '▓', '│', '┤', '╡', '╢', '╖', '╕', '╣', '║', '╗', '╝', '╜', '╛', '┐',
+        '└', '┴', '┬', '├', '─', '┼', '╞', '╟', '╚', '╔', '╩', '╦', '╠', '═', '╬', '╧',
+        '╨', '╤', '╥', '╙', '╘', '╒', '╓', '╫', '╪', '┘', '┌', '█', '▄', '▌', '▐', '▀',
+        'α', 'ß', 'Γ', 'π', 'Σ', 'σ', 'µ', 'τ', 'Φ', 'Θ', 'Ω', 'δ', '∞', 'φ', 'ε', '∩',
+        '≡', '±', '≥', '≤', '⌠', '⌡', '÷', '≈', '°', '∙', '·', '√', 'ⁿ', '²', '■', '\u00a0',
+)
+
+/** Decode a name for listing: the UTF-8 flag wins; else the selected encoding, CP437 hand-rolled. */
+private fun decodeZipNameFor(raw: ByteArray, flags: Int, encoding: ZipNameEncoding): String {
+    if (flags and FLAG_UTF8_NAME != 0) return String(raw, Charsets.UTF_8)
+    if (encoding == ZipNameEncoding.CP437) {
+        val chars = CharArray(raw.size)
+        for (i in raw.indices) chars[i] = CP437_TABLE[raw[i].toInt() and 0xFF]
+        return String(chars)
+    }
+    if (!encoding.isSupportedOnThisRuntime) return String(raw, Charsets.ISO_8859_1)
+    return String(raw, Charset.forName(encoding.charsetName))
+}
+
+// endregion
+
 // region: zip model
 
 internal const val METHOD_STORED = 0
 internal const val METHOD_DEFLATE = 8
+
+/** WinZip AES marker; the 0x9901 extra field carries the strength, method 99 alone is the listing-level signal. */
+internal const val METHOD_AES = 99
 internal const val FLAG_ENCRYPTED = 0x0001
 internal const val FLAG_UTF8_NAME = 0x0800
 

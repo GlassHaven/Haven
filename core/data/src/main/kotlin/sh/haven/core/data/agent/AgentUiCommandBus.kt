@@ -82,6 +82,7 @@ class AgentUiCommandBus @Inject constructor() {
         is AgentUiCommand.NavigateToSftpPath,
         is AgentUiCommand.OpenConvertDialog,
         is AgentUiCommand.OpenInEditor,
+        is AgentUiCommand.OpenArchiveExtraction,
         is AgentUiCommand.EncryptFile,
         is AgentUiCommand.DecryptFile,
         -> true

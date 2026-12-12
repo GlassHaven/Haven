@@ -58,6 +58,7 @@ class ShareIntakeActivity : ComponentActivity() {
         return Intent(this, MainActivity::class.java).apply {
             putExtra(EXTRA_SHARE_RESULT_DIR, result.downloadsDir)
             putExtra(EXTRA_SHARE_RESULT_MESSAGE, message)
+            putExtra(EXTRA_SHARE_RESULT_NAMES, result.savedNames.toTypedArray())
             addFlags(
                 Intent.FLAG_ACTIVITY_NEW_TASK or
                     Intent.FLAG_ACTIVITY_CLEAR_TOP or
@@ -86,5 +87,13 @@ class ShareIntakeActivity : ComponentActivity() {
 
         /** Localized snackbar text describing the outcome; consumed once. */
         const val EXTRA_SHARE_RESULT_MESSAGE = "sh.haven.app.extra.SHARE_RESULT_MESSAGE"
+
+        /**
+         * Saved file names (#959 step 7); consumed once. MainActivity
+         * auto-presents the extraction overlay when exactly one is an
+         * archive; multiple or non-archive shares keep the Files-tab
+         * navigation + snackbar behavior.
+         */
+        const val EXTRA_SHARE_RESULT_NAMES = "sh.haven.app.extra.SHARE_RESULT_NAMES"
     }
 }

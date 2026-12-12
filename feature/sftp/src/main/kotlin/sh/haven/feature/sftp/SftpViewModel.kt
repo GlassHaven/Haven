@@ -415,6 +415,34 @@ class SftpViewModel @Inject constructor(
                         )
                         openInEditor(entry)
                     }
+                    is sh.haven.core.data.agent.AgentUiCommand.OpenArchiveExtraction -> {
+                        if (command.profileId == ROOT_PROFILE_ID) return
+                        if (_activeProfileId.value != command.profileId) {
+                            // Pass the archive's parent INTO selectProfile (the
+                            // NavigateToSftpPath pattern) so closing the overlay
+                            // lands next to the file, not on the profile home.
+                            val parent = command.path.substringBeforeLast('/', "")
+                            selectProfile(
+                                command.profileId,
+                                initialPath = if (parent.isEmpty()) "/" else parent,
+                            )
+                        }
+                        // Synthetic entry like the OpenInEditor branch — the
+                        // listing sniffs the real header on open, and the
+                        // local-profile gate inside openArchiveExtraction
+                        // keeps non-local commands from reaching it.
+                        val name = command.path.substringAfterLast('/')
+                            .ifEmpty { command.path }
+                        val entry = SftpEntry(
+                            name = name,
+                            path = command.path,
+                            isDirectory = false,
+                            size = 0L,
+                            modifiedTime = 0L,
+                            permissions = "",
+                        )
+                        openArchiveExtraction(entry)
+                    }
                     is sh.haven.core.data.agent.AgentUiCommand.EncryptFile -> {
                         if (command.profileId == ROOT_PROFILE_ID) return
                         if (_activeProfileId.value != command.profileId) {

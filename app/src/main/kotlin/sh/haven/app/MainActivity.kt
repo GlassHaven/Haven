@@ -226,12 +226,29 @@ class MainActivity : AppCompatActivity() {
     fun handleShareIntakeResult(intent: Intent?) {
         val dir = intent?.getStringExtra(ShareIntakeActivity.EXTRA_SHARE_RESULT_DIR) ?: return
         val message = intent.getStringExtra(ShareIntakeActivity.EXTRA_SHARE_RESULT_MESSAGE)
+        val names = intent.getStringArrayExtra(ShareIntakeActivity.EXTRA_SHARE_RESULT_NAMES)
         intent.removeExtra(ShareIntakeActivity.EXTRA_SHARE_RESULT_DIR)
         intent.removeExtra(ShareIntakeActivity.EXTRA_SHARE_RESULT_MESSAGE)
+        intent.removeExtra(ShareIntakeActivity.EXTRA_SHARE_RESULT_NAMES)
+        // #959 step 7: a single shared archive is auto-presented in the
+        // extraction overlay — the same latched command path the MCP verbs
+        // use, so a cold start (share → Haven not yet running) still lands.
+        // Everything else (multiple files, non-archives) keeps the Files-tab
+        // navigation + snackbar behavior.
+        val singleArchive = names?.singleOrNull()?.takeIf(::isArchiveFileName)
         MainScope().launch {
-            agentUiCommandBus.emit(
-                sh.haven.core.data.agent.AgentUiCommand.NavigateToSftpPath("local", dir),
-            )
+            if (singleArchive != null) {
+                agentUiCommandBus.emit(
+                    sh.haven.core.data.agent.AgentUiCommand.OpenArchiveExtraction(
+                        "local",
+                        "$dir/$singleArchive",
+                    ),
+                )
+            } else {
+                agentUiCommandBus.emit(
+                    sh.haven.core.data.agent.AgentUiCommand.NavigateToSftpPath("local", dir),
+                )
+            }
         }
         message?.let {
             userMessageBus.emit(
@@ -241,6 +258,12 @@ class MainActivity : AppCompatActivity() {
                 ),
             )
         }
+    }
+
+    /** #959: extension gate for the share-intake auto-present (case-insensitive). */
+    private fun isArchiveFileName(name: String): Boolean {
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return ext == "zip" || ext == "7z" || ext == "rar"
     }
 
     /**

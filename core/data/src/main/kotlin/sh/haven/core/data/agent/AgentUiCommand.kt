@@ -157,6 +157,24 @@ sealed class AgentUiCommand {
     ) : AgentUiCommand()
 
     /**
+     * Open [path] (under [profileId]) in Haven's archive-extraction overlay
+     * (#959 Part B). The collector switches the pager to the SFTP page;
+     * SftpViewModel selects the profile if needed, lands on the file's parent
+     * directory, then calls `openArchiveExtraction` with a synthetic entry
+     * for [path]. The format is sniffed from the file header at that point —
+     * the emitter does not need to know whether it is a zip, 7z, or rar.
+     *
+     * Tap-equivalent: same effect as the user navigating to the file's parent
+     * directory and choosing "Extract…" from the file row's menu. Emitted by
+     * share intake when a single shared file is an archive
+     * (MainActivity.handleShareIntakeResult).
+     */
+    data class OpenArchiveExtraction(
+        val profileId: String,
+        val path: String,
+    ) : AgentUiCommand()
+
+    /**
      * Initiate a connection for a saved profile. Picked up by
      * [ConnectionsViewModel], which dispatches to the right transport
      * (SSH / Mosh / ET / VNC / RDP / SMB / rclone / Reticulum / local)

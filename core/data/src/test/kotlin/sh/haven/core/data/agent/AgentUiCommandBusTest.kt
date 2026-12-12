@@ -127,6 +127,23 @@ class AgentUiCommandBusTest {
     }
 
     @Test
+    fun `OpenArchiveExtraction is latched — the share-intake cold-start race`() {
+        // #959 step 7: share intake emits before Compose has mounted the
+        // Files tab (cold start from another app). The whitelist membership
+        // is the contract this pins: without it the emission is dropped and
+        // the user lands on whatever tab was last open.
+        val bus = AgentUiCommandBus()
+        val cmd = AgentUiCommand.OpenArchiveExtraction(
+            profileId = "local",
+            path = "/storage/emulated/0/Download/data.zip",
+        )
+        bus.emit(cmd)
+        // NavHost peeks (tab switch), SftpViewModel then takes (drain).
+        assertEquals(cmd, bus.peekPendingSftpCommand())
+        assertEquals(cmd, bus.takePendingSftpCommand())
+    }
+
+    @Test
     fun `takePendingSftpCommand is single-consume`() {
         val bus = AgentUiCommandBus()
         bus.emit(AgentUiCommand.DecryptFile("p1", "/a/doc.bin.age"))

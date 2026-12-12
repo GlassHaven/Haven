@@ -5,6 +5,9 @@ import java.io.RandomAccessFile
 import java.nio.charset.Charset
 import java.util.zip.CRC32
 import java.util.zip.Inflater
+import javax.crypto.Cipher
+import javax.crypto.Mac
+import javax.crypto.spec.SecretKeySpec
 
 /**
  * Safety limits for [extractZipSafely]. The defaults are conservative
@@ -19,13 +22,20 @@ data class ZipExtractLimits(
     val maxTotalBytes: Long = 4L shl 30, // 4 GiB across the archive
 )
 
-/** Outcome of [extractZipSafely]: success with counts, or a refusal the UI can show. */
+/** Outcome of [extractZipSafely]: success with counts, a password prompt, or a refusal the UI can show. */
 sealed interface ZipExtractOutcome {
     data class Success(
         val files: Int,
         val directories: Int,
         val bytes: Long,
     ) : ZipExtractOutcome
+
+    /**
+     * The archive contains WinZip AES entries and [extractZipSafely] was
+     * called without a password: nothing was written. [entries] are the
+     * decoded names of the encrypted entries; retry with a password.
+     */
+    data class NeedsPassword(val entries: List<String>) : ZipExtractOutcome
 
     data class Failure(val reason: String) : ZipExtractOutcome
 }
@@ -71,8 +81,17 @@ sealed interface ZipExtractOutcome {
  *   regular files whose content is the link-target string, and nothing can
  *   be written "through" them because a later entry under that path fails
  *   when its parent turns out to be a regular file.
- * - Encrypted entries (WinZip AES or legacy ZipCrypto) are refused with a
- *   [ZipExtractOutcome.Failure]; this reader does not decrypt.
+ * - Encrypted entries: WinZip AES (method 99 with a 0x9901 extra field) is
+ *   decrypted when [password] is supplied — the password is encoded as
+ *   UTF-8 for key derivation. An archive with AES entries and no password
+ *   returns [ZipExtractOutcome.NeedsPassword] before anything is written.
+ *   Legacy ZipCrypto (the encryption flag on any other method) stays
+ *   refused: the native reader does not implement it; route those archives
+ *   to the guest tools.
+ * - AES entries are verified before their plaintext is trusted: the
+ *   ciphertext is streamed to a temp file in the target directory, the
+ *   encrypt-then-MAC tag is checked, and only then is the entry decrypted
+ *   and expanded (temp file deleted on every path).
  * - Per-entry and total expanded-size caps (see [ZipExtractLimits]). The
  *   declared per-entry size is checked in the pre-pass; the total stays a
  *   STREAMING check, so a cap refusal may leave earlier entries on disk —
@@ -90,6 +109,7 @@ fun extractZipSafely(
     zip: File,
     targetDir: File,
     limits: ZipExtractLimits = ZipExtractLimits(),
+    password: String? = null,
 ): ZipExtractOutcome {
     if (!zip.isFile) return ZipExtractOutcome.Failure("Archive not found: ${zip.path}")
     val root = try {
@@ -106,6 +126,7 @@ fun extractZipSafely(
     return try {
         // Pre-pass: refuse hostile entries before a single byte is written
         // (and before the target directory is created).
+        val aesEntries = ArrayList<String>()
         for (e in entries) {
             val name = e.name
             if (name.startsWith("/")) {
@@ -115,12 +136,22 @@ fun extractZipSafely(
                 return ZipExtractOutcome.Failure("Refusing to extract \"$name\": it points outside the target directory.")
             }
             if (!e.isDirectory) {
-                if (e.flags and FLAG_ENCRYPTED != 0) {
-                    return ZipExtractOutcome.Failure(
-                        "Refusing \"$name\": the archive contains encrypted entries, which the native reader does not decrypt.",
-                    )
+                val encrypted = e.flags and FLAG_ENCRYPTED != 0
+                if (encrypted) {
+                    if (e.method == METHOD_AES) {
+                        if (e.aes == null) {
+                            return ZipExtractOutcome.Failure(
+                                "Refusing \"$name\": WinZip AES entry without a 0x9901 extra field.",
+                            )
+                        }
+                        aesEntries.add(e.name)
+                    } else {
+                        return ZipExtractOutcome.Failure(
+                            "Refusing \"$name\": the archive contains legacy ZipCrypto entries, which the native reader does not decrypt.",
+                        )
+                    }
                 }
-                if (e.method != METHOD_STORED && e.method != METHOD_DEFLATE) {
+                if (!encrypted && e.method != METHOD_STORED && e.method != METHOD_DEFLATE) {
                     return ZipExtractOutcome.Failure("Refusing \"$name\": unsupported compression method ${e.method}.")
                 }
                 if (e.uncompressedSize > limits.maxEntryBytes) {
@@ -130,13 +161,16 @@ fun extractZipSafely(
                 }
             }
         }
+        if (aesEntries.isNotEmpty() && password == null) {
+            return ZipExtractOutcome.NeedsPassword(aesEntries)
+        }
 
         if (!targetDir.exists() && !targetDir.mkdirs() && !targetDir.exists()) {
             return ZipExtractOutcome.Failure("Could not create the target directory: ${targetDir.path}")
         }
 
         RandomAccessFile(zip, "r").use { raf ->
-            writeZipEntries(raf, entries, root, limits)
+            writeZipEntries(raf, entries, root, limits, password?.toByteArray(Charsets.UTF_8))
         }
     } catch (e: Exception) {
         ZipExtractOutcome.Failure("Extraction failed: ${e.message}")
@@ -187,7 +221,7 @@ enum class ZipEntryClassification {
     /** Not encrypted; the native reader extracts it. */
     PLAIN,
 
-    /** WinZip AES (compression method 99). Listed only for now; decryption is a later step. */
+    /** WinZip AES (compression method 99); decrypted natively when a password is supplied. */
     AES,
 
     /**
@@ -293,14 +327,26 @@ internal const val METHOD_AES = 99
 internal const val FLAG_ENCRYPTED = 0x0001
 internal const val FLAG_UTF8_NAME = 0x0800
 
-/** Hard cap on the central directory's span (mirrors the 7z metadata cap). */
-internal const val MAX_CENTRAL_DIRECTORY_BYTES = 64L shl 20
+/** The WinZip AES extra-field ID carrying the strength and the real compression method. */
+internal const val EXTRA_WINZIP_AES = 0x9901
 
-/** Hard cap on the entry count, so a dense directory cannot exhaust memory. */
-internal const val MAX_ZIP_ENTRIES = 1_000_000
+/** PBKDF2 iteration count fixed by the WinZip AES spec. */
+internal const val PBKDF2_ITERATIONS = 1000
 
-/** A corruption found while parsing; [extractZipSafely] turns it into a Failure. */
-internal class ZipFormatException(message: String) : Exception(message)
+/**
+ * WinZip AES parameters from the 0x9901 extra field.
+ *
+ * Layout pinned empirically against the committed 7z-26.00 (AE-2)
+ * fixtures: size 7, `version` u16 LE (1 = AE-1, 2 = AE-2) ‖ "AE" ‖
+ * `strength` u8 (1 = AES-128, 2 = AES-192, 3 = AES-256) ‖ `realMethod`
+ * u16 LE (0 = stored, 8 = deflate). The fixtures are AE-2; AE-1 is
+ * accepted on the same layout but has no fixture of its own.
+ */
+internal data class WinZipAesExtra(
+    val version: Int,
+    val strength: Int,
+    val realMethod: Int,
+)
 
 /**
  * One central-directory record, parsed. `rawName` keeps the undecoded name
@@ -324,7 +370,18 @@ internal class ZipEntryMeta(
      * the entry is still written as an inert regular file, never a link.
      */
     val isSymlink: Boolean,
+    /** 0x9901 parameters for a method-99 entry; null for everything else. */
+    val aes: WinZipAesExtra? = null,
 )
+
+/** Hard cap on the central directory's span (mirrors the 7z metadata cap). */
+internal const val MAX_CENTRAL_DIRECTORY_BYTES = 64L shl 20
+
+/** Hard cap on the entry count, so a dense directory cannot exhaust memory. */
+internal const val MAX_ZIP_ENTRIES = 1_000_000
+
+/** A corruption found while parsing; [extractZipSafely] turns it into a Failure. */
+internal class ZipFormatException(message: String) : Exception(message)
 
 /** Decode a name: UTF-8 when the language-encoding flag is set, else byte-transparent Latin-1. */
 private fun decodeZipName(raw: ByteArray, flags: Int): String =
@@ -463,6 +520,7 @@ internal fun parseZip(
             }
             val rawName = bytesAt(raf, p + 46, nameLen)
             val cdExtra = bytesAt(raf, p + 46 + nameLen, extraLen)
+            val aesExtra = if (method == METHOD_AES) parseWinZipAesExtra(cdExtra) else null
 
             // ZIP64 per-entry overrides: each sentinel field is replaced by
             // the matching 0x0001 extra-field value (present in sentinel
@@ -509,6 +567,7 @@ internal fun parseZip(
                     dataStart = dataStart,
                     isDirectory = isDirectory,
                     isSymlink = mode == 0xA000L,
+                    aes = aesExtra,
                 ),
             )
             if (out.size > maxEntries) {
@@ -574,6 +633,36 @@ private fun parseZip64Extra(
     return null
 }
 
+/**
+ * Parse the 0x9901 WinZip AES extra field; null when absent, truncated, or
+ * malformed (a malformed field is treated as absent — the caller turns a
+ * method-99 entry without usable parameters into a refusal). Layout pinned
+ * empirically against the committed 7z-26.00 fixtures: size 7, version
+ * u16 LE (1 = AE-1, 2 = AE-2) ‖ "AE" ‖ strength u8 (1/2/3 = AES-128/192/256)
+ * ‖ real method u16 LE (0 = stored, 8 = deflate).
+ */
+private fun parseWinZipAesExtra(extra: ByteArray): WinZipAesExtra? {
+    var q = 0
+    while (q + 4 <= extra.size) {
+        val id = (extra[q].toInt() and 0xFF) or ((extra[q + 1].toInt() and 0xFF) shl 8)
+        val size = (extra[q + 2].toInt() and 0xFF) or ((extra[q + 3].toInt() and 0xFF) shl 8)
+        if (id == EXTRA_WINZIP_AES) {
+            val body = q + 4
+            if (size != 7 || body + 7 > extra.size) return null
+            val version = (extra[body].toInt() and 0xFF) or ((extra[body + 1].toInt() and 0xFF) shl 8)
+            if (version != 1 && version != 2) return null
+            if (extra[body + 2] != 0x41.toByte() || extra[body + 3] != 0x45.toByte()) return null
+            val strength = extra[body + 4].toInt() and 0xFF
+            if (strength < 1 || strength > 3) return null
+            val realMethod = (extra[body + 5].toInt() and 0xFF) or ((extra[body + 6].toInt() and 0xFF) shl 8)
+            if (realMethod != METHOD_STORED && realMethod != METHOD_DEFLATE) return null
+            return WinZipAesExtra(version = version, strength = strength, realMethod = realMethod)
+        }
+        q += 4 + size
+    }
+    return null
+}
+
 // endregion
 
 // region: write
@@ -601,6 +690,7 @@ private fun writeZipEntries(
     entries: List<ZipEntryMeta>,
     root: File,
     limits: ZipExtractLimits,
+    password: ByteArray?,
 ): ZipExtractOutcome {
     var files = 0
     var directories = 0
@@ -623,7 +713,10 @@ private fun writeZipEntries(
             }
         }
         // Truly empty stored entry: nothing to inflate, nothing to verify.
-        if (e.uncompressedSize == 0L && e.compressedSize == 0L) {
+        // Method-99 entries are excluded: a well-formed AES entry always
+        // carries at least the salt + verify + auth overhead, and skipping
+        // decryption would bypass authentication.
+        if (e.method != METHOD_AES && e.uncompressedSize == 0L && e.compressedSize == 0L) {
             target.outputStream().use { }
             files++
             continue
@@ -651,6 +744,13 @@ private fun writeZipEntries(
                         }
                     }
                     METHOD_DEFLATE -> inflateEntry(raf, e, os, buf, crc, limits, bytes) { w -> written = w }
+                    METHOD_AES -> {
+                        val aes = e.aes
+                            ?: throw ZipFormatException("WinZip AES entry without a 0x9901 extra field")
+                        val pw = password
+                            ?: throw ZipFormatException("encrypted entry requires a password")
+                        decryptAesEntry(raf, e, aes, pw, root, os, buf, crc, limits, bytes) { w -> written = w }
+                    }
                     else -> throw ZipFormatException("unsupported compression method ${e.method}")
                 }
             }
@@ -713,6 +813,283 @@ private fun inflateEntry(
                 raf.seek(e.dataStart + fed)
                 val n = raf.read(inBuf, 0, want)
                 if (n <= 0) break
+                inflater.setInput(inBuf, 0, n)
+                fed += n
+            }
+            val n = inflater.inflate(buf)
+            if (n > 0) {
+                if (written + n > limits.maxEntryBytes) {
+                    throw ZipFormatException("exceeds the per-entry limit while expanding")
+                }
+                if (bytesBefore + written + n > limits.maxTotalBytes) {
+                    throw ZipFormatException("the archive exceeds the total size limit")
+                }
+                onWritten(written + n)
+                os.write(buf, 0, n)
+                crc.update(buf, 0, n)
+                written += n
+            } else if (inflater.needsDictionary()) {
+                throw ZipFormatException("deflate stream needs a preset dictionary")
+            } else {
+                break
+            }
+        }
+    } finally {
+        inflater.end()
+    }
+    onWritten(written)
+    if (!finished) throw ZipFormatException("deflate stream is truncated")
+}
+
+// endregion
+
+// region: aes
+
+/**
+ * AES-CTR keystream with the WinZip counter convention: a little-endian
+ * 128-bit block counter starting at 1 (`01 00 ... 00`), incremented per
+ * 16-byte block. javax's `AES/CTR` is big-endian-only, so the keystream is
+ * built from ECB blocks encrypted under the entry key and XORed in place.
+ */
+private class AesCtrDecrypter(key: ByteArray) {
+    private val cipher = Cipher.getInstance("AES/ECB/NoPadding")
+    private val counter = ByteArray(16)
+
+    init {
+        cipher.init(Cipher.ENCRYPT_MODE, SecretKeySpec(key, "AES"))
+        counter[0] = 1
+    }
+
+    /** Decrypt [len] bytes of [b] in place, advancing the counter per block. */
+    fun update(b: ByteArray, len: Int) {
+        var off = 0
+        while (off < len) {
+            val ks = cipher.update(counter)
+            val blockLen = minOf(16, len - off)
+            for (i in 0 until blockLen) {
+                b[off + i] = (b[off + i].toInt() xor ks[i].toInt()).toByte()
+            }
+            var i = 0
+            while (i < counter.size) {
+                val v = (counter[i].toInt() and 0xFF) + 1
+                counter[i] = v.toByte()
+                if (v < 0x100) break
+                i++
+            }
+            off += 16
+        }
+    }
+}
+
+/**
+ * PBKDF2 (RFC 2898) with HMAC-SHA1, hand-rolled over [Mac] only — no
+ * `SecretKeyFactory` password encoding, so the byte semantics (password
+ * bytes exactly as supplied; the caller encodes UTF-8) are one tested path
+ * on every runtime. [dkLen] bytes of derived key material.
+ */
+internal fun pbkdf2HmacSha1(
+    password: ByteArray,
+    salt: ByteArray,
+    iterations: Int,
+    dkLen: Int,
+): ByteArray {
+    require(iterations > 0) { "iterations must be positive" }
+    require(dkLen > 0) { "dkLen must be positive" }
+    val hLen = 20 // SHA-1 digest length
+    val blockCount = (dkLen + hLen - 1) / hLen
+    val out = ByteArray(dkLen)
+    val seed = ByteArray(salt.size + 4)
+    System.arraycopy(salt, 0, seed, 0, salt.size)
+    var pos = 0
+    for (blockIndex in 1..blockCount) {
+        seed[salt.size] = (blockIndex ushr 24).toByte()
+        seed[salt.size + 1] = (blockIndex ushr 16).toByte()
+        seed[salt.size + 2] = (blockIndex ushr 8).toByte()
+        seed[salt.size + 3] = blockIndex.toByte()
+        val mac = Mac.getInstance("HmacSHA1")
+        mac.init(SecretKeySpec(password, "HmacSHA1"))
+        var u = mac.doFinal(seed)
+        val block = u.copyOf()
+        var i = 1
+        while (i < iterations) {
+            u = mac.doFinal(u)
+            for (j in block.indices) block[j] = (block[j].toInt() xor u[j].toInt()).toByte()
+            i++
+        }
+        val take = minOf(hLen, dkLen - pos)
+        System.arraycopy(block, 0, out, pos, take)
+        pos += take
+    }
+    return out
+}
+
+/**
+ * Decrypt one WinZip AES (method 99) entry; the PLAINTEXT goes to [os].
+ *
+ * Verify-then-commit, in order: the password-verify bytes fail fast on a
+ * wrong password (indistinguishable from corrupt encryption metadata, so a
+ * probe cannot tell the two apart); the ciphertext is streamed to a temp
+ * file under [root] (deleted on every path) and the encrypt-then-MAC tag —
+ * HMAC-SHA1(authKey, ciphertext), first 10 bytes — is checked over it; only
+ * then is anything written to the real target. Key derivation is
+ * PBKDF2-HMAC-SHA1(password, salt, 1000, 2·keyLen + 2) split into
+ * encKey ‖ authKey (keyLen bytes each) ‖ pwdVerify (2), pinned empirically
+ * against the committed fixtures. [bytesBefore] is what earlier entries
+ * already contributed, so the total cap stays a streaming check; [onWritten]
+ * publishes this entry's running output count (inflated size for deflate,
+ * raw size for stored).
+ */
+private fun decryptAesEntry(
+    raf: RandomAccessFile,
+    e: ZipEntryMeta,
+    aes: WinZipAesExtra,
+    password: ByteArray,
+    root: File,
+    os: java.io.OutputStream,
+    buf: ByteArray,
+    crc: CRC32,
+    limits: ZipExtractLimits,
+    bytesBefore: Long,
+    onWritten: (Long) -> Unit,
+) {
+    val saltLen = when (aes.strength) {
+        1 -> 8
+        2 -> 12
+        else -> 16
+    }
+    val keyLen = when (aes.strength) {
+        1 -> 16
+        2 -> 24
+        else -> 32
+    }
+    val overhead = saltLen + 2 + 10
+    if (e.compressedSize < overhead) {
+        throw ZipFormatException("encrypted entry is shorter than its AES overhead ($overhead bytes)")
+    }
+    val ctLen = e.compressedSize - overhead
+    val salt = bytesAt(raf, e.dataStart, saltLen)
+    val storedVerify = bytesAt(raf, e.dataStart + saltLen, 2)
+    val storedAuth = bytesAt(raf, e.dataStart + e.compressedSize - 10, 10)
+
+    val dk = pbkdf2HmacSha1(password, salt, PBKDF2_ITERATIONS, 2 * keyLen + 2)
+    val encKey = dk.copyOfRange(0, keyLen)
+    val authKey = dk.copyOfRange(keyLen, 2 * keyLen)
+    val derivedVerify = dk.copyOfRange(2 * keyLen, 2 * keyLen + 2)
+    if (!derivedVerify.contentEquals(storedVerify)) {
+        throw ZipFormatException("wrong password, or the entry's encryption metadata is corrupt")
+    }
+
+    val tmp = File.createTempFile(".haven-aes-", ".tmp", root)
+    try {
+        val region = BoundedRegion(raf, e.dataStart + saltLen + 2, ctLen)
+        tmp.outputStream().use { tos ->
+            val copyBuf = ByteArray(buf.size)
+            var left = ctLen
+            while (left > 0) {
+                val want = minOf(copyBuf.size.toLong(), left).toInt()
+                val n = region.read(copyBuf, 0, want)
+                if (n <= 0) throw ZipFormatException("encrypted entry data is truncated")
+                tos.write(copyBuf, 0, n)
+                left -= n
+            }
+        }
+
+        val mac = Mac.getInstance("HmacSHA1")
+        mac.init(SecretKeySpec(authKey, "HmacSHA1"))
+        tmp.inputStream().use { fis ->
+            val macBuf = ByteArray(64 shl 10)
+            while (true) {
+                val n = fis.read(macBuf)
+                if (n <= 0) break
+                mac.update(macBuf, 0, n)
+            }
+        }
+        if (!mac.doFinal().copyOf(10).contentEquals(storedAuth)) {
+            throw ZipFormatException("authentication check failed: the entry is corrupt or tampered with")
+        }
+
+        val ctr = AesCtrDecrypter(encKey)
+        tmp.inputStream().use { ins ->
+            when (aes.realMethod) {
+                METHOD_DEFLATE ->
+                    inflateAesStreamToStream(ins, ctr, os, buf, crc, limits, bytesBefore, ctLen, onWritten)
+                else ->
+                    copyAesStoredToStream(ins, ctr, os, buf, crc, limits, bytesBefore, ctLen, onWritten)
+            }
+        }
+    } finally {
+        tmp.delete()
+    }
+}
+
+/** AES-stored (real method 0): decrypt the ciphertext stream straight to [os]. */
+private fun copyAesStoredToStream(
+    ins: java.io.InputStream,
+    ctr: AesCtrDecrypter,
+    os: java.io.OutputStream,
+    buf: ByteArray,
+    crc: CRC32,
+    limits: ZipExtractLimits,
+    bytesBefore: Long,
+    ctLen: Long,
+    onWritten: (Long) -> Unit,
+) {
+    var fed = 0L
+    var written = 0L
+    while (fed < ctLen) {
+        val want = minOf(buf.size.toLong(), ctLen - fed).toInt()
+        val n = ins.read(buf, 0, want)
+        if (n <= 0) throw ZipFormatException("encrypted entry data is truncated")
+        ctr.update(buf, n)
+        if (written + n > limits.maxEntryBytes) {
+            throw ZipFormatException("exceeds the per-entry limit while expanding")
+        }
+        if (bytesBefore + written + n > limits.maxTotalBytes) {
+            throw ZipFormatException("the archive exceeds the total size limit")
+        }
+        onWritten(written + n)
+        os.write(buf, 0, n)
+        crc.update(buf, 0, n)
+        written += n
+        fed += n
+    }
+    onWritten(written)
+}
+
+/**
+ * AES-deflate (real method 8): decrypt the ciphertext stream and feed the
+ * RAW deflate output to a nowrap inflater, mirroring [inflateEntry]'s caps,
+ * CRC and truncation handling. [inBuf] is separate from [buf] because
+ * `setInput` keeps the array by reference until the inflater has consumed it.
+ */
+private fun inflateAesStreamToStream(
+    ins: java.io.InputStream,
+    ctr: AesCtrDecrypter,
+    os: java.io.OutputStream,
+    buf: ByteArray,
+    crc: CRC32,
+    limits: ZipExtractLimits,
+    bytesBefore: Long,
+    ctLen: Long,
+    onWritten: (Long) -> Unit,
+) {
+    val inflater = Inflater(true)
+    val inBuf = ByteArray(buf.size)
+    var fed = 0L
+    var written = 0L
+    var finished = false
+    try {
+        while (true) {
+            if (inflater.finished()) {
+                finished = true
+                break
+            }
+            if (inflater.needsInput()) {
+                if (fed >= ctLen) break // input exhausted but stream unfinished
+                val want = minOf(inBuf.size.toLong(), ctLen - fed).toInt()
+                val n = ins.read(inBuf, 0, want)
+                if (n <= 0) break
+                ctr.update(inBuf, n)
                 inflater.setInput(inBuf, 0, n)
                 fed += n
             }

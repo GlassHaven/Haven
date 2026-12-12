@@ -28,6 +28,11 @@ import java.util.zip.ZipOutputStream
  * through the hand-rolled table, UTF-8-flag precedence over the selector,
  * the AES / ZipCrypto / plain classification badges, and the runtime
  * charset filter.
+ *
+ * WinZip AES decryption (#959 step 3) is pinned by round-tripping the
+ * committed 7z-26.00 fixtures against sha256 ground truth, the
+ * NeedsPassword / wrong-password / tamper / ZipCrypto refusals, and
+ * PBKDF2 vectors generated independently (CPython hashlib).
  */
 class SafeZipExtractorTest {
 
@@ -598,6 +603,199 @@ class SafeZipExtractorTest {
     }
 
     // endregion
+
+    // region AES decryption pins (step 3)
+
+    /** sha256 ground truth from the 7z reference extraction of the fixture content. */
+    private val aesGroundTruth = mapOf(
+        "hello.txt" to "bb47ec522d73986ea9ed159912e3be9694b0352ec13d76b58d1acc79e2cc50ac",
+        "subdir/inner.txt" to "64741ebb969586b9cbfa685b8bb3d8ab21cbef47243b260e72983b2f8b14daba",
+        "data.bin" to "1c5d5be333b34342f482d8f0c43c257b45e251541f53f965b579f2446449779b",
+    )
+
+    @Test
+    fun `aes fixtures round-trip with the password and match sha256 ground truth`() {
+        val fixtures = listOf(
+            "aes128-deflate.zip",
+            "aes192-deflate.zip",
+            "aes256-deflate.zip",
+            "aes256-store.zip",
+        )
+        for (name in fixtures) {
+            val dir = tempDir("haven-zip-aes")
+            try {
+                val zip = resourceToTemp(name, dir)
+                val target = File(dir, "out")
+                val outcome = extractZipSafely(zip, target, password = "hunter2")
+                assertTrue("$name: expected success, got $outcome", outcome is ZipExtractOutcome.Success)
+                outcome as ZipExtractOutcome.Success
+                assertEquals("$name: files", 3, outcome.files)
+                assertEquals("$name: directories", 1, outcome.directories)
+                assertEquals("$name: bytes", 65564L, outcome.bytes)
+                for ((rel, sha) in aesGroundTruth) {
+                    val f = File(target, rel)
+                    assertTrue("$name: $rel missing", f.isFile)
+                    assertEquals("$name: $rel content", sha, sha256Hex(f.readBytes()))
+                }
+                // The verify-then-commit temp file must not outlive the entry.
+                assertTrue(
+                    "$name: temp file left behind",
+                    target.listFiles()!!.all { !it.name.startsWith(".haven-aes-") },
+                )
+            } finally {
+                dir.deleteRecursively()
+            }
+        }
+    }
+
+    @Test
+    fun `aes archive without a password reports NeedsPassword and writes nothing`() {
+        val dir = tempDir("haven-zip-aes-nopw")
+        try {
+            val zip = resourceToTemp("aes128-deflate.zip", dir)
+            val target = File(dir, "out")
+            val outcome = extractZipSafely(zip, target)
+            assertTrue("expected NeedsPassword, got $outcome", outcome is ZipExtractOutcome.NeedsPassword)
+            outcome as ZipExtractOutcome.NeedsPassword
+            // CD order: data.bin, hello.txt, subdir/ (a directory is never encrypted), subdir/inner.txt.
+            assertEquals(listOf("data.bin", "hello.txt", "subdir/inner.txt"), outcome.entries)
+            assertFalse(target.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `wrong password fails with the indistinguishable wrong-password message`() {
+        val dir = tempDir("haven-zip-aes-badpw")
+        try {
+            val zip = resourceToTemp("aes128-deflate.zip", dir)
+            val target = File(dir, "out")
+            val outcome = extractZipSafely(zip, target, password = "not-hunter2")
+            assertTrue("expected failure, got $outcome", outcome is ZipExtractOutcome.Failure)
+            val reason = (outcome as ZipExtractOutcome.Failure).reason
+            assertTrue("reason should name the wrong password: $reason", reason.contains("wrong password"))
+            // The first entry fails at the password-verify check; nothing lands on disk.
+            assertTrue("nothing extracted: $reason", target.listFiles()!!.isEmpty())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `tampered ciphertext fails the authentication check`() {
+        val dir = tempDir("haven-zip-aes-tamper-auth")
+        try {
+            val zip = resourceToTemp("tampered-auth.zip", dir)
+            val outcome = extractZipSafely(zip, File(dir, "out"), password = "hunter2")
+            assertTrue("expected failure, got $outcome", outcome is ZipExtractOutcome.Failure)
+            val reason = (outcome as ZipExtractOutcome.Failure).reason
+            assertTrue("reason should name the authentication check: $reason", reason.contains("authentication"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `tampered salt is indistinguishable from a wrong password`() {
+        val dir = tempDir("haven-zip-aes-tamper-salt")
+        try {
+            val zip = resourceToTemp("tampered-salt.zip", dir)
+            val outcome = extractZipSafely(zip, File(dir, "out"), password = "hunter2")
+            assertTrue("expected failure, got $outcome", outcome is ZipExtractOutcome.Failure)
+            val reason = (outcome as ZipExtractOutcome.Failure).reason
+            assertTrue("reason should be the wrong-password message: $reason", reason.contains("wrong password"))
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `zipcrypto entries are refused even when a password is supplied`() {
+        val dir = tempDir("haven-zip-aes-zipcrypto")
+        try {
+            val zip = resourceToTemp("zipcrypto.zip", dir)
+            val target = File(dir, "out")
+            val outcome = extractZipSafely(zip, target, password = "hunter2")
+            assertTrue("expected failure, got $outcome", outcome is ZipExtractOutcome.Failure)
+            val reason = (outcome as ZipExtractOutcome.Failure).reason
+            assertTrue("reason should name ZipCrypto: $reason", reason.contains("ZipCrypto"))
+            assertFalse(target.exists())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `pbkdf2 hmac-sha1 matches independently generated vectors`() {
+        // CPython hashlib.pbkdf2_hmac("sha1", b"hunter2", salt, 1000, dklen=2*keyLen+2)
+        // over the three fixture salts — an independent implementation pinning
+        // the hand-rolled PBKDF2 (no SecretKeyFactory password encoding).
+        val vectors = listOf(
+            Triple("aa90fa4230568774", 34, "10480f36b7921a2d555f3069dc524b20881dc14833e56251d11ba65379f6ce106ea6"),
+            Triple(
+                "8e4f0eac2fc2e3282aa938cf",
+                50,
+                "f67388f6f36c6caa1a2bf4d2ee623d466ef6f7ab5b33b95dbed9c5c859582a36bd23e83ca1db06e834877535e5b3456cc2ca",
+            ),
+            Triple(
+                "ac6c7aa02ab61fa35f2cec5ff93e6d3c",
+                66,
+                "e35c05073dfb40ca7367902622cd8ac32c0fedca24998404ad4770a194cd42e840fbb6c16329d9e69edecbf513b670a7e872531bb6ee81210ade8597afb1da7afa1c",
+            ),
+        )
+        for ((saltHex, dkLen, expectedHex) in vectors) {
+            val dk = pbkdf2HmacSha1("hunter2".toByteArray(Charsets.UTF_8), unhex(saltHex), 1000, dkLen)
+            assertEquals("derived length for salt $saltHex", dkLen, dk.size)
+            assertEquals("derived key for salt $saltHex", expectedHex, dk.joinToString("") { "%02x".format(it) })
+        }
+    }
+
+    @Test
+    fun `an ae-1 version byte in the central directory is accepted`() {
+        val dir = tempDir("haven-zip-aes-ae1")
+        try {
+            val zip = resourceToTemp("aes128-deflate.zip", dir)
+            val bytes = zip.readBytes()
+            val cdOff = le32(bytes, findEocd(bytes) + 16).toInt()
+            // 0x9901 field, size 7, version AE-2 (02 00), "AE" marker.
+            val needle = byteArrayOf(0x01, 0x99.toByte(), 0x07, 0x00, 0x02, 0x00, 0x41, 0x45)
+            var hit = -1
+            var i = cdOff
+            outer@ while (i <= bytes.size - needle.size) {
+                for (j in needle.indices) {
+                    if (bytes[i + j] != needle[j]) {
+                        i++
+                        continue@outer
+                    }
+                }
+                hit = i
+                break
+            }
+            assertTrue("no 0x9901 AE-2 field found at or after the central directory", hit >= 0)
+            bytes[hit + 4] = 0x01.toByte() // version: AE-2 -> AE-1; the local header keeps AE-2
+            zip.writeBytes(bytes)
+
+            val target = File(dir, "out")
+            val outcome = extractZipSafely(zip, target, password = "hunter2")
+            assertTrue("expected success, got $outcome", outcome is ZipExtractOutcome.Success)
+            outcome as ZipExtractOutcome.Success
+            assertEquals(3, outcome.files)
+            assertEquals(65564L, outcome.bytes)
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    // endregion
+
+    private fun sha256Hex(b: ByteArray): String =
+        java.security.MessageDigest.getInstance("SHA-256").digest(b).joinToString("") { "%02x".format(it) }
+
+    private fun unhex(s: String): ByteArray =
+        ByteArray(s.length / 2) {
+            ((Character.digit(s[2 * it], 16) shl 4) or Character.digit(s[2 * it + 1], 16)).toByte()
+        }
 
     private fun resourceToTemp(name: String, dir: File): File {
         val out = File(dir, name)

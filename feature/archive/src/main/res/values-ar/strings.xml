@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="common_close">إغلاق</string>
+
+    <!-- #959 archive extraction -->
+    <string name="archive_extract">استخراج</string>
+    <string name="archive_extracting">جارٍ الاستخراج…</string>
+    <string name="archive_extract_to">الاستخراج إلى</string>
+    <string name="archive_encoding_label">ترميز الأسماء</string>
+    <string name="archive_password_label">كلمة المرور</string>
+    <string name="archive_encrypted_badge">مشفّر</string>
+    <string name="archive_loading_entries">جارٍ تحميل الإدخالات…</string>
+    <string name="archive_list_failed">تعذر سرد إدخالات الأرشيف: %1$s</string>
+    <string name="archive_empty">لا توجد إدخالات في هذا الأرشيف.</string>
+    <string name="archive_extracted_to">تم الاستخراج إلى %1$s</string>
+    <string name="archive_open">فتح</string>
+    <string name="archive_failed_title">فشل الاستخراج</string>
+    <string name="archive_block_zip_crypto">تشفير ZipCrypto القديم غير مدعوم أصليًا. ثبّت أدوات الأرشفة للضيف في توزيعة Linux لاستخراج هذا الأرشيف.</string>
+    <string name="archive_block_seven_zip_header">يحتوي هذا الأرشيف 7z على رأس مشفّر، وهو غير مدعوم أصليًا. ثبّت أدوات الأرشفة للضيف في توزيعة Linux لاستخراج هذا الأرشيف.</string>
+    <string name="archive_block_rar">تحتاج أرشيفات RAR إلى أدوات الأرشفة للضيف. ثبّتها في توزيعة Linux لاستخراج هذا الأرشيف.</string>
+</resources>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="common_close">बंद करें</string>
+
+    <!-- #959 archive extraction -->
+    <string name="archive_extract">निकालें</string>
+    <string name="archive_extracting">निकाला जा रहा है…</string>
+    <string name="archive_extract_to">यहाँ निकालें</string>
+    <string name="archive_encoding_label">नाम एन्कोडिंग</string>
+    <string name="archive_password_label">पासवर्ड</string>
+    <string name="archive_encrypted_badge">एन्क्रिप्टेड</string>
+    <string name="archive_loading_entries">प्रविष्टियाँ लोड हो रही हैं…</string>
+    <string name="archive_list_failed">संग्रह की प्रविष्टियाँ सूचीबद्ध नहीं की जा सकीं: %1$s</string>
+    <string name="archive_empty">इस संग्रह में कोई प्रविष्टि नहीं है।</string>
+    <string name="archive_extracted_to">%1$s में निकाला गया</string>
+    <string name="archive_open">खोलें</string>
+    <string name="archive_failed_title">निकालना विफल रहा</string>
+    <string name="archive_block_zip_crypto">पुरानी ZipCrypto एन्क्रिप्शन नेटिव रूप से समर्थित नहीं है। इस संग्रह को निकालने के लिए किसी Linux डिस्ट्रो में गेस्ट आर्काइव टूल्स इंस्टॉल करें।</string>
+    <string name="archive_block_seven_zip_header">इस 7z संग्रह का हेडर एन्क्रिप्टेड है, जो नेटिव रूप से समर्थित नहीं है। इसे निकालने के लिए किसी Linux डिस्ट्रो में गेस्ट आर्काइव टूल्स इंस्टॉल करें।</string>
+    <string name="archive_block_rar">RAR संग्रहों को गेस्ट आर्काइव टूल्स की आवश्यकता है। इसे निकालने के लिए किसी Linux डिस्ट्रो में इंस्टॉल करें।</string>
+</resources>

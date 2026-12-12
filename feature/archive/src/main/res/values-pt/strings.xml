@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="common_close">Fechar</string>
+
+    <!-- #959 archive extraction -->
+    <string name="archive_extract">Extrair</string>
+    <string name="archive_extracting">Extraindo…</string>
+    <string name="archive_extract_to">Extrair para</string>
+    <string name="archive_encoding_label">Codificação de nomes</string>
+    <string name="archive_password_label">Senha</string>
+    <string name="archive_encrypted_badge">Criptografado</string>
+    <string name="archive_loading_entries">Carregando entradas…</string>
+    <string name="archive_list_failed">Não foi possível listar o arquivo: %1$s</string>
+    <string name="archive_empty">Este arquivo não contém entradas.</string>
+    <string name="archive_extracted_to">Extraído para %1$s</string>
+    <string name="archive_open">Abrir</string>
+    <string name="archive_failed_title">Falha ao extrair</string>
+    <string name="archive_block_zip_crypto">A criptografia legada ZipCrypto não é compatível nativamente. Instale as ferramentas de arquivo convidado em uma distribuição Linux para extrair este arquivo.</string>
+    <string name="archive_block_seven_zip_header">Este arquivo 7z tem um cabeçalho criptografado, o que não é compatível nativamente. Instale as ferramentas de arquivo convidado em uma distribuição Linux para extraí-lo.</string>
+    <string name="archive_block_rar">Arquivos RAR exigem as ferramentas de arquivo convidado. Instale-as em uma distribuição Linux para extrair este arquivo.</string>
+</resources>

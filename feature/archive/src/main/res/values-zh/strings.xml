@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="common_close">关闭</string>
+
+    <!-- #959 archive extraction -->
+    <string name="archive_extract">解压</string>
+    <string name="archive_extracting">正在解压…</string>
+    <string name="archive_extract_to">解压到</string>
+    <string name="archive_encoding_label">文件名编码</string>
+    <string name="archive_password_label">密码</string>
+    <string name="archive_encrypted_badge">已加密</string>
+    <string name="archive_loading_entries">正在加载条目…</string>
+    <string name="archive_list_failed">无法列出压缩包内容：%1$s</string>
+    <string name="archive_empty">该压缩包没有条目。</string>
+    <string name="archive_extracted_to">已解压到 %1$s</string>
+    <string name="archive_open">打开</string>
+    <string name="archive_failed_title">解压失败</string>
+    <string name="archive_block_zip_crypto">旧式 ZipCrypto 加密不受原生支持。请在 Linux 发行版中安装客机归档工具后再解压此压缩包。</string>
+    <string name="archive_block_seven_zip_header">此 7z 压缩包的头部已加密，不受原生支持。请在 Linux 发行版中安装客机归档工具后再解压。</string>
+    <string name="archive_block_rar">RAR 压缩包需要客机归档工具。请在 Linux 发行版中安装后再解压此压缩包。</string>
+</resources>

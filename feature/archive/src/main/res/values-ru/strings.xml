@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="common_close">Закрыть</string>
+
+    <!-- #959 archive extraction -->
+    <string name="archive_extract">Распаковать</string>
+    <string name="archive_extracting">Извлечение…</string>
+    <string name="archive_extract_to">Распаковать в</string>
+    <string name="archive_encoding_label">Кодировка имён</string>
+    <string name="archive_password_label">Пароль</string>
+    <string name="archive_encrypted_badge">Зашифровано</string>
+    <string name="archive_loading_entries">Загрузка списка файлов…</string>
+    <string name="archive_list_failed">Не удалось получить список архива: %1$s</string>
+    <string name="archive_empty">В архиве нет файлов.</string>
+    <string name="archive_extracted_to">Распаковано в %1$s</string>
+    <string name="archive_open">Открыть</string>
+    <string name="archive_failed_title">Не удалось извлечь</string>
+    <string name="archive_block_zip_crypto">Устаревшее шифрование ZipCrypto не поддерживается нативно. Установите гостевые инструменты архивации в дистрибутиве Linux, чтобы извлечь этот архив.</string>
+    <string name="archive_block_seven_zip_header">У этого 7z-архива зашифрованный заголовок, который не поддерживается нативно. Установите гостевые инструменты архивации в дистрибутиве Linux, чтобы извлечь его.</string>
+    <string name="archive_block_rar">Архивы RAR требуют гостевые инструменты архивации. Установите их в дистрибутиве Linux, чтобы извлечь этот архив.</string>
+</resources>

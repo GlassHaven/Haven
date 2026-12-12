@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="common_close">বন্ধ</string>
+
+    <!-- #959 archive extraction -->
+    <string name="archive_extract">নিষ্কাশন</string>
+    <string name="archive_extracting">নিষ্কাশিত হচ্ছে…</string>
+    <string name="archive_extract_to">নিষ্কাশনের স্থান</string>
+    <string name="archive_encoding_label">নাম এনকোডিং</string>
+    <string name="archive_password_label">পাসওয়ার্ড</string>
+    <string name="archive_encrypted_badge">এনক্রিপ্টেড</string>
+    <string name="archive_loading_entries">এন্ট্রি লোড হচ্ছে…</string>
+    <string name="archive_list_failed">আর্কাইভের এন্ট্রি তালিকাভুক্ত করা যায়নি: %1$s</string>
+    <string name="archive_empty">এই আর্কাইভে কোনো এন্ট্রি নেই।</string>
+    <string name="archive_extracted_to">%1$s-এ নিষ্কাশিত হয়েছে</string>
+    <string name="archive_open">খুলুন</string>
+    <string name="archive_failed_title">নিষ্কাশন ব্যর্থ হয়েছে</string>
+    <string name="archive_block_zip_crypto">পুরনো ZipCrypto এনক্রিপশন নেটিভভাবে সমর্থিত নয়। এই আর্কাইভ নিষ্কাশন করতে একটি Linux ডিস্ট্রোতে গেস্ট আর্কাইভ টুল ইনস্টল করুন।</string>
+    <string name="archive_block_seven_zip_header">এই 7z আর্কাইভের হেডার এনক্রিপ্টেড, যা নেটিভভাবে সমর্থিত নয়। এটি নিষ্কাশন করতে একটি Linux ডিস্ট্রোতে গেস্ট আর্কাইভ টুল ইনস্টল করুন।</string>
+    <string name="archive_block_rar">RAR আর্কাইভের জন্য গেস্ট আর্কাইভ টুল প্রয়োজন। এটি নিষ্কাশন করতে একটি Linux ডিস্ট্রোতে সেটি ইনস্টল করুন।</string>
+</resources>

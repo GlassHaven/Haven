@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="common_close">Close</string>
+
+    <!-- #959 archive extraction -->
+    <string name="archive_extract">Extract</string>
+    <string name="archive_extracting">Extracting…</string>
+    <string name="archive_extract_to">Extract to</string>
+    <string name="archive_encoding_label">Name encoding</string>
+    <string name="archive_password_label">Password</string>
+    <string name="archive_encrypted_badge">Encrypted</string>
+    <string name="archive_loading_entries">Loading entries…</string>
+    <string name="archive_list_failed">Could not list the archive: %1$s</string>
+    <string name="archive_empty">No entries in this archive.</string>
+    <string name="archive_extracted_to">Extracted to %1$s</string>
+    <string name="archive_open">Open</string>
+    <string name="archive_failed_title">Extraction failed</string>
+    <string name="archive_block_zip_crypto">Legacy ZipCrypto encryption is not supported natively. Install the guest archive tools in a Linux distro to extract this archive.</string>
+    <string name="archive_block_seven_zip_header">This 7z archive has an encrypted header, which is not supported natively. Install the guest archive tools in a Linux distro to extract it.</string>
+    <string name="archive_block_rar">RAR archives require the guest archive tools. Install them in a Linux distro to extract this archive.</string>
+</resources>

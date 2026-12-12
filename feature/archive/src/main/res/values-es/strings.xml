@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="common_close">Cerrar</string>
+
+    <!-- #959 archive extraction -->
+    <string name="archive_extract">Extraer</string>
+    <string name="archive_extracting">Extrayendo…</string>
+    <string name="archive_extract_to">Extraer a</string>
+    <string name="archive_encoding_label">Codificación de nombres</string>
+    <string name="archive_password_label">Contraseña</string>
+    <string name="archive_encrypted_badge">Cifrado</string>
+    <string name="archive_loading_entries">Cargando entradas…</string>
+    <string name="archive_list_failed">No se pudo listar el archivo: %1$s</string>
+    <string name="archive_empty">El archivo no contiene entradas.</string>
+    <string name="archive_extracted_to">Extraído a %1$s</string>
+    <string name="archive_open">Abrir</string>
+    <string name="archive_failed_title">Error al extraer</string>
+    <string name="archive_block_zip_crypto">El cifrado heredado ZipCrypto no se admite de forma nativa. Instala las herramientas de archivo de invitado en una distribución Linux para extraer este archivo.</string>
+    <string name="archive_block_seven_zip_header">Este archivo 7z tiene una cabecera cifrada, que no se admite de forma nativa. Instala las herramientas de archivo de invitado en una distribución Linux para extraerlo.</string>
+    <string name="archive_block_rar">Los archivos RAR requieren las herramientas de archivo de invitado. Instálalas en una distribución Linux para extraer este archivo.</string>
+</resources>

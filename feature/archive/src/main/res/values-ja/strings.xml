@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="common_close">閉じる</string>
+
+    <!-- #959 archive extraction -->
+    <string name="archive_extract">展開</string>
+    <string name="archive_extracting">展開中…</string>
+    <string name="archive_extract_to">展開先</string>
+    <string name="archive_encoding_label">名前エンコーディング</string>
+    <string name="archive_password_label">パスワード</string>
+    <string name="archive_encrypted_badge">暗号化</string>
+    <string name="archive_loading_entries">エントリを読み込み中…</string>
+    <string name="archive_list_failed">アーカイブの一覧を取得できませんでした: %1$s</string>
+    <string name="archive_empty">アーカイブにエントリはありません。</string>
+    <string name="archive_extracted_to">%1$s に展開しました</string>
+    <string name="archive_open">開く</string>
+    <string name="archive_failed_title">展開に失敗しました</string>
+    <string name="archive_block_zip_crypto">旧式の ZipCrypto 暗号化はネイティブではサポートされていません。Linux ディストリビューションにゲストアーカイブツールをインストールして展開してください。</string>
+    <string name="archive_block_seven_zip_header">この 7z アーカイブのヘッダーは暗号化されており、ネイティブではサポートされていません。Linux ディストリビューションにゲストアーカイブツールをインストールして展開してください。</string>
+    <string name="archive_block_rar">RAR アーカイブにはゲストアーカイブツールが必要です。Linux ディストリビューションにインストールして展開してください。</string>
+</resources>

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- Common -->
+    <string name="common_close">닫기</string>
+
+    <!-- #959 archive extraction -->
+    <string name="archive_extract">압축 풀기</string>
+    <string name="archive_extracting">압축 푸는 중…</string>
+    <string name="archive_extract_to">압축 풀 위치</string>
+    <string name="archive_encoding_label">파일 이름 인코딩</string>
+    <string name="archive_password_label">비밀번호</string>
+    <string name="archive_encrypted_badge">암호화됨</string>
+    <string name="archive_loading_entries">항목을 불러오는 중…</string>
+    <string name="archive_list_failed">아카이브 항목을 나열할 수 없습니다: %1$s</string>
+    <string name="archive_empty">아카이브에 항목이 없습니다.</string>
+    <string name="archive_extracted_to">%1$s(으)로 압축 풀었습니다</string>
+    <string name="archive_open">열기</string>
+    <string name="archive_failed_title">압축 풀기 실패</string>
+    <string name="archive_block_zip_crypto">레거시 ZipCrypto 암호화는 네이티브에서 지원되지 않습니다. Linux 배포판에 게스트 아카이브 도구를 설치한 후 압축을 풀으세요.</string>
+    <string name="archive_block_seven_zip_header">이 7z 아카이브의 헤더가 암호화되어 네이티브에서 지원되지 않습니다. Linux 배포판에 게스트 아카이브 도구를 설치한 후 압축을 풀으세요.</string>
+    <string name="archive_block_rar">RAR 아카이브에는 게스트 아카이브 도구가 필요합니다. Linux 배포판에 설치한 후 압축을 풀으세요.</string>
+</resources>

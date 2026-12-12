@@ -11107,6 +11107,336 @@
    ]
   },
   {
+   "module": "feature/archive",
+   "path": "feature/archive/src/main/res/values/strings.xml",
+   "strings": [
+    {
+     "name": "common_close",
+     "en": "Close",
+     "comment": "Common",
+     "args": [],
+     "t": {
+      "ar": "إغلاق",
+      "bn": "বন্ধ",
+      "de": "Schließen",
+      "es": "Cerrar",
+      "fr": "Fermer",
+      "hi": "बंद करें",
+      "ja": "閉じる",
+      "ko": "닫기",
+      "pt": "Fechar",
+      "ru": "Закрыть",
+      "sr": "Затвори",
+      "zh": "关闭"
+     }
+    },
+    {
+     "name": "archive_extract",
+     "en": "Extract",
+     "comment": "#959 archive extraction",
+     "args": [],
+     "t": {
+      "ar": "استخراج",
+      "bn": "নিষ্কাশন",
+      "de": "Entpacken",
+      "es": "Extraer",
+      "fr": "Extraire",
+      "hi": "निकालें",
+      "ja": "展開",
+      "ko": "압축 풀기",
+      "pt": "Extrair",
+      "ru": "Распаковать",
+      "sr": "Распакуј",
+      "zh": "解压"
+     }
+    },
+    {
+     "name": "archive_extracting",
+     "en": "Extracting…",
+     "comment": "#959 archive extraction",
+     "args": [],
+     "t": {
+      "ar": "جارٍ الاستخراج…",
+      "bn": "নিষ্কাশিত হচ্ছে…",
+      "de": "Wird entpackt…",
+      "es": "Extrayendo…",
+      "fr": "Extraction…",
+      "hi": "निकाला जा रहा है…",
+      "ja": "展開中…",
+      "ko": "압축 푸는 중…",
+      "pt": "Extraindo…",
+      "ru": "Извлечение…",
+      "sr": "Распакување…",
+      "zh": "正在解压…"
+     }
+    },
+    {
+     "name": "archive_extract_to",
+     "en": "Extract to",
+     "comment": "#959 archive extraction",
+     "args": [],
+     "t": {
+      "ar": "الاستخراج إلى",
+      "bn": "নিষ্কাশনের স্থান",
+      "de": "Entpacken nach",
+      "es": "Extraer a",
+      "fr": "Extraire vers",
+      "hi": "यहाँ निकालें",
+      "ja": "展開先",
+      "ko": "압축 풀 위치",
+      "pt": "Extrair para",
+      "ru": "Распаковать в",
+      "sr": "Распакуј у",
+      "zh": "解压到"
+     }
+    },
+    {
+     "name": "archive_encoding_label",
+     "en": "Name encoding",
+     "comment": "#959 archive extraction",
+     "args": [],
+     "t": {
+      "ar": "ترميز الأسماء",
+      "bn": "নাম এনকোডিং",
+      "de": "Namenscodierung",
+      "es": "Codificación de nombres",
+      "fr": "Encodage des noms",
+      "hi": "नाम एन्कोडिंग",
+      "ja": "名前エンコーディング",
+      "ko": "파일 이름 인코딩",
+      "pt": "Codificação de nomes",
+      "ru": "Кодировка имён",
+      "sr": "Кодирање имена",
+      "zh": "文件名编码"
+     }
+    },
+    {
+     "name": "archive_password_label",
+     "en": "Password",
+     "comment": "#959 archive extraction",
+     "args": [],
+     "t": {
+      "ar": "كلمة المرور",
+      "bn": "পাসওয়ার্ড",
+      "de": "Passwort",
+      "es": "Contraseña",
+      "fr": "Mot de passe",
+      "hi": "पासवर्ड",
+      "ja": "パスワード",
+      "ko": "비밀번호",
+      "pt": "Senha",
+      "ru": "Пароль",
+      "sr": "Лозинка",
+      "zh": "密码"
+     }
+    },
+    {
+     "name": "archive_encrypted_badge",
+     "en": "Encrypted",
+     "comment": "#959 archive extraction",
+     "args": [],
+     "t": {
+      "ar": "مشفّر",
+      "bn": "এনক্রিপ্টেড",
+      "de": "Verschlüsselt",
+      "es": "Cifrado",
+      "fr": "Chiffré",
+      "hi": "एन्क्रिप्टेड",
+      "ja": "暗号化",
+      "ko": "암호화됨",
+      "pt": "Criptografado",
+      "ru": "Зашифровано",
+      "sr": "Шифровано",
+      "zh": "已加密"
+     }
+    },
+    {
+     "name": "archive_loading_entries",
+     "en": "Loading entries…",
+     "comment": "#959 archive extraction",
+     "args": [],
+     "t": {
+      "ar": "جارٍ تحميل الإدخالات…",
+      "bn": "এন্ট্রি লোড হচ্ছে…",
+      "de": "Einträge werden geladen…",
+      "es": "Cargando entradas…",
+      "fr": "Chargement des entrées…",
+      "hi": "प्रविष्टियाँ लोड हो रही हैं…",
+      "ja": "エントリを読み込み中…",
+      "ko": "항목을 불러오는 중…",
+      "pt": "Carregando entradas…",
+      "ru": "Загрузка списка файлов…",
+      "sr": "Учитавање ставки…",
+      "zh": "正在加载条目…"
+     }
+    },
+    {
+     "name": "archive_list_failed",
+     "en": "Could not list the archive: %1$s",
+     "comment": "#959 archive extraction",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "تعذر سرد إدخالات الأرشيف: %1$s",
+      "bn": "আর্কাইভের এন্ট্রি তালিকাভুক্ত করা যায়নি: %1$s",
+      "de": "Archiv konnte nicht gelistet werden: %1$s",
+      "es": "No se pudo listar el archivo: %1$s",
+      "fr": "Impossible de lister le contenu de l’archive : %1$s",
+      "hi": "संग्रह की प्रविष्टियाँ सूचीबद्ध नहीं की जा सकीं: %1$s",
+      "ja": "アーカイブの一覧を取得できませんでした: %1$s",
+      "ko": "아카이브 항목을 나열할 수 없습니다: %1$s",
+      "pt": "Não foi possível listar o arquivo: %1$s",
+      "ru": "Не удалось получить список архива: %1$s",
+      "sr": "Није могуће приказати садржај архиве: %1$s",
+      "zh": "无法列出压缩包内容：%1$s"
+     }
+    },
+    {
+     "name": "archive_empty",
+     "en": "No entries in this archive.",
+     "comment": "#959 archive extraction",
+     "args": [],
+     "t": {
+      "ar": "لا توجد إدخالات في هذا الأرشيف.",
+      "bn": "এই আর্কাইভে কোনো এন্ট্রি নেই।",
+      "de": "Dieses Archiv enthält keine Einträge.",
+      "es": "El archivo no contiene entradas.",
+      "fr": "Cette archive ne contient aucune entrée.",
+      "hi": "इस संग्रह में कोई प्रविष्टि नहीं है।",
+      "ja": "アーカイブにエントリはありません。",
+      "ko": "아카이브에 항목이 없습니다.",
+      "pt": "Este arquivo não contém entradas.",
+      "ru": "В архиве нет файлов.",
+      "sr": "Архива не садржи ставке.",
+      "zh": "该压缩包没有条目。"
+     }
+    },
+    {
+     "name": "archive_extracted_to",
+     "en": "Extracted to %1$s",
+     "comment": "#959 archive extraction",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "تم الاستخراج إلى %1$s",
+      "bn": "%1$s-এ নিষ্কাশিত হয়েছে",
+      "de": "Entpackt nach %1$s",
+      "es": "Extraído a %1$s",
+      "fr": "Extrait vers %1$s",
+      "hi": "%1$s में निकाला गया",
+      "ja": "%1$s に展開しました",
+      "ko": "%1$s(으)로 압축 풀었습니다",
+      "pt": "Extraído para %1$s",
+      "ru": "Распаковано в %1$s",
+      "sr": "Распаковано у %1$s",
+      "zh": "已解压到 %1$s"
+     }
+    },
+    {
+     "name": "archive_open",
+     "en": "Open",
+     "comment": "#959 archive extraction",
+     "args": [],
+     "t": {
+      "ar": "فتح",
+      "bn": "খুলুন",
+      "de": "Öffnen",
+      "es": "Abrir",
+      "fr": "Ouvrir",
+      "hi": "खोलें",
+      "ja": "開く",
+      "ko": "열기",
+      "pt": "Abrir",
+      "ru": "Открыть",
+      "sr": "Отвори",
+      "zh": "打开"
+     }
+    },
+    {
+     "name": "archive_failed_title",
+     "en": "Extraction failed",
+     "comment": "#959 archive extraction",
+     "args": [],
+     "t": {
+      "ar": "فشل الاستخراج",
+      "bn": "নিষ্কাশন ব্যর্থ হয়েছে",
+      "de": "Entpacken fehlgeschlagen",
+      "es": "Error al extraer",
+      "fr": "Échec de l’extraction",
+      "hi": "निकालना विफल रहा",
+      "ja": "展開に失敗しました",
+      "ko": "압축 풀기 실패",
+      "pt": "Falha ao extrair",
+      "ru": "Не удалось извлечь",
+      "sr": "Распакивање није успело",
+      "zh": "解压失败"
+     }
+    },
+    {
+     "name": "archive_block_zip_crypto",
+     "en": "Legacy ZipCrypto encryption is not supported natively. Install the guest archive tools in a Linux distro to extract this archive.",
+     "comment": "#959 archive extraction",
+     "args": [],
+     "t": {
+      "ar": "تشفير ZipCrypto القديم غير مدعوم أصليًا. ثبّت أدوات الأرشفة للضيف في توزيعة Linux لاستخراج هذا الأرشيف.",
+      "bn": "পুরনো ZipCrypto এনক্রিপশন নেটিভভাবে সমর্থিত নয়। এই আর্কাইভ নিষ্কাশন করতে একটি Linux ডিস্ট্রোতে গেস্ট আর্কাইভ টুল ইনস্টল করুন।",
+      "de": "Legacy-ZipCrypto-Verschlüsselung wird nicht nativ unterstützt. Installiere die Gast-Archiv-Tools in einer Linux-Distribution, um dieses Archiv zu entpacken.",
+      "es": "El cifrado heredado ZipCrypto no se admite de forma nativa. Instala las herramientas de archivo de invitado en una distribución Linux para extraer este archivo.",
+      "fr": "Le chiffrement hérité ZipCrypto n’est pas pris en charge nativement. Installez les outils d’archive invités dans une distribution Linux pour extraire cette archive.",
+      "hi": "पुरानी ZipCrypto एन्क्रिप्शन नेटिव रूप से समर्थित नहीं है। इस संग्रह को निकालने के लिए किसी Linux डिस्ट्रो में गेस्ट आर्काइव टूल्स इंस्टॉल करें।",
+      "ja": "旧式の ZipCrypto 暗号化はネイティブではサポートされていません。Linux ディストリビューションにゲストアーカイブツールをインストールして展開してください。",
+      "ko": "레거시 ZipCrypto 암호화는 네이티브에서 지원되지 않습니다. Linux 배포판에 게스트 아카이브 도구를 설치한 후 압축을 풀으세요.",
+      "pt": "A criptografia legada ZipCrypto não é compatível nativamente. Instale as ferramentas de arquivo convidado em uma distribuição Linux para extrair este arquivo.",
+      "ru": "Устаревшее шифрование ZipCrypto не поддерживается нативно. Установите гостевые инструменты архивации в дистрибутиве Linux, чтобы извлечь этот архив.",
+      "sr": "Застарело ZipCrypto шифровање није подржано нативно. Инсталирајте гостујуће алатке за архивирање у Линукс дистрибуцији да бисте распаковали архиву.",
+      "zh": "旧式 ZipCrypto 加密不受原生支持。请在 Linux 发行版中安装客机归档工具后再解压此压缩包。"
+     }
+    },
+    {
+     "name": "archive_block_seven_zip_header",
+     "en": "This 7z archive has an encrypted header, which is not supported natively. Install the guest archive tools in a Linux distro to extract it.",
+     "comment": "#959 archive extraction",
+     "args": [],
+     "t": {
+      "ar": "يحتوي هذا الأرشيف 7z على رأس مشفّر، وهو غير مدعوم أصليًا. ثبّت أدوات الأرشفة للضيف في توزيعة Linux لاستخراج هذا الأرشيف.",
+      "bn": "এই 7z আর্কাইভের হেডার এনক্রিপ্টেড, যা নেটিভভাবে সমর্থিত নয়। এটি নিষ্কাশন করতে একটি Linux ডিস্ট্রোতে গেস্ট আর্কাইভ টুল ইনস্টল করুন।",
+      "de": "Dieses 7z-Archiv hat einen verschlüsselten Header, was nicht nativ unterstützt wird. Installiere die Gast-Archiv-Tools in einer Linux-Distribution, um es zu entpacken.",
+      "es": "Este archivo 7z tiene una cabecera cifrada, que no se admite de forma nativa. Instala las herramientas de archivo de invitado en una distribución Linux para extraerlo.",
+      "fr": "Cette archive 7z possède un en-tête chiffré, ce qui n’est pas pris en charge nativement. Installez les outils d’archive invités dans une distribution Linux pour l’extraire.",
+      "hi": "इस 7z संग्रह का हेडर एन्क्रिप्टेड है, जो नेटिव रूप से समर्थित नहीं है। इसे निकालने के लिए किसी Linux डिस्ट्रो में गेस्ट आर्काइव टूल्स इंस्टॉल करें।",
+      "ja": "この 7z アーカイブのヘッダーは暗号化されており、ネイティブではサポートされていません。Linux ディストリビューションにゲストアーカイブツールをインストールして展開してください。",
+      "ko": "이 7z 아카이브의 헤더가 암호화되어 네이티브에서 지원되지 않습니다. Linux 배포판에 게스트 아카이브 도구를 설치한 후 압축을 풀으세요.",
+      "pt": "Este arquivo 7z tem um cabeçalho criptografado, o que não é compatível nativamente. Instale as ferramentas de arquivo convidado em uma distribuição Linux para extraí-lo.",
+      "ru": "У этого 7z-архива зашифрованный заголовок, который не поддерживается нативно. Установите гостевые инструменты архивации в дистрибутиве Linux, чтобы извлечь его.",
+      "sr": "Овај 7z архив има шифровано заглавље, што није подржано нативно. Инсталирајте гостујуће алатке за архивирање у Линукс дистрибуцији да бисте распаковали архиву.",
+      "zh": "此 7z 压缩包的头部已加密，不受原生支持。请在 Linux 发行版中安装客机归档工具后再解压。"
+     }
+    },
+    {
+     "name": "archive_block_rar",
+     "en": "RAR archives require the guest archive tools. Install them in a Linux distro to extract this archive.",
+     "comment": "#959 archive extraction",
+     "args": [],
+     "t": {
+      "ar": "تحتاج أرشيفات RAR إلى أدوات الأرشفة للضيف. ثبّتها في توزيعة Linux لاستخراج هذا الأرشيف.",
+      "bn": "RAR আর্কাইভের জন্য গেস্ট আর্কাইভ টুল প্রয়োজন। এটি নিষ্কাশন করতে একটি Linux ডিস্ট্রোতে সেটি ইনস্টল করুন।",
+      "de": "RAR-Archive benötigen die Gast-Archiv-Tools. Installiere sie in einer Linux-Distribution, um dieses Archiv zu entpacken.",
+      "es": "Los archivos RAR requieren las herramientas de archivo de invitado. Instálalas en una distribución Linux para extraer este archivo.",
+      "fr": "Les archives RAR nécessitent les outils d’archive invités. Installez-les dans une distribution Linux pour extraire cette archive.",
+      "hi": "RAR संग्रहों को गेस्ट आर्काइव टूल्स की आवश्यकता है। इसे निकालने के लिए किसी Linux डिस्ट्रो में इंस्टॉल करें।",
+      "ja": "RAR アーカイブにはゲストアーカイブツールが必要です。Linux ディストリビューションにインストールして展開してください。",
+      "ko": "RAR 아카이브에는 게스트 아카이브 도구가 필요합니다. Linux 배포판에 설치한 후 압축을 풀으세요.",
+      "pt": "Arquivos RAR exigem as ferramentas de arquivo convidado. Instale-as em uma distribuição Linux para extrair este arquivo.",
+      "ru": "Архивы RAR требуют гостевые инструменты архивации. Установите их в дистрибутиве Linux, чтобы извлечь этот архив.",
+      "sr": "RAR архиви захтевају гостујуће алатке за архивирање. Инсталирајте их у Линукс дистрибуцији да бисте распаковали архиву.",
+      "zh": "RAR 压缩包需要客机归档工具。请在 Linux 发行版中安装后再解压此压缩包。"
+     }
+    }
+   ]
+  },
+  {
    "module": "feature/chat",
    "path": "feature/chat/src/main/res/values/strings.xml",
    "strings": [

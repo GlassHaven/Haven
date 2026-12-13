@@ -2464,45 +2464,8 @@ class SftpViewModel @Inject constructor(
                         ?: throw IllegalStateException("Cannot open output stream")
                 }
                 outputStream.use { out ->
-                    if (_isRcloneProfile.value) {
-                        withContext(Dispatchers.IO) {
-                            val remote = activeRcloneRemote ?: throw IllegalStateException("Rclone not connected")
-                            val tempFile = java.io.File(appContext.cacheDir, "rclone_dl_${entry.name}")
-                            try {
-                                rcloneClient.copyFile(remote, entry.path, tempFile.parent!!, tempFile.name)
-                                tempFile.inputStream().use { it.copyTo(out) }
-                                _transferProgress.value = TransferProgress(entry.name, entry.size, entry.size)
-                            } finally {
-                                tempFile.delete()
-                            }
-                        }
-                    } else if (_isSmbProfile.value) {
-                        withContext(Dispatchers.IO) {
-                            val client = activeSmbClient ?: throw IllegalStateException("SMB not connected")
-                            client.download(entry.path, out) { transferred, total ->
-                                _transferProgress.value = TransferProgress(entry.name, total, transferred)
-                            }
-                        }
-                    } else if (_isRootProfile.value || _isSafProfile.value || _isLocalProfile.value) {
-                        withContext(Dispatchers.IO) {
-                            val backend = currentFileBackend() ?: throw IllegalStateException("Not connected")
-                            backend.openInputStream(entry.path, 0L).use { input ->
-                                val buf = ByteArray(64 * 1024)
-                                var transferred = 0L
-                                while (true) {
-                                    val n = input.read(buf)
-                                    if (n < 0) break
-                                    out.write(buf, 0, n)
-                                    transferred += n
-                                    _transferProgress.value = TransferProgress(entry.name, entry.size, transferred)
-                                }
-                            }
-                        }
-                    } else {
-                        val transport = currentSshTransport() ?: throw IllegalStateException("Not connected")
-                        transport.download(entry.path, out, entry.size) { transferred, total ->
-                            _transferProgress.value = TransferProgress(entry.name, total, transferred)
-                        }
+                    fetchEntryToStream(entry, out) { transferred, total ->
+                        _transferProgress.value = TransferProgress(entry.name, total, transferred)
                     }
                 }
                 withContext(Dispatchers.IO) {
@@ -2519,6 +2482,132 @@ class SftpViewModel @Inject constructor(
                 _loading.value = false
                 _transferProgress.value = null
             }
+        }
+    }
+
+    /**
+     * Stream [entry] from whichever backend the active profile uses into [out].
+     * Extracted from [downloadFile] so the batch download (#962) writes through
+     * exactly the same branches — rclone temp-file copy, SMB client, local /
+     * SAF / root backend, or the SSH transport — instead of a second copy of
+     * them drifting apart.
+     *
+     * [onProgress] receives (bytesTransferred, totalBytes). Each backend
+     * reports its own total, which is what the inline code passed before the
+     * extraction: rclone and the file-backend branches use the entry's size,
+     * SMB and the SSH transport use whatever the transfer reports.
+     */
+    private suspend fun fetchEntryToStream(
+        entry: SftpEntry,
+        out: OutputStream,
+        onProgress: (transferredBytes: Long, totalBytes: Long) -> Unit,
+    ) {
+        when {
+            _isRcloneProfile.value -> withContext(Dispatchers.IO) {
+                val remote = activeRcloneRemote ?: throw IllegalStateException("Rclone not connected")
+                val tempFile = java.io.File(appContext.cacheDir, "rclone_dl_${entry.name}")
+                try {
+                    rcloneClient.copyFile(remote, entry.path, tempFile.parent!!, tempFile.name)
+                    tempFile.inputStream().use { it.copyTo(out) }
+                    onProgress(entry.size, entry.size)
+                } finally {
+                    tempFile.delete()
+                }
+            }
+            _isSmbProfile.value -> withContext(Dispatchers.IO) {
+                val client = activeSmbClient ?: throw IllegalStateException("SMB not connected")
+                client.download(entry.path, out) { transferred, total -> onProgress(transferred, total) }
+            }
+            _isRootProfile.value || _isSafProfile.value || _isLocalProfile.value -> withContext(Dispatchers.IO) {
+                val backend = currentFileBackend() ?: throw IllegalStateException("Not connected")
+                backend.openInputStream(entry.path, 0L).use { input ->
+                    val buf = ByteArray(64 * 1024)
+                    var transferred = 0L
+                    while (true) {
+                        val n = input.read(buf)
+                        if (n < 0) break
+                        out.write(buf, 0, n)
+                        transferred += n
+                        onProgress(transferred, entry.size)
+                    }
+                }
+            }
+            else -> {
+                val transport = currentSshTransport() ?: throw IllegalStateException("Not connected")
+                transport.download(entry.path, out, entry.size) { transferred, total -> onProgress(transferred, total) }
+            }
+        }
+    }
+
+    /**
+     * Download every selected entry into the SAF tree [treeUri] (#962) — one
+     * document per file, created in the picked directory with the same MIME
+     * type the single-file download would have used (#816). Directories are
+     * skipped and counted in the report.
+     *
+     * Keeps going on individual failures and reports aggregate counts through
+     * [_message] / [_error], matching [deleteSelected]. The tree grant from
+     * the picker is used as-is rather than persisted: this is a one-shot
+     * write, not a saved location, so it leaves no access behind in system
+     * settings. Nothing on the remote changes, so no listing refresh.
+     */
+    fun downloadSelectedToTree(treeUri: Uri) {
+        val plan = planBatchDownload(selectedEntries(), this::mimeTypeForDownload)
+        if (plan.isEmpty) {
+            if (plan.skippedDirectories > 0) {
+                _message.value = "Folders can't be downloaded — select files"
+            }
+            return
+        }
+        viewModelScope.launch {
+            _loading.value = true
+            var done = 0
+            val failures = mutableListOf<String>()
+            for (target in plan.targets) {
+                val entry = target.entry
+                try {
+                    val docUri = withContext(Dispatchers.IO) {
+                        DocumentsContract.createDocument(
+                            appContext.contentResolver,
+                            treeUri,
+                            target.mimeType,
+                            entry.name,
+                        ) ?: throw IllegalStateException("Could not create ${entry.name} in the chosen folder")
+                    }
+                    val out = withContext(Dispatchers.IO) {
+                        appContext.contentResolver.openOutputStream(docUri)
+                            ?: throw IllegalStateException("Cannot open output stream for ${entry.name}")
+                    }
+                    out.use { o ->
+                        fetchEntryToStream(entry, o) { transferred, total ->
+                            _transferProgress.value = TransferProgress(entry.name, total, transferred)
+                        }
+                    }
+                    withContext(Dispatchers.IO) {
+                        resolveMediaScanPathForUri(docUri)?.let { localPath ->
+                            notifyMediaScanner(localPath, target.mimeType)
+                        }
+                    }
+                    done++
+                } catch (e: Exception) {
+                    Log.e(TAG, "Batch download failed for ${entry.path}", e)
+                    failures.add("${entry.name}: ${e.message ?: e.javaClass.simpleName}")
+                }
+            }
+            clearSelection()
+            val skipped = plan.skippedDirectories
+            if (failures.isEmpty()) {
+                _message.value = buildString {
+                    append("Downloaded $done file${if (done != 1) "s" else ""}")
+                    if (skipped > 0) {
+                        append(" (skipped $skipped folder${if (skipped != 1) "s" else ""})")
+                    }
+                }
+            } else {
+                _error.value = "Downloaded $done, failed ${failures.size}: ${failures.first()}"
+            }
+            _loading.value = false
+            _transferProgress.value = null
         }
     }
 

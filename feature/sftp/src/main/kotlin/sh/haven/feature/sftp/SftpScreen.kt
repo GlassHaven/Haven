@@ -407,6 +407,17 @@ fun SftpScreen(
         pendingDownload = null
     }
 
+    // Batch-download destination (#962): pick a directory, then write one
+    // document per selected file into it. OpenDocumentTree rather than
+    // ACTION_CREATE_DOCUMENT because there is no single file to name.
+    val batchDownloadLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocumentTree()
+    ) { uri ->
+        if (uri != null) {
+            viewModel.downloadSelectedToTree(uri)
+        }
+    }
+
     val clipboardManager = LocalClipboardManager.current
     val scope = rememberCoroutineScope()
     var showSortMenu by remember { mutableStateOf(false) }
@@ -604,6 +615,7 @@ fun SftpScreen(
                         viewModel.copyToClipboard(targets, isCut = true)
                         viewModel.clearSelection()
                     },
+                    onDownload = { batchDownloadLauncher.launch(null) },
                     onPermissions = { viewModel.openChmodDialogForSelection() },
                     supportsPermissions = viewModel.supportsPermissions(),
                     onOwnership = { viewModel.openChownDialogForSelection() },
@@ -3071,6 +3083,7 @@ private fun SelectionTopBar(
     onDelete: () -> Unit,
     onCopy: () -> Unit,
     onCut: () -> Unit,
+    onDownload: () -> Unit,
     onPermissions: () -> Unit,
     supportsPermissions: Boolean,
     onOwnership: () -> Unit,
@@ -3095,6 +3108,11 @@ private fun SelectionTopBar(
             }
             IconButton(onClick = onCut) {
                 Icon(Icons.Filled.ContentCut, stringResource(R.string.sftp_cut))
+            }
+            // #962: batch download — one document per selected file into the
+            // directory the picker returns.
+            IconButton(onClick = onDownload) {
+                Icon(Icons.Filled.Download, stringResource(R.string.sftp_download))
             }
             if (supportsPermissions) {
                 IconButton(onClick = onPermissions) {

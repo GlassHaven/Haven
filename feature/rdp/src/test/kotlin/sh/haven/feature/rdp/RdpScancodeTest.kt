@@ -277,6 +277,44 @@ class RdpScancodeTest {
     }
 
     /**
+     * #965: the agreement test above compares `.first` only, so a shifted
+     * symbol could lose its Shift press and still pass. `!` is the reported
+     * case: Haven sends it as Shift plus the `1` key, and a server that never
+     * sees the Shift renders the digit instead. Pin the whole modifier
+     * envelope for every shifted US symbol, not just the base scancode.
+     */
+    @Test
+    fun `shifted US symbols keep their Shift envelope through typeRdpChar`() {
+        val usKlid = sh.haven.core.rdp.keyboardLayoutKlid(java.util.Locale.US)
+        val shifted = mapOf(
+            '!' to 0x02, '@' to 0x03, '#' to 0x04, '$' to 0x05, '%' to 0x06,
+            '^' to 0x07, '&' to 0x08, '*' to 0x09, '(' to 0x0A, ')' to 0x0B,
+            '~' to 0x29, '_' to 0x0C, '+' to 0x0D, '{' to 0x1A, '}' to 0x1B,
+            '|' to 0x2B, ':' to 0x27, '"' to 0x28, '<' to 0x33, '>' to 0x34,
+            '?' to 0x35,
+        )
+        shifted.forEach { (ch, sc) ->
+            val events = mutableListOf<Pair<Int, Boolean>>()
+            var unicode = false
+            typeRdpChar(
+                ch = ch,
+                sendKey = { code, pressed -> events.add(code to pressed) },
+                sendUnicode = { unicode = true },
+                layoutKlid = usKlid,
+            )
+            assertFalse("'$ch' fell through to the unicode path", unicode)
+            assertEquals(
+                "'$ch' must be Shift down, 0x${sc.toString(16)} down/up, Shift up",
+                listOf(
+                    SC_SHIFT_L_PUBLIC to true, sc to true, sc to false,
+                    SC_SHIFT_L_PUBLIC to false,
+                ),
+                events,
+            )
+        }
+    }
+
+    /**
      * Base scancodes on purpose: physical Shift/AltGr arrive as their own
      * modifier scancodes, so the guest composes shifted characters itself.
      * An extended marker here would press a different key entirely.

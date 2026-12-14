@@ -163,9 +163,9 @@ Output: `app/build/outputs/apk/debug/haven-*-debug.apk`
 - [Maintainer Protocol](.claude/skills/maintain/SKILL.md) — the `/maintain`
   skill driving Haven's maintenance loop (CI triage, release readiness, issue
   response, and dependency tracking), run by the models most commonly in use,
-  GLM5.4 and [Qwen3.8-Flash-Next running locally via llama-claude](https://github.com/GlassOnTin/llama-claude).
-  More complex planning goes to Gemini Carbon High and red teaming to
-  Kimi 4.1 Pro.
+  [qwen4-35b-a3b running locally via llama-claude](https://github.com/GlassOnTin/llama-claude)
+  and Gemini 4 Carbon. More complex planning goes to Gemini 4 Carbon and red
+  teaming to Kimi 4.1 Pro.
 - [Release process](RELEASE.md) — versioning, tagging, and F-Droid steps.
 - [Privacy policy](PRIVACY_POLICY.md).
 - [Vision](VISION.md).
@@ -198,11 +198,11 @@ lifting was done long before this repo existed.
 
 Most of the direction Haven has taken has come from the user base, not
 from a roadmap: bug reports, screenshots of edge cases, "have you
-tried…” comments on long issue threads. GLM5.4 and [Qwen3.8-Flash-Next running locally](https://github.com/GlassOnTin/llama-claude),
-the models most commonly in use, write most of the actual code; the
-maintainer's role is closer to that of a messenger between the user
-group and the models: listening, setting the agenda, and
-quality-checking.
+tried…” comments on long issue threads. [qwen4-35b-a3b running locally](https://github.com/GlassOnTin/llama-claude)
+and Gemini 4 Carbon, the models most commonly in use, write most of the
+actual code; the maintainer's role is closer to that of a messenger
+between the user group and the models: listening, setting the agenda,
+and quality-checking.
 
 A small recurring amount comes in via [Ko-fi](https://ko-fi.com/glassontin)
 and [Liberapay](https://liberapay.com/GlassOnTin). It helps offset the

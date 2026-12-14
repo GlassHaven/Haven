@@ -136,6 +136,7 @@ include(":core:btserial")
 include(":core:usbserial")
 include(":core:bleserial")
 include(":core:vnc")
+include(":core:telnet")
 include(":core:rdp")
 if (providers.gradleProperty("enablePrns").orNull == "true") {
     include(":core:prns")

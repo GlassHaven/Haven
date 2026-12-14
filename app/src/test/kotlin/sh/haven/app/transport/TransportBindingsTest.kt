@@ -42,6 +42,7 @@ class TransportBindingsTest {
             rclone(manager()),
             openai(manager()),
             tls(manager()),
+            telnet(manager()),
         )
     }
 
@@ -76,6 +77,9 @@ class TransportBindingsTest {
      * to. RDP and SMB have no terminal, and rclone is a storage handle — if
      * one of them grew an `inputName` it would start appearing in the
      * "no transport owned this session" error the user reads.
+     *
+     * TELNET counts as PTY-carrying even though the PTY is the server's: the
+     * registry only needs to know that keystrokes have somewhere to go.
      */
     @Test
     fun `only PTY-like transports accept terminal input`() {
@@ -85,6 +89,7 @@ class TransportBindingsTest {
             setOf(
                 Transport.SSH, Transport.LOCAL, Transport.GUEST, Transport.MOSH, Transport.ET,
                 Transport.RETICULUM, Transport.BTSERIAL, Transport.BLESERIAL, Transport.USBSERIAL,
+                Transport.TELNET,
             ),
             writable,
         )

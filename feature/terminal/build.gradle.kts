@@ -46,6 +46,7 @@ dependencies {
     implementation(project(":core:btserial"))
     implementation(project(":core:bleserial"))
     implementation(project(":core:usbserial"))
+    implementation(project(":core:telnet"))
     implementation(project(":core:usb"))
     implementation(project(":core:local"))
     implementation(project(":core:security"))

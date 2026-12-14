@@ -520,7 +520,7 @@ class MainActivity : AppCompatActivity() {
     private fun handleStandardSchemeDeepLink(intent: Intent?) {
         val data = intent?.data ?: return
         val scheme = data.scheme?.lowercase() ?: return
-        if (scheme != "ssh" && scheme != "rdp" && scheme != "vnc") return
+        if (scheme != "ssh" && scheme != "rdp" && scheme != "vnc" && scheme != "telnet") return
         val params = ConnectDeepLink.parseStandardScheme(scheme, data.userInfo, data.host, data.port.takeIf { it > 0 })
             ?: return
         if (!isFreshDeepLink(data)) return

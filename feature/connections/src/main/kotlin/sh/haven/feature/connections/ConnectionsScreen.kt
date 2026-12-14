@@ -379,11 +379,13 @@ fun ConnectionsScreen(
         val connectionType = when (transport) {
             "rdp" -> "RDP"
             "vnc" -> "VNC"
+            "telnet" -> "TELNET"
             else -> "SSH"
         }
         val defaultPort = when (transport) {
             "rdp" -> 3389
             "vnc" -> 5900
+            "telnet" -> 23
             else -> 22
         }
         prefillDraft = ConnectionProfile(
@@ -2035,6 +2037,12 @@ private fun onTapProfile(
         } else {
             viewModel.connect(profile, "")
         }
+    } else if (profile.isTelnet) {
+        // Before the CONNECTED arms below: a connected telnet profile would
+        // otherwise land on ensureShellForProfile and fork a local shell over
+        // the profile. connectTelnet dedups itself, so this is safe in both
+        // states and there are no port forwards to open.
+        viewModel.connect(profile, "")
     } else if (profileStatus == ProfileStatus.CONNECTED && profile.isEmail) {
         onNavigateToEmail(profile.id)
     } else if (profileStatus == ProfileStatus.CONNECTED && profile.isOpenai) {
@@ -2391,6 +2399,8 @@ private fun ConnectionTreeItem(
                             else -> profile.rcloneProvider ?: stringResource(R.string.connections_rclone_provider_cloud)
                         }
                         Text("$providerLabel \u2022 ${profile.rcloneRemoteName ?: ""}")
+                    } else if (profile.isTelnet) {
+                        Text("Telnet \u2022 ${profile.host}:${profile.port}")
                     } else if (profile.isTls) {
                         Text("TLS \u2022 ${profile.host}:${profile.port}")
                     } else if (profile.isOpenai) {

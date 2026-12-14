@@ -1038,6 +1038,14 @@ data class ConnectionProfile @Ignore constructor(
      */
     val isTls: Boolean get() = connectionType == "TLS"
 
+    /**
+     * Plaintext telnet terminal connection (#964). Host/port live in [host] and
+     * [port] — no new column, so no Room schema bump. The PTY is allocated by
+     * the server's telnetd, so this is a byte stream over TCP and not a local
+     * PTY; [isTerminal] below already covers it.
+     */
+    val isTelnet: Boolean get() = connectionType == "TELNET"
+
     /** Opt-in UID-0 local filesystem tab (#799) — synthetic in-memory profile, never persisted in Room. */
     val isRoot: Boolean get() = connectionType == "ROOT"
 

@@ -15,8 +15,9 @@ import java.io.File
  *  - Cross-transport wiring (`:app` transport modules, `:core:tunnel`,
  *    `:feature:connections`) consumes `sh.haven.core.session.*` rather than
  *    importing the cross-transport contract from `sh.haven.core.ssh`.
- *  - `TerminalViewModel` deduplicates the 3x Serial (`BTSERIAL`/`BLESERIAL`/
- *    `USBSERIAL`) and 2x Roaming-shell (`MOSH`/`ET`) tab-builder clones.
+ *  - `TerminalViewModel` deduplicates the 4x raw-socket Serial (`BTSERIAL`/
+ *    `BLESERIAL`/`USBSERIAL`/`TELNET`) and 2x Roaming-shell (`MOSH`/`ET`)
+ *    tab-builder clones.
  */
 class CoreSessionContractTest {
 
@@ -88,24 +89,34 @@ class CoreSessionContractTest {
     }
 
     @Test
-    fun `TerminalViewModel deduplicates 3x Serial and 2x Roaming-shell tab builders`() {
+    fun `TerminalViewModel deduplicates 4x Serial and 2x Roaming-shell tab builders`() {
         val vmSrc = File(
             repoRoot(),
             "feature/terminal/src/main/kotlin/sh/haven/feature/terminal/TerminalViewModel.kt",
         ).readText()
         assertTrue(
-            "TerminalViewModel should share a buildSerialTabs helper across BTSERIAL/BLESERIAL/USBSERIAL",
+            "TerminalViewModel should share a buildSerialTabs helper across BTSERIAL/BLESERIAL/USBSERIAL/TELNET",
             vmSrc.contains("private fun buildSerialTabs("),
         )
         assertTrue(
             "TerminalViewModel should share a buildRoamingShellTabs helper across MOSH/ET",
             vmSrc.contains("private fun buildRoamingShellTabs("),
         )
-        val rawSerialResizeNoops = Regex("""/\*\s*raw serial:\s*no resize channel\s*\*/""").findAll(vmSrc).count()
+        // TELNET (#964) joined the shared serial loop instead of getting its own
+        // tab builder. Unlike the raw-serial transports it has a window-size
+        // channel (NAWS), so the builder's two resize sites are no longer
+        // no-ops: each is one null-safe dispatch, and the transports without a
+        // channel carry a null `resize`. Counting the dispatches is what keeps
+        // a future per-transport clone from re-declaring the channel.
+        assertTrue(
+            "TELNET should be a buildSerialTabs source, not a separate tab builder",
+            vmSrc.contains("""transportType = "TELNET","""),
+        )
+        val resizeDispatches = Regex("""handle\.resize\?\.invoke\(""").findAll(vmSrc).count()
         assertEquals(
-            "Expected raw-serial no-resize comment only in the single shared builder (2 sites: onResize + resize), got $rawSerialResizeNoops",
+            "Expected the null-safe resize dispatch only in the single shared builder (2 sites: onResize + resize), got $resizeDispatches",
             2,
-            rawSerialResizeNoops,
+            resizeDispatches,
         )
     }
 }

@@ -39,6 +39,8 @@ enum class SessionStatus { CONNECTING, CONNECTED, RECONNECTING, DISCONNECTED, ER
 // and exists so its registry entry can identify itself honestly rather than
 // borrowing another transport's name. GUEST is the UML guest, which follows the
 // LOCAL pattern but runs a real kernel as its process.
-// OPENAI and TLS are last for the same reason as RCLONE/GUEST (ordinals load-bearing):
-// OPENAI is an HTTP client session; TLS is a background client-mode stunnel tunnel (#937).
-enum class Transport { SSH, MOSH, ET, RETICULUM, LOCAL, RDP, SMB, MAIL, BTSERIAL, BLESERIAL, USBSERIAL, RCLONE, GUEST, OPENAI, TLS }
+// OPENAI, TLS and TELNET are last for the same reason as RCLONE/GUEST (ordinals
+// load-bearing): OPENAI is an HTTP client session; TLS is a background
+// client-mode stunnel tunnel (#937); TELNET is a raw-socket terminal whose PTY
+// lives on the server, so no local PTY is forked (#964).
+enum class Transport { SSH, MOSH, ET, RETICULUM, LOCAL, RDP, SMB, MAIL, BTSERIAL, BLESERIAL, USBSERIAL, RCLONE, GUEST, OPENAI, TLS, TELNET }

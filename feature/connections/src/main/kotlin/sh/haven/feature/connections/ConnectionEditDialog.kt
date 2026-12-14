@@ -246,6 +246,7 @@ fun ConnectionEditDialog(
         seed?.isEmail == true -> "EMAIL"
         seed?.isOpenai == true -> "OPENAI"
         seed?.isTls == true -> "TLS"
+        seed?.isTelnet == true -> "TELNET"
         seed?.isEternalTerminal == true -> "ET"
         seed?.isMosh == true -> "MOSH"
         seed?.isReticulum == true -> "RETICULUM"
@@ -269,6 +270,7 @@ fun ConnectionEditDialog(
         "EMAIL" -> "EMAIL"
         "OPENAI" -> "OPENAI"
         "TLS" -> "TLS"
+        "TELNET" -> "TELNET"
         else -> "SSH"
     }
     var label by rememberSaveable { mutableStateOf(existing?.label ?: "") }
@@ -1240,6 +1242,7 @@ fun ConnectionEditDialog(
                     "SSH" to "SSH",
                     "MOSH" to "Mosh",
                     "ET" to "Eternal Terminal",
+                    "TELNET" to "Telnet (plaintext)",
                     "TLS" to "TLS (stunnel)",
                     "LOCAL" to "Local Shell",
                     "GUEST" to "Linux Guest (UML)",
@@ -1322,9 +1325,10 @@ fun ConnectionEditDialog(
                                         "SMB" -> "445"
                                         "OPENAI" -> ""
                                         "ET" -> "22"
+                                        "TELNET" -> "23"
                                         else -> "22"
                                     }
-                                    if (port == "" || port == "22" || port == "5900" || port == "3389" || port == "445" || port == "2022" || port == "443" || port == "80") {
+                                    if (port == "" || port == "22" || port == "23" || port == "5900" || port == "3389" || port == "445" || port == "2022" || port == "443" || port == "80") {
                                         port = defaultPort
                                     }
                                 },
@@ -1352,6 +1356,7 @@ fun ConnectionEditDialog(
                                 "EMAIL" -> "My Mail"
                                 "OPENAI" -> "My AI Endpoint"
                                 "TLS" -> "My TLS Tunnel"
+                                "TELNET" -> "My Telnet Device"
                                 "RETICULUM" -> "My Node"
                                 else -> "My Server"
                             }
@@ -2958,6 +2963,29 @@ fun ConnectionEditDialog(
                         },
                         onCarrierChange = { smbSshProfileId = it },
                     )
+                } else if (connectionType == "TELNET") {
+                    // Host and port only. Telnet has no Haven-side credential:
+                    // the server's telnetd runs its own login, and whatever it
+                    // asks for is typed into the terminal like any other output.
+                    ConnectionSection(stringResource(R.string.connections_section_connection))
+                    OutlinedTextField(
+                        value = host,
+                        onValueChange = { host = it },
+                        label = { Text(stringResource(R.string.common_host)) },
+                        placeholder = { Text("192.168.1.1") },
+                        singleLine = true,
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    OutlinedTextField(
+                        value = port,
+                        onValueChange = { port = it.filter { c -> c.isDigit() } },
+                        label = { Text(stringResource(R.string.connections_field_port)) },
+                        placeholder = { Text("23") },
+                        singleLine = true,
+                        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                        modifier = Modifier.width(120.dp),
+                    )
                 } else if (connectionType == "TLS") {
                     val tunnelVm: TunnelViewModel = hiltViewModel()
                     val stunnelProbeState by tunnelVm.stunnelProbeState.collectAsState()
@@ -4404,7 +4432,7 @@ fun ConnectionEditDialog(
             }
             val proxyOk = (connectionType == "SSH" && useCloudflareTunnel) ||
                 (connectionType == "OPENAI" && aiRouteMode != "NONE") ||
-                connectionType in setOf("LOCAL", "GUEST", "BTSERIAL", "BLESERIAL", "USBSERIAL", "RCLONE", "RETICULUM", "TLS") ||
+                connectionType in setOf("LOCAL", "GUEST", "BTSERIAL", "BLESERIAL", "USBSERIAL", "RCLONE", "RETICULUM", "TLS", "TELNET") ||
                 proxyComplete(proxyType, proxyHost)
             val canSave = knockOk && proxyOk && when (connectionType) {
                 "LOCAL" -> true // No host/auth needed
@@ -4426,6 +4454,7 @@ fun ConnectionEditDialog(
                     (!emailProvider.equals("imap", ignoreCase = true) || emailServer.isNotBlank())
                 "OPENAI" -> host.isNotBlank() && aiRouteComplete(aiRouteMode, aiRouteCarrierId)
                 "TLS" -> validatedStunnelBlob != null
+                "TELNET" -> host.isNotBlank() && (port.toIntOrNull() ?: 0) in 1..65535
                 else -> destinationHash.length == 32 && (localSideband || rnsHost.isNotBlank())
             }
             // Build the profile from the current form state. Shared by Save
@@ -4843,6 +4872,24 @@ fun ConnectionEditDialog(
                                     ?: SpaConfig.DEFAULT_SPA_PORT,
                             ).withRoutingSelection(
                                 proxyType, proxyHost, proxyPort, proxyUser, proxyPassword, tunnelConfigId,
+                            )
+                        } else if (connectionType == "TELNET") {
+                            val telnetHost = host.trim()
+                            val telnetPort = port.toIntOrNull() ?: 23
+                            (existing ?: ConnectionProfile(
+                                label = label,
+                                host = telnetHost,
+                                port = telnetPort,
+                                username = "",
+                            )).copy(
+                                label = label.ifBlank { "Telnet: $telnetHost:$telnetPort" },
+                                host = telnetHost,
+                                port = telnetPort,
+                                username = "",
+                                connectionType = "TELNET",
+                                colorTag = colorTag,
+                                groupId = groupId,
+                                identityId = null,
                             )
                         } else if (connectionType == "TLS") {
                             val endpoint = sh.haven.core.tunnel.StunnelConfigBlob.parseEndpoint(stunnelForm.server)

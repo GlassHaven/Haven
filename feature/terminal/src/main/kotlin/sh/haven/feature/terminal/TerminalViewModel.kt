@@ -519,6 +519,7 @@ class TerminalViewModel @Inject constructor(
     private val btSerialSessionManager: sh.haven.core.btserial.BtSerialSessionManager,
     private val bleSerialSessionManager: sh.haven.core.bleserial.BleSerialSessionManager,
     private val usbSerialSessionManager: sh.haven.core.usbserial.UsbSerialSessionManager,
+    private val telnetSessionManager: sh.haven.core.telnet.TelnetSessionManager,
     private val usbBroker: sh.haven.core.usb.UsbBroker,
     private val localSessionManager: sh.haven.core.local.LocalSessionManager,
     private val umlGuestManager: sh.haven.core.local.uml.UmlGuestManager,
@@ -552,6 +553,7 @@ class TerminalViewModel @Inject constructor(
         btSerialSessionManager: sh.haven.core.btserial.BtSerialSessionManager,
         bleSerialSessionManager: sh.haven.core.bleserial.BleSerialSessionManager,
         usbSerialSessionManager: sh.haven.core.usbserial.UsbSerialSessionManager,
+        telnetSessionManager: sh.haven.core.telnet.TelnetSessionManager,
         usbBroker: sh.haven.core.usb.UsbBroker,
         localSessionManager: sh.haven.core.local.LocalSessionManager,
         umlGuestManager: sh.haven.core.local.uml.UmlGuestManager,
@@ -580,6 +582,7 @@ class TerminalViewModel @Inject constructor(
         btSerialSessionManager,
         bleSerialSessionManager,
         usbSerialSessionManager,
+        telnetSessionManager,
         usbBroker,
         localSessionManager,
         umlGuestManager,
@@ -829,6 +832,10 @@ class TerminalViewModel @Inject constructor(
                                     addBleSerialTabForProfile(profile.id, profile.label)
                                 profile.isUsbSerial ->
                                     addUsbSerialTabForProfile(profile.id, profile.label)
+                                profile.isTelnet ->
+                                    // Reuses the session the workspace launcher
+                                    // already dialed; see addTelnetTabForProfile.
+                                    addTelnetTabForProfile(profile.id, profile.label)
                                 profile.isSsh ->
                                     // Adds a tab on an already-live SSH session
                                     // (reusing its connection); toasts and
@@ -886,6 +893,7 @@ class TerminalViewModel @Inject constructor(
                 "BTSERIAL" -> btSerialSessionManager.detachTerminalSession(tab.sessionId)
                 "BLESERIAL" -> bleSerialSessionManager.detachTerminalSession(tab.sessionId)
                 "USBSERIAL" -> usbSerialSessionManager.detachTerminalSession(tab.sessionId)
+                "TELNET" -> telnetSessionManager.detachTerminalSession(tab.sessionId)
                 "LOCAL" -> {
                     localSessionManager.detachTerminalSession(tab.sessionId)
                     // Two teardown shapes (#555): a tab the agent opened
@@ -1496,6 +1504,9 @@ class TerminalViewModel @Inject constructor(
         viewModelScope.launch {
             usbSerialSessionManager.sessions.collect { syncSessions() }
         }
+        viewModelScope.launch {
+            telnetSessionManager.sessions.collect { syncSessions() }
+        }
         // Inline-image policy (#583): re-police live tabs when the consent
         // preference changes; new emulators read the current value at create.
         viewModelScope.launch {
@@ -1547,9 +1558,15 @@ class TerminalViewModel @Inject constructor(
         val label: String,
     )
 
+    /**
+     * A raw byte-stream terminal handle. [resize] is null for the serial
+     * transports, which have no window-size channel; telnet sets it so a
+     * rotation reaches the server as NAWS.
+     */
     private class SerialTerminalHandle(
         val sendInput: (ByteArray) -> Unit,
         val close: () -> Unit,
+        val resize: ((Int, Int) -> Unit)? = null,
     )
 
     private class SerialTabSession(
@@ -1564,6 +1581,15 @@ class TerminalViewModel @Inject constructor(
         val sessionOf: (String) -> SerialTabSession?,
         val isReady: (String) -> Boolean,
         val create: (String, (ByteArray, Int, Int) -> Unit) -> SerialTerminalHandle?,
+        /**
+         * True when a session already exists and [create] will re-wire it
+         * instead of starting a new one. Telnet needs this: after the ViewModel
+         * is cleared the session survives the detach (#272), so a recreated
+         * ViewModel must reattach rather than skip the tab because
+         * [isReady] is false. Defaults to false, which keeps the serial
+         * transports on the ready-only path.
+         */
+        val reattachable: (String) -> Boolean = { false },
     )
 
     private class RoamingTerminalHandle(
@@ -1597,7 +1623,7 @@ class TerminalViewModel @Inject constructor(
     ) {
         for (sessionId in source.activeIds) {
             if (sessionId in trackedSessionIds) continue
-            if (!source.isReady(sessionId)) continue
+            if (!source.isReady(sessionId) && !source.reattachable(sessionId)) continue
 
             val session = source.sessionOf(sessionId) ?: continue
             val profile = profilesById[session.profileId]
@@ -1636,7 +1662,10 @@ class TerminalViewModel @Inject constructor(
                 defaultBackground = Color(initialScheme.background),
                 enableAltScreen = profile?.disableAltScreen != true,
                 onKeyboardInput = { data -> coalescer.send(applyModifiers(data)) },
-                onResize = { /* raw serial: no resize channel */ },
+                // Telnet has a window-size channel (NAWS); the serial
+                // transports behind the same loop have none, so their handle
+                // carries null and this stays a no-op for them.
+                onResize = { dims -> handle.resize?.invoke(dims.columns, dims.rows) },
                 maxScrollbackLines = terminalScrollbackRows.value,
                 inlineImages = inlineImagesPolicy(terminalInlineImages.value, inlineImageConsent.state(sessionId)),
                 ambiwidthMode = currentTermlibAmbiwidthMode(),
@@ -1664,7 +1693,7 @@ class TerminalViewModel @Inject constructor(
                     isReconnecting = MutableStateFlow(false),
                     stallSeconds = NEVER_STALLS,
                     sendInput = { data -> handle.sendInput(data) },
-                    resize = { _, _ -> /* raw serial: no resize channel */ },
+                    resize = { cols, rows -> handle.resize?.invoke(cols, rows) },
                     close = { handle.close() },
                     colorScheme = scheme,
                     backgroundOpacity = effectiveOpacity(profile),
@@ -2141,6 +2170,7 @@ class TerminalViewModel @Inject constructor(
         val btSerialSessions = btSerialSessionManager.sessions.value
         val bleSerialSessions = bleSerialSessionManager.sessions.value
         val usbSerialSessions = usbSerialSessionManager.sessions.value
+        val telnetSessions = telnetSessionManager.sessions.value
         val localSessions = localSessionManager.sessions.value
         val guestSessions = umlGuestManager.sessions.value
 
@@ -2158,6 +2188,7 @@ class TerminalViewModel @Inject constructor(
                 btSerialSessions.values.forEach { add(it.profileId) }
                 bleSerialSessions.values.forEach { add(it.profileId) }
                 usbSerialSessions.values.forEach { add(it.profileId) }
+                telnetSessions.values.forEach { add(it.profileId) }
                 localSessions.values.forEach { add(it.profileId) }
                 guestSessions.values.forEach { add(it.profileId) }
             }.associateWith { connectionRepository.getById(it) }
@@ -2219,6 +2250,14 @@ class TerminalViewModel @Inject constructor(
             .map { it.sessionId }
             .toSet()
 
+        // Find telnet sessions that are connected
+        val activeTelnetIds = telnetSessions.values
+            .filter {
+                it.status == sh.haven.core.telnet.TelnetSessionManager.SessionState.Status.CONNECTED
+            }
+            .map { it.sessionId }
+            .toSet()
+
         // Find Local sessions that are connected
         val activeLocalIds = localSessions.values
             .filter {
@@ -2238,7 +2277,7 @@ class TerminalViewModel @Inject constructor(
             .map { it.sessionId }
             .toSet()
 
-        val allActiveIds = activeSshIds + activeRnsIds + activeMoshIds + activeEtIds + activeBtIds + activeBleIds + activeUsbIds + activeLocalIds + activeGuestIds
+        val allActiveIds = activeSshIds + activeRnsIds + activeMoshIds + activeEtIds + activeBtIds + activeBleIds + activeUsbIds + activeTelnetIds + activeLocalIds + activeGuestIds
 
         val currentTabs = _tabs.value.toMutableList()
 
@@ -2263,6 +2302,8 @@ class TerminalViewModel @Inject constructor(
                     bleSerialSessions[tab.sessionId]?.session == null
                 "USBSERIAL" -> tab.sessionId !in activeUsbIds ||
                     usbSerialSessions[tab.sessionId]?.session == null
+                "TELNET" -> tab.sessionId !in activeTelnetIds ||
+                    telnetSessions[tab.sessionId]?.session == null
                 else -> true
             }
         }
@@ -2452,6 +2493,12 @@ class TerminalViewModel @Inject constructor(
         // Create tabs for raw serial transports (BT RFCOMM #406, BLE GATT UART,
         // USB serial #408). Raw serial links have no window-size channel, so
         // resize is a no-op handled once inside [buildSerialTabs].
+        //
+        // Telnet (#964) joins the same loop: like the serial transports it has
+        // no local PTY — the server's telnetd owns it — so it needs the same
+        // tab shape. It differs in two ways: it has a window-size channel
+        // (NAWS), and its session survives a ViewModel teardown, so it is the
+        // one entry that sets [SerialTabSource.reattachable].
         for (source in listOf(
             SerialTabSource(
                 transportType = "BTSERIAL",
@@ -2483,6 +2530,22 @@ class TerminalViewModel @Inject constructor(
                 create = { id, onData ->
                     usbSerialSessionManager.createTerminalSession(id, onData)?.let { s ->
                         SerialTerminalHandle(sendInput = s::sendInput, close = s::close)
+                    }
+                },
+            ),
+            SerialTabSource(
+                transportType = "TELNET",
+                activeIds = activeTelnetIds,
+                sessionOf = { id -> telnetSessions[id]?.let { SerialTabSession(it.sessionId, it.profileId, it.label) } },
+                isReady = { telnetSessionManager.isReadyForTerminal(it) },
+                reattachable = { id -> telnetSessionManager.getActiveSession(id) != null },
+                create = { id, onData ->
+                    telnetSessionManager.createTerminalSession(id, onData)?.let { s ->
+                        SerialTerminalHandle(
+                            sendInput = s::sendInput,
+                            resize = { cols, rows -> telnetSessionManager.resizeSession(id, cols, rows) },
+                            close = s::close,
+                        )
                     }
                 },
             ),
@@ -2657,7 +2720,7 @@ class TerminalViewModel @Inject constructor(
         // every snapshot-style MCP tool against agent-owned shells.
         val knownSessionIds = sshSessions.keys + rnsSessions.keys +
             moshSessions.keys + etSessions.keys + btSerialSessions.keys + bleSerialSessions.keys + usbSerialSessions.keys +
-            localSessions.keys + guestSessions.keys
+            localSessions.keys + guestSessions.keys + telnetSessions.keys
         for (id in terminalSessionRegistry.sessions.value.keys.toList()) {
             if (id !in knownSessionIds) terminalSessionRegistry.unregister(id)
         }
@@ -3305,6 +3368,51 @@ class TerminalViewModel @Inject constructor(
                 selectTabBySessionId(sessionId)
             } catch (e: Exception) {
                 Log.e(TAG, "addUsbSerialTabForProfile failed: ${e.message}", e)
+                _newTabMessage.value = appContext.getString(
+                    R.string.terminal_new_tab_connection_failed,
+                    e.message ?: e.javaClass.simpleName,
+                )
+            } finally {
+                _newTabLoading.value = false
+            }
+        }
+    }
+
+    /**
+     * Open a telnet terminal for a TELNET profile (#964): register + dial the
+     * socket, then let [syncSessions] build the tab. The server's telnetd
+     * allocates the PTY, so nothing is forked locally. Mirrors
+     * [addBtSerialTabForProfile] except for the reuse guard: the workspace
+     * launcher dials a cold profile through ConnectionsViewModel before it
+     * emits OpenTerminalSession, and unlike the serial managers telnet keeps
+     * one session per socket, so a second registerSession here would open a
+     * second connection to the same telnetd.
+     */
+    fun addTelnetTabForProfile(profileId: String, label: String? = null) {
+        viewModelScope.launch {
+            _newTabLoading.value = true
+            try {
+                val profile = connectionRepository.getById(profileId)
+                    ?: throw IllegalStateException("profile $profileId not found")
+                val resolvedLabel = label ?: profile.label.ifBlank { profile.host }
+                val live = telnetSessionManager.getSessionsForProfile(profileId)
+                    .firstOrNull {
+                        it.status == sh.haven.core.telnet.TelnetSessionManager.SessionState.Status.CONNECTED
+                    }
+                val sessionId = if (live != null) {
+                    live.sessionId
+                } else {
+                    telnetSessionManager.registerSession(
+                        profileId = profileId,
+                        label = resolvedLabel,
+                        host = profile.host,
+                        port = profile.port,
+                    ).also { telnetSessionManager.connectSession(it) } // opens the socket (IO); throws on failure
+                }
+                syncSessions()
+                selectTabBySessionId(sessionId)
+            } catch (e: Exception) {
+                Log.e(TAG, "addTelnetTabForProfile failed: ${e.message}", e)
                 _newTabMessage.value = appContext.getString(
                     R.string.terminal_new_tab_connection_failed,
                     e.message ?: e.javaClass.simpleName,
@@ -4183,6 +4291,7 @@ class TerminalViewModel @Inject constructor(
         "ET" -> "Eternal Terminal"
         "MOSH" -> "Mosh"
         "GUEST" -> "Linux Guest"
+        "TELNET" -> "Telnet"
         "SSH" -> when {
             profile.useEternalTerminal -> "Eternal Terminal"
             profile.useMosh -> "Mosh"

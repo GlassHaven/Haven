@@ -21,7 +21,7 @@ object ConnectDeepLink {
         val host: String,
         val username: String?,
         val port: Int?,
-        /** `ssh` / `mosh` / `et`, or null when the link didn't specify one. */
+        /** `ssh` / `mosh` / `et` / `telnet` / `rdp` / `vnc`, or null when unspecified. */
         val transport: String?,
         val session: String?,
         /** Optional remote command (Tin attach / clean tmux). `command` or `startupCommand` query. */
@@ -62,21 +62,25 @@ object ConnectDeepLink {
             // that happens to share the host.
             "rdp" -> profile.connectionType == "RDP"
             "vnc" -> profile.connectionType == "VNC"
+            "telnet" -> profile.connectionType == "TELNET"
             else -> true
         }
 
     /**
      * Build [Params] from a standard-scheme link (`ssh://[user@]host[:port]`,
-     * `rdp://[user@]host[:port]`, `vnc://host[:port]`) — the form other apps,
-     * mail clients and QR codes emit (#751). [user] is the userinfo before any
-     * `@` (the caller strips it), [host]/[port] from the authority. Returns null
-     * for an empty host or an unclaimed scheme, so the link is a no-op rather
-     * than a half-parsed connect. Port stays null when the link omitted it —
-     * inventing a default would over-narrow saved-profile matching.
+     * `rdp://[user@]host[:port]`, `vnc://host[:port]`, `telnet://host[:port]`) —
+     * the form other apps, mail clients and QR codes emit (#751). [user] is the
+     * userinfo before any `@` (the caller strips it), [host]/[port] from the
+     * authority. Returns null for an empty host or an unclaimed scheme, so the
+     * link is a no-op rather than a half-parsed connect. Port stays null when
+     * the link omitted it — inventing a default would over-narrow saved-profile
+     * matching.
      */
     fun parseStandardScheme(scheme: String, user: String?, host: String?, port: Int?): Params? {
         val h = host?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val transport = scheme.trim().lowercase().takeIf { it == "ssh" || it == "rdp" || it == "vnc" } ?: return null
+        val transport = scheme.trim().lowercase()
+            .takeIf { it == "ssh" || it == "rdp" || it == "vnc" || it == "telnet" }
+            ?: return null
         return Params(
             host = h,
             username = user?.trim()?.takeIf { it.isNotEmpty() },
@@ -100,11 +104,13 @@ object ConnectDeepLink {
         val type = when (p.transport) {
             "rdp" -> "RDP"
             "vnc" -> "VNC"
+            "telnet" -> "TELNET"
             else -> "SSH"
         }
         val defaultPort = when (type) {
             "RDP" -> 3389
             "VNC" -> 5900
+            "TELNET" -> 23
             else -> 22
         }
         return ConnectionProfile(

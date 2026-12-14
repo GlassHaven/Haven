@@ -203,7 +203,7 @@ data class CapturedDraft(
  */
 private fun Transport.toWorkspaceKind(): WorkspaceItem.Kind? = when (this) {
     Transport.SSH, Transport.MOSH, Transport.ET, Transport.RETICULUM, Transport.LOCAL, Transport.GUEST,
-    Transport.BTSERIAL, Transport.BLESERIAL, Transport.USBSERIAL ->
+    Transport.BTSERIAL, Transport.BLESERIAL, Transport.USBSERIAL, Transport.TELNET ->
         WorkspaceItem.Kind.TERMINAL
     Transport.SMB -> WorkspaceItem.Kind.FILE_BROWSER
     Transport.RDP -> WorkspaceItem.Kind.DESKTOP

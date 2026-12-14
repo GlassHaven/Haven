@@ -240,6 +240,9 @@ class ConnectionsViewModelSessionTest {
             usbSerialSessionManager = mockk(relaxed = true) {
                 every { sessions } returns kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
             },
+            telnetSessionManager = mockk(relaxed = true) {
+                every { sessions } returns kotlinx.coroutines.flow.MutableStateFlow(emptyMap())
+            },
             usbBroker = mockk(relaxed = true),
             reticulumTransport = mockk(relaxed = true) {
                 every { discoveredDestinations } returns kotlinx.coroutines.flow.MutableStateFlow(emptyList())

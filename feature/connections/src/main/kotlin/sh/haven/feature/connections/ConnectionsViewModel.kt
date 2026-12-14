@@ -240,6 +240,7 @@ class ConnectionsViewModel @Inject constructor(
     private val btSerialSessionManager: sh.haven.core.btserial.BtSerialSessionManager,
     private val bleSerialSessionManager: sh.haven.core.bleserial.BleSerialSessionManager,
     private val usbSerialSessionManager: sh.haven.core.usbserial.UsbSerialSessionManager,
+    private val telnetSessionManager: sh.haven.core.telnet.TelnetSessionManager,
     private val usbBroker: sh.haven.core.usb.UsbBroker,
     private val reticulumTransport: ReticulumTransport,
     private val reticulumForwardServer: sh.haven.core.reticulum.ReticulumForwardServer,
@@ -687,7 +688,8 @@ class ConnectionsViewModel @Inject constructor(
                 openAiSessionManager.sessions,
                 stunnelProfileSessionManager.sessions,
             ) { oa, tls -> oa to tls },
-        ) { base, extra, deskMap, oaAndTls ->
+            telnetSessionManager.sessions,
+        ) { base, extra, deskMap, oaAndTls, telnetMap ->
             @Suppress("UNCHECKED_CAST")
             val sshMap = base[0] as Map<String, SshSessionManager.SessionState>
             @Suppress("UNCHECKED_CAST")
@@ -859,6 +861,24 @@ class ConnectionsViewModel @Inject constructor(
                 val existing = result[profileId]
                 if (existing == null || tlsStatus.ordinal < existing.ordinal) {
                     result[profileId] = tlsStatus
+                }
+            }
+
+            // Telnet terminal sessions (#964). Merge, like the other byte-stream
+            // transports: a telnet profile has no SSH infrastructure session to
+            // override, so this only ever fills an empty slot. Without it the row
+            // shows no status dot while connected.
+            telnetMap.values.groupBy { it.profileId }.forEach { (profileId, states) ->
+                val statuses = states.map { it.status }
+                val telnetStatus = when {
+                    sh.haven.core.telnet.TelnetSessionManager.SessionState.Status.CONNECTED in statuses -> ProfileStatus.CONNECTED
+                    sh.haven.core.telnet.TelnetSessionManager.SessionState.Status.CONNECTING in statuses -> ProfileStatus.CONNECTING
+                    sh.haven.core.telnet.TelnetSessionManager.SessionState.Status.ERROR in statuses -> ProfileStatus.ERROR
+                    else -> ProfileStatus.DISCONNECTED
+                }
+                val existing = result[profileId]
+                if (existing == null || telnetStatus.ordinal < existing.ordinal) {
+                    result[profileId] = telnetStatus
                 }
             }
 
@@ -3151,6 +3171,12 @@ class ConnectionsViewModel @Inject constructor(
             connectTls(profile)
             return
         }
+        // Before the SSH fallback below: telnet has no username and no host key,
+        // so falling through would prompt for a credential it never uses.
+        if (profile.isTelnet) {
+            connectTelnet(profile)
+            return
+        }
         // SSH-family: if the saved profile has no username, the user must supply one
         // at connect time via the prompt dialog. Resolve here, then thread the runtime
         // value through to the connect routines as a per-call override — the persisted
@@ -3876,6 +3902,73 @@ class ConnectionsViewModel @Inject constructor(
                 _connectingProfileId.value = null
             }
         }
+    }
+
+    /**
+     * Open a plaintext telnet session (#964). No credential, no host key and no
+     * local PTY: the server's telnetd allocates the shell, so all this has to do
+     * is dial the socket and hand the byte stream to the terminal.
+     */
+    private fun connectTelnet(profile: ConnectionProfile) {
+        viewModelScope.launch {
+            val existing = telnetSessionManager.getSessionsForProfile(profile.id)
+            if (existing.any { it.status == sh.haven.core.telnet.TelnetSessionManager.SessionState.Status.CONNECTED }) {
+                _navigateToTerminal.value = profile.id
+                return@launch
+            }
+            _connectingProfileId.value = profile.id
+            _error.value = null
+            val startedAt = System.currentTimeMillis()
+            val sessionId = telnetSessionManager.registerSession(
+                profileId = profile.id,
+                label = profile.label,
+                host = profile.host,
+                port = profile.port,
+            )
+            try {
+                telnetSessionManager.connectSession(sessionId) // opens the socket (IO)
+                repository.markConnected(profile.id)
+                connectionLogRepository.logEvent(
+                    profile.id,
+                    ConnectionLog.Status.CONNECTED,
+                    durationMs = System.currentTimeMillis() - startedAt,
+                    details = "telnet ${profile.host}:${profile.port} up (plaintext, no encryption)",
+                )
+                startForegroundServiceIfNeeded()
+                _navigateToTerminal.value = profile.id
+            } catch (e: Exception) {
+                val reason = telnetFailureHint(e)
+                Log.e(TAG, "connectTelnet failed: $reason", e)
+                connectionLogRepository.logEvent(
+                    profile.id,
+                    ConnectionLog.Status.FAILED,
+                    durationMs = System.currentTimeMillis() - startedAt,
+                    details = "telnet connect to ${profile.host}:${profile.port} failed: $reason",
+                )
+                telnetSessionManager.removeSession(sessionId)
+                _error.value = reason
+                userMessageBus.error("${profile.label}: $reason")
+            } finally {
+                _connectingProfileId.value = null
+            }
+        }
+    }
+
+    /**
+     * Switched on exception type rather than message text: the socket layer's
+     * wording varies by API level, and a bare `ECONNREFUSED` tells the user
+     * nothing about telnetd.
+     */
+    private fun telnetFailureHint(e: Exception): String = when (e) {
+        is java.net.ConnectException ->
+            "the server refused the connection — telnetd may not be listening on that port"
+        is java.net.SocketTimeoutException ->
+            "the server did not answer within the connect timeout"
+        is java.net.UnknownHostException ->
+            "that host name could not be resolved"
+        is java.io.EOFException ->
+            "the server closed the connection"
+        else -> e.message ?: e.javaClass.simpleName
     }
 
     /** One live AI route carrier per routed OPENAI profile (in-memory). */

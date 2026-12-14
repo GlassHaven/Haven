@@ -115,6 +115,12 @@ class TerminalViewModelTest {
         btSerialSessionManager,
         bleSerialSessionManager,
         usbSerialSessionManager,
+        // Not a bare relaxed mock: reconcileSessions reads .sessions.value on
+        // every pass, and a relaxed StateFlow hands back a relaxed Map that
+        // fails the cast. Same shape as usbSerialSessionManager above.
+        mockk<sh.haven.core.telnet.TelnetSessionManager>(relaxed = true) {
+            every { sessions } returns MutableStateFlow(emptyMap())
+        },
         mockk<sh.haven.core.usb.UsbBroker>(relaxed = true),
         localSessionManager,
         umlGuestManager,

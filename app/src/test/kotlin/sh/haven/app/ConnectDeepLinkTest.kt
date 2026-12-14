@@ -360,4 +360,52 @@ class ConnectDeepLinkTest {
         assertEquals(3390, cmd.port)
         assertEquals("rdp", cmd.transport)
     }
+
+    // --- telnet (#964) ---
+
+    @Test
+    fun `parseStandardScheme claims the telnet scheme`() {
+        val p = ConnectDeepLink.parseStandardScheme("telnet", null, "router.lan", 23)!!
+        assertEquals("telnet", p.transport)
+        assertEquals("router.lan", p.host)
+        assertEquals(23, p.port)
+        // A telnet link carries no userinfo in practice. If a stray one shows
+        // up the parser keeps it (it is scheme-agnostic) and it lands on the
+        // profile, where connectTelnet simply ignores it — there is no
+        // credential prompt on this path.
+        val withUser = ConnectDeepLink.parseStandardScheme("telnet", "root", "h", null)!!
+        assertEquals("root", withUser.username)
+    }
+
+    @Test
+    fun `matchesTransport distinguishes telnet from the ssh family`() {
+        assertTrue(ConnectDeepLink.matchesTransport(profile(type = "TELNET", port = 23), "telnet"))
+        assertTrue(!ConnectDeepLink.matchesTransport(profile(type = "SSH"), "telnet"))
+        // "ssh" must not swallow a telnet profile that shares the host.
+        assertTrue(!ConnectDeepLink.matchesTransport(profile(type = "TELNET", port = 23), "ssh"))
+    }
+
+    @Test
+    fun `ephemeralProfile maps a telnet link to type TELNET and port 23`() {
+        val explicit = ConnectDeepLink.ephemeralProfile(
+            ConnectDeepLink.parseStandardScheme("telnet", null, "router.lan", 2323)!!,
+        )
+        assertEquals("TELNET", explicit.connectionType)
+        assertEquals(2323, explicit.port)
+
+        val defaulted = ConnectDeepLink.ephemeralProfile(
+            ConnectDeepLink.parseStandardScheme("telnet", null, "router.lan", null)!!,
+        )
+        assertEquals("TELNET", defaulted.connectionType)
+        assertEquals(23, defaulted.port)
+        assertEquals("", defaulted.username)
+        assertTrue(defaulted.ephemeral)
+    }
+
+    @Test
+    fun `a telnet link with no saved profile prefills a TELNET draft`() {
+        val cmd = ConnectDeepLink.resolve(emptyList(), ConnectDeepLink.parseStandardScheme("telnet", null, "router.lan", null)!!)
+        assertTrue(cmd is AgentUiCommand.PrefillNewConnection)
+        assertEquals("telnet", (cmd as AgentUiCommand.PrefillNewConnection).transport)
+    }
 }

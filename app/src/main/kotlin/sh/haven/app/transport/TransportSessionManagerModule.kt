@@ -21,6 +21,7 @@ import sh.haven.core.ssh.SessionManager
 import sh.haven.core.ssh.SshSessionManager
 import sh.haven.core.local.uml.UmlGuestManager
 import sh.haven.core.usbserial.UsbSerialSessionManager
+import sh.haven.core.telnet.TelnetSessionManager
 
 /**
  * Binds each transport into [sh.haven.core.ssh.SessionManagerRegistry].
@@ -218,6 +219,24 @@ object TransportSessionManagerModule {
         override val sessions
             get() = m.sessions.value.values.map {
                 UnifiedSession(it.sessionId, it.profileId, it.label, mapStatus(it.status.name), Transport.TLS)
+            }
+    }
+
+    /**
+     * Telnet terminal sessions (#964). The server's telnetd allocates the PTY,
+     * so nothing is forked locally and there is no `sessionManagerLabel` —
+     * the remote side owns it.
+     */
+    @Provides @IntoSet
+    fun telnet(m: TelnetSessionManager): TransportSessionManager = object : TransportSessionManager {
+        override val transport = Transport.TELNET
+        override val inputName = "telnet"
+        override fun removeAllSessionsForProfile(profileId: String) = m.removeAllSessionsForProfile(profileId)
+        override fun sendInput(sessionId: String, text: String) = m.sendInput(sessionId, text)
+        override val activeSessionCount get() = m.activeSessions.size
+        override val sessions
+            get() = m.sessions.value.values.map {
+                UnifiedSession(it.sessionId, it.profileId, it.label, mapStatus(it.status.name), Transport.TELNET)
             }
     }
 }

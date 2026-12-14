@@ -122,6 +122,9 @@ object ConnectionsWidgetModel {
             )
             "SPICE" -> "SPICE" to formatHostPort(p.host, p.spicePort ?: p.port, defaultPort = 5900)
             "GLKVM" -> "KVM" to formatHostPort(p.host, p.glkvmPort ?: 443, defaultPort = 443)
+            // Telnet keeps its port in the shared `port` column (#964), so a
+            // profile left on the standard 23 shows the bare host.
+            "TELNET" -> "TELNET" to formatHostPort(p.host, p.port, defaultPort = 23)
             "RCLONE" -> {
                 val sub = listOfNotNull(
                     p.rcloneProvider?.takeIf { it.isNotBlank() },

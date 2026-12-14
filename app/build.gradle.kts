@@ -274,6 +274,7 @@ dependencies {
     implementation(project(":core:btserial"))
     implementation(project(":core:bleserial"))
     implementation(project(":core:usbserial"))
+    implementation(project(":core:telnet"))
     implementation(project(":core:vnc"))
     implementation(project(":core:rdp"))
     if (providers.gradleProperty("enablePrns").orNull == "true") {

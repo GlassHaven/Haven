@@ -172,4 +172,32 @@ class ConnectionsWidgetModelTest {
         assertEquals("SMB" to "nas.lan/movies", rows.getValue("smb1").let { it.badge to it.subtitle })
         assertFalse(rows.values.any { it.subtitle.contains("HIDDEN_RDP_SECRET") })
     }
+
+    @Test
+    fun `formats a telnet badge and hides the default port`() {
+        val profiles = listOf(
+            ConnectionProfile(
+                id = "tn23",
+                label = "Router",
+                host = "router.lan",
+                username = "",
+                port = 23,
+                connectionType = "TELNET",
+                sortOrder = 1,
+            ),
+            ConnectionProfile(
+                id = "tn2323",
+                label = "Switch",
+                host = "switch.lan",
+                username = "",
+                port = 2323,
+                connectionType = "TELNET",
+                sortOrder = 2,
+            ),
+        )
+
+        val rows = ConnectionsWidgetModel.buildRows(profiles).associateBy { it.profileId }
+        assertEquals("TELNET" to "router.lan", rows.getValue("tn23").let { it.badge to it.subtitle })
+        assertEquals("TELNET" to "switch.lan:2323", rows.getValue("tn2323").let { it.badge to it.subtitle })
+    }
 }

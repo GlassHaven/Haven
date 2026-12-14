@@ -24,6 +24,7 @@ import sh.haven.core.session.ForegroundSessionInfo
 import sh.haven.core.session.ForegroundSessionParticipant
 import sh.haven.core.ssh.SshSessionManager
 import sh.haven.core.usbserial.UsbSerialSessionManager
+import sh.haven.core.telnet.TelnetSessionManager
 
 /**
  * Ongoing notification entry for an in-flight PRoot rootfs or desktop package
@@ -164,6 +165,18 @@ object ForegroundSessionParticipantModule {
 
     @Provides @IntoSet
     fun tls(m: sh.haven.core.tunnel.StunnelProfileSessionManager): ForegroundSessionParticipant = object : ForegroundSessionParticipant {
+        override val activeSessions get() = m.activeSessions.map { SessionInfo(it.profileId, it.label) }
+        override val changes get() = m.sessions.map { }
+        override fun disconnectAll() = m.disconnectAll()
+    }
+
+    /**
+     * A telnet session is a live socket the user is typing into, so it keeps the
+     * service up like the serial transports do. The server owns the PTY; there is
+     * no local process to name, so the label is the profile's own.
+     */
+    @Provides @IntoSet
+    fun telnet(m: TelnetSessionManager): ForegroundSessionParticipant = object : ForegroundSessionParticipant {
         override val activeSessions get() = m.activeSessions.map { SessionInfo(it.profileId, it.label) }
         override val changes get() = m.sessions.map { }
         override fun disconnectAll() = m.disconnectAll()

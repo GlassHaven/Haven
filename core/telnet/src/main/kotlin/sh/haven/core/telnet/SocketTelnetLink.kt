@@ -1,6 +1,7 @@
 package sh.haven.core.telnet
 
 import android.util.Log
+import sh.haven.core.redact.LogRedact
 import java.io.EOFException
 import java.net.InetSocketAddress
 import java.net.Socket
@@ -66,8 +67,11 @@ class SocketTelnetLink(
                 try {
                     val n = input.read(buffer)
                     if (n < 0) {
-                        // EOF is the server hanging up, not a user teardown.
-                        onError(EOFException("telnet server $host:$port closed the connection"))
+                        // EOF is the server hanging up, not a user teardown. The
+                        // host is redacted because TelnetSession's onError writes
+                        // this message into a log line, so a raw host here would
+                        // reach logcat (#518).
+                        onError(EOFException("telnet server ${LogRedact.host(host, port)} closed the connection"))
                         break
                     }
                     if (n > 0) onData(buffer.copyOf(n))
@@ -80,7 +84,10 @@ class SocketTelnetLink(
                 }
             }
             reading = false
-        }, "telnet-reader-$host:$port").apply {
+            // The name carries a redacted host token: thread names surface in ANR
+            // traces and thread dumps, which is the same sink class as a log line
+            // (#518). The token still separates one link's reader from another's.
+        }, "telnet-reader-${LogRedact.of(host)}").apply {
             isDaemon = true
             start()
         }
@@ -93,7 +100,9 @@ class SocketTelnetLink(
         } catch (e: Exception) {
             // A failed write is not worth tearing the session down over: the
             // reader thread hits the same dead socket and reports the real drop.
-            Log.d(TAG, "write to $host:$port failed: ${e.message}")
+            // The host is redacted (#518); LogRedact.host keeps the port because
+            // a port on its own does not identify a machine.
+            Log.d(TAG, "write to ${LogRedact.host(host, port)} failed: ${e.message}")
         }
     }
 

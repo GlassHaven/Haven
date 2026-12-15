@@ -1451,9 +1451,9 @@ checksum = "f69800329d37810d4d9e493d254646fd8d5ce8e63435cdc7593dd994cde3fa01"
 
 [[package]]
 name = "ironrdp-cliprdr"
-version = "0.9.0"
+version = "0.9.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "56772c18e4bceb03aa81157cd663080f5b88bc0983c8a4eae6a5784fbce33e85"
+checksum = "f7a3fa4ece68f64d5cfcd659c1038351133f5cf5f06176aa1225d8db1d2c0748"
 dependencies = [
  "bitflags 2.13.2",
  "ironrdp-core",
@@ -1569,9 +1569,9 @@ dependencies = [
 
 [[package]]
 name = "ironrdp-pdu"
-version = "0.11.0"
+version = "0.11.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "52d2251374ed85a74ece0cbf582db91257d7b078aa377dd89feac649fb61769f"
+checksum = "199cd96ac3aa7dada01763d8bc7451e06b899538b259dfcc01a730e2df50b037"
 dependencies = [
  "bit_field",
  "bitflags 2.13.2",
@@ -1697,9 +1697,9 @@ dependencies = [
 
 [[package]]
 name = "ironrdp-svc"
-version = "0.10.0"
+version = "0.10.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "8643434c98343ca0c52e951af4a7c3be52dc60753d2b2b48e4353a3fcf38ac8b"
+checksum = "0879d8871543eba79f536754669a3f2041443def2ef52af15ff15c326b13515a"
 dependencies = [
  "bitflags 2.13.2",
  "ironrdp-core",

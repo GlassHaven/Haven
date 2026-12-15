@@ -2885,8 +2885,9 @@ class DesktopViewModel @Inject constructor(
                 } else {
                     actualHost = host
                     actualPort = port
-                    // Try the WireGuard / Tailscale path. Returns null when
-                    // the profile has no tunnelConfigId — caller falls
+                    // Route via the profile's tunnel (any TunnelConfigType),
+                    // then its legacy SOCKS5/HTTP proxy columns. Returns null
+                    // only when neither is configured; the caller then falls
                     // through to a direct kernel-socket dial in client.start.
                     if (profileId != null) {
                         val profile = connectionRepository.getById(profileId)

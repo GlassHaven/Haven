@@ -1221,6 +1221,7 @@ class SftpViewModel @Inject constructor(
                         zip = file,
                         targetDir = dest,
                         password = state.password.ifBlank { null },
+                        nameEncoding = state.selectedEncoding,
                     )
                 }
                 _archiveExtraction.value = when (outcome) {

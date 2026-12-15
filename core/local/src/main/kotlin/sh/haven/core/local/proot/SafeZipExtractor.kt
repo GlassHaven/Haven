@@ -104,12 +104,22 @@ sealed interface ZipExtractOutcome {
  * file, corrupt zip, hostile entries) are reported as
  * [ZipExtractOutcome.Failure], not thrown; genuine I/O errors during
  * writing are reported the same way.
+ *
+ * Entry names are written decoded per [nameEncoding] — the same selector the
+ * listing UI offers — so the names in the entry list are the names that land
+ * on disk, and the hygiene pre-pass checks exactly the string that is
+ * written. The per-entry UTF-8 language-encoding flag still wins over the
+ * selector. The default (CP437) reproduces the OEM-era names the selector
+ * shows; before [nameEncoding] existed the write path used the parse-time
+ * Latin-1 decode instead, which put C1 control characters into extracted
+ * filenames for CP437 archives while the listing showed the decoded names.
  */
 fun extractZipSafely(
     zip: File,
     targetDir: File,
     limits: ZipExtractLimits = ZipExtractLimits(),
     password: String? = null,
+    nameEncoding: ZipNameEncoding = ZipNameEncoding.CP437,
 ): ZipExtractOutcome {
     if (!zip.isFile) return ZipExtractOutcome.Failure("Archive not found: ${zip.path}")
     val root = try {
@@ -128,7 +138,10 @@ fun extractZipSafely(
         // (and before the target directory is created).
         val aesEntries = ArrayList<String>()
         for (e in entries) {
-            val name = e.name
+            // The name that will be WRITTEN, decoded per the caller's selector:
+            // the hygiene pre-pass and writeZipEntries must agree on exactly
+            // this string, or a refusal could check one name and write another.
+            val name = decodeZipNameFor(e.rawName, e.flags, nameEncoding)
             if (name.startsWith("/")) {
                 return ZipExtractOutcome.Failure("Refusing to extract \"$name\": absolute paths are not allowed.")
             }
@@ -144,7 +157,7 @@ fun extractZipSafely(
                                 "Refusing \"$name\": WinZip AES entry without a 0x9901 extra field.",
                             )
                         }
-                        aesEntries.add(e.name)
+                        aesEntries.add(name)
                     } else {
                         return ZipExtractOutcome.Failure(
                             "Refusing \"$name\": the archive contains legacy ZipCrypto entries, which the native reader does not decrypt.",
@@ -170,7 +183,7 @@ fun extractZipSafely(
         }
 
         RandomAccessFile(zip, "r").use { raf ->
-            writeZipEntries(raf, entries, root, limits, password?.toByteArray(Charsets.UTF_8))
+            writeZipEntries(raf, entries, root, limits, password?.toByteArray(Charsets.UTF_8), nameEncoding)
         }
     } catch (e: Exception) {
         ZipExtractOutcome.Failure("Extraction failed: ${e.message}")
@@ -351,7 +364,9 @@ internal data class WinZipAesExtra(
 /**
  * One central-directory record, parsed. `rawName` keeps the undecoded name
  * bytes so a filename-encoding selector can re-decode them later; `name` is
- * the UTF-8-flag-aware default decoding used for extraction.
+ * the UTF-8-flag-aware default decoding. Extraction re-decodes `rawName` per
+ * the caller's selector (see [extractZipSafely]), so `name` is the parse-time
+ * fallback only.
  */
 internal class ZipEntryMeta(
     val name: String,
@@ -691,13 +706,16 @@ private fun writeZipEntries(
     root: File,
     limits: ZipExtractLimits,
     password: ByteArray?,
+    nameEncoding: ZipNameEncoding,
 ): ZipExtractOutcome {
     var files = 0
     var directories = 0
     var bytes = 0L
     val buf = ByteArray(16 shl 10)
     for (e in entries) {
-        val name = e.name
+        // Same decode as the hygiene pre-pass: the string checked up front is
+        // the string written here.
+        val name = decodeZipNameFor(e.rawName, e.flags, nameEncoding)
         if (name.isBlank()) continue
         val target = File(root, name)
         if (e.isDirectory) {

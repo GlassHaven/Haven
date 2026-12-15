@@ -604,6 +604,45 @@ class SafeZipExtractorTest {
 
     // endregion
 
+    // region extracted-name pins
+
+    @Test
+    fun `extraction writes the cp437-decoded names on disk`() {
+        val dir = tempDir("haven-zip-extract-cp437")
+        try {
+            val zip = resourceToTemp("cp437-name.zip", dir)
+            val target = File(dir, "out")
+            val outcome = extractZipSafely(zip, target)
+            assertTrue("expected success, got $outcome", outcome is ZipExtractOutcome.Success)
+            assertEquals(
+                listOf("plain.txt", "Çäöüñ.txt"),
+                target.listFiles()!!.map { it.name }.sorted(),
+            )
+            assertEquals("cp437 name fixture\n", File(target, "Çäöüñ.txt").readText())
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun `extraction writes the replacement-char names under the utf8 selector`() {
+        val dir = tempDir("haven-zip-extract-cp437-utf8")
+        try {
+            val zip = resourceToTemp("cp437-name.zip", dir)
+            val target = File(dir, "out")
+            val outcome = extractZipSafely(zip, target, nameEncoding = ZipNameEncoding.UTF_8)
+            assertTrue("expected success, got $outcome", outcome is ZipExtractOutcome.Success)
+            assertEquals(
+                listOf("plain.txt", "\uFFFD\uFFFD\uFFFD\uFFFD\uFFFD.txt"),
+                target.listFiles()!!.map { it.name }.sorted(),
+            )
+        } finally {
+            dir.deleteRecursively()
+        }
+    }
+
+    // endregion
+
     // region AES decryption pins (step 3)
 
     /** sha256 ground truth from the 7z reference extraction of the fixture content. */

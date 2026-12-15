@@ -2894,7 +2894,8 @@ class DesktopViewModel @Inject constructor(
                         if (profile != null) {
                             tunneledConn = tunnelResolver.dial(profile, actualHost, actualPort, 30_000)
                             if (tunneledConn != null) {
-                                Log.d(TAG, "VNC dialed via tunnel ${profile.tunnelConfigId} -> $actualHost:$actualPort")
+                                val route = profile.tunnelConfigId?.let { "tunnel $it" } ?: "legacy proxy"
+                                Log.d(TAG, "VNC dialed via $route -> $actualHost:$actualPort")
                             }
                         }
                     }

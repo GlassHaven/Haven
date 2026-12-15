@@ -2560,6 +2560,13 @@ class SftpViewModel @Inject constructor(
             }
             return
         }
+        // createDocument() wants a PARENT DOCUMENT uri, but the tree picker hands
+        // back a TREE uri; feeding that straight through throws
+        // IllegalArgumentException("Invalid URI") for every file (device-verified
+        // on #962: content://…/tree/downloads). Convert via the tree's root
+        // document id — the same shape SafFileBackend.docUri uses.
+        val rootDocId = DocumentsContract.getTreeDocumentId(treeUri)
+        val parentDocUri = DocumentsContract.buildDocumentUriUsingTree(treeUri, rootDocId)
         viewModelScope.launch {
             _loading.value = true
             var done = 0
@@ -2570,7 +2577,7 @@ class SftpViewModel @Inject constructor(
                     val docUri = withContext(Dispatchers.IO) {
                         DocumentsContract.createDocument(
                             appContext.contentResolver,
-                            treeUri,
+                            parentDocUri,
                             target.mimeType,
                             entry.name,
                         ) ?: throw IllegalStateException("Could not create ${entry.name} in the chosen folder")

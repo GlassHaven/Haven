@@ -66,7 +66,8 @@ class TelnetSessionTest {
         policy: TelnetOptionPolicy = TelnetOptionPolicy(),
         onDisconnected: (String) -> Unit = {},
         onData: (ByteArray, Int, Int) -> Unit = { _, _, _ -> },
-    ) = TelnetSession("s1", link, TelnetIacFilter(policy), onData, onDisconnected)
+        gapCapacityBytes: Int = 256 * 1024,
+    ) = TelnetSession("s1", link, TelnetIacFilter(policy), onData, onDisconnected, gapCapacityBytes)
 
     @Test
     fun `server output reaches the terminal with negotiation stripped`() {
@@ -164,7 +165,7 @@ class TelnetSessionTest {
     }
 
     @Test
-    fun `detach stops delivery and reattach resumes it`() {
+    fun `detach buffers the gap and reattach replays it before live output`() {
         val link = FakeTelnetLink()
         val first = StringBuilder()
         val second = StringBuilder()
@@ -180,7 +181,71 @@ class TelnetSessionTest {
         link.serverSends("ef".ascii())
 
         assertEquals("ab", first.toString())
+        // "cd" arrived while nothing was attached and is replayed first, so
+        // the new terminal sees the stream in order: "cd" then "ef".
+        assertEquals("cdef", second.toString())
+    }
+
+    @Test
+    fun `the gap ring evicts the oldest bytes once full`() {
+        val link = FakeTelnetLink()
+        val replayed = StringBuilder()
+        val session = session(link, gapCapacityBytes = 4)
+        session.start()
+        session.detach()
+
+        link.serverSends("abcd".ascii())
+        link.serverSends("e".ascii())
+
+        session.reattach { buf, off, len -> replayed.append(String(buf, off, len, Charsets.US_ASCII)) }
+
+        assertEquals("bcde", replayed.toString())
+    }
+
+    @Test
+    fun `a second reattach without an intervening detach does not replay twice`() {
+        val link = FakeTelnetLink()
+        val first = StringBuilder()
+        val second = StringBuilder()
+        val session = session(link, onData = { buf, off, len ->
+            first.append(String(buf, off, len, Charsets.US_ASCII))
+        })
+        session.start()
+
+        link.serverSends("ab".ascii())
+        session.detach()
+        link.serverSends("cd".ascii())
+        session.reattach { buf, off, len -> first.append(String(buf, off, len, Charsets.US_ASCII)) }
+        session.reattach { buf, off, len -> second.append(String(buf, off, len, Charsets.US_ASCII)) }
+        link.serverSends("ef".ascii())
+
+        // The gap was handed to the first reattach; the second takes over
+        // without a replay, and only live output reaches it.
+        assertEquals("abcd", first.toString())
         assertEquals("ef", second.toString())
+    }
+
+    @Test
+    fun `negotiation is still answered while detached and only literal bytes are buffered`() {
+        val link = FakeTelnetLink()
+        val replayed = StringBuilder()
+        val session = session(link)
+        session.start()
+        session.detach()
+
+        link.serverSends(
+            telnetBytes(Telnet.IAC, Telnet.WILL, Telnet.ECHO) + "hi".ascii(),
+        )
+
+        session.reattach { buf, off, len -> replayed.append(String(buf, off, len, Charsets.US_ASCII)) }
+
+        // The IAC sequence never reached the gap ring; only "hi" did.
+        assertEquals("hi", replayed.toString())
+        // The negotiation answer still went out on the wire while detached.
+        assertArrayEquals(
+            telnetBytes(Telnet.IAC, Telnet.DO, Telnet.ECHO),
+            link.writes.toByteArray(),
+        )
     }
 
     @Test

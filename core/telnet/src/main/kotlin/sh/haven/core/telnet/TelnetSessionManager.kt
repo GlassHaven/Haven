@@ -179,9 +179,12 @@ class TelnetSessionManager @Inject constructor() {
      * detaching closed the PTY and the user came back to a blank, freshly
      * spawned shell.
      *
-     * Output arriving during the gap is dropped: the old emulator is gone with
-     * the old ViewModel and telnet has no scrollback ring to buffer into yet.
-     * Adding one is what would make a backgrounded telnet session lossless.
+     * Called from TerminalViewModel.onCleared, so the gap is Activity
+     * destruction: normally sub-second for a rotation or configuration change,
+     * only long after a swipe-away-and-return or a system reclaim. Output
+     * arriving during the gap is held in the session's gap ring and replayed
+     * by [reattachTerminalSession], matching the LOCAL and GUEST transports'
+     * snapshot-and-replay shape.
      */
     fun detachTerminalSession(sessionId: String) {
         val state = _sessions.value[sessionId] ?: return

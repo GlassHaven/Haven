@@ -155,7 +155,7 @@ class TelnetSessionManagerTest {
     }
 
     @Test
-    fun `detach keeps the session so the next ViewModel reattaches instead of forking`() = runTest {
+    fun `detach keeps the session and replays the gap to the reattached ViewModel`() = runTest {
         val link = FakeTelnetLink()
         val m = manager(link)
         val id = m.registerSession("p1", "router", "10.0.0.1", 23)
@@ -175,8 +175,8 @@ class TelnetSessionManagerTest {
         assertEquals(Status.CONNECTED, m.sessions.value[id]!!.status)
         assertFalse(m.isReadyForTerminal(id))
 
-        // Output during the gap is dropped: the old emulator is gone and telnet
-        // has no scrollback ring to buffer into.
+        // The old emulator is gone with the old ViewModel, but the session's
+        // gap ring holds the bytes until the next one reattaches.
         link.serverSends("gap".toByteArray())
 
         val second = StringBuilder()
@@ -186,7 +186,8 @@ class TelnetSessionManagerTest {
         link.serverSends("cd".toByteArray())
 
         assertEquals("ab", first.toString())
-        assertEquals("cd", second.toString())
+        // The gap arrives before the live output, in order.
+        assertEquals("gapcd", second.toString())
         assertFalse("the link survived the detach", link.closed.get())
     }
 

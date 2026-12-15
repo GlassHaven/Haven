@@ -2985,6 +2985,8 @@ class TerminalViewModel @Inject constructor(
             bleSerialSessionManager.removeSession(sessionId)
         } else if (usbSerialSessionManager.sessions.value.containsKey(sessionId)) {
             usbSerialSessionManager.removeSession(sessionId)
+        } else if (telnetSessionManager.sessions.value.containsKey(sessionId)) {
+            telnetSessionManager.removeSession(sessionId)
         } else if (umlGuestManager.sessions.value.containsKey(sessionId)) {
             // Graceful poweroff can take up to 5 s in closeGuest; keep it off
             // the main thread. The manager still marks the session DISCONNECTED
@@ -3023,6 +3025,7 @@ class TerminalViewModel @Inject constructor(
         btSerialSessionManager.removeAllSessionsForProfile(profileId)
         bleSerialSessionManager.removeAllSessionsForProfile(profileId)
         usbSerialSessionManager.removeAllSessionsForProfile(profileId)
+        telnetSessionManager.removeAllSessionsForProfile(profileId)
         umlGuestManager.removeAllSessionsForProfile(profileId)
         trackedSessionIds.removeAll(
             _tabs.value.filter { it.profileId == profileId }.map { it.sessionId }.toSet()

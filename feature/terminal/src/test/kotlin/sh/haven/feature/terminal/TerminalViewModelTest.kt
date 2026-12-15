@@ -52,6 +52,9 @@ class TerminalViewModelTest {
     private lateinit var bleSerialSessions:
         MutableStateFlow<Map<String, sh.haven.core.bleserial.BleSerialSessionManager.SessionState>>
     private lateinit var usbSerialSessionManager: sh.haven.core.usbserial.UsbSerialSessionManager
+    private lateinit var telnetSessionManager: sh.haven.core.telnet.TelnetSessionManager
+    private lateinit var telnetSessions:
+        MutableStateFlow<Map<String, sh.haven.core.telnet.TelnetSessionManager.SessionState>>
     private lateinit var sshEmulatorOwner: SshTerminalEmulatorOwner
     private lateinit var connectionRepository: sh.haven.core.data.repository.ConnectionRepository
     private lateinit var attachCoordinator: sh.haven.feature.sftp.attach.TerminalAttachCoordinator
@@ -93,6 +96,20 @@ class TerminalViewModelTest {
         usbSerialSessionManager = mockk(relaxed = true) {
             every { sessions } returns MutableStateFlow(emptyMap())
         }
+        // #465 shape: stubbed ONCE here, then driven by mutating the flow. Not a
+        // bare relaxed mock: reconcileSessions reads .sessions.value on every
+        // pass, and a relaxed StateFlow hands back a relaxed Map that fails the
+        // cast. Same shape as usbSerialSessionManager above.
+        telnetSessions = MutableStateFlow(emptyMap())
+        telnetSessionManager = mockk(relaxed = true) {
+            every { sessions } returns telnetSessions
+            // A relaxed mock hands back child mocks for nullable returns, which
+            // would make the reattach gate true and let reconcileSessions reach
+            // TerminalEmulatorFactory — no main looper here, so it NPEs into the
+            // next test. Keep both gates closed (same seam as bundleFor below).
+            every { getActiveSession(any()) } returns null
+            every { createTerminalSession(any(), any()) } returns null
+        }
         // No connect-time bundle in unit tests (the real emulator needs JNI),
         // so the SSH adopt branch skips — matching the old isReadyForTerminal skip.
         sshEmulatorOwner = mockk(relaxed = true) {
@@ -115,12 +132,7 @@ class TerminalViewModelTest {
         btSerialSessionManager,
         bleSerialSessionManager,
         usbSerialSessionManager,
-        // Not a bare relaxed mock: reconcileSessions reads .sessions.value on
-        // every pass, and a relaxed StateFlow hands back a relaxed Map that
-        // fails the cast. Same shape as usbSerialSessionManager above.
-        mockk<sh.haven.core.telnet.TelnetSessionManager>(relaxed = true) {
-            every { sessions } returns MutableStateFlow(emptyMap())
-        },
+        telnetSessionManager,
         mockk<sh.haven.core.usb.UsbBroker>(relaxed = true),
         localSessionManager,
         umlGuestManager,
@@ -425,6 +437,48 @@ class TerminalViewModelTest {
         viewModel.closeTab(sessionId)
 
         verify { bleSerialSessionManager.removeSession(sessionId) }
+    }
+
+    @Test
+    fun `closeTab tears down a telnet session`() {
+        // Regression: removeTabAndSync had no TELNET branch, so a telnet
+        // session fell through to reticulum (no-op), stayed CONNECTED, and
+        // syncSessions rebuilt its tab — the tab wouldn't close, and every
+        // close-then-resync cycle compounded duplicate tabs for one session.
+        val sessionId = "telnet-1"
+        telnetSessions.value = mapOf(
+            sessionId to sh.haven.core.telnet.TelnetSessionManager.SessionState(
+                sessionId = sessionId,
+                profileId = "profile-telnet",
+                label = "Telnet: host:23",
+                host = "host",
+                port = 23,
+                status = sh.haven.core.telnet.TelnetSessionManager.SessionState.Status.CONNECTED,
+            )
+        )
+
+        viewModel.closeTab(sessionId)
+
+        verify { telnetSessionManager.removeSession(sessionId) }
+    }
+
+    @Test
+    fun `closeSession removes telnet sessions for the profile`() {
+        val sessionId = "telnet-2"
+        telnetSessions.value = mapOf(
+            sessionId to sh.haven.core.telnet.TelnetSessionManager.SessionState(
+                sessionId = sessionId,
+                profileId = "profile-telnet",
+                label = "Telnet: host:23",
+                host = "host",
+                port = 23,
+                status = sh.haven.core.telnet.TelnetSessionManager.SessionState.Status.CONNECTED,
+            )
+        )
+
+        viewModel.closeSession("profile-telnet")
+
+        verify { telnetSessionManager.removeAllSessionsForProfile("profile-telnet") }
     }
 
     @Test

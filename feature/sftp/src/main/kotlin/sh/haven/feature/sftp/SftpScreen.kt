@@ -558,7 +558,13 @@ fun SftpScreen(
         val initialId = req.initialProfileId
         if (initialId != null) {
             if (activeProfileId != initialId) {
-                viewModel.selectProfile(initialId)
+                // #981: when the tab reported its directory (OSC 7), open the
+                // picker there instead of the profile's last-browsed folder.
+                viewModel.selectProfile(initialId, req.initialPath)
+            } else if (req.initialPath != null) {
+                // Already on the carrier profile: move to the tab's directory
+                // rather than staying wherever it was last browsed.
+                viewModel.navigateTo(req.initialPath)
             }
         } else if (activeProfileId == null || activeProfileId == "local" || activeProfileId == SftpViewModel.ROOT_PROFILE_ID) {
             // No carrier profile (e.g. attach from a local shell tab — the

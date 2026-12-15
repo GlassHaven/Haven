@@ -57,6 +57,10 @@ class TerminalAttachCoordinator @Inject constructor(
         /** Profile to pre-select in the picker (the terminal's active session). */
         val initialProfileId: String?,
         internal val deferred: CompletableDeferred<DestinationChoice?>,
+        /** The terminal tab's current directory as a remote path (from its
+         *  OSC 7 report), or null when the shell reported no directory — the
+         *  picker then opens wherever it normally would. (#981) */
+        val initialPath: String? = null,
     ) {
         /** Banner label: the file's name, or every picked name comma-joined. */
         val fileName: String get() = files.joinToString(", ") { it.fileName }
@@ -90,10 +94,11 @@ class TerminalAttachCoordinator @Inject constructor(
     suspend fun attach(
         files: List<AttachFile>,
         initialProfileId: String?,
+        initialPath: String? = null,
     ): String? {
         if (files.isEmpty()) return null
         val deferred = CompletableDeferred<DestinationChoice?>()
-        val request = AttachRequest(files, initialProfileId, deferred)
+        val request = AttachRequest(files, initialProfileId, deferred, initialPath)
         _pendingRequest.value = request
         val choice = try {
             deferred.await()

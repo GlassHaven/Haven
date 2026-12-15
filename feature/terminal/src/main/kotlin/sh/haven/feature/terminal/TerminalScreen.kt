@@ -876,14 +876,18 @@ fun TerminalScreen(
         androidx.activity.result.contract.ActivityResultContracts.OpenMultipleDocuments()
     ) { uris ->
         if (uris.isEmpty()) return@rememberLauncherForActivityResult
-        val activeProfileId = viewModel.tabs.value
-            .getOrNull(viewModel.activeTabIndex.value)?.profileId
+        val activeTab = viewModel.tabs.value.getOrNull(viewModel.activeTabIndex.value)
+        val activeProfileId = activeTab?.profileId
         val files = uris.map { uri ->
             val (fileName, fileSize) = viewModel.attachCoordinator.queryFileInfo(uri)
             sh.haven.feature.sftp.attach.TerminalAttachCoordinator.AttachFile(uri, fileName, fileSize)
         }
         onNavigateToSftp()
-        viewModel.runAttachFlow(files = files, initialProfileId = activeProfileId)
+        viewModel.runAttachFlow(
+            files = files,
+            initialProfileId = activeProfileId,
+            activeTabCwd = activeTab?.cwd?.value,
+        )
     }
 
     // #604: Dictate key. Launches the system speech recognizer directly
@@ -946,15 +950,15 @@ fun TerminalScreen(
                 // Photo-attach (the sheet's TAKE_PHOTO): no recogniser — the
                 // capture rides the SEND_FILE path, upload happens on the
                 // Files tab and the shell-quoted path lands at the cursor.
-                val activeProfileId = viewModel.tabs.value
-                    .getOrNull(viewModel.activeTabIndex.value)?.profileId
+                val activeTab = viewModel.tabs.value.getOrNull(viewModel.activeTabIndex.value)
                 val (fileName, fileSize) = viewModel.attachCoordinator.queryFileInfo(uri)
                 onNavigateToSftp()
                 viewModel.runAttachFlow(
                     files = listOf(
                         sh.haven.feature.sftp.attach.TerminalAttachCoordinator.AttachFile(uri, fileName, fileSize),
                     ),
-                    initialProfileId = activeProfileId,
+                    initialProfileId = activeTab?.profileId,
+                    activeTabCwd = activeTab?.cwd?.value,
                 )
             }
         }

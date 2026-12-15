@@ -208,8 +208,11 @@ class TerminalViewModelTest {
     // flow dead-ended with nothing offered. The local profile must be
     // stripped before the request is published so the banner offers remote
     // destinations, exactly as it does for the other attach origins.
-    private fun kotlinx.coroutines.test.TestScope.runAttach(profileId: String?) {
-        coEvery { attachCoordinator.attach(any(), any()) } returns null
+    private fun kotlinx.coroutines.test.TestScope.runAttach(
+        profileId: String?,
+        activeTabCwd: String? = null,
+    ) {
+        coEvery { attachCoordinator.attach(any(), any(), any()) } returns null
         // Uri.parse is stubbed to null under unit tests (returnDefaultValues),
         // and the flow only forwards the uri — a mock does the same job.
         viewModel.runAttachFlow(
@@ -219,8 +222,17 @@ class TerminalViewModelTest {
                 ),
             ),
             initialProfileId = profileId,
+            activeTabCwd = activeTabCwd,
         )
         advanceUntilIdle()
+    }
+
+    /** Stub [profileId] as a reachable (non-local) remote profile. */
+    private fun stubRemote(profileId: String) {
+        coEvery { connectionRepository.getById(profileId) } returns
+            sh.haven.core.data.db.entities.ConnectionProfile(
+                label = "Server", host = "server.example.com", username = "ian",
+            )
     }
 
     @Test
@@ -232,7 +244,7 @@ class TerminalViewModelTest {
 
         runAttach("profile-under-test")
 
-        coVerify(exactly = 1) { attachCoordinator.attach(any(), null) }
+        coVerify(exactly = 1) { attachCoordinator.attach(any(), null, any()) }
     }
 
     @Test
@@ -245,7 +257,7 @@ class TerminalViewModelTest {
         runAttach("profile-under-test")
 
         coVerify(exactly = 1) {
-            attachCoordinator.attach(any(), "profile-under-test")
+            attachCoordinator.attach(any(), "profile-under-test", any())
         }
     }
 
@@ -254,7 +266,79 @@ class TerminalViewModelTest {
         viewModel.runAttachFlow(files = emptyList(), initialProfileId = "profile-under-test")
         advanceUntilIdle()
 
-        coVerify(exactly = 0) { attachCoordinator.attach(any(), any()) }
+        coVerify(exactly = 0) { attachCoordinator.attach(any(), any(), any()) }
+    }
+
+    // #981: the picker should open in the tab's current directory. The tab's
+    // cwd is the raw OSC 7 payload (`file://host/path`); the flow parses the
+    // path component and forwards it with the request.
+    @Test
+    fun `attach forwards the tab's OSC 7 directory to the picker`() = runTest(testDispatcher) {
+        stubRemote("profile-under-test")
+
+        runAttach("profile-under-test", activeTabCwd = "file://server.example.com/home/ian")
+
+        coVerify(exactly = 1) {
+            attachCoordinator.attach(any(), "profile-under-test", "/home/ian")
+        }
+    }
+
+    @Test
+    fun `the OSC 7 directory is percent-decoded`() = runTest(testDispatcher) {
+        stubRemote("profile-under-test")
+
+        runAttach("profile-under-test", activeTabCwd = "file://h/a%20b/c%C3%A9")
+
+        coVerify(exactly = 1) {
+            attachCoordinator.attach(any(), "profile-under-test", "/a b/cé")
+        }
+    }
+
+    @Test
+    fun `a tab that reported no directory attaches without one`() = runTest(testDispatcher) {
+        stubRemote("profile-under-test")
+
+        runAttach("profile-under-test", activeTabCwd = null)
+
+        coVerify(exactly = 1) {
+            attachCoordinator.attach(any(), "profile-under-test", null)
+        }
+    }
+
+    @Test
+    fun `a local tab's directory is dropped with its carrier profile`() = runTest(testDispatcher) {
+        coEvery { connectionRepository.getById("profile-under-test") } returns
+            sh.haven.core.data.db.entities.ConnectionProfile(
+                label = "Local Shell", host = "", username = "", connectionType = "LOCAL",
+            )
+
+        runAttach("profile-under-test", activeTabCwd = "file://localhost/home/ian")
+
+        coVerify(exactly = 1) { attachCoordinator.attach(any(), null, null) }
+    }
+
+    @Test
+    fun `a non-OSC-7 cwd payload is not forwarded`() = runTest(testDispatcher) {
+        stubRemote("profile-under-test")
+
+        // Not a file:// URI (some shells emit a bare path): ambiguous whether
+        // it is a path or a host, so the picker opens as it does today.
+        runAttach("profile-under-test", activeTabCwd = "/home/ian")
+
+        coVerify(exactly = 1) {
+            attachCoordinator.attach(any(), "profile-under-test", null)
+        }
+    }
+
+    @Test
+    fun `a file URI without a path component is not forwarded`() = runTest(testDispatcher) {
+        stubRemote("profile-under-test")
+
+        runAttach("profile-under-test", activeTabCwd = "file://server.example.com")
+
+        coVerify(exactly = 1) {
+            attachCoordinator.attach(any(), "profile-under-test", null)
+        }
     }
 
     @Test

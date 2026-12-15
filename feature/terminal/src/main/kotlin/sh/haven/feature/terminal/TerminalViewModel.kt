@@ -684,6 +684,12 @@ class TerminalViewModel @Inject constructor(
     fun runAttachFlow(
         files: List<sh.haven.feature.sftp.attach.TerminalAttachCoordinator.AttachFile>,
         initialProfileId: String?,
+        /** The active tab's raw OSC 7 payload (`file://host/path`), when its
+         *  shell reported one. Parsed into a remote path so the picker opens
+         *  in the tab's current directory (#981); dropped when the carrier
+         *  profile is stripped below, since a local tab's directory is not a
+         *  valid destination on a remote host. */
+        activeTabCwd: String? = null,
     ) {
         if (files.isEmpty()) return
         viewModelScope.launch {
@@ -700,9 +706,55 @@ class TerminalViewModel @Inject constructor(
             val payload = attachCoordinator.attach(
                 files = files,
                 initialProfileId = carrier,
+                initialPath = carrier?.let { parseOsc7Path(activeTabCwd) },
             ) ?: return@launch
             _pendingAttachInjection.value = payload
         }
+    }
+
+    /**
+     * Extract a browsable remote path from a raw OSC 7 payload
+     * (`file://host/path`, percent-encoded). Null when the payload is
+     * missing or not a `file://` URI, has no path component, or does not
+     * resolve to an absolute path — the picker then opens where it normally
+     * would. Only the path is taken: the URI's host is the tab's own view of
+     * its machine and is not cross-checked against the carrier profile.
+     */
+    private fun parseOsc7Path(payload: String?): String? {
+        val raw = payload?.trim() ?: return null
+        if (!raw.startsWith("file://")) return null
+        val afterScheme = raw.removePrefix("file://")
+        val slash = afterScheme.indexOf('/')
+        if (slash < 0) return null // host-only URI — no path to land on
+        val path = percentDecodePath(afterScheme.substring(slash))
+        return path.takeIf { it.startsWith("/") }
+    }
+
+    /**
+     * Percent-decode a URI path. Unlike [java.net.URLDecoder] this keeps a
+     * literal '+' as itself (form decoding would turn it into a space), and
+     * decodes byte-wise so multi-byte UTF-8 sequences (%C3%A9) survive.
+     * Malformed escapes (%zz, truncated) stay literal.
+     */
+    private fun percentDecodePath(s: String): String {
+        if ('%' !in s) return s
+        val bytes = ArrayList<Byte>(s.length)
+        var i = 0
+        while (i < s.length) {
+            val c = s[i]
+            if (c == '%' && i + 2 < s.length) {
+                val hi = Character.digit(s[i + 1], 16)
+                val lo = Character.digit(s[i + 2], 16)
+                if (hi >= 0 && lo >= 0) {
+                    bytes.add(((hi shl 4) or lo).toByte())
+                    i += 3
+                    continue
+                }
+            }
+            c.toString().toByteArray(Charsets.UTF_8).forEach { bytes.add(it) }
+            i++
+        }
+        return String(bytes.toByteArray(), Charsets.UTF_8)
     }
 
     /** What kind of recognition to run over the [runScanFlow] image. */

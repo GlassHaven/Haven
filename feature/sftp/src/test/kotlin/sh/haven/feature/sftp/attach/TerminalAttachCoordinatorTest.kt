@@ -56,8 +56,11 @@ class TerminalAttachCoordinatorTest {
         files: List<TerminalAttachCoordinator.AttachFile>,
         folder: String?,
         onRequest: (TerminalAttachCoordinator.AttachRequest) -> Unit = {},
+        initialPath: String? = null,
     ): String? {
-        val result = async { coordinator.attach(files, initialProfileId = "p1") }
+        val result = async {
+            coordinator.attach(files, initialProfileId = "p1", initialPath = initialPath)
+        }
         val request = coordinator.pendingRequest.first { it != null }!!
         onRequest(request)
         if (folder == null) coordinator.cancel()
@@ -79,7 +82,7 @@ class TerminalAttachCoordinatorTest {
     @Test
     fun `folder banner names every picked file`() = runTest {
         var banner: String? = null
-        attachInto(listOf(file("a.png"), file("b.txt")), "/tmp") { banner = it.fileName }
+        attachInto(listOf(file("a.png"), file("b.txt")), "/tmp", onRequest = { banner = it.fileName })
 
         assertEquals("a.png, b.txt", banner)
     }
@@ -87,7 +90,7 @@ class TerminalAttachCoordinatorTest {
     @Test
     fun `a single file still pastes just its own path`() = runTest {
         var banner: String? = null
-        val pasted = attachInto(listOf(file("photo.jpg")), "/tmp") { banner = it.fileName }
+        val pasted = attachInto(listOf(file("photo.jpg")), "/tmp", onRequest = { banner = it.fileName })
 
         assertEquals("photo.jpg", banner)
         assertEquals("'/tmp/photo.jpg'", pasted)
@@ -113,5 +116,24 @@ class TerminalAttachCoordinatorTest {
     fun `cancelling the folder pick uploads nothing`() = runTest {
         assertNull(attachInto(listOf(file("a.png"), file("b.png")), folder = null))
         coVerify(exactly = 0) { transport.upload(any(), any(), any(), any()) }
+    }
+
+    // #981: the request carries the terminal tab's directory so the picker
+    // can open there; the upload itself still lands in the confirmed folder.
+    @Test
+    fun `the request carries the tab's directory when reported`() = runTest {
+        var request: TerminalAttachCoordinator.AttachRequest? = null
+        attachInto(listOf(file("a.png")), "/tmp", onRequest = { request = it }, initialPath = "/home/ian/work")
+
+        assertEquals("/home/ian/work", request!!.initialPath)
+        assertEquals("p1", request!!.initialProfileId)
+    }
+
+    @Test
+    fun `the request carries no directory when the tab reported none`() = runTest {
+        var request: TerminalAttachCoordinator.AttachRequest? = null
+        attachInto(listOf(file("a.png")), "/tmp", onRequest = { request = it })
+
+        assertNull(request!!.initialPath)
     }
 }

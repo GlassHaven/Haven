@@ -13,7 +13,7 @@ require (
 	golang.org/x/sys v0.50.0
 	golang.zx2c4.com/wireguard v0.0.0-20261006164505-2631ce99a06f
 	google.golang.org/grpc v1.87.0-dev
-	tailscale.com v1.106.4
+	tailscale.com v1.106.5
 )
 
 require (

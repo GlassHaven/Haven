@@ -596,9 +596,12 @@ private val SWEDISH_BASE: Map<Char, LayoutKeystroke> = buildMap {
  * for chars that have no scancode on a US keyboard (use the Unicode
  * path for those).
  *
- * Mapping is US English (kbdusa.dll) — matches the keyboard_layout
- * (0x0409) advertised in `build_config`. Non-US layouts would emit
- * the wrong character on the server side. Out of scope for now.
+ * Mapping is US English (kbdusa.dll), and this is the FALLBACK path:
+ * [typeRdpChar] consults [baseRemapTableFor] first, so the 13 layouts
+ * with a base-remap table (#504, #606) are typed through their own
+ * table and never reach here. Everything else goes through this
+ * mapping, with the AltGr and Unicode paths below it covering what it
+ * returns null for.
  */
 fun asciiCharToRdpScancode(ch: Char): Pair<Int, Boolean>? {
     val code = ch.code

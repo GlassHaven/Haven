@@ -182,6 +182,9 @@ sealed class DesktopTab {
         override val error: StateFlow<String?> get() = _error
         override val remoteDesktop: RemoteDesktopSession get() = session
         val pointerPos: StateFlow<Pair<Int, Int>> get() = _pointerPos
+
+        /** Reuses one bitmap per framebuffer size; draw scopes observe [frameSeq]. */
+        val frameSeq: StateFlow<Long> get() = session.frameSeq
     }
 
     data class Wayland(

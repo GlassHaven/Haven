@@ -849,12 +849,9 @@ fun TerminalScreen(
     val applySchemePalette by viewModel.terminalApplySchemePalette.collectAsState()
     val tabTitlesFollowSession by viewModel.tabTitlesFollowSession.collectAsState()
     val navigateToConnections by viewModel.navigateToConnections.collectAsState()
-    val newTabSessionPicker by viewModel.newTabSessionPicker.collectAsState()
     val newTabLoading by viewModel.newTabLoading.collectAsState()
     val newTabMessage by viewModel.newTabMessage.collectAsState()
-    val fidoTouchPrompt by viewModel.fidoTouchPrompt.collectAsState()
     var vncDialogInfo by remember { mutableStateOf<VncInfo?>(null) }
-    var localVncLoading by remember { mutableStateOf(false) }
     val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
 
     val context = LocalContext.current
@@ -890,29 +887,6 @@ fun TerminalScreen(
         )
     }
 
-    // #604: Dictate key. Launches the system speech recognizer directly
-    // (RecognizerIntent) instead of flipping IME flags, so dictation works on
-    // devices that force a keyboard with no mic of their own (Supernote +
-    // Futo). The recognition service owns the microphone and its own
-    // RECORD_AUDIO grant; Haven only receives the transcript and sends it to
-    // the active tab. Empty result = user cancelled or silence — stay quiet.
-    val dictateLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
-        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
-    ) { result ->
-        val spoken = if (result.resultCode == Activity.RESULT_OK) {
-            result.data
-                ?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)
-                ?.firstOrNull()
-        } else null
-        if (!spoken.isNullOrEmpty()) {
-            val tab = viewModel.tabs.value.getOrNull(viewModel.activeTabIndex.value)
-            if (tab != null) {
-                tab.sendInput(bracketPasteWrap(spoken, tab.bracketPasteMode.value).toByteArray())
-            }
-        }
-    }
-    val dictateUnavailableMessage = stringResource(R.string.terminal_dictate_unavailable)
-
     // Paperclip → bottom sheet → camera / gallery → recognise → paste.
     //
     // The bottom sheet hosts the SAF "send file" entry alongside four
@@ -924,20 +898,6 @@ fun TerminalScreen(
     var attachSheetVisible by remember { mutableStateOf(false) }
     var pendingGalleryScanMode by remember { mutableStateOf<TerminalViewModel.ScanMode?>(null) }
     val cameraCaptureGate = remember { CameraCaptureGate<TerminalViewModel.ScanMode>() }
-
-    // Floating text-input dialog (ported from ConnectBot). Both pieces of
-    // state are hoisted ABOVE the key(activeTab.sessionId) block below: the
-    // dialog itself renders *inside* key() so its send closure can never
-    // outlive its tab (a non-tap active-tab change — session death clamping
-    // the index, an MCP selectTabBySessionId — tears the dialog down instead
-    // of silently re-binding typed text to the wrong session), while the
-    // per-tab draft map up here means switching back to a tab restores what
-    // was typed there. rememberSaveable (not remember) because drafts are
-    // user-authored text that must survive rotation and process death —
-    // unlike the attachSheetVisible boolean above, losing them is not
-    // harmless. HashMap is Serializable, so the autoSaver handles it.
-    var textInputDialogVisible by rememberSaveable { mutableStateOf(false) }
-    var textInputDrafts by rememberSaveable { mutableStateOf(HashMap<String, String>()) }
 
     val cameraScanLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
         androidx.activity.result.contract.ActivityResultContracts.TakePicture()
@@ -1343,91 +1303,14 @@ fun TerminalScreen(
         }
     }
 
-    // VNC settings dialog
-    vncDialogInfo?.let { info ->
-        VncSettingsDialog(
-            host = info.host,
-            initialPort = info.port,
-            initialUsername = info.username,
-            initialPassword = info.password,
-            initialSshForward = info.sshForward,
-            initialColorDepth = info.colorDepth,
-            onConnect = { port, username, password, sshForward, colorDepth, save ->
-                if (save) {
-                    viewModel.saveVncSettings(info.profileId, port, username, password, sshForward, colorDepth)
-                }
-                vncDialogInfo = null
-                onNavigateToVnc(info.host, port, username, password, sshForward, info.sessionId, colorDepth)
-            },
-            onDismiss = { vncDialogInfo = null },
-        )
-    }
-
-    // Session picker dialog for new tab — shared composable from core/ui
-    // (consolidated with the connect-time picker in ConnectionsScreen).
-    newTabSessionPicker?.let { selection ->
-        sh.haven.core.ui.SessionPickerDialog(
-            title = stringResource(R.string.terminal_sessions_title, selection.managerLabel),
-            sessionNames = selection.sessionNames,
-            suggestedNewName = selection.suggestedNewName,
-            createButtonContentDescription = stringResource(R.string.terminal_new_session_create),
-            onSelect = { name -> viewModel.onNewTabSessionSelected(selection.sessionId, name) },
-            onNewSession = { name ->
-                viewModel.onNewTabSessionSelected(selection.sessionId, name.takeIf { it.isNotBlank() })
-            },
-            onDismiss = { viewModel.dismissNewTabSessionPicker() },
-            canKill = selection.manager.killCommand != null,
-            canRename = selection.manager.renameCommand != null,
-            killContentDescription = stringResource(R.string.terminal_kill_session),
-            renameContentDescription = stringResource(R.string.terminal_rename_session),
-            onKill = { name -> viewModel.killRemoteSession(name) },
-            onRename = { old, new -> viewModel.renameRemoteSession(old, new) },
-            error = selection.error,
-            plainShellLabel = stringResource(R.string.terminal_open_plain_shell),
-            onPlainShell = { viewModel.onNewTabPlainShellSelected(selection.sessionId) },
-            cancelLabel = stringResource(R.string.common_cancel),
-            renameDialog = { currentLabel, onDismiss, onRenameTo ->
-                RenameSessionDialog(currentLabel = currentLabel, onDismiss = onDismiss, onRename = onRenameTo)
-            },
-        )
-    }
-
-    // Security-key (FIDO2) touch/PIN prompt for a new-tab fresh dial that needs
-    // an assertion — shared `:core:ui` dialog so `:feature:terminal` compiles
-    // independently of `:feature:connections`.
-    fidoTouchPrompt?.let { prompt ->
-        val uiPrompt = when (prompt) {
-            is sh.haven.core.fido.FidoTouchPrompt.WaitingForKey ->
-                sh.haven.core.ui.components.FidoPromptUiState.WaitingForKey(keyLabel = prompt.keyLabel)
-            is sh.haven.core.fido.FidoTouchPrompt.WrongKey ->
-                sh.haven.core.ui.components.FidoPromptUiState.WrongKey(
-                    keyLabel = prompt.keyLabel,
-                    attemptsLeft = prompt.attemptsLeft,
-                )
-            is sh.haven.core.fido.FidoTouchPrompt.TouchKey ->
-                sh.haven.core.ui.components.FidoPromptUiState.TouchKey(
-                    transport = when (prompt.transport) {
-                        sh.haven.core.fido.FidoTouchPrompt.TouchKey.Transport.USB ->
-                            sh.haven.core.ui.components.FidoPromptUiState.TouchKey.Transport.USB
-                        sh.haven.core.fido.FidoTouchPrompt.TouchKey.Transport.NFC ->
-                            sh.haven.core.ui.components.FidoPromptUiState.TouchKey.Transport.NFC
-                    },
-                    keyLabel = prompt.keyLabel,
-                )
-            is sh.haven.core.fido.FidoTouchPrompt.EnterPin ->
-                sh.haven.core.ui.components.FidoPromptUiState.EnterPin(
-                    submit = prompt.submit,
-                    retriesRemaining = prompt.retriesRemaining,
-                    keyLabel = prompt.keyLabel,
-                    settingNew = prompt.settingNew,
-                    promptKey = prompt,
-                )
-        }
-        sh.haven.core.ui.components.FidoTouchPromptDialog(
-            prompt = uiPrompt,
-            onCancel = { viewModel.cancelFido() },
-        )
-    }
+    // Modal dialogs & prompts isolated in their own Composable scope so dialog
+    // state emissions do not recompose the entire TerminalScreen body.
+    TerminalDialogsAndPrompts(
+        viewModel = viewModel,
+        vncDialogInfo = vncDialogInfo,
+        onDismissVncDialog = { vncDialogInfo = null },
+        onNavigateToVnc = onNavigateToVnc,
+    )
 
     // Resolve the active terminal foreground/background. For static
     // schemes use the enum's fixed longs; for MATERIAL_YOU pull live
@@ -1472,29 +1355,7 @@ fun TerminalScreen(
     LaunchedEffect(statusBarBg) { onBackgroundColorChanged(statusBarBg) }
     DisposableEffect(Unit) { onDispose { onBackgroundColorChanged(null) } }
 
-    val saveConnectionUi by viewModel.saveConnectionUi.collectAsState()
-    saveConnectionUi?.let { ui ->
-        SaveConnectionDialog(
-            ui = ui,
-            onDismiss = { viewModel.dismissSaveConnection() },
-            onConfirm = { name -> viewModel.confirmSaveConnection(name) },
-        )
-    }
-    val whereaboutsUi by viewModel.whereaboutsUi.collectAsState()
-    whereaboutsUi?.let { w ->
-        WhereaboutsDialog(
-            whereabouts = w,
-            onDismiss = { viewModel.dismissWhereabouts() },
-        )
-    }
-    val sessionSecurityUi by viewModel.sessionSecurityUi.collectAsState()
-    sessionSecurityUi?.let { sec ->
-        SessionSecurityDialog(
-            ui = sec,
-            onRunServerAudit = { viewModel.runServerCryptoAudit(sec.sessionId) },
-            onDismiss = { viewModel.dismissSessionSecurity() },
-        )
-    }
+    // Dialogs moved to TerminalDialogsAndPrompts above.
 
     Column(modifier = Modifier.fillMaxSize()) {
         if (tabs.isEmpty()) {
@@ -1534,390 +1395,20 @@ fun TerminalScreen(
             val indicatorColor = profileColors[tabs.getOrNull(clampedIndex)?.profileId]
 
             if (showTabBar && !fullscreen) {
-                // Up to MAX_JUSTIFIED_TABS the strip shares the width out evenly, so
-                // a short name like "cctv" still gives a tap target wider than the
-                // four characters. Past that the tabs would shrink to slivers — and
-                // the scrolling strip they used to fall back to was worse: a tab
-                // with a long title filled the whole row and the rest vanished with
-                // no affordance showing they existed. So the strip becomes a
-                // switcher: one chip for the active tab, a dropdown listing all.
-                val comboMode = tabs.size > MAX_JUSTIFIED_TABS
-                // A menu bound to the loop position would follow the SLOT, not the
-                // tab: reordering slides a different tab underneath it and the next
-                // press moves the wrong one. Keyed by session id so it tracks the
-                // tab across moves, which is what lets it stay open for several.
-                var tabMenuFor by remember { mutableStateOf<String?>(null) }
-                // One rename dialog for both strip modes, carrying the session id
-                // with the label: it is modal, and the tab that asked for it can
-                // drop out of composition (mode flip) while it is open.
-                var renameTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
-                renameTarget?.let { (sessionId, label) ->
-                    // Fresh as of the actions-menu open, which kicked off
-                    // refreshRemoteSessions; tmux stays the final authority
-                    // (a race surfaces through the exec stderr toast).
-                    val remoteSessions by viewModel.remoteSessionNames.collectAsState()
-                    RenameSessionDialog(
-                        currentLabel = label,
-                        existingNames = remoteSessions,
-                        onDismiss = { renameTarget = null },
-                        onRename = { newName ->
-                            viewModel.renameAttachedSession(sessionId, newName)
-                            renameTarget = null
-                        },
-                    )
-                }
-                Surface(tonalElevation = 2.dp) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = TAB_STRIP_PADDING, vertical = 2.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        if (comboMode) {
-                            val comboTab = tabs[clampedIndex]
-                            val comboTitle by remember(comboTab.sessionId) {
-                                comboTab.emulator.terminalTitle.map { it.ifBlank { null } }
-                            }.collectAsState(initial = null)
-                            var comboOpen by remember { mutableStateOf(false) }
-                            val comboColor = profileColors[comboTab.profileId]
-                            Box(modifier = Modifier.weight(1f)) {
-                                Surface(
-                                    modifier = Modifier
-                                        .fillMaxWidth()
-                                        .heightIn(min = TAB_CHIP_MIN_HEIGHT)
-                                        .combinedClickable(
-                                            onClick = { comboOpen = true },
-                                            onLongClick = { tabMenuFor = comboTab.sessionId },
-                                        ),
-                                    shape = MaterialTheme.shapes.small,
-                                    color = comboColor?.copy(alpha = 0.55f)
-                                        ?: MaterialTheme.colorScheme.secondaryContainer,
-                                    contentColor = tabContentColor(comboColor, selected = true),
-                                    tonalElevation = 4.dp,
-                                ) {
-                                    Row(
-                                        modifier = Modifier.padding(
-                                            horizontal = 12.dp,
-                                            vertical = 2.dp,
-                                        ),
-                                        verticalAlignment = Alignment.CenterVertically,
-                                    ) {
-                                        val comboText = resolveTabTitle(
-                                            programTitle = comboTitle,
-                                            label = comboTab.label,
-                                            multiplexerName = comboTab.multiplexerName,
-                                            followSession = tabTitlesFollowSession,
-                                        )
-                                        TabTitleText(
-                                            title = comboText,
-                                            subtitle = resolveTabSubtitle(comboText, comboTab.hostLabel),
-                                            modifier = Modifier.weight(1f, fill = false),
-                                            // The chip is start-aligned (the dropdown arrow
-                                            // follows the text), so its lines are too.
-                                            centered = false,
-                                        )
-                                        Icon(
-                                            Icons.Filled.ArrowDropDown,
-                                            contentDescription =
-                                                stringResource(R.string.terminal_switch_tab),
-                                        )
-                                    }
-                                }
-                                // Every tab, active one marked and closable; tap a row
-                                // to switch to it.
-                                DropdownMenu(
-                                    expanded = comboOpen,
-                                    onDismissRequest = { comboOpen = false },
-                                    modifier = Modifier.fillMaxWidth(),
-                                ) {
-                                    tabs.forEachIndexed { listIndex, listTab ->
-                                        val listTitle by remember(listTab.sessionId) {
-                                            listTab.emulator.terminalTitle.map { it.ifBlank { null } }
-                                        }.collectAsState(initial = null)
-                                        val listReconnecting by listTab.isReconnecting.collectAsState()
-                                        val listColor = profileColors[listTab.profileId]
-                                        val inSplitPair = (effectiveLayout as? PaneLayout.SplitH)
-                                            ?.contains(listTab.sessionId) == true
-                                        DropdownMenuItem(
-                                            text = {
-                                                Row(verticalAlignment = Alignment.CenterVertically) {
-                                                    listColor?.let { color ->
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .padding(end = 8.dp)
-                                                                .size(8.dp)
-                                                                .background(color, CircleShape),
-                                                        )
-                                                    }
-                                                    val listText = resolveTabTitle(
-                                                        programTitle = listTitle,
-                                                        label = listTab.label,
-                                                        multiplexerName = listTab.multiplexerName,
-                                                        followSession = tabTitlesFollowSession,
-                                                    )
-                                                    TabTitleText(
-                                                        title = listText,
-                                                        subtitle = resolveTabSubtitle(listText, listTab.hostLabel),
-                                                        centered = false,
-                                                        titleStyle = LocalTextStyle.current,
-                                                        // The active row is marked by weight, not a
-                                                        // check glyph — the trailing icons are
-                                                        // actions (close), mixing a state indicator
-                                                        // in with them reads as a second button.
-                                                        fontWeight = when {
-                                                            listIndex == clampedIndex -> FontWeight.Bold
-                                                            inSplitPair -> FontWeight.Medium
-                                                            else -> null
-                                                        },
-                                                    )
-                                                }
-                                            },
-                                            trailingIcon = {
-                                                if (listIndex == clampedIndex) {
-                                                    Row(verticalAlignment = Alignment.CenterVertically) {
-                                                        if (listReconnecting) {
-                                                            Icon(
-                                                                Icons.Filled.Autorenew,
-                                                                contentDescription = stringResource(R.string.terminal_reconnecting),
-                                                                modifier = Modifier.size(14.dp),
-                                                                tint = MaterialTheme.colorScheme.error,
-                                                            )
-                                                        }
-                                                        Spacer(Modifier.width(4.dp))
-                                                        Box(
-                                                            modifier = Modifier
-                                                                .size(24.dp)
-                                                                .clickable {
-                                                                    viewModel.closeTab(listTab.sessionId)
-                                                                },
-                                                            contentAlignment = Alignment.Center,
-                                                        ) {
-                                                            Icon(
-                                                                Icons.Filled.Close,
-                                                                contentDescription = stringResource(R.string.terminal_close),
-                                                                modifier = Modifier.size(16.dp),
-                                                            )
-                                                        }
-                                                    }
-                                                }
-                                            },
-                                            onClick = {
-                                                comboOpen = false
-                                                viewModel.selectTab(listIndex)
-                                            },
-                                        )
-                                    }
-                                }
-                                TabActionsMenu(
-                                    viewModel = viewModel,
-                                    tab = comboTab,
-                                    index = clampedIndex,
-                                    tabs = tabs,
-                                    activeSessionId = comboTab.sessionId,
-                                    effectiveLayout = effectiveLayout,
-                                    canSplitWidth = canSplitWidth,
-                                    expanded = tabMenuFor == comboTab.sessionId,
-                                    onDismiss = { tabMenuFor = null },
-                                    requestRename = { sessionId, label ->
-                                        tabMenuFor = null
-                                        renameTarget = sessionId to label
-                                    },
-                                    newTabLoading = newTabLoading,
-                                )
-                            }
-                        } else {
-                            val activeSessionIdForStrip = tabs.getOrNull(clampedIndex)?.sessionId
-                            tabs.forEachIndexed { index, tab ->
-                                val reconnecting by tab.isReconnecting.collectAsState()
-                                // OSC 0/2 title from the running program (#625). Falls
-                                // back to the session label when the program has not
-                                // set one; a user rename is overridden while a title
-                                // is live, matching Termux's session-drawer behaviour.
-                                // With "prefer session names" on, tabs attached to a
-                                // session manager keep their session name instead
-                                // (resolveTabTitle). Collection continues while the
-                                // preference is on so a flipped pref repaints instantly.
-                                val tabTitle by remember(tab.sessionId) {
-                                    tab.emulator.terminalTitle.map { it.ifBlank { null } }
-                                }.collectAsState(initial = null)
-                                val selected = activeTabIndex == index
-                                val inSplitUnfocused = !selected &&
-                                    (effectiveLayout as? PaneLayout.SplitH)?.contains(tab.sessionId) == true
-                                val tabColor = profileColors[tab.profileId]
-    
-                                Box(modifier = Modifier.weight(1f)) {
-                                    Surface(
-                                        modifier = Modifier
-                                            .fillMaxWidth()
-                                            .padding(horizontal = 2.dp)
-                                            .heightIn(min = TAB_CHIP_MIN_HEIGHT)
-                                            .then(
-                                                if (inSplitUnfocused) {
-                                                    Modifier.border(
-                                                        width = 1.dp,
-                                                        color = MaterialTheme.colorScheme.outlineVariant,
-                                                        shape = MaterialTheme.shapes.small,
-                                                    )
-                                                } else {
-                                                    Modifier
-                                                },
-                                            )
-                                            .combinedClickable(
-                                                onClick = { viewModel.selectTab(index) },
-                                                onLongClick = { tabMenuFor = tab.sessionId },
-                                            ),
-                                        shape = MaterialTheme.shapes.small,
-                                        color = when {
-                                            selected -> tabColor?.copy(alpha = 0.55f)
-                                                ?: MaterialTheme.colorScheme.secondaryContainer
-                                            inSplitUnfocused -> tabColor?.copy(alpha = 0.35f)
-                                                ?: MaterialTheme.colorScheme.surfaceVariant
-                                            else -> tabColor?.copy(alpha = 0.25f)
-                                                ?: MaterialTheme.colorScheme.surface
-                                        },
-                                        contentColor = tabContentColor(tabColor, selected || inSplitUnfocused),
-                                        tonalElevation = when {
-                                            selected -> 4.dp
-                                            inSplitUnfocused -> 2.dp
-                                            else -> 0.dp
-                                        },
-                                    ) {
-                                        Row(
-                                            modifier = Modifier.padding(
-                                                horizontal = 12.dp,
-                                                vertical = 2.dp,
-                                            ),
-                                            verticalAlignment = Alignment.CenterVertically,
-                                            // Left-aligned text in a tab that now spans a
-                                            // third of the screen reads as misplaced.
-                                            horizontalArrangement = Arrangement.Center,
-                                        ) {
-                                            if (reconnecting) {
-                                                Icon(
-                                                    Icons.Filled.Autorenew,
-                                                    contentDescription = stringResource(R.string.terminal_reconnecting),
-                                                    modifier = Modifier.size(14.dp),
-                                                    tint = MaterialTheme.colorScheme.error,
-                                                )
-                                            }
-                                            val stripText = resolveTabTitle(
-                                                programTitle = tabTitle,
-                                                label = tab.label,
-                                                multiplexerName = tab.multiplexerName,
-                                                followSession = tabTitlesFollowSession,
-                                            )
-                                            // A stretched tab has a fixed width, so a long
-                                            // label must give way to the close button
-                                            // rather than push it off the edge.
-                                            TabTitleText(
-                                                title = stripText,
-                                                subtitle = resolveTabSubtitle(stripText, tab.hostLabel),
-                                                modifier = Modifier.weight(1f, fill = false),
-                                            )
-                                            // #306: a one-tap close on the active tab so
-                                            // ending a session no longer needs the
-                                            // long-press menu. Only on the selected tab to
-                                            // keep the strip compact in portrait.
-                                            if (selected) {
-                                                Spacer(Modifier.width(4.dp))
-                                                Box(
-                                                    modifier = Modifier
-                                                        .size(24.dp)
-                                                        .clickable { viewModel.closeTab(tab.sessionId) },
-                                                    contentAlignment = Alignment.Center,
-                                                ) {
-                                                    Icon(
-                                                        Icons.Filled.Close,
-                                                        contentDescription = stringResource(R.string.terminal_close),
-                                                        modifier = Modifier.size(16.dp),
-                                                    )
-                                                }
-                                            }
-                                        }
-                                    }
-                                    TabActionsMenu(
-                                        viewModel = viewModel,
-                                        tab = tab,
-                                        index = index,
-                                        tabs = tabs,
-                                        activeSessionId = activeSessionIdForStrip,
-                                        effectiveLayout = effectiveLayout,
-                                        canSplitWidth = canSplitWidth,
-                                        expanded = tabMenuFor == tab.sessionId,
-                                        onDismiss = { tabMenuFor = null },
-                                        requestRename = { sessionId, label ->
-                                            tabMenuFor = null
-                                            renameTarget = sessionId to label
-                                        },
-                                        newTabLoading = newTabLoading,
-                                    )
-                                }
-                        }
-                        }
-                        // Action buttons after tabs
-                        if (effectiveLayout is PaneLayout.SplitH) {
-                            IconButton(
-                                onClick = { viewModel.unsplitPanes() },
-                                modifier = Modifier.size(36.dp),
-                            ) {
-                                Icon(
-                                    Icons.Filled.CloseFullscreen,
-                                    contentDescription = stringResource(R.string.terminal_unsplit),
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                        if (showCopyOutputButton) {
-                            IconButton(
-                                onClick = {
-                                    val output = viewModel.copyLastCommandOutput()
-                                    if (output != null) {
-                                        val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                                        clip.setPrimaryClip(ClipData.newPlainText("command output", output))
-                                        @Suppress("LocalContextGetResourceValueCall")
-                                        android.widget.Toast.makeText(context, context.getString(R.string.terminal_copied_output, output.length), android.widget.Toast.LENGTH_SHORT).show()
-                                    } else {
-                                        @Suppress("LocalContextGetResourceValueCall")
-                                        android.widget.Toast.makeText(context, context.getString(R.string.terminal_no_command_output), android.widget.Toast.LENGTH_SHORT).show()
-                                    }
-                                },
-                                modifier = Modifier.size(36.dp),
-                            ) {
-                                Icon(
-                                    Icons.Filled.ContentCopy,
-                                    contentDescription = stringResource(R.string.terminal_copy_last_output),
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                        if (showSearchButton) {
-                            IconButton(
-                                onClick = { viewModel.sendSearchKeys() },
-                                modifier = Modifier.size(36.dp),
-                            ) {
-                                Icon(
-                                    Icons.Filled.Search,
-                                    contentDescription = stringResource(R.string.terminal_search),
-                                    modifier = Modifier.size(18.dp),
-                                )
-                            }
-                        }
-                        // While the strip is up the fullscreen toggle lives here, not
-                        // over the terminal: a TUI's own corner controls (herdr's
-                        // switch/close, a tmux status line) sat under the overlay and
-                        // a tap meant for them toggled fullscreen instead.
-                        IconButton(
-                            onClick = { fullscreen = true },
-                            modifier = Modifier.size(36.dp),
-                        ) {
-                            Icon(
-                                Icons.Filled.Fullscreen,
-                                contentDescription = stringResource(R.string.terminal_enter_fullscreen),
-                                modifier = Modifier.size(18.dp),
-                            )
-                        }
-                    }
-                }
+                TerminalTabBarStrip(
+                    viewModel = viewModel,
+                    tabs = tabs,
+                    clampedIndex = clampedIndex,
+                    activeTabIndex = activeTabIndex,
+                    effectiveLayout = effectiveLayout,
+                    profileColors = profileColors,
+                    canSplitWidth = canSplitWidth,
+                    tabTitlesFollowSession = tabTitlesFollowSession,
+                    newTabLoading = newTabLoading,
+                    showCopyOutputButton = showCopyOutputButton,
+                    showSearchButton = showSearchButton,
+                    onEnterFullscreen = { fullscreen = true },
+                )
             }
 
             // Terminal area
@@ -1977,531 +1468,1125 @@ fun TerminalScreen(
                     else -> defaultKeyboardModeForDevice(Build.MANUFACTURER)
                 }
 
-                val splitLayout = effectiveLayout as? PaneLayout.SplitH
-                val leftSplitTab = splitLayout?.let { s ->
-                    tabs.firstOrNull { it.sessionId == s.leftSessionId }
-                }
-                val rightSplitTab = splitLayout?.let { s ->
-                    tabs.firstOrNull { it.sessionId == s.rightSessionId }
-                }
+                TerminalPaneGrid(
+                    viewModel = viewModel,
+                    activeTab = activeTab,
+                    tabs = tabs,
+                    effectiveLayout = effectiveLayout,
+                    indicatorColor = indicatorColor,
+                    modifier = Modifier.weight(1f).then(terminalModifier),
+                    isActive = isActive,
+                    colorScheme = colorScheme,
+                    applySchemePalette = applySchemePalette,
+                    globalBgOpacity = globalBgOpacity,
+                    horizontalPaddingDp = horizontalPaddingDp,
+                    fontSize = fontSize,
+                    hackTypeface = hackTypeface,
+                    termlibAmbiwidthMode = termlibAmbiwidthMode,
+                    autoShowKeyboardInTerminal = autoShowKeyboardInTerminal,
+                    defaultComposeMode = defaultComposeMode,
+                    imeRestoreTick = imeRestoreTick,
+                    keyboardReflowMode = keyboardReflowMode,
+                    mouseInputEnabled = mouseInputEnabled,
+                    terminalRightClick = terminalRightClick,
+                    terminalMouseDrag = terminalMouseDrag,
+                    swipeArrowsMode = swipeArrowsMode,
+                    isShiftActive = { shiftActive },
+                    interceptCtrlShiftV = interceptCtrlShiftV,
+                    keyboardMode = keyboardMode,
+                    tapToPositionCursorOnPrompt = tapToPositionCursorOnPrompt,
+                    modifierManager = modifierManager,
+                    sudoPromptDetectionEnabled = sudoPromptDetectionEnabled,
+                    sudoDisabledToast = sudoDisabledToast,
+                    linkOpenFailedMessage = linkOpenFailedMessage,
+                    linkSchemeBlockedMessage = linkSchemeBlockedMessage,
+                    focusRequesters = focusRequesters,
+                    selectionControllers = selectionControllers,
+                    composeControllers = composeControllers,
+                    fullscreen = fullscreen,
+                    showTabBar = showTabBar,
+                    fullscreenButtonCorner = fullscreenButtonCorner,
+                    onFullscreenButtonCornerChange = onFullscreenButtonCornerChange,
+                    onToggleFullscreen = { fullscreen = !fullscreen },
+                )
 
-                val screenOrientation = LocalConfiguration.current.orientation
-                var sharedKeyboardHiddenHeightPx by remember(screenOrientation) { mutableIntStateOf(0) }
+                TerminalActiveTabToolbarArea(
+                    viewModel = viewModel,
+                    activeTab = activeTab,
+                    fullscreen = fullscreen,
+                    onToggleFullscreen = { fullscreen = !fullscreen },
+                    ctrlActive = ctrlActive,
+                    altActive = altActive,
+                    ctrlLocked = ctrlLocked,
+                    altLocked = altLocked,
+                    shiftActive = shiftActive,
+                    onShiftActiveChange = { shiftActive = it },
+                    toolbarLayout = toolbarLayout,
+                    shortcutToolbarMode = shortcutToolbarMode,
+                    physicalKeyboardAttached = physicalKeyboardAttached,
+                    navBlockMode = navBlockMode,
+                    toolbarUniformGrid = toolbarUniformGrid,
+                    toolbarHapticFeedback = toolbarHapticFeedback,
+                    editModeControlsPlacement = editModeControlsPlacement,
+                    desktopKeyPlacement = desktopKeyPlacement,
+                    toolbarMinKeyWidth = toolbarMinKeyWidth,
+                    toolbarKeyScale = toolbarKeyScale,
+                    allowStandardKeyboard = allowStandardKeyboard,
+                    onToggleStandardKeyboard = onToggleStandardKeyboard,
+                    rawKeyboardMode = rawKeyboardMode,
+                    onToggleRawKeyboard = onToggleRawKeyboard,
+                    swipeArrowsMode = swipeArrowsMode,
+                    reorderMode = reorderMode,
+                    onReorderModeChanged = {
+                        reorderMode = it
+                        onReorderModeChanged(it)
+                    },
+                    onToolbarLayoutChanged = onToolbarLayoutChanged,
+                    snippetLibrary = snippetLibrary,
+                    onSnippetLibraryChanged = onSnippetLibraryChanged,
+                    onOpenToolbarSettings = onOpenToolbarSettings,
+                    onSelectionActiveChanged = onSelectionActiveChanged,
+                    onOpenAttachSheet = { attachSheetVisible = true },
+                    onNavigateToVnc = onNavigateToVnc,
+                    onShowVncDialog = { vncDialogInfo = it },
+                    localVncFailedMessage = localVncFailedMessage,
+                    focusRequesters = focusRequesters,
+                    selectionControllers = selectionControllers,
+                    composeControllers = composeControllers,
+                    fallbackFocusRequester = fallbackFocusRequester,
+                )
+            }
+        }
+    }
+}
 
-                Box(
-                    modifier = Modifier
-                        .weight(1f)
-                        .then(terminalModifier)
-                        .onSizeChanged { size ->
-                            val imeBottom = ViewCompat.getRootWindowInsets(view)
-                                ?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
-                            if (imeBottom == 0 && size.height > 0) {
-                                sharedKeyboardHiddenHeightPx = size.height
-                            }
-                        },
-                ) {
-                    if (splitLayout != null && leftSplitTab != null && rightSplitTab != null) {
-                        val leftFocused = splitLayout.focusedSide == SplitSide.LEFT
-                        val rightFocused = splitLayout.focusedSide == SplitSide.RIGHT
-                        val focusBorderColor =
-                            (indicatorColor ?: MaterialTheme.colorScheme.primary).copy(alpha = 0.7f)
-                        Row(modifier = Modifier.fillMaxSize()) {
-                            Box(
-                                modifier = Modifier
-                                    .weight(splitLayout.splitFraction)
-                                    .fillMaxHeight()
-                                    .then(
-                                        if (leftFocused) {
-                                            Modifier.border(1.dp, focusBorderColor)
-                                        } else {
-                                            Modifier.pointerInput(Unit) {
-                                                awaitEachGesture {
-                                                    awaitFirstDown(
-                                                        requireUnconsumed = false,
-                                                        pass = PointerEventPass.Initial,
-                                                    )
-                                                    viewModel.focusPane(SplitSide.LEFT)
-                                                }
-                                            }
-                                        },
-                                    ),
-                            ) {
-                                key(leftSplitTab.sessionId) {
-                                    TerminalPaneHost(
-                                        viewModel = viewModel,
-                                        tab = leftSplitTab,
-                                        isActive = isActive,
-                                        isFocusedPane = leftFocused,
-                                        onRequestPaneFocus = { viewModel.focusPane(SplitSide.LEFT) },
-                                        defaultColorScheme = colorScheme,
-                                        applySchemePalette = applySchemePalette,
-                                        globalBgOpacity = globalBgOpacity,
-                                        horizontalPaddingDp = horizontalPaddingDp,
-                                        fontSize = fontSize,
-                                        hackTypeface = hackTypeface,
-                                        termlibAmbiwidthMode = termlibAmbiwidthMode,
-                                        autoShowKeyboardInTerminal = autoShowKeyboardInTerminal,
-                                        defaultComposeMode = defaultComposeMode,
-                                        imeRestoreTick = imeRestoreTick,
-                                        keyboardReflowMode = keyboardReflowMode,
-                                        keyboardHiddenHeightPx = sharedKeyboardHiddenHeightPx,
-                                        mouseInputEnabled = mouseInputEnabled,
-                                        terminalRightClick = terminalRightClick,
-                                        terminalMouseDrag = terminalMouseDrag,
-                                        swipeArrowsMode = swipeArrowsMode,
-                                        isShiftActive = { shiftActive },
-                                        interceptCtrlShiftV = interceptCtrlShiftV,
-                                        keyboardMode = keyboardMode,
-                                        tapToPositionCursorOnPrompt = tapToPositionCursorOnPrompt,
-                                        modifierManager = modifierManager,
-                                        sudoPromptDetectionEnabled = sudoPromptDetectionEnabled,
-                                        sudoDisabledToast = sudoDisabledToast,
-                                        linkOpenFailedMessage = linkOpenFailedMessage,
-                                        linkSchemeBlockedMessage = linkSchemeBlockedMessage,
-                                        focusRequesters = focusRequesters,
-                                        selectionControllers = selectionControllers,
-                                        composeControllers = composeControllers,
-                                    )
-                                }
-                            }
-                            SplitPaneDivider(
-                                onResizeFraction = { viewModel.resizeSplit(it) },
-                                onResetFraction = { viewModel.resizeSplit(DEFAULT_SPLIT_FRACTION) },
+@Composable
+private fun TerminalDialogsAndPrompts(
+    viewModel: TerminalViewModel,
+    vncDialogInfo: VncInfo?,
+    onDismissVncDialog: () -> Unit,
+    onNavigateToVnc: (host: String, port: Int, username: String?, password: String?, sshForward: Boolean, sshSessionId: String?, colorDepth: String) -> Unit,
+) {
+    val newTabSessionPicker by viewModel.newTabSessionPicker.collectAsState()
+    val fidoTouchPrompt by viewModel.fidoTouchPrompt.collectAsState()
+    val saveConnectionUi by viewModel.saveConnectionUi.collectAsState()
+    val whereaboutsUi by viewModel.whereaboutsUi.collectAsState()
+    val sessionSecurityUi by viewModel.sessionSecurityUi.collectAsState()
+
+    vncDialogInfo?.let { info ->
+        VncSettingsDialog(
+            host = info.host,
+            initialPort = info.port,
+            initialUsername = info.username,
+            initialPassword = info.password,
+            initialSshForward = info.sshForward,
+            initialColorDepth = info.colorDepth,
+            onConnect = { port, username, password, sshForward, colorDepth, save ->
+                if (save) {
+                    viewModel.saveVncSettings(info.profileId, port, username, password, sshForward, colorDepth)
+                }
+                onDismissVncDialog()
+                onNavigateToVnc(info.host, port, username, password, sshForward, info.sessionId, colorDepth)
+            },
+            onDismiss = onDismissVncDialog,
+        )
+    }
+
+    newTabSessionPicker?.let { selection ->
+        sh.haven.core.ui.SessionPickerDialog(
+            title = stringResource(R.string.terminal_sessions_title, selection.managerLabel),
+            sessionNames = selection.sessionNames,
+            suggestedNewName = selection.suggestedNewName,
+            createButtonContentDescription = stringResource(R.string.terminal_new_session_create),
+            onSelect = { name -> viewModel.onNewTabSessionSelected(selection.sessionId, name) },
+            onNewSession = { name ->
+                viewModel.onNewTabSessionSelected(selection.sessionId, name.takeIf { it.isNotBlank() })
+            },
+            onDismiss = { viewModel.dismissNewTabSessionPicker() },
+            canKill = selection.manager.killCommand != null,
+            canRename = selection.manager.renameCommand != null,
+            killContentDescription = stringResource(R.string.terminal_kill_session),
+            renameContentDescription = stringResource(R.string.terminal_rename_session),
+            onKill = { name -> viewModel.killRemoteSession(name) },
+            onRename = { old, new -> viewModel.renameRemoteSession(old, new) },
+            error = selection.error,
+            plainShellLabel = stringResource(R.string.terminal_open_plain_shell),
+            onPlainShell = { viewModel.onNewTabPlainShellSelected(selection.sessionId) },
+            cancelLabel = stringResource(R.string.common_cancel),
+            renameDialog = { currentLabel, onDismiss, onRenameTo ->
+                RenameSessionDialog(currentLabel = currentLabel, onDismiss = onDismiss, onRename = onRenameTo)
+            },
+        )
+    }
+
+    fidoTouchPrompt?.let { prompt ->
+        val uiPrompt = when (prompt) {
+            is sh.haven.core.fido.FidoTouchPrompt.WaitingForKey ->
+                sh.haven.core.ui.components.FidoPromptUiState.WaitingForKey(keyLabel = prompt.keyLabel)
+            is sh.haven.core.fido.FidoTouchPrompt.WrongKey ->
+                sh.haven.core.ui.components.FidoPromptUiState.WrongKey(
+                    keyLabel = prompt.keyLabel,
+                    attemptsLeft = prompt.attemptsLeft,
+                )
+            is sh.haven.core.fido.FidoTouchPrompt.TouchKey ->
+                sh.haven.core.ui.components.FidoPromptUiState.TouchKey(
+                    transport = when (prompt.transport) {
+                        sh.haven.core.fido.FidoTouchPrompt.TouchKey.Transport.USB ->
+                            sh.haven.core.ui.components.FidoPromptUiState.TouchKey.Transport.USB
+                        sh.haven.core.fido.FidoTouchPrompt.TouchKey.Transport.NFC ->
+                            sh.haven.core.ui.components.FidoPromptUiState.TouchKey.Transport.NFC
+                    },
+                    keyLabel = prompt.keyLabel,
+                )
+            is sh.haven.core.fido.FidoTouchPrompt.EnterPin ->
+                sh.haven.core.ui.components.FidoPromptUiState.EnterPin(
+                    submit = prompt.submit,
+                    retriesRemaining = prompt.retriesRemaining,
+                    keyLabel = prompt.keyLabel,
+                    settingNew = prompt.settingNew,
+                    promptKey = prompt,
+                )
+        }
+        sh.haven.core.ui.components.FidoTouchPromptDialog(
+            prompt = uiPrompt,
+            onCancel = { viewModel.cancelFido() },
+        )
+    }
+
+    saveConnectionUi?.let { ui ->
+        SaveConnectionDialog(
+            ui = ui,
+            onDismiss = { viewModel.dismissSaveConnection() },
+            onConfirm = { name -> viewModel.confirmSaveConnection(name) },
+        )
+    }
+
+    whereaboutsUi?.let { w ->
+        WhereaboutsDialog(
+            whereabouts = w,
+            onDismiss = { viewModel.dismissWhereabouts() },
+        )
+    }
+
+    sessionSecurityUi?.let { sec ->
+        SessionSecurityDialog(
+            ui = sec,
+            onRunServerAudit = { viewModel.runServerCryptoAudit(sec.sessionId) },
+            onDismiss = { viewModel.dismissSessionSecurity() },
+        )
+    }
+}
+
+@Composable
+private fun TerminalTabBarStrip(
+    viewModel: TerminalViewModel,
+    tabs: List<TerminalTab>,
+    clampedIndex: Int,
+    activeTabIndex: Int,
+    effectiveLayout: PaneLayout,
+    profileColors: Map<String, Color?>,
+    canSplitWidth: Boolean,
+    tabTitlesFollowSession: Boolean,
+    newTabLoading: Boolean,
+    showCopyOutputButton: Boolean,
+    showSearchButton: Boolean,
+    onEnterFullscreen: () -> Unit,
+) {
+    val context = LocalContext.current
+    val comboMode = tabs.size > MAX_JUSTIFIED_TABS
+    var tabMenuFor by remember { mutableStateOf<String?>(null) }
+    var renameTarget by remember { mutableStateOf<Pair<String, String>?>(null) }
+    renameTarget?.let { (sessionId, label) ->
+        val remoteSessions by viewModel.remoteSessionNames.collectAsState()
+        RenameSessionDialog(
+            currentLabel = label,
+            existingNames = remoteSessions,
+            onDismiss = { renameTarget = null },
+            onRename = { newName ->
+                viewModel.renameAttachedSession(sessionId, newName)
+                renameTarget = null
+            },
+        )
+    }
+    Surface(tonalElevation = 2.dp) {
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = TAB_STRIP_PADDING, vertical = 2.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            if (comboMode) {
+                val comboTab = tabs[clampedIndex]
+                val comboTitle by remember(comboTab.sessionId) {
+                    comboTab.emulator.terminalTitle.map { it.ifBlank { null } }
+                }.collectAsState(initial = null)
+                var comboOpen by remember { mutableStateOf(false) }
+                val comboColor = profileColors[comboTab.profileId]
+                Box(modifier = Modifier.weight(1f)) {
+                    Surface(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(min = TAB_CHIP_MIN_HEIGHT)
+                            .combinedClickable(
+                                onClick = { comboOpen = true },
+                                onLongClick = { tabMenuFor = comboTab.sessionId },
+                            ),
+                        shape = MaterialTheme.shapes.small,
+                        color = comboColor?.copy(alpha = 0.55f)
+                            ?: MaterialTheme.colorScheme.secondaryContainer,
+                        contentColor = tabContentColor(comboColor, selected = true),
+                        tonalElevation = 4.dp,
+                    ) {
+                        Row(
+                            modifier = Modifier.padding(
+                                horizontal = 12.dp,
+                                vertical = 2.dp,
+                            ),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            val comboText = resolveTabTitle(
+                                programTitle = comboTitle,
+                                label = comboTab.label,
+                                multiplexerName = comboTab.multiplexerName,
+                                followSession = tabTitlesFollowSession,
                             )
-                            Box(
-                                modifier = Modifier
-                                    .weight(1f - splitLayout.splitFraction)
-                                    .fillMaxHeight()
-                                    .then(
-                                        if (rightFocused) {
-                                            Modifier.border(1.dp, focusBorderColor)
-                                        } else {
-                                            Modifier.pointerInput(Unit) {
-                                                awaitEachGesture {
-                                                    awaitFirstDown(
-                                                        requireUnconsumed = false,
-                                                        pass = PointerEventPass.Initial,
-                                                    )
-                                                    viewModel.focusPane(SplitSide.RIGHT)
-                                                }
-                                            }
-                                        },
-                                    ),
-                            ) {
-                                key(rightSplitTab.sessionId) {
-                                    TerminalPaneHost(
-                                        viewModel = viewModel,
-                                        tab = rightSplitTab,
-                                        isActive = isActive,
-                                        isFocusedPane = rightFocused,
-                                        onRequestPaneFocus = { viewModel.focusPane(SplitSide.RIGHT) },
-                                        defaultColorScheme = colorScheme,
-                                        applySchemePalette = applySchemePalette,
-                                        globalBgOpacity = globalBgOpacity,
-                                        horizontalPaddingDp = horizontalPaddingDp,
-                                        fontSize = fontSize,
-                                        hackTypeface = hackTypeface,
-                                        termlibAmbiwidthMode = termlibAmbiwidthMode,
-                                        autoShowKeyboardInTerminal = autoShowKeyboardInTerminal,
-                                        defaultComposeMode = defaultComposeMode,
-                                        imeRestoreTick = imeRestoreTick,
-                                        keyboardReflowMode = keyboardReflowMode,
-                                        keyboardHiddenHeightPx = sharedKeyboardHiddenHeightPx,
-                                        mouseInputEnabled = mouseInputEnabled,
-                                        terminalRightClick = terminalRightClick,
-                                        terminalMouseDrag = terminalMouseDrag,
-                                        swipeArrowsMode = swipeArrowsMode,
-                                        isShiftActive = { shiftActive },
-                                        interceptCtrlShiftV = interceptCtrlShiftV,
-                                        keyboardMode = keyboardMode,
-                                        tapToPositionCursorOnPrompt = tapToPositionCursorOnPrompt,
-                                        modifierManager = modifierManager,
-                                        sudoPromptDetectionEnabled = sudoPromptDetectionEnabled,
-                                        sudoDisabledToast = sudoDisabledToast,
-                                        linkOpenFailedMessage = linkOpenFailedMessage,
-                                        linkSchemeBlockedMessage = linkSchemeBlockedMessage,
-                                        focusRequesters = focusRequesters,
-                                        selectionControllers = selectionControllers,
-                                        composeControllers = composeControllers,
-                                    )
-                                }
-                            }
-                        }
-                    } else {
-                        key(activeTab.sessionId) {
-                            TerminalPaneHost(
-                                viewModel = viewModel,
-                                tab = activeTab,
-                                isActive = isActive,
-                                isFocusedPane = true,
-                                onRequestPaneFocus = {},
-                                defaultColorScheme = colorScheme,
-                                applySchemePalette = applySchemePalette,
-                                globalBgOpacity = globalBgOpacity,
-                                horizontalPaddingDp = horizontalPaddingDp,
-                                fontSize = fontSize,
-                                hackTypeface = hackTypeface,
-                                termlibAmbiwidthMode = termlibAmbiwidthMode,
-                                autoShowKeyboardInTerminal = autoShowKeyboardInTerminal,
-                                defaultComposeMode = defaultComposeMode,
-                                imeRestoreTick = imeRestoreTick,
-                                keyboardReflowMode = keyboardReflowMode,
-                                keyboardHiddenHeightPx = sharedKeyboardHiddenHeightPx,
-                                mouseInputEnabled = mouseInputEnabled,
-                                terminalRightClick = terminalRightClick,
-                                terminalMouseDrag = terminalMouseDrag,
-                                swipeArrowsMode = swipeArrowsMode,
-                                isShiftActive = { shiftActive },
-                                interceptCtrlShiftV = interceptCtrlShiftV,
-                                keyboardMode = keyboardMode,
-                                tapToPositionCursorOnPrompt = tapToPositionCursorOnPrompt,
-                                modifierManager = modifierManager,
-                                sudoPromptDetectionEnabled = sudoPromptDetectionEnabled,
-                                sudoDisabledToast = sudoDisabledToast,
-                                linkOpenFailedMessage = linkOpenFailedMessage,
-                                linkSchemeBlockedMessage = linkSchemeBlockedMessage,
-                                focusRequesters = focusRequesters,
-                                selectionControllers = selectionControllers,
-                                composeControllers = composeControllers,
+                            TabTitleText(
+                                title = comboText,
+                                subtitle = resolveTabSubtitle(comboText, comboTab.hostLabel),
+                                modifier = Modifier.weight(1f, fill = false),
+                                centered = false,
+                            )
+                            Icon(
+                                Icons.Filled.ArrowDropDown,
+                                contentDescription = stringResource(R.string.terminal_switch_tab),
                             )
                         }
                     }
-
-                    // Fullscreen toggle (#138). Small low-opacity overlay in
-                    // a corner (default top-right; the TopCenter slot is the
-                    // disconnect banner's, so they never collide). Tap toggles
-                    // fullscreen; hold-drag moves it to another corner, snapping
-                    // to whichever it's released nearest and remembering it (#445).
-                    // Only when there is no tab strip to hold it — in fullscreen,
-                    // or with the strip turned off — since an overlay covers
-                    // whatever the remote draws in that corner.
-                    if (fullscreen || !showTabBar) {
-                        var fsDragOffset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
-                        var fsButtonCoords by remember {
-                            mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null)
-                        }
-                        IconButton(
-                            onClick = { fullscreen = !fullscreen },
-                            modifier = Modifier
-                                .align(fullscreenButtonCorner.toComposeAlignment())
-                                .offset { androidx.compose.ui.unit.IntOffset(fsDragOffset.x.toInt(), fsDragOffset.y.toInt()) }
-                                .onGloballyPositioned { fsButtonCoords = it }
-                                .pointerInput(Unit) {
-                                    detectDragGesturesAfterLongPress(
-                                        onDrag = { change, delta ->
-                                            change.consume()
-                                            fsDragOffset += delta
-                                        },
-                                        onDragEnd = {
-                                            val coords = fsButtonCoords
-                                            val parent = coords?.parentLayoutCoordinates
-                                            if (coords != null && parent != null) {
-                                                val c = coords.boundsInParent().center
-                                                onFullscreenButtonCornerChange(
-                                                    sh.haven.core.data.preferences.FullscreenButtonCorner.nearest(
-                                                        c.x, c.y,
-                                                        parent.size.width.toFloat(),
-                                                        parent.size.height.toFloat(),
-                                                    ),
+                    DropdownMenu(
+                        expanded = comboOpen,
+                        onDismissRequest = { comboOpen = false },
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        tabs.forEachIndexed { listIndex, listTab ->
+                            val listTitle by remember(listTab.sessionId) {
+                                listTab.emulator.terminalTitle.map { it.ifBlank { null } }
+                            }.collectAsState(initial = null)
+                            val listReconnecting by listTab.isReconnecting.collectAsState()
+                            val listColor = profileColors[listTab.profileId]
+                            val inSplitPair = (effectiveLayout as? PaneLayout.SplitH)
+                                ?.contains(listTab.sessionId) == true
+                            DropdownMenuItem(
+                                text = {
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        listColor?.let { color ->
+                                            Box(
+                                                modifier = Modifier
+                                                    .padding(end = 8.dp)
+                                                    .size(8.dp)
+                                                    .background(color, CircleShape),
+                                            )
+                                        }
+                                        val listText = resolveTabTitle(
+                                            programTitle = listTitle,
+                                            label = listTab.label,
+                                            multiplexerName = listTab.multiplexerName,
+                                            followSession = tabTitlesFollowSession,
+                                        )
+                                        TabTitleText(
+                                            title = listText,
+                                            subtitle = resolveTabSubtitle(listText, listTab.hostLabel),
+                                            centered = false,
+                                            titleStyle = LocalTextStyle.current,
+                                            fontWeight = when {
+                                                listIndex == clampedIndex -> FontWeight.Bold
+                                                inSplitPair -> FontWeight.Medium
+                                                else -> null
+                                            },
+                                        )
+                                    }
+                                },
+                                trailingIcon = {
+                                    if (listIndex == clampedIndex) {
+                                        Row(verticalAlignment = Alignment.CenterVertically) {
+                                            if (listReconnecting) {
+                                                Icon(
+                                                    Icons.Filled.Autorenew,
+                                                    contentDescription = stringResource(R.string.terminal_reconnecting),
+                                                    modifier = Modifier.size(14.dp),
+                                                    tint = MaterialTheme.colorScheme.error,
                                                 )
                                             }
-                                            fsDragOffset = androidx.compose.ui.geometry.Offset.Zero
-                                        },
-                                    )
-                                }
-                                .padding(2.dp)
-                                .size(32.dp),
-                        ) {
-                            Icon(
-                                imageVector = if (fullscreen) Icons.Filled.FullscreenExit
-                                else Icons.Filled.Fullscreen,
-                                contentDescription = stringResource(
-                                    if (fullscreen) R.string.terminal_exit_fullscreen
-                                    else R.string.terminal_enter_fullscreen,
-                                ),
-                                tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
-                                modifier = Modifier.size(20.dp),
+                                            Spacer(Modifier.width(4.dp))
+                                            Box(
+                                                modifier = Modifier
+                                                    .size(24.dp)
+                                                    .clickable {
+                                                        viewModel.closeTab(listTab.sessionId)
+                                                    },
+                                                contentAlignment = Alignment.Center,
+                                            ) {
+                                                Icon(
+                                                    Icons.Filled.Close,
+                                                    contentDescription = stringResource(R.string.terminal_close),
+                                                    modifier = Modifier.size(16.dp),
+                                                )
+                                            }
+                                        }
+                                    }
+                                },
+                                onClick = {
+                                    comboOpen = false
+                                    viewModel.selectTab(listIndex)
+                                },
                             )
                         }
                     }
-                }
-
-                // key() ensures hardware-key routing, selection toolbar, and
-                // FloatingTextInputDialog re-bind cleanly whenever the focused
-                // session changes (including tap-to-focus across split panes).
-                key(activeTab.sessionId) {
-                    val focusRequester = focusRequesters[activeTab.sessionId] ?: fallbackFocusRequester
-                    val selectionController = selectionControllers[activeTab.sessionId]
-                    val composeController = composeControllers[activeTab.sessionId]
-
-                    // Notify parent when selection state changes.
-                    // isSelectionActive is backed by Compose MutableState, so
-                    // this block recomposes when selection starts/ends.
-                    val selectionActive = selectionController?.isSelectionActive == true
-
-                    // Register Activity-level key interceptor for layout-aware
-                    // character mapping. This fires in dispatchKeyEvent() BEFORE
-                    // the View hierarchy, bypassing termlib's hardcoded US QWERTY
-                    // symbol table.
-                    val currentSelectionActive by rememberUpdatedState(selectionActive)
-                    val configuration = LocalConfiguration.current
-                    val hasHardwareKeyboard by rememberUpdatedState(
-                        configuration.keyboard != android.content.res.Configuration.KEYBOARD_NOKEYS,
+                    TabActionsMenu(
+                        viewModel = viewModel,
+                        tab = comboTab,
+                        index = clampedIndex,
+                        tabs = tabs,
+                        activeSessionId = comboTab.sessionId,
+                        effectiveLayout = effectiveLayout,
+                        canSplitWidth = canSplitWidth,
+                        expanded = tabMenuFor == comboTab.sessionId,
+                        onDismiss = { tabMenuFor = null },
+                        requestRename = { sessionId, label ->
+                            tabMenuFor = null
+                            renameTarget = sessionId to label
+                        },
+                        newTabLoading = newTabLoading,
                     )
-                    val currentFullscreen by rememberUpdatedState(fullscreen)
-                    DisposableEffect(activeTab) {
-                        val deadKeyComposer = PhysicalDeadKeyComposer()
-                        val interceptor = { event: android.view.KeyEvent ->
-                            // F11 toggles fullscreen (#138). Caught here, before
-                            // handleLayoutAwareKeyEvent forwards it to the shell —
-                            // tradeoff: TUI apps that use F11 won't see it. Pinpox
-                            // confirmed this scope; revisit if users push back.
-                            if (event.keyCode == android.view.KeyEvent.KEYCODE_F11 &&
-                                event.action == android.view.KeyEvent.ACTION_DOWN
-                            ) {
-                                deadKeyComposer.clear()
-                                fullscreen = !currentFullscreen
-                                true
-                            } else if (event.keyCode == android.view.KeyEvent.KEYCODE_F11) {
-                                // Swallow the matching ACTION_UP so the shell never
-                                // sees a half key event.
-                                true
-                            } else {
-                                handleLayoutAwareKeyEvent(
-                                    event, activeTab,
-                                    currentSelectionActive, hasHardwareKeyboard, viewModel,
-                                    deadKeyComposer,
-                                )
-                            }
-                        }
-                        KeyEventInterceptor.handler = interceptor
-                        onDispose {
-                            if (KeyEventInterceptor.handler === interceptor) {
-                                KeyEventInterceptor.handler = null
-                            }
-                        }
-                    }
-                    val currentHyperlinkUri by activeTab.hyperlinkUri.collectAsState()
-                    val isBracketPaste by activeTab.bracketPasteMode.collectAsState()
+                }
+            } else {
+                val activeSessionIdForStrip = tabs.getOrNull(clampedIndex)?.sessionId
+                tabs.forEachIndexed { index, tab ->
+                    val reconnecting by tab.isReconnecting.collectAsState()
+                    val tabTitle by remember(tab.sessionId) {
+                        tab.emulator.terminalTitle.map { it.ifBlank { null } }
+                    }.collectAsState(initial = null)
+                    val selected = activeTabIndex == index
+                    val inSplitUnfocused = !selected &&
+                        (effectiveLayout as? PaneLayout.SplitH)?.contains(tab.sessionId) == true
+                    val tabColor = profileColors[tab.profileId]
 
-                    LaunchedEffect(selectionActive) {
-                        onSelectionActiveChanged(selectionActive)
-                        if (selectionActive && selectionController != null) {
-                            expandSelectionToWord(selectionController, activeTab.emulator)
-                        }
-                    }
-
-                    // #870: the extra key rows can be hidden — always, or only
-                    // while a physical keyboard makes them redundant. The gate
-                    // is independent of fullscreen (which still hides the system
-                    // + tab bars). Selection forces the rows back because they
-                    // carry the copy/paste content; the reveal handle below
-                    // brings them back per session otherwise.
-                    var shortcutToolbarRevealed by rememberSaveable { mutableStateOf(false) }
-                    val shortcutToolbarBase = shortcutToolbarBaseVisible(shortcutToolbarMode, physicalKeyboardAttached)
-                    if (shortcutToolbarVisible(shortcutToolbarMode, physicalKeyboardAttached, shortcutToolbarRevealed, selectionActive)) {
-                        KeyboardToolbar(
-                            onSendBytes = { bytes -> activeTab.sendInput(bytes) },
-                            // The toolbar folds its own sticky Shift into the mods it
-                            // passes (#665); this wrapper folds the tapped Ctrl/Alt the
-                            // toolbar can't see — bits 1 = Alt, 2 = Ctrl, per
-                            // Terminal.cpp's dispatchKey. libvterm builds the sequence:
-                            // Ctrl+End becomes ESC[1;5F, Shift+Left ESC[1;2D.
-                            onDispatchKey = { mods, key ->
-                                val tapped = viewModel.toolbarModifierMask()
-                                activeTab.emulator?.dispatchKey(mods or tapped, key)
-                                if (tapped != 0) viewModel.clearStickyModifiers()
-                            },
-                            focusRequester = focusRequester,
-                            ctrlActive = ctrlActive,
-                            altActive = altActive,
-                            ctrlLocked = ctrlLocked,
-                            altLocked = altLocked,
-                            // #736: Shift lives here now (was internal to
-                            // KeyboardToolbar) so the swipe path above reads the
-                            // same latch the arrow buttons do.
-                            shiftActive = shiftActive,
-                            onToggleShift = { shiftActive = !shiftActive },
-                            onShiftUsed = { shiftActive = false },
-                            bracketPasteMode = isBracketPaste,
-                            layout = toolbarLayout,
-                            navBlockMode = navBlockMode,
-                            uniformGrid = toolbarUniformGrid,
-                            hapticFeedback = toolbarHapticFeedback,
-                            editModeControlsPlacement = editModeControlsPlacement,
-                            desktopKeyPlacement = desktopKeyPlacement,
-                            minKeyWidth = toolbarMinKeyWidth.dp,
-                            keyScale = toolbarKeyScale,
-                            onToggleCtrl = viewModel::toggleCtrl,
-                            onToggleAlt = viewModel::toggleAlt,
-                            onVncTap = if (activeTab.transportType == "SSH") {{
-                                coroutineScope.launch {
-                                    val info = viewModel.getActiveVncInfo() ?: return@launch
-                                    if (info.stored) {
-                                        onNavigateToVnc(info.host, info.port, info.username, info.password, info.sshForward, info.sessionId, info.colorDepth)
+                    Box(modifier = Modifier.weight(1f)) {
+                        Surface(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 2.dp)
+                                .heightIn(min = TAB_CHIP_MIN_HEIGHT)
+                                .then(
+                                    if (inSplitUnfocused) {
+                                        Modifier.border(
+                                            width = 1.dp,
+                                            color = MaterialTheme.colorScheme.outlineVariant,
+                                            shape = MaterialTheme.shapes.small,
+                                        )
                                     } else {
-                                        vncDialogInfo = info
-                                    }
-                                }
-                            }} else if (activeTab.transportType == "LOCAL" && viewModel.isLocalDesktopInstalled) {{
-                                if (!localVncLoading) {
-                                    localVncLoading = true
-                                    coroutineScope.launch {
-                                        // try/finally so a failure (e.g. keystore decrypt,
-                                        // server start) can't leave the spinner stuck true and
-                                        // lock the button out forever. (#208 finding 17)
-                                        try {
-                                            viewModel.ensureLocalVncProfile()
-                                            viewModel.startLocalVncServer()
-                                            kotlinx.coroutines.delay(4000)
-                                            val pwd = viewModel.getLocalVncPassword()
-                                            onNavigateToVnc("localhost", 5901, null, pwd, false, null, "BPP_24_TRUE")
-                                        } catch (e: Exception) {
-                                            android.util.Log.e("TerminalScreen", "local VNC launch failed", e)
-                                            android.widget.Toast.makeText(
-                                                context,
-                                                localVncFailedMessage,
-                                                android.widget.Toast.LENGTH_LONG,
-                                            ).show()
-                                        } finally {
-                                            localVncLoading = false
-                                        }
-                                    }
-                                }
-                            }} else null,
-                            vncLoading = localVncLoading,
-                            selectionController = selectionController,
-                            selectionActive = selectionActive,
-                            hyperlinkUri = currentHyperlinkUri,
-                            onPaste = { text -> activeTab.sendInput(text.toByteArray()) },
-                            reorderMode = reorderMode,
-                            onReorderModeChanged = {
-                                reorderMode = it
-                                onReorderModeChanged(it)
-                            },
-                            onToolbarLayoutChanged = onToolbarLayoutChanged,
-                            snippetLibrary = snippetLibrary,
-                            onSnippetLibraryChanged = onSnippetLibraryChanged,
-                            onOpenSettings = onOpenToolbarSettings,
-                            allowStandardKeyboard = allowStandardKeyboard,
-                            onToggleStandardKeyboard = onToggleStandardKeyboard,
-                            rawKeyboardMode = rawKeyboardMode,
-                            onToggleRawKeyboard = onToggleRawKeyboard,
-                            swipeArrowsActive = swipeArrowsMode,
-                            onToggleSwipeArrows = { viewModel.toggleSwipeArrows() },
-                            composeModeActive = composeController?.isComposeModeActive == true,
-                            onToggleComposeMode = { composeController?.toggleComposeMode() },
-                            onAttachTap = { attachSheetVisible = true },
-                            onOpenTextInput = { textInputDialogVisible = true },
-                            onSudoTap = { viewModel.triggerSudoFill(activeTab.sessionId) },
-                            onDictateTap = {
-                                // #604: resolve a speech recognizer explicitly rather
-                                // than startActivity(ACTION_RECOGNIZE_SPEECH) blind —
-                                // some devices (Supernote) ship none. Launching the
-                                // plain implicit intent (rather than wrapping it in
-                                // Intent.createChooser) lets Android's normal
-                                // default-app resolution apply: with one recognizer
-                                // installed it launches directly, and with several
-                                // installed the OS picker's "Just once / Always"
-                                // choice is remembered, so Dictate stops asking after
-                                // the first pick instead of prompting on every tap.
-                                val recognize = android.content.Intent(
-                                    android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH,
-                                ).apply {
-                                    putExtra(
-                                        android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
-                                        android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
-                                    )
-                                }
-                                if (recognize.resolveActivity(context.packageManager) != null) {
-                                    dictateLauncher.launch(recognize)
-                                } else {
-                                    android.widget.Toast.makeText(
-                                        context,
-                                        dictateUnavailableMessage,
-                                        android.widget.Toast.LENGTH_LONG,
-                                    ).show()
-                                }
-                            },
-                            selectionContent = selectionController?.let { ctrl -> {
-                                // The long-press menu's macros section lists the
-                                // same set the toolbar's scissors sheet does —
-                                // toolbar-pinned snippets plus the off-toolbar
-                                // library — so the two stay in sync (#661).
-                                val macros = remember(toolbarLayout, snippetLibrary) {
-                                    sh.haven.core.data.preferences.SnippetOps.allSnippets(
-                                        toolbarLayout,
-                                        snippetLibrary,
-                                    )
-                                }
-                                SelectionToolbarContent(
-                                    controller = ctrl,
-                                    hyperlinkUri = currentHyperlinkUri,
-                                    bracketPasteMode = isBracketPaste,
-                                    onPaste = { text -> activeTab.sendInput(text.toByteArray()) },
-                                    snippets = macros,
-                                    onSendSnippet = { snippet ->
-                                        // Same path as a toolbar snippet tap.
-                                        activeTab.sendInput(snippet.send.toByteArray())
+                                        Modifier
                                     },
                                 )
-                            } },
-                            modifier = Modifier.fillMaxWidth(),
-                        )
-                    }
-                    if (!shortcutToolbarBase && !selectionActive) {
-                        ShortcutToolbarRevealHandle(
-                            expanded = shortcutToolbarRevealed,
-                            onToggle = { shortcutToolbarRevealed = !shortcutToolbarRevealed },
-                        )
-                    }
-
-                    // Floating text-input dialog — MUST stay inside the
-                    // key(activeTab.sessionId) block: an active-tab change of
-                    // any kind (tap, session death clamping the index, MCP
-                    // selectTabBySessionId) then tears it down and recreates
-                    // it, so a send can never fire into a tab other than the
-                    // one it was opened for. The draft itself lives in the
-                    // per-tab textInputDrafts map hoisted above the key()
-                    // boundary, so it survives the teardown.
-                    if (textInputDialogVisible) {
-                        FloatingTextInputDialog(
-                            text = textInputDrafts[activeTab.sessionId].orEmpty(),
-                            onTextChange = { draft ->
-                                textInputDrafts = HashMap(textInputDrafts).apply {
-                                    if (draft.isEmpty()) {
-                                        remove(activeTab.sessionId)
-                                    } else {
-                                        put(activeTab.sessionId, draft)
-                                    }
-                                }
+                                .combinedClickable(
+                                    onClick = { viewModel.selectTab(index) },
+                                    onLongClick = { tabMenuFor = tab.sessionId },
+                                ),
+                            shape = MaterialTheme.shapes.small,
+                            color = when {
+                                selected -> tabColor?.copy(alpha = 0.55f)
+                                    ?: MaterialTheme.colorScheme.secondaryContainer
+                                inSplitUnfocused -> tabColor?.copy(alpha = 0.35f)
+                                    ?: MaterialTheme.colorScheme.surfaceVariant
+                                else -> tabColor?.copy(alpha = 0.25f)
+                                    ?: MaterialTheme.colorScheme.surface
                             },
-                            onSend = {
-                                val draft = textInputDrafts[activeTab.sessionId].orEmpty()
-                                if (draft.isNotEmpty()) {
-                                    // Same bracket-wrap path as paste: an
-                                    // embedded newline must arrive as pasted
-                                    // text (mode 2004), not execute as a
-                                    // literal Enter inside vim/psql.
-                                    activeTab.sendInput(
-                                        bracketPasteWrap(draft, isBracketPaste).toByteArray(),
+                            contentColor = tabContentColor(tabColor, selected || inSplitUnfocused),
+                            tonalElevation = when {
+                                selected -> 4.dp
+                                inSplitUnfocused -> 2.dp
+                                else -> 0.dp
+                            },
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(
+                                    horizontal = 12.dp,
+                                    vertical = 2.dp,
+                                ),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.Center,
+                            ) {
+                                if (reconnecting) {
+                                    Icon(
+                                        Icons.Filled.Autorenew,
+                                        contentDescription = stringResource(R.string.terminal_reconnecting),
+                                        modifier = Modifier.size(14.dp),
+                                        tint = MaterialTheme.colorScheme.error,
                                     )
-                                    textInputDrafts = HashMap(textInputDrafts).apply {
-                                        remove(activeTab.sessionId)
+                                }
+                                val stripText = resolveTabTitle(
+                                    programTitle = tabTitle,
+                                    label = tab.label,
+                                    multiplexerName = tab.multiplexerName,
+                                    followSession = tabTitlesFollowSession,
+                                )
+                                TabTitleText(
+                                    title = stripText,
+                                    subtitle = resolveTabSubtitle(stripText, tab.hostLabel),
+                                    modifier = Modifier.weight(1f, fill = false),
+                                )
+                                if (selected) {
+                                    Spacer(Modifier.width(4.dp))
+                                    Box(
+                                        modifier = Modifier
+                                            .size(24.dp)
+                                            .clickable { viewModel.closeTab(tab.sessionId) },
+                                        contentAlignment = Alignment.Center,
+                                    ) {
+                                        Icon(
+                                            Icons.Filled.Close,
+                                            contentDescription = stringResource(R.string.terminal_close),
+                                            modifier = Modifier.size(16.dp),
+                                        )
                                     }
                                 }
+                            }
+                        }
+                        TabActionsMenu(
+                            viewModel = viewModel,
+                            tab = tab,
+                            index = index,
+                            tabs = tabs,
+                            activeSessionId = activeSessionIdForStrip,
+                            effectiveLayout = effectiveLayout,
+                            canSplitWidth = canSplitWidth,
+                            expanded = tabMenuFor == tab.sessionId,
+                            onDismiss = { tabMenuFor = null },
+                            requestRename = { sessionId, label ->
+                                tabMenuFor = null
+                                renameTarget = sessionId to label
                             },
-                            onDismiss = {
-                                textInputDialogVisible = false
-                                // Hand focus (and the IME's InputConnection)
-                                // back to the terminal, so typing resumes in
-                                // the session instead of going nowhere.
-                                focusRequester.requestFocus()
-                            },
+                            newTabLoading = newTabLoading,
                         )
                     }
                 }
             }
+            if (effectiveLayout is PaneLayout.SplitH) {
+                IconButton(
+                    onClick = { viewModel.unsplitPanes() },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        Icons.Filled.CloseFullscreen,
+                        contentDescription = stringResource(R.string.terminal_unsplit),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            if (showCopyOutputButton) {
+                IconButton(
+                    onClick = {
+                        val output = viewModel.copyLastCommandOutput()
+                        if (output != null) {
+                            val clip = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                            clip.setPrimaryClip(ClipData.newPlainText("command output", output))
+                            @Suppress("LocalContextGetResourceValueCall")
+                            android.widget.Toast.makeText(context, context.getString(R.string.terminal_copied_output, output.length), android.widget.Toast.LENGTH_SHORT).show()
+                        } else {
+                            @Suppress("LocalContextGetResourceValueCall")
+                            android.widget.Toast.makeText(context, context.getString(R.string.terminal_no_command_output), android.widget.Toast.LENGTH_SHORT).show()
+                        }
+                    },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        Icons.Filled.ContentCopy,
+                        contentDescription = stringResource(R.string.terminal_copy_last_output),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            if (showSearchButton) {
+                IconButton(
+                    onClick = { viewModel.sendSearchKeys() },
+                    modifier = Modifier.size(36.dp),
+                ) {
+                    Icon(
+                        Icons.Filled.Search,
+                        contentDescription = stringResource(R.string.terminal_search),
+                        modifier = Modifier.size(18.dp),
+                    )
+                }
+            }
+            IconButton(
+                onClick = onEnterFullscreen,
+                modifier = Modifier.size(36.dp),
+            ) {
+                Icon(
+                    Icons.Filled.Fullscreen,
+                    contentDescription = stringResource(R.string.terminal_enter_fullscreen),
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TerminalPaneGrid(
+    viewModel: TerminalViewModel,
+    activeTab: TerminalTab,
+    tabs: List<TerminalTab>,
+    effectiveLayout: PaneLayout,
+    indicatorColor: Color?,
+    modifier: Modifier,
+    isActive: Boolean,
+    colorScheme: UserPreferencesRepository.TerminalColorScheme,
+    applySchemePalette: Boolean,
+    globalBgOpacity: Float,
+    horizontalPaddingDp: Int,
+    fontSize: Int,
+    hackTypeface: android.graphics.Typeface,
+    termlibAmbiwidthMode: org.connectbot.terminal.AmbiwidthMode,
+    autoShowKeyboardInTerminal: Boolean,
+    defaultComposeMode: Boolean,
+    imeRestoreTick: Int,
+    keyboardReflowMode: UserPreferencesRepository.TerminalKeyboardReflowMode,
+    mouseInputEnabled: Boolean,
+    terminalRightClick: Boolean,
+    terminalMouseDrag: Boolean,
+    swipeArrowsMode: Boolean,
+    isShiftActive: () -> Boolean,
+    interceptCtrlShiftV: Boolean,
+    keyboardMode: HavenKeyboardMode,
+    tapToPositionCursorOnPrompt: Boolean,
+    modifierManager: ModifierManager,
+    sudoPromptDetectionEnabled: Boolean,
+    sudoDisabledToast: String,
+    linkOpenFailedMessage: String,
+    linkSchemeBlockedMessage: String,
+    focusRequesters: androidx.compose.runtime.snapshots.SnapshotStateMap<String, FocusRequester>,
+    selectionControllers: androidx.compose.runtime.snapshots.SnapshotStateMap<String, org.connectbot.terminal.SelectionController>,
+    composeControllers: androidx.compose.runtime.snapshots.SnapshotStateMap<String, org.connectbot.terminal.ComposeController>,
+    fullscreen: Boolean,
+    showTabBar: Boolean,
+    fullscreenButtonCorner: sh.haven.core.data.preferences.FullscreenButtonCorner,
+    onFullscreenButtonCornerChange: (sh.haven.core.data.preferences.FullscreenButtonCorner) -> Unit,
+    onToggleFullscreen: () -> Unit,
+) {
+    val view = LocalView.current
+    val splitLayout = effectiveLayout as? PaneLayout.SplitH
+    val leftSplitTab = splitLayout?.let { s ->
+        tabs.firstOrNull { it.sessionId == s.leftSessionId }
+    }
+    val rightSplitTab = splitLayout?.let { s ->
+        tabs.firstOrNull { it.sessionId == s.rightSessionId }
+    }
+    val screenOrientation = LocalConfiguration.current.orientation
+    var sharedKeyboardHiddenHeightPx by remember(screenOrientation) { mutableIntStateOf(0) }
+
+    Box(
+        modifier = modifier.onSizeChanged { size ->
+            val imeBottom = ViewCompat.getRootWindowInsets(view)
+                ?.getInsets(WindowInsetsCompat.Type.ime())?.bottom ?: 0
+            if (imeBottom == 0 && size.height > 0) {
+                sharedKeyboardHiddenHeightPx = size.height
+            }
+        },
+    ) {
+        if (splitLayout != null && leftSplitTab != null && rightSplitTab != null) {
+            val leftFocused = splitLayout.focusedSide == SplitSide.LEFT
+            val rightFocused = splitLayout.focusedSide == SplitSide.RIGHT
+            val focusBorderColor =
+                (indicatorColor ?: MaterialTheme.colorScheme.primary).copy(alpha = 0.7f)
+            Row(modifier = Modifier.fillMaxSize()) {
+                Box(
+                    modifier = Modifier
+                        .weight(splitLayout.splitFraction)
+                        .fillMaxHeight()
+                        .then(
+                            if (leftFocused) {
+                                Modifier.border(1.dp, focusBorderColor)
+                            } else {
+                                Modifier.pointerInput(Unit) {
+                                    awaitEachGesture {
+                                        awaitFirstDown(
+                                            requireUnconsumed = false,
+                                            pass = PointerEventPass.Initial,
+                                        )
+                                        viewModel.focusPane(SplitSide.LEFT)
+                                    }
+                                }
+                            },
+                        ),
+                ) {
+                    key(leftSplitTab.sessionId) {
+                        TerminalPaneHost(
+                            viewModel = viewModel,
+                            tab = leftSplitTab,
+                            isActive = isActive,
+                            isFocusedPane = leftFocused,
+                            onRequestPaneFocus = { viewModel.focusPane(SplitSide.LEFT) },
+                            defaultColorScheme = colorScheme,
+                            applySchemePalette = applySchemePalette,
+                            globalBgOpacity = globalBgOpacity,
+                            horizontalPaddingDp = horizontalPaddingDp,
+                            fontSize = fontSize,
+                            hackTypeface = hackTypeface,
+                            termlibAmbiwidthMode = termlibAmbiwidthMode,
+                            autoShowKeyboardInTerminal = autoShowKeyboardInTerminal,
+                            defaultComposeMode = defaultComposeMode,
+                            imeRestoreTick = imeRestoreTick,
+                            keyboardReflowMode = keyboardReflowMode,
+                            keyboardHiddenHeightPx = sharedKeyboardHiddenHeightPx,
+                            mouseInputEnabled = mouseInputEnabled,
+                            terminalRightClick = terminalRightClick,
+                            terminalMouseDrag = terminalMouseDrag,
+                            swipeArrowsMode = swipeArrowsMode,
+                            isShiftActive = isShiftActive,
+                            interceptCtrlShiftV = interceptCtrlShiftV,
+                            keyboardMode = keyboardMode,
+                            tapToPositionCursorOnPrompt = tapToPositionCursorOnPrompt,
+                            modifierManager = modifierManager,
+                            sudoPromptDetectionEnabled = sudoPromptDetectionEnabled,
+                            sudoDisabledToast = sudoDisabledToast,
+                            linkOpenFailedMessage = linkOpenFailedMessage,
+                            linkSchemeBlockedMessage = linkSchemeBlockedMessage,
+                            focusRequesters = focusRequesters,
+                            selectionControllers = selectionControllers,
+                            composeControllers = composeControllers,
+                        )
+                    }
+                }
+                SplitPaneDivider(
+                    onResizeFraction = { viewModel.resizeSplit(it) },
+                    onResetFraction = { viewModel.resizeSplit(DEFAULT_SPLIT_FRACTION) },
+                )
+                Box(
+                    modifier = Modifier
+                        .weight(1f - splitLayout.splitFraction)
+                        .fillMaxHeight()
+                        .then(
+                            if (rightFocused) {
+                                Modifier.border(1.dp, focusBorderColor)
+                            } else {
+                                Modifier.pointerInput(Unit) {
+                                    awaitEachGesture {
+                                        awaitFirstDown(
+                                            requireUnconsumed = false,
+                                            pass = PointerEventPass.Initial,
+                                        )
+                                        viewModel.focusPane(SplitSide.RIGHT)
+                                    }
+                                }
+                            },
+                        ),
+                ) {
+                    key(rightSplitTab.sessionId) {
+                        TerminalPaneHost(
+                            viewModel = viewModel,
+                            tab = rightSplitTab,
+                            isActive = isActive,
+                            isFocusedPane = rightFocused,
+                            onRequestPaneFocus = { viewModel.focusPane(SplitSide.RIGHT) },
+                            defaultColorScheme = colorScheme,
+                            applySchemePalette = applySchemePalette,
+                            globalBgOpacity = globalBgOpacity,
+                            horizontalPaddingDp = horizontalPaddingDp,
+                            fontSize = fontSize,
+                            hackTypeface = hackTypeface,
+                            termlibAmbiwidthMode = termlibAmbiwidthMode,
+                            autoShowKeyboardInTerminal = autoShowKeyboardInTerminal,
+                            defaultComposeMode = defaultComposeMode,
+                            imeRestoreTick = imeRestoreTick,
+                            keyboardReflowMode = keyboardReflowMode,
+                            keyboardHiddenHeightPx = sharedKeyboardHiddenHeightPx,
+                            mouseInputEnabled = mouseInputEnabled,
+                            terminalRightClick = terminalRightClick,
+                            terminalMouseDrag = terminalMouseDrag,
+                            swipeArrowsMode = swipeArrowsMode,
+                            isShiftActive = isShiftActive,
+                            interceptCtrlShiftV = interceptCtrlShiftV,
+                            keyboardMode = keyboardMode,
+                            tapToPositionCursorOnPrompt = tapToPositionCursorOnPrompt,
+                            modifierManager = modifierManager,
+                            sudoPromptDetectionEnabled = sudoPromptDetectionEnabled,
+                            sudoDisabledToast = sudoDisabledToast,
+                            linkOpenFailedMessage = linkOpenFailedMessage,
+                            linkSchemeBlockedMessage = linkSchemeBlockedMessage,
+                            focusRequesters = focusRequesters,
+                            selectionControllers = selectionControllers,
+                            composeControllers = composeControllers,
+                        )
+                    }
+                }
+            }
+        } else {
+            key(activeTab.sessionId) {
+                TerminalPaneHost(
+                    viewModel = viewModel,
+                    tab = activeTab,
+                    isActive = isActive,
+                    isFocusedPane = true,
+                    onRequestPaneFocus = {},
+                    defaultColorScheme = colorScheme,
+                    applySchemePalette = applySchemePalette,
+                    globalBgOpacity = globalBgOpacity,
+                    horizontalPaddingDp = horizontalPaddingDp,
+                    fontSize = fontSize,
+                    hackTypeface = hackTypeface,
+                    termlibAmbiwidthMode = termlibAmbiwidthMode,
+                    autoShowKeyboardInTerminal = autoShowKeyboardInTerminal,
+                    defaultComposeMode = defaultComposeMode,
+                    imeRestoreTick = imeRestoreTick,
+                    keyboardReflowMode = keyboardReflowMode,
+                    keyboardHiddenHeightPx = sharedKeyboardHiddenHeightPx,
+                    mouseInputEnabled = mouseInputEnabled,
+                    terminalRightClick = terminalRightClick,
+                    terminalMouseDrag = terminalMouseDrag,
+                    swipeArrowsMode = swipeArrowsMode,
+                    isShiftActive = isShiftActive,
+                    interceptCtrlShiftV = interceptCtrlShiftV,
+                    keyboardMode = keyboardMode,
+                    tapToPositionCursorOnPrompt = tapToPositionCursorOnPrompt,
+                    modifierManager = modifierManager,
+                    sudoPromptDetectionEnabled = sudoPromptDetectionEnabled,
+                    sudoDisabledToast = sudoDisabledToast,
+                    linkOpenFailedMessage = linkOpenFailedMessage,
+                    linkSchemeBlockedMessage = linkSchemeBlockedMessage,
+                    focusRequesters = focusRequesters,
+                    selectionControllers = selectionControllers,
+                    composeControllers = composeControllers,
+                )
+            }
+        }
+
+        if (fullscreen || !showTabBar) {
+            var fsDragOffset by remember { mutableStateOf(androidx.compose.ui.geometry.Offset.Zero) }
+            var fsButtonCoords by remember {
+                mutableStateOf<androidx.compose.ui.layout.LayoutCoordinates?>(null)
+            }
+            IconButton(
+                onClick = onToggleFullscreen,
+                modifier = Modifier
+                    .align(fullscreenButtonCorner.toComposeAlignment())
+                    .offset { androidx.compose.ui.unit.IntOffset(fsDragOffset.x.toInt(), fsDragOffset.y.toInt()) }
+                    .onGloballyPositioned { fsButtonCoords = it }
+                    .pointerInput(Unit) {
+                        detectDragGesturesAfterLongPress(
+                            onDrag = { change, delta ->
+                                change.consume()
+                                fsDragOffset += delta
+                            },
+                            onDragEnd = {
+                                val coords = fsButtonCoords
+                                val parent = coords?.parentLayoutCoordinates
+                                if (coords != null && parent != null) {
+                                    val c = coords.boundsInParent().center
+                                    onFullscreenButtonCornerChange(
+                                        sh.haven.core.data.preferences.FullscreenButtonCorner.nearest(
+                                            c.x, c.y,
+                                            parent.size.width.toFloat(),
+                                            parent.size.height.toFloat(),
+                                        ),
+                                    )
+                                }
+                                fsDragOffset = androidx.compose.ui.geometry.Offset.Zero
+                            },
+                        )
+                    }
+                    .padding(2.dp)
+                    .size(32.dp),
+            ) {
+                Icon(
+                    imageVector = if (fullscreen) Icons.Filled.FullscreenExit
+                    else Icons.Filled.Fullscreen,
+                    contentDescription = stringResource(
+                        if (fullscreen) R.string.terminal_exit_fullscreen
+                        else R.string.terminal_enter_fullscreen,
+                    ),
+                    tint = MaterialTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+                    modifier = Modifier.size(20.dp),
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun TerminalActiveTabToolbarArea(
+    viewModel: TerminalViewModel,
+    activeTab: TerminalTab,
+    fullscreen: Boolean,
+    onToggleFullscreen: () -> Unit,
+    ctrlActive: Boolean,
+    altActive: Boolean,
+    ctrlLocked: Boolean,
+    altLocked: Boolean,
+    shiftActive: Boolean,
+    onShiftActiveChange: (Boolean) -> Unit,
+    toolbarLayout: ToolbarLayout,
+    shortcutToolbarMode: sh.haven.core.data.preferences.UserPreferencesRepository.TerminalShortcutToolbar,
+    physicalKeyboardAttached: Boolean,
+    navBlockMode: sh.haven.core.data.preferences.NavBlockMode,
+    toolbarUniformGrid: Boolean,
+    toolbarHapticFeedback: Boolean,
+    editModeControlsPlacement: sh.haven.core.data.preferences.EditModeControlsPlacement,
+    desktopKeyPlacement: sh.haven.core.data.preferences.DesktopKeyPlacement,
+    toolbarMinKeyWidth: Int,
+    toolbarKeyScale: Float,
+    allowStandardKeyboard: Boolean,
+    onToggleStandardKeyboard: () -> Unit,
+    rawKeyboardMode: Boolean,
+    onToggleRawKeyboard: () -> Unit,
+    swipeArrowsMode: Boolean,
+    reorderMode: Boolean,
+    onReorderModeChanged: (Boolean) -> Unit,
+    onToolbarLayoutChanged: (ToolbarLayout) -> Unit,
+    snippetLibrary: List<ToolbarItem.Custom>,
+    onSnippetLibraryChanged: (List<ToolbarItem.Custom>) -> Unit,
+    onOpenToolbarSettings: () -> Unit,
+    onSelectionActiveChanged: (Boolean) -> Unit,
+    onOpenAttachSheet: () -> Unit,
+    onNavigateToVnc: (host: String, port: Int, username: String?, password: String?, sshForward: Boolean, sshSessionId: String?, colorDepth: String) -> Unit,
+    onShowVncDialog: (VncInfo) -> Unit,
+    localVncFailedMessage: String,
+    focusRequesters: androidx.compose.runtime.snapshots.SnapshotStateMap<String, FocusRequester>,
+    selectionControllers: androidx.compose.runtime.snapshots.SnapshotStateMap<String, org.connectbot.terminal.SelectionController>,
+    composeControllers: androidx.compose.runtime.snapshots.SnapshotStateMap<String, org.connectbot.terminal.ComposeController>,
+    fallbackFocusRequester: FocusRequester,
+) {
+    val context = LocalContext.current
+    val coroutineScope = androidx.compose.runtime.rememberCoroutineScope()
+    var localVncLoading by remember { mutableStateOf(false) }
+    // Floating text-input dialog (ported from ConnectBot): state is hoisted
+    // above the key(activeTab.sessionId) block so drafts survive tab switches,
+    // while the dialog renders inside key() so a send cannot target another tab.
+    var textInputDialogVisible by rememberSaveable { mutableStateOf(false) }
+    var textInputDrafts by rememberSaveable { mutableStateOf(HashMap<String, String>()) }
+    // #604: Dictate key launches the system speech recognizer directly.
+    val dictateLauncher = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val spoken = if (result.resultCode == Activity.RESULT_OK) {
+            result.data
+                ?.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS)
+                ?.firstOrNull()
+        } else null
+        if (!spoken.isNullOrEmpty()) {
+            val tab = viewModel.tabs.value.getOrNull(viewModel.activeTabIndex.value)
+            if (tab != null) {
+                tab.sendInput(bracketPasteWrap(spoken, tab.bracketPasteMode.value).toByteArray())
+            }
+        }
+    }
+    val dictateUnavailableMessage = stringResource(R.string.terminal_dictate_unavailable)
+
+    key(activeTab.sessionId) {
+        val focusRequester = focusRequesters[activeTab.sessionId] ?: fallbackFocusRequester
+        val selectionController = selectionControllers[activeTab.sessionId]
+        val composeController = composeControllers[activeTab.sessionId]
+        val selectionActive = selectionController?.isSelectionActive == true
+
+        val currentSelectionActive by rememberUpdatedState(selectionActive)
+        val configuration = LocalConfiguration.current
+        val hasHardwareKeyboard by rememberUpdatedState(
+            configuration.keyboard != android.content.res.Configuration.KEYBOARD_NOKEYS,
+        )
+        val currentFullscreen by rememberUpdatedState(fullscreen)
+        DisposableEffect(activeTab) {
+            val deadKeyComposer = PhysicalDeadKeyComposer()
+            val interceptor = { event: android.view.KeyEvent ->
+                if (event.keyCode == android.view.KeyEvent.KEYCODE_F11 &&
+                    event.action == android.view.KeyEvent.ACTION_DOWN
+                ) {
+                    deadKeyComposer.clear()
+                    onToggleFullscreen()
+                    true
+                } else if (event.keyCode == android.view.KeyEvent.KEYCODE_F11) {
+                    true
+                } else {
+                    handleLayoutAwareKeyEvent(
+                        event, activeTab,
+                        currentSelectionActive, hasHardwareKeyboard, viewModel,
+                        deadKeyComposer,
+                    )
+                }
+            }
+            KeyEventInterceptor.handler = interceptor
+            onDispose {
+                if (KeyEventInterceptor.handler === interceptor) {
+                    KeyEventInterceptor.handler = null
+                }
+            }
+        }
+        val currentHyperlinkUri by activeTab.hyperlinkUri.collectAsState()
+        val isBracketPaste by activeTab.bracketPasteMode.collectAsState()
+
+        LaunchedEffect(selectionActive) {
+            onSelectionActiveChanged(selectionActive)
+            if (selectionActive && selectionController != null) {
+                expandSelectionToWord(selectionController, activeTab.emulator)
+            }
+        }
+
+        var shortcutToolbarRevealed by rememberSaveable { mutableStateOf(false) }
+        val shortcutToolbarBase = shortcutToolbarBaseVisible(shortcutToolbarMode, physicalKeyboardAttached)
+        if (shortcutToolbarVisible(shortcutToolbarMode, physicalKeyboardAttached, shortcutToolbarRevealed, selectionActive)) {
+            KeyboardToolbar(
+                onSendBytes = { bytes -> activeTab.sendInput(bytes) },
+                onDispatchKey = { mods, key ->
+                    val tapped = viewModel.toolbarModifierMask()
+                    activeTab.emulator?.dispatchKey(mods or tapped, key)
+                    if (tapped != 0) viewModel.clearStickyModifiers()
+                },
+                focusRequester = focusRequester,
+                ctrlActive = ctrlActive,
+                altActive = altActive,
+                ctrlLocked = ctrlLocked,
+                altLocked = altLocked,
+                shiftActive = shiftActive,
+                onToggleShift = { onShiftActiveChange(!shiftActive) },
+                onShiftUsed = { onShiftActiveChange(false) },
+                bracketPasteMode = isBracketPaste,
+                layout = toolbarLayout,
+                navBlockMode = navBlockMode,
+                uniformGrid = toolbarUniformGrid,
+                hapticFeedback = toolbarHapticFeedback,
+                editModeControlsPlacement = editModeControlsPlacement,
+                desktopKeyPlacement = desktopKeyPlacement,
+                minKeyWidth = toolbarMinKeyWidth.dp,
+                keyScale = toolbarKeyScale,
+                onToggleCtrl = viewModel::toggleCtrl,
+                onToggleAlt = viewModel::toggleAlt,
+                onVncTap = if (activeTab.transportType == "SSH") {{
+                    coroutineScope.launch {
+                        val info = viewModel.getActiveVncInfo() ?: return@launch
+                        if (info.stored) {
+                            onNavigateToVnc(info.host, info.port, info.username, info.password, info.sshForward, info.sessionId, info.colorDepth)
+                        } else {
+                            onShowVncDialog(info)
+                        }
+                    }
+                }} else if (activeTab.transportType == "LOCAL" && viewModel.isLocalDesktopInstalled) {{
+                    if (!localVncLoading) {
+                        localVncLoading = true
+                        coroutineScope.launch {
+                            try {
+                                viewModel.ensureLocalVncProfile()
+                                viewModel.startLocalVncServer()
+                                kotlinx.coroutines.delay(4000)
+                                val pwd = viewModel.getLocalVncPassword()
+                                onNavigateToVnc("localhost", 5901, null, pwd, false, null, "BPP_24_TRUE")
+                            } catch (e: Exception) {
+                                android.util.Log.e("TerminalScreen", "local VNC launch failed", e)
+                                android.widget.Toast.makeText(
+                                    context,
+                                    localVncFailedMessage,
+                                    android.widget.Toast.LENGTH_LONG,
+                                ).show()
+                            } finally {
+                                localVncLoading = false
+                            }
+                        }
+                    }
+                }} else null,
+                vncLoading = localVncLoading,
+                selectionController = selectionController,
+                selectionActive = selectionActive,
+                hyperlinkUri = currentHyperlinkUri,
+                onPaste = { text -> activeTab.sendInput(text.toByteArray()) },
+                reorderMode = reorderMode,
+                onReorderModeChanged = onReorderModeChanged,
+                onToolbarLayoutChanged = onToolbarLayoutChanged,
+                snippetLibrary = snippetLibrary,
+                onSnippetLibraryChanged = onSnippetLibraryChanged,
+                onOpenSettings = onOpenToolbarSettings,
+                allowStandardKeyboard = allowStandardKeyboard,
+                onToggleStandardKeyboard = onToggleStandardKeyboard,
+                rawKeyboardMode = rawKeyboardMode,
+                onToggleRawKeyboard = onToggleRawKeyboard,
+                swipeArrowsActive = swipeArrowsMode,
+                onToggleSwipeArrows = { viewModel.toggleSwipeArrows() },
+                composeModeActive = composeController?.isComposeModeActive == true,
+                onToggleComposeMode = { composeController?.toggleComposeMode() },
+                onAttachTap = onOpenAttachSheet,
+                onOpenTextInput = { textInputDialogVisible = true },
+                onSudoTap = { viewModel.triggerSudoFill(activeTab.sessionId) },
+                onDictateTap = {
+                    val recognize = android.content.Intent(
+                        android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH,
+                    ).apply {
+                        putExtra(
+                            android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL,
+                            android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM,
+                        )
+                    }
+                    if (recognize.resolveActivity(context.packageManager) != null) {
+                        dictateLauncher.launch(recognize)
+                    } else {
+                        android.widget.Toast.makeText(
+                            context,
+                            dictateUnavailableMessage,
+                            android.widget.Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                },
+                selectionContent = selectionController?.let { ctrl -> {
+                    val macros = remember(toolbarLayout, snippetLibrary) {
+                        sh.haven.core.data.preferences.SnippetOps.allSnippets(
+                            toolbarLayout,
+                            snippetLibrary,
+                        )
+                    }
+                    SelectionToolbarContent(
+                        controller = ctrl,
+                        hyperlinkUri = currentHyperlinkUri,
+                        bracketPasteMode = isBracketPaste,
+                        onPaste = { text -> activeTab.sendInput(text.toByteArray()) },
+                        snippets = macros,
+                        onSendSnippet = { snippet ->
+                            activeTab.sendInput(snippet.send.toByteArray())
+                        },
+                    )
+                } },
+                modifier = Modifier.fillMaxWidth(),
+            )
+        }
+        if (!shortcutToolbarBase && !selectionActive) {
+            ShortcutToolbarRevealHandle(
+                expanded = shortcutToolbarRevealed,
+                onToggle = { shortcutToolbarRevealed = !shortcutToolbarRevealed },
+            )
+        }
+
+        if (textInputDialogVisible) {
+            FloatingTextInputDialog(
+                text = textInputDrafts[activeTab.sessionId].orEmpty(),
+                onTextChange = { draft ->
+                    textInputDrafts = HashMap(textInputDrafts).apply {
+                        if (draft.isEmpty()) {
+                            remove(activeTab.sessionId)
+                        } else {
+                            put(activeTab.sessionId, draft)
+                        }
+                    }
+                },
+                onSend = {
+                    val draft = textInputDrafts[activeTab.sessionId].orEmpty()
+                    if (draft.isNotEmpty()) {
+                        activeTab.sendInput(
+                            bracketPasteWrap(draft, isBracketPaste).toByteArray(),
+                        )
+                        textInputDrafts = HashMap(textInputDrafts).apply {
+                            remove(activeTab.sessionId)
+                        }
+                    }
+                },
+                onDismiss = {
+                    textInputDialogVisible = false
+                    focusRequester.requestFocus()
+                },
+            )
         }
     }
 }

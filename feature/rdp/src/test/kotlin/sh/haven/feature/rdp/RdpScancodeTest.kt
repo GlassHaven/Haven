@@ -446,4 +446,37 @@ class RdpScancodeTest {
         assertEquals(0x2E, rdpImeSpecialKeyToScancode(Key.C, hasCtrlAltMeta = true))
         assertEquals(SC_F12, rdpImeSpecialKeyToScancode(Key.F12, hasCtrlAltMeta = true))
     }
+
+    @Test
+    fun `handleRdpToolbarBytes prefers atomic tap callbacks when supplied`() {
+        val events = mutableListOf<String>()
+        fun send(bytes: ByteArray, ctrl: Boolean = false, alt: Boolean = false, shift: Boolean = false) {
+            handleRdpToolbarBytes(
+                bytes = bytes,
+                ctrlActive = ctrl,
+                altActive = alt,
+                shiftActive = shift,
+                onKeyDown = { events.add("down:$it") },
+                onKeyUp = { events.add("up:$it") },
+                onTypeChar = { events.add("char:$it") },
+                onTypeText = { events.add("text:$it") },
+                releaseModifiers = { events.add("rel") },
+                onTapKey = { events.add("tap:$it") },
+                onTapChord = { scs -> events.add("chord:${scs.joinToString(",")}") },
+            )
+        }
+        send(byteArrayOf(0x0d))
+        send("\u001b[Z".toByteArray())
+        send("\u001b[3;8~".toByteArray())
+        send("\u001b[3;8~".toByteArray(), ctrl = true)
+        assertEquals(
+            listOf(
+                "tap:$SC_RETURN", "rel",
+                "chord:$SC_SHIFT_L,$SC_TAB", "rel",
+                "chord:$SC_CTRL_L,$SC_ALT_L,$SC_DELETE", "rel",
+                "chord:$SC_ALT_L,$SC_DELETE", "rel",
+            ),
+            events,
+        )
+    }
 }

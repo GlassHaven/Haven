@@ -4056,6 +4056,28 @@ class DesktopViewModel @Inject constructor(
         }
     }
 
+    /**
+     * Atomically tap a single key (`send_shortcut`) so network/SSH latency
+     * cannot leave the key held past the target's auto-repeat delay.
+     */
+    fun tapGlkvmKey(scancode: Int) = tapGlkvmChord(scancode)
+
+    /**
+     * Atomically press and release a key chord (`send_shortcut`) in a single
+     * server-side round-trip.
+     */
+    fun tapGlkvmChord(vararg scancodes: Int) {
+        val tab = activeTab.value as? DesktopTab.Glkvm ?: return
+        val codes = scancodes.asList().mapNotNull { GlkvmScancodes.codeFor(it) }
+        if (codes.size != scancodes.size || codes.isEmpty()) return
+        desktopSessionRegistry.recordUserInteraction(
+            profileId = tab.profileId,
+            type = "key",
+            detail = codes.joinToString("+"),
+        )
+        inputLane.submit { tab.session.sendShortcut(codes) }
+    }
+
     fun typeGlkvmChar(ch: Char, targetLayout: String?) {
         val tab = activeTab.value as? DesktopTab.Glkvm ?: return
         val session = tab.session
@@ -4070,15 +4092,11 @@ class DesktopViewModel @Inject constructor(
             return
         }
         // Sequence layout: optional ShiftLeft down, the key tap, optional
-        // ShiftLeft up — positional access, not a first-match scan.
+        // ShiftLeft up — collapsed into one atomic kvmd send_shortcut call.
         val withShift = seq.size == 3
         val tapCode = seq.first { it.first != "ShiftLeft" }.first
-        inputLane.submit {
-            if (withShift) session.sendKey("ShiftLeft", true)
-            session.sendKey(tapCode, true)
-            session.sendKey(tapCode, false)
-            if (withShift) session.sendKey("ShiftLeft", false)
-        }
+        val keys = if (withShift) listOf("ShiftLeft", tapCode) else listOf(tapCode)
+        inputLane.submit { session.sendShortcut(keys) }
     }
 
     /**
@@ -4585,6 +4603,9 @@ class DesktopViewModel @Inject constructor(
     @Volatile
     private var externallyProjectedTabId: String? = null
 
+    @Volatile
+    private var phoneDesktopVisible: Boolean = true
+
     /**
      * Keeps [tabId] unpaused while it is projecting to an external HDMI /
      * DisplayPort / wireless monitor, even if the user selects a different
@@ -4596,11 +4617,23 @@ class DesktopViewModel @Inject constructor(
         pauseAllExcept(_activeTabIndex.value)
     }
 
+    /**
+     * Pauses the phone-displayed remote desktop viewer whenever the Desktop
+     * page is inactive or the Activity stops, while leaving any externally
+     * projected session unpaused.
+     */
+    fun setPhoneDesktopVisible(visible: Boolean) {
+        if (phoneDesktopVisible == visible) return
+        phoneDesktopVisible = visible
+        pauseAllExcept(_activeTabIndex.value)
+    }
+
     private fun pauseAllExcept(activeIndex: Int) {
         val projectedId = externallyProjectedTabId
+        val visible = phoneDesktopVisible
         _tabs.value.forEachIndexed { index, tab ->
             val rd = tab.remoteDesktop ?: return@forEachIndexed
-            if (index == activeIndex || tab.id == projectedId) rd.resume() else rd.pause()
+            if ((visible && index == activeIndex) || tab.id == projectedId) rd.resume() else rd.pause()
         }
     }
 

@@ -37,10 +37,8 @@ import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
-import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
@@ -60,9 +58,9 @@ import sh.haven.app.desktop.DesktopViewModel
 import sh.haven.core.data.preferences.NavBlockMode
 import sh.haven.core.data.preferences.ToolbarLayout
 import sh.haven.core.wayland.WaylandDesktopView
-import sh.haven.feature.connections.AGENT_ACTIVE_WINDOW_MS
 import sh.haven.feature.connections.AgentActiveChip
 import sh.haven.feature.connections.RobotEyesIcon
+import sh.haven.feature.connections.rememberActiveAgentProfileIds
 import sh.haven.feature.rdp.RdpSessionContent
 import sh.haven.feature.vnc.VncSessionContent
 import sh.haven.feature.vnc.charToKeySym
@@ -124,20 +122,9 @@ fun DesktopScreen(
     val activeTab by desktopViewModel.activeTab.collectAsState()
     val anyConnected by desktopViewModel.activeTabConnected.collectAsState()
     val agentActiveProfiles by desktopViewModel.agentActiveProfiles.collectAsState()
-
-    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(agentActiveProfiles.isNotEmpty()) {
-        if (agentActiveProfiles.isEmpty()) return@LaunchedEffect
-        while (true) {
-            nowMs = System.currentTimeMillis()
-            delay(1_000L)
-        }
-    }
-    fun isProfileAgentActive(profileId: String?): Boolean {
-        val pid = profileId ?: return false
-        val ts = agentActiveProfiles[pid] ?: return false
-        return (nowMs - ts) in 0L..AGENT_ACTIVE_WINDOW_MS
-    }
+    val activeAgentProfileIds = rememberActiveAgentProfileIds(agentActiveProfiles)
+    fun isProfileAgentActive(profileId: String?): Boolean =
+        profileId != null && profileId in activeAgentProfileIds
     val activeTabAgentActive = isProfileAgentActive(activeTab?.profileId)
 
     LaunchedEffect(anyConnected) { onConnectedChanged(anyConnected) }
@@ -611,6 +598,7 @@ fun DesktopScreen(
                             protocolLabel = tab.protocol,
                             connected = tab.connected,
                             frame = tab.frame,
+                            frameSeq = tab.frameSeq,
                             error = tab.error,
                             toolbarLayout = toolbarLayout,
                             navBlockMode = navBlockMode,
@@ -647,6 +635,8 @@ fun DesktopScreen(
                             },
                             onKeyDown = { scancode -> desktopViewModel.sendGlkvmKey(scancode, true) },
                             onKeyUp = { scancode -> desktopViewModel.sendGlkvmKey(scancode, false) },
+                            onTapKey = { scancode -> desktopViewModel.tapGlkvmKey(scancode) },
+                            onTapChord = { scancodes -> desktopViewModel.tapGlkvmChord(*scancodes) },
                             onDisconnect = { desktopViewModel.closeTab(tab.id) },
                             onFullscreenChanged = onFullscreenChanged,
                             cursor = null,

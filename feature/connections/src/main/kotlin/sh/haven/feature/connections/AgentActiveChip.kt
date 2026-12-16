@@ -15,9 +15,8 @@ import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
@@ -25,6 +24,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -62,16 +62,6 @@ fun RobotEyesIcon(
     size: Dp = 24.dp,
     disabled: Boolean = false,
 ) {
-    // Always create the transition (cheap when the eyes aren't drawn) and gate the value,
-    // so the composition structure stays stable as [active] flips.
-    val transition = rememberInfiniteTransition(label = "agentEyes")
-    val pulseRaw by transition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(850), RepeatMode.Reverse),
-        label = "agentEyesPulse",
-    )
-    val pulse = if (active && !disabled) pulseRaw else 0f
     Box(contentAlignment = Alignment.Center) {
         Icon(
             imageVector = Icons.Filled.SmartToy,
@@ -85,18 +75,7 @@ fun RobotEyesIcon(
             modifier = Modifier.size(size),
         )
         if (active && !disabled) {
-            Canvas(modifier = Modifier.size(size)) {
-                val w = this.size.width
-                val eyeY = this.size.height * 0.46f
-                val dx = w * 0.155f
-                val cx = w / 2f
-                val r = w * 0.072f
-                for (ex in listOf(cx - dx, cx + dx)) {
-                    val c = Offset(ex, eyeY)
-                    drawCircle(EYE_RED.copy(alpha = 0.35f * pulse), radius = r * 2.2f, center = c)
-                    drawCircle(EYE_RED.copy(alpha = pulse), radius = r, center = c)
-                }
-            }
+            PulsingRobotEyes(size = size)
         }
         if (disabled) {
             // A diagonal slash makes "MCP off for this connection" unmistakable.
@@ -115,6 +94,38 @@ fun RobotEyesIcon(
 }
 
 /**
+ * Isolated draw-only infinite pulse so [RobotEyesIcon] neither ticks an
+ * animation while idle nor recomposes its parent while active.
+ */
+@Composable
+private fun PulsingRobotEyes(size: Dp) {
+    val transition = rememberInfiniteTransition(label = "agentEyes")
+    val pulseState = transition.animateFloat(
+        initialValue = 0.45f,
+        targetValue = 1f,
+        animationSpec = infiniteRepeatable(tween(850), RepeatMode.Reverse),
+        label = "agentEyesPulse",
+    )
+    Canvas(
+        modifier = Modifier
+            .size(size)
+            .graphicsLayer(),
+    ) {
+        val pulse = pulseState.value
+        val w = this.size.width
+        val eyeY = this.size.height * 0.46f
+        val dx = w * 0.155f
+        val cx = w / 2f
+        val r = w * 0.072f
+        for (ex in listOf(cx - dx, cx + dx)) {
+            val c = Offset(ex, eyeY)
+            drawCircle(EYE_RED.copy(alpha = 0.35f * pulse), radius = r * 2.2f, center = c)
+            drawCircle(EYE_RED.copy(alpha = pulse), radius = r, center = c)
+        }
+    }
+}
+
+/**
  * Tiny ViewModel feeding [AgentActiveChip] from the agent audit table. Observing the
  * latest timestamp directly off Room means the chip lights up on every audit insert.
  */
@@ -126,17 +137,96 @@ class AgentActiveChipViewModel @Inject constructor(
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5_000L), null)
 }
 
-/** 1 Hz clock used to fade activity indicators without a push "fade" event. */
-@Composable
-private fun rememberNowTicker(): Long {
-    var nowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(Unit) {
-        while (true) {
-            nowMs = System.currentTimeMillis()
-            delay(1_000L)
+/**
+ * Returns positive milliseconds remaining until [timestampMs] + [windowMs]
+ * expires relative to [nowMs], or `-1L` when [timestampMs] is outside the window.
+ */
+internal fun remainingAgentWindowMs(
+    timestampMs: Long?,
+    nowMs: Long,
+    windowMs: Long = AGENT_ACTIVE_WINDOW_MS,
+): Long {
+    val ts = timestampMs ?: return -1L
+    val elapsed = nowMs - ts
+    return if (elapsed in 0L..windowMs) windowMs - elapsed + 1L else -1L
+}
+
+/**
+ * Computes the subset of profile IDs in [activeProfiles] currently within
+ * [windowMs] of [nowMs], plus the minimum delay until the soonest active entry
+ * expires (or `null` when none are active).
+ */
+internal fun activeAgentProfileIdsAndNextDelay(
+    activeProfiles: Map<String, Long>,
+    nowMs: Long,
+    windowMs: Long = AGENT_ACTIVE_WINDOW_MS,
+): Pair<Set<String>, Long?> {
+    if (activeProfiles.isEmpty()) return emptySet<String>() to null
+    val active = HashSet<String>()
+    var soonestRemaining: Long? = null
+    for ((id, ts) in activeProfiles) {
+        val rem = remainingAgentWindowMs(ts, nowMs, windowMs)
+        if (rem > 0L) {
+            active.add(id)
+            if (soonestRemaining == null || rem < soonestRemaining) {
+                soonestRemaining = rem
+            }
         }
     }
-    return nowMs
+    return active to soonestRemaining
+}
+
+/**
+ * Returns true while [lastEventAt] is within [windowMs] of now, sleeping until
+ * expiry instead of polling on a 1 Hz recomposition ticker.
+ */
+@Composable
+fun rememberAgentWindowActive(
+    lastEventAt: Long?,
+    windowMs: Long = AGENT_ACTIVE_WINDOW_MS,
+): Boolean {
+    var active by remember(lastEventAt, windowMs) {
+        mutableStateOf(remainingAgentWindowMs(lastEventAt, System.currentTimeMillis(), windowMs) > 0L)
+    }
+    LaunchedEffect(lastEventAt, windowMs) {
+        while (true) {
+            val remaining = remainingAgentWindowMs(lastEventAt, System.currentTimeMillis(), windowMs)
+            if (remaining <= 0L) {
+                active = false
+                break
+            }
+            active = true
+            delay(remaining)
+        }
+    }
+    return active
+}
+
+/**
+ * Observes [activeProfiles] and returns the set of IDs currently within
+ * [windowMs], waking only when the soonest active entry expires.
+ */
+@Composable
+fun rememberActiveAgentProfileIds(
+    activeProfiles: Map<String, Long>,
+    windowMs: Long = AGENT_ACTIVE_WINDOW_MS,
+): Set<String> {
+    var activeIds by remember(activeProfiles, windowMs) {
+        mutableStateOf(activeAgentProfileIdsAndNextDelay(activeProfiles, System.currentTimeMillis(), windowMs).first)
+    }
+    LaunchedEffect(activeProfiles, windowMs) {
+        while (true) {
+            val (active, nextDelay) = activeAgentProfileIdsAndNextDelay(
+                activeProfiles,
+                System.currentTimeMillis(),
+                windowMs,
+            )
+            activeIds = active
+            if (nextDelay == null) break
+            delay(nextDelay)
+        }
+    }
+    return activeIds
 }
 
 /**
@@ -150,11 +240,8 @@ fun AgentActiveChip(
     viewModel: AgentActiveChipViewModel = hiltViewModel(),
 ) {
     val lastEventAt by viewModel.lastEventAt.collectAsStateWithLifecycle()
-    val nowMs = rememberNowTicker()
     val ts = lastEventAt ?: return
-    val active by remember(ts, nowMs) {
-        derivedStateOf { (nowMs - ts) in 0L..AGENT_ACTIVE_WINDOW_MS }
-    }
+    val active = rememberAgentWindowActive(ts)
     IconButton(onClick = onClick) {
         RobotEyesIcon(
             active = active,
@@ -185,8 +272,7 @@ internal fun ConnectionMcpIndicator(
     // null state — enabled and never used this session: render nothing (and spin no ticker).
     if (mcpEnabled && lastActiveAt == null) return
 
-    val nowMs = rememberNowTicker()
-    val active = lastActiveAt != null && (nowMs - lastActiveAt) in 0L..AGENT_ACTIVE_WINDOW_MS
+    val active = rememberAgentWindowActive(lastActiveAt)
 
     // Enabled and the active window has elapsed → fall back to null (no icon).
     if (mcpEnabled && !active) return

@@ -472,6 +472,18 @@ class GlkvmClient private constructor(
         postOk("/api/hid/events/send_key", mapOf("key" to code, "state" to if (pressed) "1" else "0"))
     }
 
+    /**
+     * Press and release [keys] atomically inside kvmd in a single HTTP request
+     * (`/api/hid/events/send_shortcut`), avoiding target OS auto-repeat across
+     * high-latency links.
+     */
+    fun sendShortcut(keys: List<String>) {
+        require(keys.isNotEmpty() && keys.all { it.isNotEmpty() && it.none { ch -> ch.isWhitespace() } }) {
+            "invalid shortcut keys: $keys"
+        }
+        postOk("/api/hid/events/send_shortcut", mapOf("keys" to keys.joinToString(",")))
+    }
+
     /** Press or release a button: "left", "middle", "right". */
     fun sendMouseButton(button: String, pressed: Boolean) {
         postOk(
@@ -573,42 +585,26 @@ class GlkvmClient private constructor(
 
         val table = GlkvmLayout.tableFor(trimmedTarget)
         val unmappedRun = StringBuilder()
-        var shiftHeld = false
-        fun setShift(want: Boolean) {
-            if (shiftHeld != want) {
-                sendKey("ShiftLeft", want)
-                shiftHeld = want
-            }
-        }
         fun flushUnmapped(): Boolean {
             if (unmappedRun.isEmpty()) return true
             if (isCancelled()) return false
-            setShift(false)
             val chunk = unmappedRun.toString()
             unmappedRun.setLength(0)
             return printPaced(chunk, delayMs = delay, keymap = null, isCancelled = isCancelled)
         }
-        try {
-            for (ch in text) {
-                if (isCancelled()) return
-                val key = table[ch]
-                if (key != null) {
-                    if (!flushUnmapped()) return
-                    setShift(key.shift)
-                    sendKey(key.code, true)
-                    if (delay > 0) Thread.sleep(delay / 2)
-                    sendKey(key.code, false)
-                    if (delay > 0) Thread.sleep(delay)
-                } else {
-                    unmappedRun.append(ch)
-                }
-            }
-            flushUnmapped()
-        } finally {
-            if (shiftHeld) {
-                runCatching { sendKey("ShiftLeft", false) }
+        for (ch in text) {
+            if (isCancelled()) return
+            val key = table[ch]
+            if (key != null) {
+                if (!flushUnmapped()) return
+                val keys = if (key.shift) listOf("ShiftLeft", key.code) else listOf(key.code)
+                sendShortcut(keys)
+                if (delay > 0) Thread.sleep(delay)
+            } else {
+                unmappedRun.append(ch)
             }
         }
+        flushUnmapped()
     }
 
     /**

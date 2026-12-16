@@ -41,12 +41,12 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Text
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
-import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
@@ -54,6 +54,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -84,10 +85,10 @@ import sh.haven.core.data.repository.ConnectionRepository
 import androidx.activity.compose.LocalActivity
 import androidx.hilt.navigation.compose.hiltViewModel
 import sh.haven.app.desktop.DesktopViewModel
-import sh.haven.feature.connections.AGENT_ACTIVE_WINDOW_MS
 import sh.haven.feature.connections.ConnectionsScreen
 import sh.haven.feature.connections.ConnectionsViewModel
 import sh.haven.feature.connections.RobotEyesIcon
+import sh.haven.feature.connections.rememberActiveAgentProfileIds
 import sh.haven.feature.chat.ChatScreen
 import sh.haven.feature.keys.KeysScreen
 import sh.haven.feature.mail.MailScreen
@@ -125,18 +126,10 @@ fun HavenNavHost(
     val desktopViewModel: DesktopViewModel = hiltViewModel()
     val desktopTabsForAgent by desktopViewModel.tabs.collectAsState()
     val desktopAgentProfiles by desktopViewModel.agentActiveProfiles.collectAsState()
-    var agentNowMs by remember { mutableLongStateOf(System.currentTimeMillis()) }
-    LaunchedEffect(desktopAgentProfiles.isNotEmpty()) {
-        if (desktopAgentProfiles.isEmpty()) return@LaunchedEffect
-        while (true) {
-            agentNowMs = System.currentTimeMillis()
-            kotlinx.coroutines.delay(1_000L)
-        }
-    }
+    val activeDesktopAgentProfileIds = rememberActiveAgentProfileIds(desktopAgentProfiles)
     val isDesktopAgentActive = desktopTabsForAgent.any { tab ->
         val pid = tab.profileId ?: return@any false
-        val ts = desktopAgentProfiles[pid] ?: return@any false
-        (agentNowMs - ts) in 0L..AGENT_ACTIVE_WINDOW_MS
+        pid in activeDesktopAgentProfileIds
     }
 
     // Agent activity audit overlay — opened by the AgentActiveChip on the
@@ -702,6 +695,11 @@ fun HavenNavHost(
             inputMode = desktopInputMode,
         )
     }
+    DesktopVisibilitySync(
+        desktopViewModel = desktopViewModel,
+        pagerState = pagerState,
+        screens = screens,
+    )
     // Disable pager swipe when SFTP text editor, image tools or Markdown preview are open
     var sftpEditorOpen by remember { mutableStateOf(false) }
     var sftpImageToolOpen by remember { mutableStateOf(false) }
@@ -1416,6 +1414,7 @@ private fun DesktopExternalDisplaySync(
         val frameSeq = when (projectedTab) {
             is sh.haven.app.desktop.DesktopTab.Rdp -> projectedTab.frameSeq.collectAsState().value
             is sh.haven.app.desktop.DesktopTab.Spice -> projectedTab.frameSeq.collectAsState().value
+            is sh.haven.app.desktop.DesktopTab.Glkvm -> projectedTab.frameSeq.collectAsState().value
             else -> 0L
         }
         val cursor = when (projectedTab) {
@@ -1455,6 +1454,41 @@ private fun DesktopExternalDisplaySync(
                     coverFill = false,
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun DesktopVisibilitySync(
+    desktopViewModel: DesktopViewModel,
+    pagerState: PagerState,
+    screens: List<Screen>,
+) {
+    val lifecycleOwner = androidx.lifecycle.compose.LocalLifecycleOwner.current
+    var lifecycleStarted by remember(lifecycleOwner) {
+        mutableStateOf(
+            lifecycleOwner.lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED),
+        )
+    }
+    DisposableEffect(lifecycleOwner) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when (event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> lifecycleStarted = true
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> lifecycleStarted = false
+                else -> Unit
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            desktopViewModel.setPhoneDesktopVisible(false)
+        }
+    }
+    LaunchedEffect(desktopViewModel, lifecycleOwner, screens) {
+        snapshotFlow {
+            lifecycleStarted && screens.getOrNull(pagerState.settledPage) == Screen.Desktop
+        }.collect { visible ->
+            desktopViewModel.setPhoneDesktopVisible(visible)
         }
     }
 }

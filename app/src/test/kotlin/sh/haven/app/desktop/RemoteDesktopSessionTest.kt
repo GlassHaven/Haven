@@ -641,4 +641,109 @@ class RemoteDesktopSessionTest {
         )
         org.junit.Assert.assertEquals("KeyT", res.getJSONArray("keys").getString(2))
     }
+
+    @Test
+    fun `glkvm frameBuffer reuses same bitmap when dimensions match and allocates fresh on resize`() {
+        data class FakeBitmap(val w: Int, val h: Int, var updates: Int = 0)
+
+        var freshAllocs = 0
+        var reuseCalls = 0
+        val boundsByPayload = mutableMapOf<ByteArray, Pair<Int, Int>>()
+        val buf = GlkvmFrameBuffer<FakeBitmap>(
+            decodeBounds = { bytes -> boundsByPayload[bytes] ?: (0 to 0) },
+            decodeFresh = { bytes ->
+                freshAllocs++
+                val (w, h) = boundsByPayload[bytes]!!
+                FakeBitmap(w, h, updates = 1)
+            },
+            decodeInto = { _, existing ->
+                reuseCalls++
+                existing.updates++
+                existing
+            },
+            dimensionsOf = { it.w to it.h },
+        )
+
+        val f1 = byteArrayOf(1)
+        val f2 = byteArrayOf(2)
+        val f3 = byteArrayOf(3)
+        boundsByPayload[f1] = 1920 to 1080
+        boundsByPayload[f2] = 1920 to 1080
+        boundsByPayload[f3] = 2560 to 1440
+
+        val b1 = buf.decode(f1)!!
+        val b2 = buf.decode(f2)!!
+        org.junit.Assert.assertSame(b1, b2)
+        org.junit.Assert.assertEquals(1, freshAllocs)
+        org.junit.Assert.assertEquals(1, reuseCalls)
+        org.junit.Assert.assertEquals(2, b1.updates)
+
+        // Dimension change allocates a new bitmap instance.
+        val b3 = buf.decode(f3)!!
+        org.junit.Assert.assertNotSame(b1, b3)
+        org.junit.Assert.assertEquals(2560, b3.w)
+        org.junit.Assert.assertEquals(2, freshAllocs)
+
+        // Clear drops cached reference so next decode allocates fresh even at same size.
+        buf.clear()
+        val f4 = byteArrayOf(4)
+        boundsByPayload[f4] = 2560 to 1440
+        val b4 = buf.decode(f4)!!
+        org.junit.Assert.assertNotSame(b3, b4)
+        org.junit.Assert.assertEquals(3, freshAllocs)
+    }
+
+    @Test
+    fun `glkvm frameBuffer falls back to fresh decode when inBitmap reuse throws`() {
+        data class FakeBitmap(val w: Int, val h: Int)
+
+        var freshAllocs = 0
+        val buf = GlkvmFrameBuffer<FakeBitmap>(
+            decodeBounds = { 1920 to 1080 },
+            decodeFresh = {
+                freshAllocs++
+                FakeBitmap(1920, 1080)
+            },
+            decodeInto = { _, _ -> throw IllegalArgumentException("inBitmap mismatch") },
+            dimensionsOf = { it.w to it.h },
+        )
+
+        val b1 = buf.decode(byteArrayOf(1))!!
+        val b2 = buf.decode(byteArrayOf(2))!!
+        org.junit.Assert.assertNotSame(b1, b2)
+        org.junit.Assert.assertEquals(2, freshAllocs)
+    }
+
+    @Test
+    fun `glkvm frameSeq increments on each fetched frame`() {
+        val client = mockk<sh.haven.core.glkvm.GlkvmClient>(relaxed = true)
+        val s = GlkvmDesktopSession(
+            client = client,
+            onFrame = {},
+            onConnected = {},
+            onError = {},
+            onDisconnected = {},
+            pollSnap = {},
+        )
+        org.junit.Assert.assertEquals(0L, s.frameSeq.value)
+        s.fetchAndDispatchFrame()
+        org.junit.Assert.assertEquals(1L, s.frameSeq.value)
+        s.fetchAndDispatchFrame()
+        org.junit.Assert.assertEquals(2L, s.frameSeq.value)
+    }
+
+    @Test
+    fun `glkvm sendShortcut dispatches client sendShortcut cleanly`() {
+        val client = mockk<sh.haven.core.glkvm.GlkvmClient>(relaxed = true)
+        val s = GlkvmDesktopSession(
+            client = client,
+            onFrame = {},
+            onConnected = {},
+            onError = {},
+            onDisconnected = {},
+            pollSnap = {},
+        )
+        s.sendShortcut(listOf("ShiftLeft", "KeyA"))
+        io.mockk.verify(exactly = 1) { client.sendShortcut(listOf("ShiftLeft", "KeyA")) }
+    }
 }

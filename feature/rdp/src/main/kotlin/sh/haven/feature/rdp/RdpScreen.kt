@@ -152,6 +152,8 @@ fun RdpSessionContent(
     onSendClipboard: ((String) -> Unit)? = null,
     onKeyDown: (scancode: Int) -> Unit,
     onKeyUp: (scancode: Int) -> Unit,
+    onTapKey: ((scancode: Int) -> Unit)? = null,
+    onTapChord: ((scancodes: IntArray) -> Unit)? = null,
     onDisconnect: () -> Unit,
     onFullscreenChanged: (Boolean) -> Unit = {},
     /** Server-pushed cursor shape, drawn at the tracked pointer position (#212). */
@@ -269,6 +271,8 @@ fun RdpSessionContent(
             onSendClipboard = onSendClipboard,
             onKeyDown = onKeyDown,
             onKeyUp = onKeyUp,
+            onTapKey = onTapKey,
+            onTapChord = onTapChord,
             onToggleFullscreen = { fullscreen = !fullscreen },
             onDisconnect = onDisconnect,
             cursor = cursorState,
@@ -473,6 +477,8 @@ private fun RdpViewer(
     onSendClipboard: ((String) -> Unit)? = null,
     onKeyDown: (Int) -> Unit,
     onKeyUp: (Int) -> Unit,
+    onTapKey: ((Int) -> Unit)? = null,
+    onTapChord: ((IntArray) -> Unit)? = null,
     onToggleFullscreen: () -> Unit,
     onDisconnect: () -> Unit,
     cursor: CursorOverlay? = null,
@@ -986,15 +992,22 @@ private fun RdpViewer(
             if (shiftActive) { onKeyUp(SC_SHIFT_L); shiftActive = false }
             if (winActive) { onKeyUp(SC_WIN_L); winActive = false }
         }
+        val tapKey: (Int) -> Unit = onTapKey ?: { sc ->
+            onKeyDown(sc)
+            onKeyUp(sc)
+        }
+        val tapChord: (IntArray) -> Unit = onTapChord ?: { scancodes ->
+            scancodes.forEach(onKeyDown)
+            for (i in scancodes.indices.reversed()) {
+                onKeyUp(scancodes[i])
+            }
+        }
 
         RemoteDesktopImeField(
             focusRequester = focusRequester,
             onFieldFocusChanged = { fieldFocused = it },
             hasActiveModifier = ctrlActive || altActive || shiftActive || winActive,
-            onBackspace = {
-                onKeyDown(SC_BACKSPACE)
-                onKeyUp(SC_BACKSPACE)
-            },
+            onBackspace = { tapKey(SC_BACKSPACE) },
             onTypeChar = onTypeChar,
             onTypeText = onTypeText,
             releaseActiveModifiers = releaseActiveModifiers,
@@ -1007,9 +1020,19 @@ private fun RdpViewer(
                     )) != 0
                 val scancode = rdpImeSpecialKeyToScancode(event.key, hasCtrlAltMeta)
                 if (scancode != null) {
-                    when (event.type) {
-                        KeyEventType.KeyDown -> onKeyDown(scancode)
-                        KeyEventType.KeyUp -> onKeyUp(scancode)
+                    val fromSoftIme =
+                        (native.flags and android.view.KeyEvent.FLAG_SOFT_KEYBOARD) != 0 ||
+                            native.deviceId == android.view.KeyCharacterMap.VIRTUAL_KEYBOARD
+                    if (fromSoftIme) {
+                        when (event.type) {
+                            KeyEventType.KeyDown -> tapKey(scancode)
+                            KeyEventType.KeyUp -> Unit
+                        }
+                    } else {
+                        when (event.type) {
+                            KeyEventType.KeyDown -> onKeyDown(scancode)
+                            KeyEventType.KeyUp -> onKeyUp(scancode)
+                        }
                     }
                     true
                 } else {
@@ -1037,6 +1060,8 @@ private fun RdpViewer(
                         winActive = winActive,
                         onKeyDown = onKeyDown,
                         onKeyUp = onKeyUp,
+                        onTapKey = tapKey,
+                        onTapChord = tapChord,
                         onTypeChar = onTypeChar,
                         onTypeText = onTypeText,
                         releaseModifiers = releaseActiveModifiers,
@@ -1045,8 +1070,7 @@ private fun RdpViewer(
                 onDispatchKey = { _, key ->
                     val scancode = vtermKeyToScancode(key)
                     if (scancode != null) {
-                        onKeyDown(scancode)
-                        onKeyUp(scancode)
+                        tapKey(scancode)
                         releaseActiveModifiers()
                     }
                 },
@@ -1639,6 +1663,8 @@ internal fun handleRdpToolbarBytes(
     onTypeChar: (Char) -> Unit,
     onTypeText: (String) -> Unit,
     releaseModifiers: () -> Unit,
+    onTapKey: ((Int) -> Unit)? = null,
+    onTapChord: ((IntArray) -> Unit)? = null,
 ) {
     if (bytes.isEmpty()) return
     // Strip leading ESC (0x1b) added by KeyboardToolbar.sendChar when Alt is active
@@ -1648,60 +1674,39 @@ internal fun handleRdpToolbarBytes(
     } else {
         bytes
     }
+    val tapKey: (Int) -> Unit = onTapKey ?: { sc ->
+        onKeyDown(sc)
+        onKeyUp(sc)
+    }
+    val tapChord: (IntArray) -> Unit = onTapChord ?: { scancodes ->
+        scancodes.forEach(onKeyDown)
+        for (i in scancodes.indices.reversed()) {
+            onKeyUp(scancodes[i])
+        }
+    }
+    fun sendChord(target: Int, needCtrl: Boolean = false, needAlt: Boolean = false, needShift: Boolean = false) {
+        val mods = buildList(3) {
+            if (needCtrl && !ctrlActive) add(SC_CTRL_L)
+            if (needAlt && !altActive) add(SC_ALT_L)
+            if (needShift && !shiftActive) add(SC_SHIFT_L)
+        }
+        if (mods.isEmpty()) {
+            tapKey(target)
+        } else {
+            tapChord((mods + target).toIntArray())
+        }
+        releaseModifiers()
+    }
     val str = String(payload, Charsets.UTF_8)
     when {
-        payload.contentEquals(byteArrayOf(0x1b)) -> {
-            onKeyDown(SC_ESCAPE)
-            onKeyUp(SC_ESCAPE)
-            releaseModifiers()
-        }
-        payload.contentEquals(byteArrayOf(0x09)) -> {
-            onKeyDown(SC_TAB)
-            onKeyUp(SC_TAB)
-            releaseModifiers()
-        }
-        payload.contentEquals(byteArrayOf(0x0d)) -> {
-            onKeyDown(SC_RETURN)
-            onKeyUp(SC_RETURN)
-            releaseModifiers()
-        }
-        str == "\u001b[Z" -> {
-            if (!shiftActive) onKeyDown(SC_SHIFT_L)
-            onKeyDown(SC_TAB)
-            onKeyUp(SC_TAB)
-            if (!shiftActive) onKeyUp(SC_SHIFT_L)
-            releaseModifiers()
-        }
-        str == "\u001b[3;8~" -> {
-            if (!ctrlActive) onKeyDown(SC_CTRL_L)
-            if (!altActive) onKeyDown(SC_ALT_L)
-            onKeyDown(SC_DELETE)
-            onKeyUp(SC_DELETE)
-            if (!altActive) onKeyUp(SC_ALT_L)
-            if (!ctrlActive) onKeyUp(SC_CTRL_L)
-            releaseModifiers()
-        }
-        str == "\u001b[3;6~" -> {
-            if (!ctrlActive) onKeyDown(SC_CTRL_L)
-            onKeyDown(SC_DELETE)
-            onKeyUp(SC_DELETE)
-            if (!ctrlActive) onKeyUp(SC_CTRL_L)
-            releaseModifiers()
-        }
-        str == "\u001b[2;5~" -> {
-            if (!ctrlActive) onKeyDown(SC_CTRL_L)
-            onKeyDown(SC_INSERT)
-            onKeyUp(SC_INSERT)
-            if (!ctrlActive) onKeyUp(SC_CTRL_L)
-            releaseModifiers()
-        }
-        str == "\u001b[2;2~" -> {
-            if (!shiftActive) onKeyDown(SC_SHIFT_L)
-            onKeyDown(SC_INSERT)
-            onKeyUp(SC_INSERT)
-            if (!shiftActive) onKeyUp(SC_SHIFT_L)
-            releaseModifiers()
-        }
+        payload.contentEquals(byteArrayOf(0x1b)) -> sendChord(SC_ESCAPE)
+        payload.contentEquals(byteArrayOf(0x09)) -> sendChord(SC_TAB)
+        payload.contentEquals(byteArrayOf(0x0d)) -> sendChord(SC_RETURN)
+        str == "\u001b[Z" -> sendChord(SC_TAB, needShift = true)
+        str == "\u001b[3;8~" -> sendChord(SC_DELETE, needCtrl = true, needAlt = true)
+        str == "\u001b[3;6~" -> sendChord(SC_DELETE, needCtrl = true)
+        str == "\u001b[2;5~" -> sendChord(SC_INSERT, needCtrl = true)
+        str == "\u001b[2;2~" -> sendChord(SC_INSERT, needShift = true)
         payload.size == 1 && payload[0] in 1..26 -> {
             val ch = 'a' + (payload[0].toInt() - 1)
             if (!ctrlActive) {

@@ -15,10 +15,10 @@ import org.junit.Test
 import java.util.concurrent.TimeUnit
 
 /**
- * typeText() split semantics: table-covered characters become send_key
- * press/release sequences (Shift held around shifted taps); uncovered
- * characters go to /api/hid/print as UTF-8. The print body must carry the
- * chunk verbatim.
+ * typeText() split semantics: table-covered characters become atomic
+ * send_shortcut sequences (preventing held keys across high-latency links);
+ * uncovered characters go to /api/hid/print as UTF-8. The print body must carry
+ * the chunk verbatim.
  */
 class GlkvmTypeTextTest {
 
@@ -47,6 +47,10 @@ class GlkvmTypeTextTest {
                 return when {
                     path == "/api/hid/events/send_key" -> {
                         synchronized(sent) { sent.add(Triple("key", url.queryParameter("key"), url.queryParameter("state"))) }
+                        MockResponse().setBody("""{"ok":true}""")
+                    }
+                    path == "/api/hid/events/send_shortcut" -> {
+                        synchronized(sent) { sent.add(Triple("shortcut", url.queryParameter("keys"), null)) }
                         MockResponse().setBody("""{"ok":true}""")
                     }
                     path == "/api/hid/print" -> {
@@ -83,16 +87,12 @@ class GlkvmTypeTextTest {
     }
 
     @Test
-    fun `mapped chars type as position keys with shift`() {
+    fun `mapped chars type atomically via send_shortcut with shift when needed`() {
         client.typeText("aB")
         assertEquals(
             listOf(
-                Triple("key", "KeyA", "1"),
-                Triple("key", "KeyA", "0"),
-                Triple("key", "ShiftLeft", "1"),
-                Triple("key", "KeyB", "1"),
-                Triple("key", "KeyB", "0"),
-                Triple("key", "ShiftLeft", "0"),
+                Triple("shortcut", "KeyA", null),
+                Triple("shortcut", "ShiftLeft,KeyB", null),
             ),
             synchronized(sent) { sent.toList() },
         )
@@ -103,12 +103,8 @@ class GlkvmTypeTextTest {
         client.typeText("@\\", "uk")
         assertEquals(
             listOf(
-                Triple("key", "ShiftLeft", "1"),
-                Triple("key", "Quote", "1"),
-                Triple("key", "Quote", "0"),
-                Triple("key", "ShiftLeft", "0"),
-                Triple("key", "IntlBackslash", "1"),
-                Triple("key", "IntlBackslash", "0"),
+                Triple("shortcut", "ShiftLeft,Quote", null),
+                Triple("shortcut", "IntlBackslash", null),
             ),
             synchronized(sent) { sent.toList() },
         )
@@ -120,7 +116,7 @@ class GlkvmTypeTextTest {
         val print = synchronized(sent) { sent.filter { it.first == "print" } }
         assertEquals(1, print.size)
         assertEquals("£", print[0].third)
-        // mapped char still goes through send_key
+        // mapped char still goes through send_shortcut
         assertEquals("KeyA", synchronized(sent) { sent[0].second })
     }
 
@@ -131,7 +127,7 @@ class GlkvmTypeTextTest {
         synchronized(sent) {
             assertTrue(
                 "should include Quote (UK@)",
-                sent.any { it.first == "key" && it.second == "Quote" },
+                sent.any { it.first == "shortcut" && it.second?.contains("Quote") == true },
             )
         }
     }
@@ -142,7 +138,7 @@ class GlkvmTypeTextTest {
         synchronized(sent) {
             assertTrue(
                 "should include Digit2 (US shift-2)",
-                sent.any { it.first == "key" && it.second == "Digit2" },
+                sent.any { it.first == "shortcut" && it.second?.contains("Digit2") == true },
             )
         }
     }
@@ -160,23 +156,18 @@ class GlkvmTypeTextTest {
     fun `typeText stops immediately when cancelled mid-paste`() {
         var count = 0
         client.typeText("abcdef", delay = 0, isCancelled = { count++ >= 2 })
-        val keyDowns = synchronized(sent) { sent.filter { it.first == "key" && it.third == "1" } }
-        assertEquals(2, keyDowns.size)
+        val keyTaps = synchronized(sent) { sent.filter { it.first == "shortcut" } }
+        assertEquals(2, keyTaps.size)
     }
 
     @Test
-    fun `consecutive shifted chars hold ShiftLeft across the run`() {
+    fun `consecutive shifted chars send ShiftLeft atomically per char`() {
         client.typeText("PRa", delay = 0)
         assertEquals(
             listOf(
-                Triple("key", "ShiftLeft", "1"),
-                Triple("key", "KeyP", "1"),
-                Triple("key", "KeyP", "0"),
-                Triple("key", "KeyR", "1"),
-                Triple("key", "KeyR", "0"),
-                Triple("key", "ShiftLeft", "0"),
-                Triple("key", "KeyA", "1"),
-                Triple("key", "KeyA", "0"),
+                Triple("shortcut", "ShiftLeft,KeyP", null),
+                Triple("shortcut", "ShiftLeft,KeyR", null),
+                Triple("shortcut", "KeyA", null),
             ),
             synchronized(sent) { sent.toList() },
         )

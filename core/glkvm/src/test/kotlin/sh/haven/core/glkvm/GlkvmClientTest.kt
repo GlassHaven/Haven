@@ -871,4 +871,21 @@ class GlkvmClientTest {
         assertTrue(spaceErr is IllegalArgumentException)
         assertTrue(paths().isEmpty())
     }
+
+    @Test
+    fun `sendShortcut sends comma-joined keys in one request and validates inputs`() {
+        client.videoState()
+        clearRecordings()
+        client.sendShortcut(listOf("ShiftLeft", "KeyA"))
+        assertEquals(listOf("/api/hid/events/send_shortcut"), paths())
+        val query = synchronized(reqs) { reqs.last().second }
+        assertEquals("ShiftLeft,KeyA", query["keys"])
+
+        clearRecordings()
+        val emptyErr = runCatching { client.sendShortcut(emptyList()) }.exceptionOrNull()
+        val blankErr = runCatching { client.sendShortcut(listOf("KeyA", "Key B")) }.exceptionOrNull()
+        assertTrue(emptyErr is IllegalArgumentException)
+        assertTrue(blankErr is IllegalArgumentException)
+        assertTrue(paths().isEmpty())
+    }
 }

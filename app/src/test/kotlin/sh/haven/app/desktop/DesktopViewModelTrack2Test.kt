@@ -9,6 +9,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.StandardTestDispatcher
 import kotlinx.coroutines.test.resetMain
 import kotlinx.coroutines.test.runTest
@@ -291,5 +292,71 @@ class DesktopViewModelTrack2Test {
         assertEquals(sh.haven.spice.SpiceCompression.LZ4, spiceSession.preferredCompression.value)
         assertTrue(savedSlot.isCaptured)
         assertEquals("LZ4", savedSlot.captured.spiceCompression)
+    }
+
+    @Test
+    fun `setPhoneDesktopVisible pauses active GLKVM unless externally projected`() {
+        val client = mockk<sh.haven.core.glkvm.GlkvmClient>(relaxed = true)
+        val session = io.mockk.spyk(
+            GlkvmDesktopSession(
+                client = client,
+                onFrame = {},
+                onConnected = {},
+                onError = {},
+                onDisconnected = {},
+                pollSnap = {},
+            ),
+        )
+        val tab = DesktopTab.Glkvm(id = "glkvm-1", label = "GLKVM", session = session, profileId = "glkvm-p1")
+        val tabsField = DesktopViewModel::class.java.getDeclaredField("_tabs").apply { isAccessible = true }
+        val idxField = DesktopViewModel::class.java.getDeclaredField("_activeTabIndex").apply { isAccessible = true }
+        @Suppress("UNCHECKED_CAST")
+        (tabsField.get(vm) as MutableStateFlow<List<DesktopTab>>).value = listOf(tab)
+        @Suppress("UNCHECKED_CAST")
+        (idxField.get(vm) as MutableStateFlow<Int>).value = 0
+
+        vm.setPhoneDesktopVisible(false)
+        verify(exactly = 1) { session.pause() }
+
+        // External projection keeps the tab unpaused even while phone desktop is hidden.
+        vm.setExternallyProjectedTabId("glkvm-1")
+        verify(exactly = 1) { session.resume() }
+
+        vm.setExternallyProjectedTabId(null)
+        verify(exactly = 2) { session.pause() }
+
+        vm.setPhoneDesktopVisible(true)
+        verify(exactly = 2) { session.resume() }
+    }
+
+    @Test
+    fun `typeGlkvmChar tapGlkvmKey and tapGlkvmChord use atomic sendShortcut`() = runTest {
+        val client = mockk<sh.haven.core.glkvm.GlkvmClient>(relaxed = true)
+        val session = GlkvmDesktopSession(
+            client = client,
+            targetLayout = "uk",
+            onFrame = {},
+            onConnected = {},
+            onError = {},
+            onDisconnected = {},
+            pollSnap = {},
+        )
+        // activeTab uses SharingStarted.WhileSubscribed, so keep a collector active
+        // and drain viewModelScope before exercising the input methods.
+        backgroundScope.launch { vm.activeTab.collect { } }
+        val tab = DesktopTab.Glkvm(id = "glkvm-2", label = "GLKVM", session = session, profileId = "glkvm-p2")
+        vm.addTabForTest(tab)
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        vm.typeGlkvmChar('a', "uk")
+        vm.typeGlkvmChar('A', "uk")
+        vm.tapGlkvmKey(0x0E) // Backspace
+        vm.tapGlkvmChord(0x1D, 0x38, 0xE053) // Ctrl+Alt+Del
+
+        verify(timeout = 3_000, exactly = 1) { client.sendShortcut(listOf("KeyA")) }
+        verify(timeout = 3_000, exactly = 1) { client.sendShortcut(listOf("ShiftLeft", "KeyA")) }
+        verify(timeout = 3_000, exactly = 1) { client.sendShortcut(listOf("Backspace")) }
+        verify(timeout = 3_000, exactly = 1) { client.sendShortcut(listOf("ControlLeft", "AltLeft", "Delete")) }
+        verify(exactly = 0) { client.sendKey(any(), any()) }
     }
 }

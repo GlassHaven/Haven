@@ -8,10 +8,14 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.isActive
 import kotlin.coroutines.coroutineContext
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import sh.haven.core.glkvm.GlkvmCertMismatch
 import sh.haven.core.glkvm.GlkvmClient
 import sh.haven.core.glkvm.GlkvmException
@@ -60,6 +64,8 @@ class GlkvmDesktopSession(
     @Volatile
     private var paused = false
 
+    private val pauseWake = Channel<Unit>(Channel.CONFLATED)
+
     @Volatile
     private var connecting = true
 
@@ -79,6 +85,35 @@ class GlkvmDesktopSession(
     private var lastInputAtMs = 0L
 
     private val activeInputs = java.util.concurrent.atomic.AtomicInteger(0)
+
+    /** Bumped once per framebuffer update so draw scopes repaint without recomposing viewer chrome. */
+    val frameSeq: StateFlow<Long> get() = _frameSeq
+    private val _frameSeq = MutableStateFlow(0L)
+
+    private val frameBuffer = GlkvmFrameBuffer(
+        decodeBounds = { jpeg ->
+            val opts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, opts)
+            opts.outWidth to opts.outHeight
+        },
+        decodeFresh = { jpeg ->
+            val opts = BitmapFactory.Options().apply {
+                inMutable = true
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            }
+            BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, opts)
+        },
+        decodeInto = { jpeg, existing ->
+            val opts = BitmapFactory.Options().apply {
+                inMutable = true
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+                inSampleSize = 1
+                inBitmap = existing
+            }
+            BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size, opts)
+        },
+        dimensionsOf = { bmp -> bmp.width to bmp.height },
+    )
 
     /** Detected active horizontal bounds `[activeLeftPx, activeLeftPx + activeWidthPx]` within the captured frame. */
     val activeLeftPx: Int get() = client.activeLeftPx
@@ -135,7 +170,7 @@ class GlkvmDesktopSession(
             while (coroutineContext.isActive) {
                 if (paused) {
                     client.keepStreamAliveIfNeeded()
-                    delay(GLKVM_PAUSE_IDLE_MS)
+                    withTimeoutOrNull(GLKVM_PAUSE_IDLE_MS) { pauseWake.receive() }
                     continue
                 }
                 delay(pollIntervalMs)
@@ -178,6 +213,7 @@ class GlkvmDesktopSession(
         val custom = pollSnap
         if (custom != null) {
             custom()
+            _frameSeq.value = _frameSeq.value + 1
             lastFrameSeq = eventSeq.incrementAndGet()
             lastFrameAtMs = System.currentTimeMillis()
             return@synchronized
@@ -203,9 +239,10 @@ class GlkvmDesktopSession(
                 throw e
             }
         }
-        val bmp = BitmapFactory.decodeByteArray(jpeg, 0, jpeg.size)
+        val bmp = frameBuffer.decode(jpeg)
             ?: throw GlkvmException("snapshot JPEG failed to decode (${jpeg.size} bytes)")
         updateFrameGeometry(bmp)
+        _frameSeq.value = _frameSeq.value + 1
         onFrame(bmp)
         lastFrameSeq = eventSeq.incrementAndGet()
         lastFrameAtMs = System.currentTimeMillis()
@@ -346,12 +383,14 @@ class GlkvmDesktopSession(
 
     override fun resume() {
         paused = false
+        pauseWake.trySend(Unit)
     }
 
     override fun close() {
         closed = true
         scope.cancel()
         client.close()
+        frameBuffer.clear()
     }
 
     // -- keyboard lane (beyond the RemoteDesktopSession surface, like SPICE) --
@@ -364,6 +403,11 @@ class GlkvmDesktopSession(
      */
     fun sendKey(code: String, pressed: Boolean) = runCatchingInput {
         client.sendKey(code, pressed)
+    }
+
+    /** Atomically press and release [keys] server-side in a single HTTP request. */
+    fun sendShortcut(keys: List<String>) = runCatchingInput {
+        client.sendShortcut(keys)
     }
 
     /**
@@ -423,5 +467,48 @@ class GlkvmDesktopSession(
 
         /** Wheel notches sent per abstraction call. */
         const val NOTCH_MAX = 10
+    }
+}
+
+/**
+ * Reuses one mutable framebuffer bitmap per `(width, height)` across GLKVM
+ * snapshot decodes via `inBitmap`, avoiding per-frame full-screen allocations
+ * and Compose viewer recompositions while never calling `recycle()` on bitmaps
+ * that Compose may still be drawing (#425).
+ */
+internal class GlkvmFrameBuffer<B : Any>(
+    private val decodeBounds: (ByteArray) -> Pair<Int, Int>,
+    private val decodeFresh: (ByteArray) -> B?,
+    private val decodeInto: (ByteArray, B) -> B?,
+    private val dimensionsOf: (B) -> Pair<Int, Int>,
+) {
+    private var currentBitmap: B? = null
+    private var currentWidth: Int = 0
+    private var currentHeight: Int = 0
+
+    @Synchronized
+    fun decode(jpeg: ByteArray): B? {
+        val (w, h) = decodeBounds(jpeg)
+        val existing = currentBitmap
+        if (existing != null && w > 0 && h > 0 && currentWidth == w && currentHeight == h) {
+            val reused = runCatching { decodeInto(jpeg, existing) }.getOrNull()
+            if (reused != null && dimensionsOf(reused) == (w to h)) {
+                currentBitmap = reused
+                return reused
+            }
+        }
+        val fresh = decodeFresh(jpeg) ?: return null
+        val (fw, fh) = dimensionsOf(fresh)
+        currentBitmap = fresh
+        currentWidth = fw
+        currentHeight = fh
+        return fresh
+    }
+
+    @Synchronized
+    fun clear() {
+        currentBitmap = null
+        currentWidth = 0
+        currentHeight = 0
     }
 }

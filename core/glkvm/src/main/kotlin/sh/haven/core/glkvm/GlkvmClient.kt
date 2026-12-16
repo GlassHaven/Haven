@@ -11,6 +11,7 @@ import okhttp3.RequestBody.Companion.toRequestBody
 import okhttp3.WebSocket
 import okhttp3.WebSocketListener
 import okio.ByteString
+import okio.ByteString.Companion.toByteString
 import org.json.JSONArray
 import org.json.JSONObject
 import java.io.InterruptedIOException
@@ -108,6 +109,9 @@ class GlkvmClient private constructor(
 
     @Volatile
     private var streamWsUnsupported: Boolean = false
+
+    @Volatile
+    private var streamWsConfirmedSupported: Boolean = false
 
     @Volatile
     private var lastWsPingAtMs: Long = 0L
@@ -463,29 +467,61 @@ class GlkvmClient private constructor(
     /**
      * Press or release a key. [code] is a KeyboardEvent.code name
      * (KeyA, MetaLeft, IntlBackslash…) — a *position* code the target OS
-     * maps through its own layout.
+     * maps through its own layout. Prefers the open `/api/ws` binary HID
+     * channel to avoid per-key HTTP overhead and falls back to HTTP REST.
      */
     fun sendKey(code: String, pressed: Boolean) {
         require(code.isNotEmpty() && code.none { it.isWhitespace() }) {
             "invalid key code: '$code'"
         }
+        val frame = encodeWsKeyFrame(code, pressed)
+        if (frame != null && trySendWsFrames(listOf(frame))) return
+        sendKeyRest(code, pressed)
+    }
+
+    private fun sendKeyRest(code: String, pressed: Boolean) {
         postOk("/api/hid/events/send_key", mapOf("key" to code, "state" to if (pressed) "1" else "0"))
     }
 
     /**
-     * Press and release [keys] atomically inside kvmd in a single HTTP request
-     * (`/api/hid/events/send_shortcut`), avoiding target OS auto-repeat across
-     * high-latency links.
+     * Atomically press and release [keys].
+     *
+     * Over an open `/api/ws` session, queues the full press+release sequence
+     * consecutively on the shared WebSocket stream without waiting for HTTP RTT
+     * or `kvmd`'s blocking `send_shortcut` (`delay=0.05` × event count) sleep.
+     * Falls back to HTTP REST when WebSocket isn't open: single bare keys use
+     * `POST /api/hid/events/send_key` (no `state` = server-atomic tap with 0 ms
+     * server delay), and multi-key chords use `/api/hid/events/send_shortcut`.
      */
     fun sendShortcut(keys: List<String>) {
         require(keys.isNotEmpty() && keys.all { it.isNotEmpty() && it.none { ch -> ch.isWhitespace() } }) {
             "invalid shortcut keys: $keys"
         }
-        postOk("/api/hid/events/send_shortcut", mapOf("keys" to keys.joinToString(",")))
+        val frames = buildShortcutWsFrames(keys)
+        if (frames != null) {
+            val sentViaWs = trySendWsFrames(frames) { sentCount ->
+                val pressedCount = minOf(sentCount, keys.size)
+                for (i in (pressedCount - 1) downTo 0) {
+                    runCatching { sendKeyRest(keys[i], pressed = false) }.getOrNull()
+                }
+            }
+            if (sentViaWs) return
+        }
+        if (keys.size == 1) {
+            postOk("/api/hid/events/send_key", mapOf("key" to keys[0]))
+        } else {
+            postOk("/api/hid/events/send_shortcut", mapOf("keys" to keys.joinToString(",")))
+        }
     }
 
     /** Press or release a button: "left", "middle", "right". */
     fun sendMouseButton(button: String, pressed: Boolean) {
+        val frame = encodeWsMouseButtonFrame(button, pressed)
+        if (frame != null && trySendWsFrames(listOf(frame))) return
+        sendMouseButtonRest(button, pressed)
+    }
+
+    private fun sendMouseButtonRest(button: String, pressed: Boolean) {
         postOk(
             "/api/hid/events/send_mouse_button",
             mapOf("button" to button, "state" to if (pressed) "1" else "0"),
@@ -499,6 +535,7 @@ class GlkvmClient private constructor(
         val activeL = activeLeftPx.coerceIn(0, (w - activeW).coerceAtLeast(0))
         val vx = GlkvmGeometry.vFromPxX(x.toDouble(), w, activeLeftPx = activeL, activeWidthPx = activeW)
         val vy = GlkvmGeometry.vFromPxY(y.toDouble(), frameHeight)
+        if (trySendWsFrames(listOf(encodeWsMouseMoveFrame(vx, vy)))) return
         postOk(
             "/api/hid/events/send_mouse_move",
             mapOf("to_x" to vx.toString(), "to_y" to vy.toString()),
@@ -509,6 +546,16 @@ class GlkvmClient private constructor(
     fun sendMouseClick(x: Int, y: Int, button: String = "left") {
         sendMouseMove(x, y)
         Thread.sleep(35)
+        val down = encodeWsMouseButtonFrame(button, pressed = true)
+        val up = encodeWsMouseButtonFrame(button, pressed = false)
+        if (down != null && up != null) {
+            val sentViaWs = trySendWsFrames(listOf(down, up)) { sentCount ->
+                if (sentCount >= 1) {
+                    runCatching { sendMouseButtonRest(button, pressed = false) }.getOrNull()
+                }
+            }
+            if (sentViaWs) return
+        }
         postOk("/api/hid/events/send_mouse_button", mapOf("button" to button))
     }
 
@@ -616,11 +663,14 @@ class GlkvmClient private constructor(
     fun sendWheel(notches: Int) {
         val dir = sign(notches.toFloat()).toInt()
         val count = kotlin.math.abs(notches)
+        val dy = -GlkvmGeometry.WHEEL_STEP * dir
         for (i in 0 until count) {
-            postOk(
-                "/api/hid/events/send_mouse_wheel",
-                mapOf("delta_x" to "0", "delta_y" to (-GlkvmGeometry.WHEEL_STEP * dir).toString()),
-            )
+            if (!trySendWsFrames(listOf(encodeWsMouseWheelFrame(0, dy)))) {
+                postOk(
+                    "/api/hid/events/send_mouse_wheel",
+                    mapOf("delta_x" to "0", "delta_y" to dy.toString()),
+                )
+            }
             if (i < count - 1) Thread.sleep(30)
         }
     }
@@ -666,6 +716,7 @@ class GlkvmClient private constructor(
                         synchronized(wsLock) {
                             if (streamWs === webSocket && !closedClient) {
                                 streamWsOpen = true
+                                streamWsConfirmedSupported = true
                                 lastWsPingAtMs = System.currentTimeMillis()
                             }
                         }
@@ -708,6 +759,7 @@ class GlkvmClient private constructor(
                             }
                             if (code == 404) {
                                 streamWsUnsupported = true
+                                streamWsConfirmedSupported = false
                             }
                         }
                         if (code == 401 || code == 403) {
@@ -753,6 +805,81 @@ class GlkvmClient private constructor(
         } ?: return
         runCatching { ws.close(1000, "closed") }
     }
+
+    private fun trySendWsFrames(
+        frames: List<ByteString>,
+        onRollback: ((sentCount: Int) -> Unit)? = null,
+    ): Boolean {
+        if (closedClient || streamWsUnsupported) return false
+        if ((!streamWsOpen || streamWs == null) && streamWsConfirmedSupported) {
+            ensureStreamSession()
+        }
+        var failedAt = -1
+        synchronized(wsLock) {
+            val ws = streamWs
+            if (ws == null || !streamWsOpen || closedClient) return false
+            for (i in frames.indices) {
+                if (!ws.send(frames[i])) {
+                    if (streamWs === ws) {
+                        streamWs = null
+                        streamWsOpen = false
+                    }
+                    failedAt = i
+                    break
+                }
+            }
+        }
+        if (failedAt >= 0) {
+            onRollback?.invoke(failedAt)
+            return false
+        }
+        return true
+    }
+
+    private fun buildShortcutWsFrames(keys: List<String>): List<ByteString>? {
+        val frames = ArrayList<ByteString>(keys.size * 2)
+        for (k in keys) {
+            frames.add(encodeWsKeyFrame(k, pressed = true) ?: return null)
+        }
+        for (i in keys.indices.reversed()) {
+            frames.add(encodeWsKeyFrame(keys[i], pressed = false) ?: return null)
+        }
+        return frames
+    }
+
+    private fun encodeWsKeyFrame(code: String, pressed: Boolean): ByteString? =
+        encodeWsNamedStateFrame(WS_OP_KEY, code, pressed)
+
+    private fun encodeWsMouseButtonFrame(button: String, pressed: Boolean): ByteString? =
+        encodeWsNamedStateFrame(WS_OP_MOUSE_BUTTON, button, pressed)
+
+    private fun encodeWsNamedStateFrame(opcode: Byte, name: String, state: Boolean): ByteString? {
+        val raw = name.toByteArray(Charsets.US_ASCII)
+        if (raw.isEmpty() || raw.size > WS_BIN_MAX_NAME_BYTES) return null
+        for (b in raw) {
+            if (b.toInt() and 0xFF !in 0x21..0x7E) return null
+        }
+        val buf = ByteArray(2 + raw.size)
+        buf[0] = opcode
+        buf[1] = if (state) 1 else 0
+        System.arraycopy(raw, 0, buf, 2, raw.size)
+        return buf.toByteString()
+    }
+
+    private fun encodeWsMouseMoveFrame(vx: Int, vy: Int): ByteString = byteArrayOf(
+        WS_OP_MOUSE_MOVE,
+        ((vx ushr 8) and 0xFF).toByte(),
+        (vx and 0xFF).toByte(),
+        ((vy ushr 8) and 0xFF).toByte(),
+        (vy and 0xFF).toByte(),
+    ).toByteString()
+
+    private fun encodeWsMouseWheelFrame(dx: Int, dy: Int): ByteString = byteArrayOf(
+        WS_OP_MOUSE_WHEEL,
+        0,
+        dx.coerceIn(-127, 127).toByte(),
+        dy.coerceIn(-127, 127).toByte(),
+    ).toByteString()
 
     /**
      * Exit GLKVM's `webrtc_client` adaptive mode (`gl_webrtc=0`) once per GL token
@@ -951,6 +1078,11 @@ class GlkvmClient private constructor(
     companion object {
         private const val STREAM_WS_HEARTBEAT_MS = 15_000L
         private const val STREAM_WS_PING_EVENT = """{"event_type":"ping","event":{}}"""
+        private const val WS_OP_KEY: Byte = 1
+        private const val WS_OP_MOUSE_BUTTON: Byte = 2
+        private const val WS_OP_MOUSE_MOVE: Byte = 3
+        private const val WS_OP_MOUSE_WHEEL: Byte = 5
+        private const val WS_BIN_MAX_NAME_BYTES = 32
         private const val PRINT_EVENT_DELAY_FLOOR_MS = 30L
         private const val MAX_PRINT_CHUNK_CHARS = 50
 

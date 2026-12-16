@@ -888,4 +888,86 @@ class GlkvmClientTest {
         assertTrue(blankErr is IllegalArgumentException)
         assertTrue(paths().isEmpty())
     }
+
+    @Test(timeout = 10_000)
+    fun `open stream ws delivers binary HID frames without per-key HTTP POSTs`() {
+        val wsServer = MockWebServer()
+        val binFrames = java.util.Collections.synchronizedList(mutableListOf<ByteArray>())
+        val restHidCalls = java.util.concurrent.atomic.AtomicInteger(0)
+        val expectedFramesLatch = java.util.concurrent.CountDownLatch(11)
+
+        wsServer.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val url = request.requestUrl ?: return MockResponse().setResponseCode(400)
+                return when (val path = url.encodedPath) {
+                    "/api/auth/login" -> MockResponse().setBody("""{"ok":true,"result":{"token":"tok-ws-hid"}}""")
+                    "/api/ws" -> MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {
+                        override fun onMessage(webSocket: okhttp3.WebSocket, bytes: okio.ByteString) {
+                            binFrames.add(bytes.toByteArray())
+                            expectedFramesLatch.countDown()
+                        }
+                    })
+                    else -> {
+                        if (path.startsWith("/api/hid/")) restHidCalls.incrementAndGet()
+                        MockResponse().setBody("""{"ok":true}""")
+                    }
+                }
+            }
+        }
+        wsServer.start()
+        val c = GlkvmClient.Builder().apply {
+            baseUrlOverride = "http://127.0.0.1:${wsServer.port}"
+            user = "admin"
+            password = "secret"
+        }.build()
+        try {
+            assertTrue(c.ensureStreamSession())
+            c.frameWidth = 2560
+            c.frameHeight = 1440
+            c.sendShortcut(listOf("KeyA")) // 2 frames: down, up
+            c.sendShortcut(listOf("ShiftLeft", "KeyB")) // 4 frames: Shift+, B+, B-, Shift-
+            c.sendKey("Enter", true) // 1 frame
+            c.sendMouseMove(0, 0) // 1 frame (vx=-32768, vy=-32768)
+            c.sendMouseClick(1280, 720, "left") // 3 frames: move + left+ + left-
+            c.sendWheel(1) // 1 frame: total 12 frames (latch counts down at least 11)
+
+            assertTrue("expected binary WS HID frames", expectedFramesLatch.await(3, TimeUnit.SECONDS))
+            // Wait briefly for trailing 12th frame.
+            val deadline = System.currentTimeMillis() + 1_000L
+            while (binFrames.size < 12 && System.currentTimeMillis() < deadline) Thread.sleep(10)
+
+            assertEquals(0, restHidCalls.get())
+            val frames = synchronized(binFrames) { binFrames.toList() }
+            assertEquals(12, frames.size)
+            assertEquals(listOf<Byte>(1, 1) + "KeyA".toByteArray(Charsets.US_ASCII).toList(), frames[0].toList())
+            assertEquals(listOf<Byte>(1, 0) + "KeyA".toByteArray(Charsets.US_ASCII).toList(), frames[1].toList())
+            assertEquals(listOf<Byte>(1, 1) + "ShiftLeft".toByteArray(Charsets.US_ASCII).toList(), frames[2].toList())
+            assertEquals(listOf<Byte>(1, 1) + "KeyB".toByteArray(Charsets.US_ASCII).toList(), frames[3].toList())
+            assertEquals(listOf<Byte>(1, 0) + "KeyB".toByteArray(Charsets.US_ASCII).toList(), frames[4].toList())
+            assertEquals(listOf<Byte>(1, 0) + "ShiftLeft".toByteArray(Charsets.US_ASCII).toList(), frames[5].toList())
+            assertEquals(listOf<Byte>(1, 1) + "Enter".toByteArray(Charsets.US_ASCII).toList(), frames[6].toList())
+            // Mouse move at (0, 0) encodes signed int16 -32768 (0x8000, 0x8000)
+            assertEquals(listOf<Byte>(3, 0x80.toByte(), 0x00, 0x80.toByte(), 0x00), frames[7].toList())
+            // Mouse click emits move, left down, left up
+            assertEquals(3.toByte(), frames[8][0])
+            assertEquals(listOf<Byte>(2, 1) + "left".toByteArray(Charsets.US_ASCII).toList(), frames[9].toList())
+            assertEquals(listOf<Byte>(2, 0) + "left".toByteArray(Charsets.US_ASCII).toList(), frames[10].toList())
+            // Wheel notch +1 sends dy=-WHEEL_STEP (-3 = 0xFD)
+            assertEquals(listOf<Byte>(5, 0, 0, (-GlkvmGeometry.WHEEL_STEP).toByte()), frames[11].toList())
+        } finally {
+            c.close()
+            wsServer.shutdown()
+        }
+    }
+
+    @Test
+    fun `sendShortcut falls back to stateless send_key REST for single keys when ws unavailable`() {
+        client.videoState()
+        clearRecordings()
+        client.sendShortcut(listOf("KeyA"))
+        assertEquals(listOf("/api/hid/events/send_key"), paths())
+        val query = synchronized(reqs) { reqs.last().second }
+        assertEquals("KeyA", query["key"])
+        assertFalse("state param should be omitted for atomic single-key tap", query.containsKey("state"))
+    }
 }

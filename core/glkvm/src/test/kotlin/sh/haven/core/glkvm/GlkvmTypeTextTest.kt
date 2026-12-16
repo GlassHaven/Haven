@@ -15,8 +15,9 @@ import org.junit.Test
 import java.util.concurrent.TimeUnit
 
 /**
- * typeText() split semantics: table-covered characters become atomic
- * send_shortcut sequences (preventing held keys across high-latency links);
+ * typeText() split semantics: table-covered characters type atomically
+ * (`send_key` without state for single keys and `send_shortcut` for chords
+ * on REST fallback, or binary frames over an open `/api/ws` stream);
  * uncovered characters go to /api/hid/print as UTF-8. The print body must carry
  * the chunk verbatim.
  */
@@ -87,11 +88,11 @@ class GlkvmTypeTextTest {
     }
 
     @Test
-    fun `mapped chars type atomically via send_shortcut with shift when needed`() {
+    fun `mapped chars type atomically via single-key tap or send_shortcut when shifted`() {
         client.typeText("aB")
         assertEquals(
             listOf(
-                Triple("shortcut", "KeyA", null),
+                Triple("key", "KeyA", null),
                 Triple("shortcut", "ShiftLeft,KeyB", null),
             ),
             synchronized(sent) { sent.toList() },
@@ -104,7 +105,7 @@ class GlkvmTypeTextTest {
         assertEquals(
             listOf(
                 Triple("shortcut", "ShiftLeft,Quote", null),
-                Triple("shortcut", "IntlBackslash", null),
+                Triple("key", "IntlBackslash", null),
             ),
             synchronized(sent) { sent.toList() },
         )
@@ -156,7 +157,7 @@ class GlkvmTypeTextTest {
     fun `typeText stops immediately when cancelled mid-paste`() {
         var count = 0
         client.typeText("abcdef", delay = 0, isCancelled = { count++ >= 2 })
-        val keyTaps = synchronized(sent) { sent.filter { it.first == "shortcut" } }
+        val keyTaps = synchronized(sent) { sent.filter { it.first == "key" || it.first == "shortcut" } }
         assertEquals(2, keyTaps.size)
     }
 
@@ -167,7 +168,7 @@ class GlkvmTypeTextTest {
             listOf(
                 Triple("shortcut", "ShiftLeft,KeyP", null),
                 Triple("shortcut", "ShiftLeft,KeyR", null),
-                Triple("shortcut", "KeyA", null),
+                Triple("key", "KeyA", null),
             ),
             synchronized(sent) { sent.toList() },
         )

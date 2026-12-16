@@ -154,8 +154,22 @@ fun resolveRemoteMultiFingerTapAction(
     longPressFired: Boolean,
     heldButton: Int?,
     gestures: DesktopMouseGestureConfig,
+    viewportTransformed: Boolean = false,
+    scrolled: Boolean = false,
+    dragStarted: Boolean = false,
+    gestureDurationMs: Long = 0L,
+    longPressMs: Long = 400L,
 ): DesktopGestureAction {
-    if (isMouseDevice || longPressFired || heldButton != null || multiFingerMovement >= touchSlopPx) {
+    if (
+        isMouseDevice ||
+        longPressFired ||
+        heldButton != null ||
+        viewportTransformed ||
+        scrolled ||
+        dragStarted ||
+        multiFingerMovement >= touchSlopPx ||
+        gestureDurationMs >= longPressMs
+    ) {
         return DesktopGestureAction.NONE
     }
     return when (totalFingers) {
@@ -163,6 +177,25 @@ fun resolveRemoteMultiFingerTapAction(
         3 -> gestures.threeFingerTapAction
         else -> DesktopGestureAction.NONE
     }
+}
+
+/**
+ * Brief grace window (ms) after first touch-down before single-finger touch
+ * dragging can press a remote mouse button, so staggered two-finger touches
+ * during a viewport pan/pinch do not inject a spurious click.
+ */
+internal const val MULTI_FINGER_CHORD_GRACE_MS = 60L
+
+internal fun shouldStartRemoteTouchDrag(
+    isMouseDevice: Boolean,
+    totalFingers: Int,
+    totalMovement: Float,
+    touchSlopPx: Float,
+    elapsedMs: Long,
+): Boolean {
+    if (totalMovement < touchSlopPx) return false
+    if (isMouseDevice) return true
+    return totalFingers == 1 && elapsedMs >= MULTI_FINGER_CHORD_GRACE_MS
 }
 
 data class RemoteViewportTransform(
@@ -940,6 +973,8 @@ fun RemoteDesktopViewport(
                     var twoFingerMovement = 0f
                     var lastSinglePos = firstDown.position
                     var dragging = false
+                    var everDragged = false
+                    var viewportTransformed = false
                     var longPressFired = false
                     val relativeDeltaAccumulator = RemoteRelativeDeltaAccumulator()
                     val longPressMs = viewConfiguration.longPressTimeoutMillis
@@ -1049,15 +1084,18 @@ fun RemoteDesktopViewport(
                                 val dx = centroid.x - prevCentroid.x
                                 val dy = centroid.y - prevCentroid.y
                                 val spanDelta = if (prevSpan > 0f) abs(span - prevSpan) else 0f
-                                twoFingerMovement += abs(dx) + abs(dy) + spanDelta
+                                val pointerMoveMax = pointers.maxOfOrNull { it.positionChange().getDistance() } ?: 0f
+                                twoFingerMovement += maxOf(abs(dx) + abs(dy) + spanDelta, pointerMoveMax)
                                 val threeFingerCallback = currentThreeFingerPinch
                                 if (threeFingerCallback != null && totalFingers >= 3) {
                                     if (prevSpan > 0f && span > 0f) {
                                         threeFingerCallback(span / prevSpan)
+                                        viewportTransformed = true
                                     }
                                 } else {
                                     val pinching = spanDelta > 2f && spanDelta >= abs(dx) + abs(dy)
                                     if (pinching && prevSpan > 0f && span > 0f) {
+                                        viewportTransformed = true
                                         state.applyTransform(
                                             applyRemoteViewportPinch(
                                                 zoom = state.zoom,
@@ -1101,6 +1139,7 @@ fun RemoteDesktopViewport(
                                         scrolledThisGesture = true
                                         sendWheelNotches(notches, currentOnScrollUp, currentOnScrollDown)
                                     } else if (state.zoom > 1f) {
+                                        viewportTransformed = true
                                         state.applyTransform(
                                             applyRemoteViewportPan(
                                                 zoom = state.zoom,
@@ -1117,6 +1156,10 @@ fun RemoteDesktopViewport(
                                         )
                                     }
                                 }
+                            } else {
+                                // Still count individual finger travel across finger-count transitions
+                                // (e.g. 1->2 or 2->1 lift) so dragging fingers cannot look like a tap.
+                                twoFingerMovement += pointers.maxOfOrNull { it.positionChange().getDistance() } ?: 0f
                             }
 
                             gestureStarted = true
@@ -1130,6 +1173,14 @@ fun RemoteDesktopViewport(
                             totalMovement += deltaScreen.getDistance()
                             lastSinglePos = change.position
                             val activeHeld = currentHeldButton
+                            val elapsedMs = (change.uptimeMillis - downUptimeMs).coerceAtLeast(0L)
+                            val readyForTouchDrag = shouldStartRemoteTouchDrag(
+                                isMouseDevice = isMouseDevice,
+                                totalFingers = totalFingers,
+                                totalMovement = totalMovement,
+                                touchSlopPx = touchSlopPx,
+                                elapsedMs = elapsedMs,
+                            )
                             if (isMouseDevice) {
                                 val pos = screenToRemoteDesktop(
                                     offset = change.position,
@@ -1157,6 +1208,7 @@ fun RemoteDesktopViewport(
                                             currentOnPressButton(mouseButton)
                                         }
                                         dragging = true
+                                        everDragged = true
                                     }
                                     dragging -> currentOnDrag(pos.first, pos.second)
                                 }
@@ -1168,10 +1220,11 @@ fun RemoteDesktopViewport(
                                     val deltaCallback = currentOnDragDelta
                                     if (deltaCallback != null) {
                                         val (intDx, intDy) = relativeDeltaAccumulator.step(scaledDx, scaledDy)
-                                        if (totalMovement >= touchSlopPx) {
+                                        if (readyForTouchDrag || dragButtonPressed) {
                                             if (isFollowUpTouch && !dragButtonPressed) {
                                                 currentOnPressButton(1)
                                                 dragButtonPressed = true
+                                                everDragged = true
                                             }
                                             if (intDx != 0 || intDy != 0) {
                                                 deltaCallback(intDx, intDy)
@@ -1184,12 +1237,13 @@ fun RemoteDesktopViewport(
                                             fbWidth = frame.width,
                                             fbHeight = frame.height,
                                         )
-                                        if (totalMovement >= touchSlopPx) {
+                                        if (readyForTouchDrag || dragButtonPressed) {
                                             when {
                                                 activeHeld != null -> currentOnDrag(nx, ny)
                                                 isFollowUpTouch && !dragButtonPressed -> {
                                                     currentOnDragStart(nx, ny)
                                                     dragButtonPressed = true
+                                                    everDragged = true
                                                 }
                                                 else -> currentOnDrag(nx, ny)
                                             }
@@ -1209,15 +1263,19 @@ fun RemoteDesktopViewport(
                                 )
                                 when {
                                     activeHeld != null -> currentOnDrag(pos.first, pos.second)
-                                    !longPressFired && !dragging && totalMovement >= touchSlopPx -> {
+                                    !longPressFired && !dragging && readyForTouchDrag -> {
                                         currentOnDragStart(pos.first, pos.second)
                                         dragging = true
+                                        everDragged = true
                                     }
                                     dragging -> currentOnDrag(pos.first, pos.second)
                                 }
                             }
                             change.consume()
                         } else {
+                            if (totalFingers >= 2) {
+                                twoFingerMovement += pointers.maxOfOrNull { it.positionChange().getDistance() } ?: 0f
+                            }
                             event.changes.forEach { it.consume() }
                         }
                     } while (event.changes.any { it.pressed })
@@ -1293,11 +1351,16 @@ fun RemoteDesktopViewport(
                         val multiTapAction = resolveRemoteMultiFingerTapAction(
                             isMouseDevice = isMouseDevice,
                             totalFingers = totalFingers,
-                            multiFingerMovement = twoFingerMovement,
+                            multiFingerMovement = twoFingerMovement + totalMovement,
                             touchSlopPx = touchSlopPx,
                             longPressFired = longPressFired,
                             heldButton = activeHeld,
                             gestures = activeGestures,
+                            viewportTransformed = viewportTransformed,
+                            scrolled = scrolledThisGesture,
+                            dragStarted = everDragged,
+                            gestureDurationMs = gestureDurationMs,
+                            longPressMs = longPressMs,
                         )
                         if (multiTapAction != DesktopGestureAction.NONE) {
                             val (mx, my) = if (inputMode == "TOUCHPAD") {

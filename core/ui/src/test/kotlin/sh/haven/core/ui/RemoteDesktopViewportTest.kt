@@ -552,4 +552,97 @@ class RemoteDesktopViewportTest {
         // Large upward/leftward swipe (-260, -210.4) + rem (-0.05, -0.6) = (-260.05, -211.0) -> (-260, -211):
         assertEquals(-260 to -211, acc.step(-260f, -210.4f))
     }
+
+    @Test
+    fun `two-finger viewport drag or scroll never triggers multi-finger click actions`() {
+        val twoFingerClickConfig = DesktopMouseGestureConfig(
+            longPressAction = DesktopGestureAction.RIGHT_CLICK,
+            twoFingerTapAction = DesktopGestureAction.MIDDLE_CLICK,
+            threeFingerTapAction = DesktopGestureAction.RIGHT_CLICK,
+        )
+        // Small viewport pan/pinch below touchSlopPx must still suppress two-finger tap click:
+        assertEquals(
+            DesktopGestureAction.NONE,
+            resolveRemoteMultiFingerTapAction(
+                isMouseDevice = false,
+                totalFingers = 2,
+                multiFingerMovement = 4f,
+                touchSlopPx = 18f,
+                longPressFired = false,
+                heldButton = null,
+                gestures = twoFingerClickConfig,
+                viewportTransformed = true,
+            ),
+        )
+        // Two-finger remote scroll or prior drag also suppresses multi-finger click:
+        assertEquals(
+            DesktopGestureAction.NONE,
+            resolveRemoteMultiFingerTapAction(
+                isMouseDevice = false,
+                totalFingers = 2,
+                multiFingerMovement = 4f,
+                touchSlopPx = 18f,
+                longPressFired = false,
+                heldButton = null,
+                gestures = twoFingerClickConfig,
+                scrolled = true,
+            ),
+        )
+        assertEquals(
+            DesktopGestureAction.NONE,
+            resolveRemoteMultiFingerTapAction(
+                isMouseDevice = false,
+                totalFingers = 2,
+                multiFingerMovement = 4f,
+                touchSlopPx = 18f,
+                longPressFired = false,
+                heldButton = null,
+                gestures = twoFingerClickConfig,
+                dragStarted = true,
+            ),
+        )
+        // Holding two fingers past longPressMs suppresses click even with zero movement:
+        assertEquals(
+            DesktopGestureAction.NONE,
+            resolveRemoteMultiFingerTapAction(
+                isMouseDevice = false,
+                totalFingers = 2,
+                multiFingerMovement = 0f,
+                touchSlopPx = 18f,
+                longPressFired = false,
+                heldButton = null,
+                gestures = twoFingerClickConfig,
+                gestureDurationMs = 450L,
+                longPressMs = 400L,
+            ),
+        )
+        // Staggered touch-down guard delays single-finger touch drag during MULTI_FINGER_CHORD_GRACE_MS:
+        assertFalse(
+            shouldStartRemoteTouchDrag(
+                isMouseDevice = false,
+                totalFingers = 1,
+                totalMovement = 30f,
+                touchSlopPx = 18f,
+                elapsedMs = 20L,
+            ),
+        )
+        assertTrue(
+            shouldStartRemoteTouchDrag(
+                isMouseDevice = false,
+                totalFingers = 1,
+                totalMovement = 30f,
+                touchSlopPx = 18f,
+                elapsedMs = MULTI_FINGER_CHORD_GRACE_MS,
+            ),
+        )
+        assertFalse(
+            shouldStartRemoteTouchDrag(
+                isMouseDevice = false,
+                totalFingers = 2,
+                totalMovement = 30f,
+                touchSlopPx = 18f,
+                elapsedMs = 150L,
+            ),
+        )
+    }
 }

@@ -1,9 +1,6 @@
 package sh.haven.feature.connections
 
-import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.animateFloat
-import androidx.compose.animation.core.infiniteRepeatable
-import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.Box
@@ -94,24 +91,22 @@ fun RobotEyesIcon(
 }
 
 /**
- * Isolated draw-only infinite pulse so [RobotEyesIcon] neither ticks an
- * animation while idle nor recomposes its parent while active.
+ * Draw-only glowing eyes for [RobotEyesIcon]. Uses a one-shot settle animation on
+ * activation rather than a perpetual 90 Hz infinite transition so active sessions
+ * do not keep Choreographer / SurfaceFlinger redrawing continuously.
  */
 @Composable
 private fun PulsingRobotEyes(size: Dp) {
-    val transition = rememberInfiniteTransition(label = "agentEyes")
-    val pulseState = transition.animateFloat(
-        initialValue = 0.45f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(850), RepeatMode.Reverse),
-        label = "agentEyesPulse",
-    )
+    val pulse = remember { Animatable(0.45f) }
+    LaunchedEffect(Unit) {
+        pulse.animateTo(1f, animationSpec = tween(300))
+    }
     Canvas(
         modifier = Modifier
             .size(size)
             .graphicsLayer(),
     ) {
-        val pulse = pulseState.value
+        val alpha = pulse.value
         val w = this.size.width
         val eyeY = this.size.height * 0.46f
         val dx = w * 0.155f
@@ -119,8 +114,8 @@ private fun PulsingRobotEyes(size: Dp) {
         val r = w * 0.072f
         for (ex in listOf(cx - dx, cx + dx)) {
             val c = Offset(ex, eyeY)
-            drawCircle(EYE_RED.copy(alpha = 0.35f * pulse), radius = r * 2.2f, center = c)
-            drawCircle(EYE_RED.copy(alpha = pulse), radius = r, center = c)
+            drawCircle(EYE_RED.copy(alpha = 0.35f * alpha), radius = r * 2.2f, center = c)
+            drawCircle(EYE_RED.copy(alpha = alpha), radius = r, center = c)
         }
     }
 }

@@ -5,6 +5,12 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.42
+
+- Fix GLKVM sluggishness, sticky repeating keystrokes, and terminal UI frame drops: isolate `RobotEyesIcon` pulse animation inside its draw scope, replace 1 Hz active-window tickers with exact transition scheduling, reuse GLKVM framebuffers via `inBitmap` and `frameSeq`, pause inactive or backgrounded phone desktop polling (while keeping externally projected tabs active), route GLKVM single-key, shifted-char, pasted text, and toolbar chord typing through atomic server-side `/api/hid/events/send_shortcut` requests so SSH/WireGuard latency cannot hold keys into auto-repeat, hoist `termlib` selection snapshot reads out of per-cell draw loops and observe cursor blink via `snapshotFlow`, and split `TerminalScreen` helper sections below ART's JIT compiler instruction limit.
+- Add Telnet connections with detach-gap replay and clean tab-close session teardown (#964, thanks RomanusDev), native archive inspection and extraction (ZIP, WinZip AES, 7z, name-encoding selector, `archive-tools` pack fallback, and single-archive share-intake auto-open) (#959, #960, thanks pixel4696), SFTP multi-selection batch downloads to SAF document trees (#962, thanks xchara-2026), and OSC 7 directory handoff to the paperclip Send-a-file folder picker (#981, thanks jordanwoodson).
+- Fix VNC toolbar and IME shifted keysym dispatch (#982, thanks showermat), RDP scroll-wheel axis forwarding, and `termlib` single-quote URL boundaries (#791, thanks UlyssesZh); update `rclone` (`1.76.1`), `tailscale` (`1.106.5`), `sshlib` (`0.6.13`), `ironrdp` (`0.13`/`0.14`), and `apache-mime4j` (`0.8.16`).
+
 ## v6.0.41
 
 - Add share intake (`ACTION_SEND` / `SEND_MULTIPLE`, any MIME type): sharing a file from any app into Haven copies it into the public Downloads folder (the same directory the Files tab's `Downloads` volume lists, so it appears immediately) and opens the Files tab there with a snackbar naming what was saved; name collisions become `name (1).ext` instead of overwriting, and on devices where Haven lacks "All files access" the copy goes through `MediaStore.Downloads` with `IS_PENDING` held for the duration of the write, so scoped storage is covered and no partial file is ever visible to other apps (#959, thanks pixel4696).

@@ -328,4 +328,164 @@ class VncImeDiffTest {
         dispatcher.onKeyUp(Key.E, 0x20ac, false, { events.add("up:${it.toString(16)}") }, {})
         assertEquals(listOf("down:10020ac", "up:10020ac"), events)
     }
+
+    // ---- #982: "VNC: win+shift key combinations broken" -------------------
+    //
+    // Reporter matrix (WayVNC server, AVNC as the working reference):
+    //   Win + letter                          -> worked
+    //   Win + soft-keyboard shift + letter    -> capital, Win dropped
+    //   Win + toolbar shift + letter          -> lower case, both dropped
+    //   toolbar shift + letter                -> lower case, shift dropped
+    //
+    // Root cause: the toolbar and IME char paths sent the BASE keysym and
+    // relied on the server combining the toggle-held XK_SHIFT_L. Many VNC
+    // servers ignore a modifier press sent earlier (AVNC's KeyHandler
+    // documents exactly this), so the shifted form has to be on the wire:
+    // client-side shifted char when the toolbar holds Shift, an explicit
+    // Shift_L pair when the soft keyboard applied Shift itself.
+
+    private fun recordToolbarBytes(
+        bytes: ByteArray,
+        ctrl: Boolean = false,
+        alt: Boolean = false,
+        shift: Boolean = false,
+        sup: Boolean = false,
+    ): List<String> {
+        val events = mutableListOf<String>()
+        handleVncToolbarBytes(
+            bytes = bytes,
+            ctrlActive = ctrl,
+            altActive = alt,
+            shiftActive = shift,
+            superActive = sup,
+            onKeyDown = { events.add("down:${it.toString(16)}") },
+            onKeyUp = { events.add("up:${it.toString(16)}") },
+            onTypeChar = { events.add("char:$it") },
+            onTypeText = { events.add("text:$it") },
+            releaseModifiers = { events.add("release") },
+        )
+        return events
+    }
+
+    private fun recordImeChar(ch: Char, toolbarShift: Boolean): List<String> {
+        val events = mutableListOf<String>()
+        sendImeCharShiftAware(
+            ch = ch,
+            toolbarShiftActive = toolbarShift,
+            onKeyDown = { events.add("down:${it.toString(16)}") },
+            onKeyUp = { events.add("up:${it.toString(16)}") },
+            typeChar = { events.add("char:$it") },
+        )
+        return events
+    }
+
+    @Test
+    fun `toolbar shift sends the shifted-form char instead of the base keysym`() {
+        // Case 4: toolbar shift + letter must emit 'A', not 'a' — the held
+        // XK_SHIFT_L alone is ignored by the server.
+        assertEquals(listOf("char:A", "release"), recordToolbarBytes("a".toByteArray(), shift = true))
+    }
+
+    @Test
+    fun `toolbar super-only keeps the base char`() {
+        // Case 1 (already working): Win + letter sends the base keysym and
+        // the server composes the held Super — do not shift-form it.
+        assertEquals(listOf("char:a", "release"), recordToolbarBytes("a".toByteArray(), sup = true))
+    }
+
+    @Test
+    fun `toolbar super+shift sends the shifted form`() {
+        // Case 3: Win + toolbar shift + letter — the char carries the shift.
+        assertEquals(listOf("char:A", "release"), recordToolbarBytes("a".toByteArray(), shift = true, sup = true))
+    }
+
+    @Test
+    fun `toolbar shift maps digits and punctuation through the US shift map`() {
+        assertEquals(listOf("char:!", "release"), recordToolbarBytes("1".toByteArray(), shift = true))
+        assertEquals(listOf("char:)", "release"), recordToolbarBytes("0".toByteArray(), shift = true))
+        assertEquals(listOf("char:_", "release"), recordToolbarBytes("-".toByteArray(), shift = true))
+        // Alt+Shift+letter goes through the ctrl/alt branch instead.
+        assertEquals(listOf("char:A", "release"), recordToolbarBytes("a".toByteArray(), alt = true, shift = true))
+    }
+
+    @Test
+    fun `toolbar ctrl+shift+letter sends the uppercase control char`() {
+        // Ctrl+A arrives as control byte 0x01; with toolbar Shift the char
+        // must be the shifted form so the remote sees Ctrl+Shift+A.
+        assertEquals(
+            listOf("char:A", "release"),
+            recordToolbarBytes(byteArrayOf(0x01), ctrl = true, shift = true),
+        )
+    }
+
+    @Test
+    fun `shift+tab carries an explicit pair even when the toggle holds shift`() {
+        // The old `if (!shiftActive)` guard meant the pair was never sent in
+        // the toggle-held case, leaving Shift+Tab dependent on held-shift
+        // composition the server ignores.
+        assertEquals(
+            listOf("down:ffe1", "down:ff09", "up:ff09", "up:ffe1", "release"),
+            recordToolbarBytes("\u001b[Z".toByteArray(), shift = true),
+        )
+    }
+
+    @Test
+    fun `IME char shift-aware applies toolbar shift without a fake pair`() {
+        // Toolbar Shift is already held on the wire by the toggle; the IME's
+        // lower-case commit must go out as the shifted form.
+        assertEquals(listOf("char:A"), recordImeChar('a', toolbarShift = true))
+        assertEquals(listOf("char:!"), recordImeChar('1', toolbarShift = true))
+    }
+
+    @Test
+    fun `IME char shift-aware wraps a soft-keyboard capital in a shift pair`() {
+        // Case 2: Gboard releases its own Shift before committing 'A', so
+        // the wire needs the explicit pair (AVNC's fake shift) around it.
+        assertEquals(listOf("down:ffe1", "char:A", "up:ffe1"), recordImeChar('A', toolbarShift = false))
+        assertEquals(listOf("down:ffe1", "char:!", "up:ffe1"), recordImeChar('!', toolbarShift = false))
+    }
+
+    @Test
+    fun `IME char shift-aware passes a plain char through untouched`() {
+        assertEquals(listOf("char:a"), recordImeChar('a', toolbarShift = false))
+        assertEquals(listOf("char:é"), recordImeChar('é', toolbarShift = false))
+    }
+
+    @Test
+    fun `nav dispatch honors the sticky shift bit as an explicit pair`() {
+        val events = mutableListOf<String>()
+        val down: (Int) -> Unit = { events.add("down:${it.toString(16)}") }
+        val up: (Int) -> Unit = { events.add("up:${it.toString(16)}") }
+        // shiftMods(true) == 1 (termlib MODIFIER_SHIFT bit 0).
+        vncDispatchKeySymWithShift(1, 0xff52, down, up)
+        assertEquals(listOf("down:ffe1", "down:ff52", "up:ff52", "up:ffe1"), events)
+        events.clear()
+        vncDispatchKeySymWithShift(0, 0xff52, down, up)
+        assertEquals(listOf("down:ff52", "up:ff52"), events)
+    }
+
+    @Test
+    fun `usShiftedChar covers the US layout and is identity elsewhere`() {
+        assertEquals('A', usShiftedChar('a'))
+        assertEquals('Z', usShiftedChar('z'))
+        assertEquals('!', usShiftedChar('1'))
+        assertEquals('(', usShiftedChar('9'))
+        assertEquals(')', usShiftedChar('0'))
+        assertEquals('_', usShiftedChar('-'))
+        assertEquals('+', usShiftedChar('='))
+        assertEquals('{', usShiftedChar('['))
+        assertEquals('}', usShiftedChar(']'))
+        assertEquals('|', usShiftedChar(92.toChar()))
+        assertEquals(':', usShiftedChar(';'))
+        assertEquals('"', usShiftedChar(39.toChar()))
+        assertEquals('<', usShiftedChar(','))
+        assertEquals('>', usShiftedChar('.'))
+        assertEquals('?', usShiftedChar('/'))
+        assertEquals('~', usShiftedChar('`'))
+        // Identity: already-shifted, unshiftable, and non-US chars.
+        assertEquals('A', usShiftedChar('A'))
+        assertEquals('@', usShiftedChar('@'))
+        assertEquals(' ', usShiftedChar(' '))
+        assertEquals('é', usShiftedChar('é'))
+    }
 }

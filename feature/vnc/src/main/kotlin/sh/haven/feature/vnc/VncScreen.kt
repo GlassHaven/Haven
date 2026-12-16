@@ -918,7 +918,13 @@ private fun VncViewer(
                 onKeyDown(XK_BACKSPACE)
                 onKeyUp(XK_BACKSPACE)
             },
-            onTypeChar = onTypeChar,
+            // #982: the IME commit path needs the same shift-aware encoding
+            // as the toolbar — the toolbar's sticky Shift is client-side as
+            // far as the IME is concerned, and a soft-keyboard capital
+            // arrives after Gboard's own Shift events.
+            onTypeChar = { ch ->
+                sendImeCharShiftAware(ch, shiftActive, onKeyDown, onKeyUp, onTypeChar)
+            },
             onTypeText = onTypeText,
             releaseActiveModifiers = releaseActiveModifiers,
             onPreviewKey = { event ->
@@ -965,11 +971,11 @@ private fun VncViewer(
                         releaseModifiers = releaseActiveModifiers,
                     )
                 },
-                onDispatchKey = { _, key ->
+                onDispatchKey = { modifiers, key ->
                     val keySym = vtermKeyToKeySym(key)
                     if (keySym != null) {
-                        onKeyDown(keySym)
-                        onKeyUp(keySym)
+                        // #982: honor the sticky-Shift mask instead of dropping it.
+                        vncDispatchKeySymWithShift(modifiers, keySym, onKeyDown, onKeyUp)
                         releaseActiveModifiers()
                     }
                 },
@@ -1453,10 +1459,17 @@ internal fun handleVncToolbarBytes(
             releaseModifiers()
         }
         str == "\u001b[Z" -> {
-            if (!shiftActive) onKeyDown(XK_SHIFT_L)
+            // #982: always carry an explicit Shift pair. The toolbar toggle
+            // holds XK_SHIFT_L down, but many servers ignore a modifier press
+            // sent earlier (WayVNC per the #982 reporter; AVNC's KeyHandler
+            // documents the same), so Shift+Tab must put Shift on the wire
+            // adjacent to the key. With the toggle holding Shift the extra
+            // down is a harmless repeat and the pair's up makes the
+            // releaseModifiers up a no-op.
+            onKeyDown(XK_SHIFT_L)
             onKeyDown(XK_TAB)
             onKeyUp(XK_TAB)
-            if (!shiftActive) onKeyUp(XK_SHIFT_L)
+            onKeyUp(XK_SHIFT_L)
             releaseModifiers()
         }
         str == "\u001b[3;8~" -> {
@@ -1483,30 +1496,41 @@ internal fun handleVncToolbarBytes(
             releaseModifiers()
         }
         str == "\u001b[2;2~" -> {
-            if (!shiftActive) onKeyDown(XK_SHIFT_L)
+            // #982: explicit Shift pair, same reasoning as Shift+Tab above.
+            onKeyDown(XK_SHIFT_L)
             onKeyDown(XK_INSERT)
             onKeyUp(XK_INSERT)
-            if (!shiftActive) onKeyUp(XK_SHIFT_L)
+            onKeyUp(XK_SHIFT_L)
             releaseModifiers()
         }
         payload.size == 1 && payload[0] in 1..26 -> {
-            val ch = 'a' + (payload[0].toInt() - 1)
+            val base = 'a' + (payload[0].toInt() - 1)
             if (!ctrlActive) {
                 onKeyDown(XK_CONTROL_L)
-                onTypeChar(ch)
+                onTypeChar(base)
                 onKeyUp(XK_CONTROL_L)
                 releaseModifiers()
             } else {
-                onTypeChar(ch)
+                // #982: Ctrl+Shift+letter must carry the shifted form.
+                onTypeChar(if (shiftActive) usShiftedChar(base) else base)
                 if (superActive || shiftActive) releaseModifiers()
             }
         }
         payload.size == 1 && (ctrlActive || altActive) -> {
-            onTypeChar(payload[0].toInt().toChar())
+            val raw = payload[0].toInt().toChar()
+            // #982: a toolbar Shift has to reach the wire as the character
+            // itself — many servers ignore a Shift press sent earlier, so
+            // relying on the toggle's held XK_SHIFT_L delivered the base
+            // (lower-case) keysym and the remote rendered the unshifted char.
+            onTypeChar(if (shiftActive) usShiftedChar(raw) else raw)
             if (superActive || shiftActive) releaseModifiers()
         }
         payload.size == 1 && (superActive || shiftActive) -> {
-            onTypeChar(payload[0].toInt().toChar())
+            val raw = payload[0].toInt().toChar()
+            // #982: shift-only and Win+Shift land here. Super-only keeps the
+            // base form — the reporter confirmed Win+letter already works,
+            // i.e. the server composes the held Super with the keysym.
+            onTypeChar(if (shiftActive) usShiftedChar(raw) else raw)
             releaseModifiers()
         }
         else -> {
@@ -1514,6 +1538,89 @@ internal fun handleVncToolbarBytes(
             releaseModifiers()
         }
     }
+}
+
+/**
+ * #982: US-layout shifted form of [ch] — what Shift+[ch] types on a US
+ * keyboard. Identity for characters with no shifted form. The shifted set
+ * matches [sh.haven.core.vnc.VncClient.typeText]'s needsShift table and the
+ * physical path's `androidPrintableKeyToKeySym`; non-US layouts are out of
+ * scope, same assumption as `typeText`.
+ */
+internal fun usShiftedChar(ch: Char): Char = when (ch) {
+    in 'a'..'z' -> ch.uppercaseChar()
+    in '0'..'9' -> ")!@#$%^&*("[ch - '0']
+    '-' -> '_'
+    '=' -> '+'
+    '[' -> '{'
+    ']' -> '}'
+    '\\' -> '|'
+    ';' -> ':'
+    '\'' -> '"'
+    ',' -> '<'
+    '.' -> '>'
+    '/' -> '?'
+    '`' -> '~'
+    else -> ch
+}
+
+private val US_SHIFTED_SYMBOLS = "!@#$%^&*()_+{}|:\"<>?~".toSet()
+
+/** #982: whether [ch] is already a shifted form (capital or US shifted symbol). */
+internal fun charImpliesShiftForm(ch: Char): Boolean =
+    Character.isUpperCase(ch) || ch in US_SHIFTED_SYMBOLS
+
+/**
+ * #982: shift-aware single-char emit for the remote-IME commit path.
+ *
+ * Many VNC servers ignore a Shift keypress sent earlier and render the
+ * keysym itself (AVNC's KeyHandler documents the same; the #982 WayVNC
+ * report confirmed it), so a shifted character must carry the shift on the
+ * wire:
+ *
+ * - Toolbar Shift held ([toolbarShiftActive]): the toggle already put
+ *   XK_SHIFT_L down; send the shifted-form keysym so the capital renders
+ *   even on a server that ignores the held modifier.
+ * - The soft keyboard applied Shift itself (Gboard releases its own Shift
+ *   before committing the character): wrap the character in an explicit
+ *   Shift_L down/up pair — the fake shift AVNC's `generateFakeShifts`
+ *   emits for exactly this case.
+ * - Otherwise: send as-is.
+ */
+internal fun sendImeCharShiftAware(
+    ch: Char,
+    toolbarShiftActive: Boolean,
+    onKeyDown: (Int) -> Unit,
+    onKeyUp: (Int) -> Unit,
+    typeChar: (Char) -> Unit,
+) {
+    when {
+        toolbarShiftActive -> typeChar(usShiftedChar(ch))
+        charImpliesShiftForm(ch) -> {
+            onKeyDown(XK_SHIFT_L)
+            typeChar(ch)
+            onKeyUp(XK_SHIFT_L)
+        }
+        else -> typeChar(ch)
+    }
+}
+
+/**
+ * #982: emit a toolbar nav/function keysym honoring the sticky-Shift mask
+ * (termlib `MODIFIER_SHIFT`, bit 0) as an explicit pair. The VNC wiring
+ * used to discard the mask, so Shift+arrow went out as a bare arrow.
+ */
+internal fun vncDispatchKeySymWithShift(
+    modifiers: Int,
+    keySym: Int,
+    onKeyDown: (Int) -> Unit,
+    onKeyUp: (Int) -> Unit,
+) {
+    val shiftWanted = modifiers and 1 != 0
+    if (shiftWanted) onKeyDown(XK_SHIFT_L)
+    onKeyDown(keySym)
+    onKeyUp(keySym)
+    if (shiftWanted) onKeyUp(XK_SHIFT_L)
 }
 
 // X11 KeySym constants for special keys

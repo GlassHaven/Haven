@@ -1431,6 +1431,12 @@ fn build_config(config: &RdpConfig) -> ironrdp_connector::Config {
         device_scale_factor: None,
         monitor_extended_layout: None,
         relative_mouse_input: false,
+        // New required field in connector 0.13: the RDP version announced in
+        // Client Core data. V5_PLUS keeps the pre-0.13 behaviour — 0.12
+        // announced V10_12 only when relative mouse input was on, and 0.13
+        // still auto-raises for that case ([MS-RDPBCGR] 2.2.7.1.6). Haven's
+        // setting is false, so nothing is raised.
+        rdp_version: gcc::RdpVersion::V5_PLUS,
         client_build: 0,
         client_name: "Haven".to_string(),
         keyboard_type: gcc::KeyboardType::IBM_ENHANCED,
@@ -1510,6 +1516,11 @@ fn build_config(config: &RdpConfig) -> ironrdp_connector::Config {
                     // both of which are decodable.
                 ])
             },
+            // New required field in connector 0.13: advertise MS-RDPEGDI
+            // drawing orders. false — Haven has no ActiveStage::set_drawing_orders
+            // rendering wired, and servers that use the EGFX pipeline send no
+            // orders anyway (#418). Revisit if order rendering is ever built.
+            drawing_orders: false,
         }),
         dig_product_id: String::new(),
         client_dir: String::new(),
@@ -1517,7 +1528,16 @@ fn build_config(config: &RdpConfig) -> ironrdp_connector::Config {
         hardware_id: None,
         request_data: None,
         autologon: true,
+        // The legacy field still drives the effective mode: connector 0.13's
+        // audio_playback_mode() falls back to it when the new field is None.
+        // Haven's audio rides the rdpsnd static/DVC channel; this flag only
+        // tells the server whether to stream audio at all.
         enable_audio_playback: !matches!(config.audio_mode, RdpAudioMode::Disabled),
+        // New in connector 0.13 (Option<AudioPlaybackMode>): left None so the
+        // deprecated field above keeps deciding Client/Disabled exactly as
+        // before. Migrate to the enum if Haven ever grows a real
+        // "play on the server console" mode.
+        audio_playback_mode: None,
         enable_audio_capture: false,
         performance_flags: ironrdp_pdu::rdp::client_info::PerformanceFlags::default(),
         license_cache: None,
@@ -3035,6 +3055,23 @@ fn run_rdp_session(
                                         return handle_server_redirect(&info, redirect_hops).map(Some);
                                     }
                                 }
+                                // New variants in session 0.14.1 (MCS/x224-level
+                                // notifications). Haven's audio rides the rdpsnd
+                                // static/DVC channel and does not consume x224
+                                // PLAY_SOUND; keyboard LED/IME state and server
+                                // status codes are not consumed — log and drop.
+                                ActiveStageOutput::KeyboardIndicators(_) => {
+                                    debug!("Ignoring server keyboard indicator state");
+                                }
+                                ActiveStageOutput::KeyboardImeStatus(_) => {
+                                    debug!("Ignoring server keyboard IME status");
+                                }
+                                ActiveStageOutput::PlaySound(_) => {
+                                    debug!("Ignoring x224 PlaySound (audio rides rdpsnd channel)");
+                                }
+                                ActiveStageOutput::ServerStatus(code) => {
+                                    debug!("Server status notification: {code:?}");
+                                }
                             }
                         }
                         if config.enable_clipboard {
@@ -4351,8 +4388,13 @@ fn build_kerberos_config(
         None => None,
     };
 
-    ironrdp_connector::credssp::KerberosConfig::new(normalized_kdc, client_hostname.to_string())
-        .map_err(|e| format!("Invalid Kerberos configuration: {e}"))
+    // connector 0.13 renamed KerberosConfig::new to new_with_kdc_url —
+    // identical signature; the KDC URL is now held as KdcResolution::KdcUrl.
+    ironrdp_connector::credssp::KerberosConfig::new_with_kdc_url(
+        normalized_kdc,
+        client_hostname.to_string(),
+    )
+    .map_err(|e| format!("Invalid Kerberos configuration: {e}"))
 }
 
 /// Blocking KDC transport for `sspi-rs` Kerberos inside CredSSP (#920).
@@ -5198,6 +5240,28 @@ mod kerberos_tests {
             .expect("valid kerberos config")
     }
 
+    /// Builds a `NetworkRequest` carrying the KDC URL held by a config from
+    /// `build_kerberos_config`. connector 0.13 replaced the plain
+    /// `kdc_proxy_url` field with `kdc_resolution:
+    /// KdcResolution::{IAKerb, KdcUrl(Option<Url>)}`; the Url type is never
+    /// named here (the `url` crate is not a direct dependency) — inference
+    /// covers the extraction.
+    fn kdc_request(
+        protocol: NetworkProtocol,
+        cfg: &ironrdp_connector::credssp::KerberosConfig,
+        data: Vec<u8>,
+    ) -> NetworkRequest {
+        let url = match &cfg.kdc_resolution {
+            ironrdp_connector::credssp::KdcResolution::KdcUrl(Some(url)) => url.clone(),
+            other => panic!("config carries no KDC URL: {other:?}"),
+        };
+        NetworkRequest {
+            protocol,
+            url,
+            data,
+        }
+    }
+
     #[test]
     fn normalize_kdc_url_formats_common_inputs() {
         assert_eq!(
@@ -5274,14 +5338,18 @@ mod kerberos_tests {
 
         let fqdn = build_kerberos_config("win11.corp.local", Some("dc01.corp.local"), "Haven")
             .expect("FQDN accepted");
-        assert_eq!(
-            fqdn.kdc_proxy_url.as_ref().map(|u| u.as_str()),
-            Some("tcp://dc01.corp.local:88")
-        );
+        let kdc_str = match &fqdn.kdc_resolution {
+            ironrdp_connector::credssp::KdcResolution::KdcUrl(Some(u)) => Some(u.as_str()),
+            other => panic!("expected a KDC URL, got {other:?}"),
+        };
+        assert_eq!(kdc_str, Some("tcp://dc01.corp.local:88"));
         assert_eq!(fqdn.hostname, "Haven");
 
         let short = build_kerberos_config("win11", None, "Haven").expect("short hostname accepted");
-        assert!(short.kdc_proxy_url.is_none());
+        assert!(matches!(
+            &short.kdc_resolution,
+            ironrdp_connector::credssp::KdcResolution::KdcUrl(None)
+        ));
     }
 
     #[test]
@@ -5312,11 +5380,7 @@ mod kerberos_tests {
 
         let client = KdcNetworkClient::new(None);
         let resp = client
-            .send(&NetworkRequest {
-                protocol: NetworkProtocol::Tcp,
-                url: cfg.kdc_proxy_url.unwrap(),
-                data: req_bytes,
-            })
+            .send(&kdc_request(NetworkProtocol::Tcp, &cfg, req_bytes))
             .expect("KDC TCP round trip");
 
         server.join().unwrap();
@@ -5378,11 +5442,7 @@ mod kerberos_tests {
             port: proxy_port,
         }));
         let resp = client
-            .send(&NetworkRequest {
-                protocol: NetworkProtocol::Tcp,
-                url: cfg.kdc_proxy_url.unwrap(),
-                data: req_bytes,
-            })
+            .send(&kdc_request(NetworkProtocol::Tcp, &cfg, req_bytes))
             .expect("SOCKS5 KDC round trip");
 
         server.join().unwrap();
@@ -5406,11 +5466,11 @@ mod kerberos_tests {
         let cfg = make_url(&format!("tcp://127.0.0.1:{}", addr.port()));
         let client = KdcNetworkClient::new(None);
         let err = client
-            .send(&NetworkRequest {
-                protocol: NetworkProtocol::Tcp,
-                url: cfg.kdc_proxy_url.unwrap(),
-                data: vec![0, 0, 0, 4, 1, 2, 3, 4],
-            })
+            .send(&kdc_request(
+                NetworkProtocol::Tcp,
+                &cfg,
+                vec![0, 0, 0, 4, 1, 2, 3, 4],
+            ))
             .unwrap_err();
         server.join().unwrap();
 
@@ -5437,11 +5497,7 @@ mod kerberos_tests {
         let cfg = make_url(&format!("udp://127.0.0.1:{udp_port}"));
         let direct = KdcNetworkClient::new(None);
         let resp = direct
-            .send(&NetworkRequest {
-                protocol: NetworkProtocol::Udp,
-                url: cfg.kdc_proxy_url.clone().unwrap(),
-                data: b"UDP-AS-REQ".to_vec(),
-            })
+            .send(&kdc_request(NetworkProtocol::Udp, &cfg, b"UDP-AS-REQ".to_vec()))
             .expect("direct UDP round trip");
         server.join().unwrap();
         assert_eq!(&resp[..4], &(10u32).to_be_bytes());
@@ -5453,11 +5509,7 @@ mod kerberos_tests {
             port: 1,
         }));
         let err = proxied
-            .send(&NetworkRequest {
-                protocol: NetworkProtocol::Udp,
-                url: cfg.kdc_proxy_url.unwrap(),
-                data: b"UDP-AS-REQ".to_vec(),
-            })
+            .send(&kdc_request(NetworkProtocol::Udp, &cfg, b"UDP-AS-REQ".to_vec()))
             .unwrap_err();
         assert!(err.description.contains("SOCKS5"), "{}", err.description);
     }
@@ -5467,11 +5519,7 @@ mod kerberos_tests {
         let cfg = make_url("https://kdc.corp.example/KdcProxy");
         let client = KdcNetworkClient::new(None);
         let err = client
-            .send(&NetworkRequest {
-                protocol: NetworkProtocol::Https,
-                url: cfg.kdc_proxy_url.unwrap(),
-                data: vec![1, 2, 3],
-            })
+            .send(&kdc_request(NetworkProtocol::Https, &cfg, vec![1, 2, 3]))
             .unwrap_err();
         assert_eq!(
             err.error_type,

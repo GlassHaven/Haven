@@ -3560,10 +3560,14 @@ fn fastpath_events_for(
                     ironrdp_input::Operation::MouseButtonReleased(btn)
                 }))
             }
-            InputEvent::MouseWheel { vertical: _, delta } => {
+            InputEvent::MouseWheel { vertical, delta } => {
+                // `vertical` selects VERTICAL_WHEEL vs HORIZONTAL_WHEEL on the
+                // wire (ironrdp-input maps it onto PointerFlags). It was ignored
+                // and hardcoded vertical here, so a horizontal wheel event went
+                // out as a vertical scroll.
                 db.apply(std::iter::once(ironrdp_input::Operation::WheelRotations(
                     ironrdp_input::WheelRotations {
-                        is_vertical: true,
+                        is_vertical: vertical,
                         rotation_units: delta as i16,
                     },
                 )))
@@ -4906,6 +4910,41 @@ mod tests {
         let out = fastpath_events_for(&mut db, events, false, &dropped);
         assert!(!out.is_empty(), "scancodes must still be sent");
         assert_eq!(0, dropped.load(Ordering::Relaxed));
+    }
+
+    /// The wheel axis must survive the fast-path translation: ironrdp-input
+    /// maps `WheelRotations::is_vertical` onto PointerFlags::VERTICAL_WHEEL
+    /// vs HORIZONTAL_WHEEL, so a consumer that ignores the field turns a
+    /// horizontal scroll into a vertical one.
+    #[test]
+    fn mouse_wheel_axis_survives_the_fastpath_translation() {
+        use super::{fastpath_events_for, InputEvent};
+        use ironrdp_pdu::input::fast_path::FastPathInputEvent;
+        use ironrdp_pdu::input::mouse::PointerFlags;
+        use std::sync::atomic::AtomicU64;
+
+        let dropped = AtomicU64::new(0);
+        let mut db = ironrdp_input::Database::new();
+        let events = vec![
+            InputEvent::MouseWheel { vertical: true, delta: 120 },
+            InputEvent::MouseWheel { vertical: false, delta: -120 },
+        ];
+        let out = fastpath_events_for(&mut db, events, false, &dropped);
+        assert_eq!(2, out.len(), "both wheel events reach the wire");
+        match &out[0] {
+            FastPathInputEvent::MouseEvent(pdu) => {
+                assert!(pdu.flags.contains(PointerFlags::VERTICAL_WHEEL));
+                assert!(!pdu.flags.contains(PointerFlags::HORIZONTAL_WHEEL));
+            }
+            other => panic!("expected a mouse event, got {other:?}"),
+        }
+        match &out[1] {
+            FastPathInputEvent::MouseEvent(pdu) => {
+                assert!(pdu.flags.contains(PointerFlags::HORIZONTAL_WHEEL));
+                assert!(!pdu.flags.contains(PointerFlags::VERTICAL_WHEEL));
+            }
+            other => panic!("expected a mouse event, got {other:?}"),
+        }
     }
 
     /// #422: upstream IronRDP#1541 accepts VirtualBox VRDP's handshake Server

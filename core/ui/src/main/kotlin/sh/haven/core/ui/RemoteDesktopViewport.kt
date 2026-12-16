@@ -9,6 +9,9 @@ import android.view.InputDevice
 import android.view.KeyCharacterMap
 import android.view.KeyEvent as AndroidKeyEvent
 import android.view.MotionEvent
+import android.view.inputmethod.EditorInfo
+import android.view.inputmethod.InputConnection
+import android.view.inputmethod.InputConnectionWrapper
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.focusable
@@ -36,6 +39,7 @@ import androidx.compose.material3.Slider
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.State
 import androidx.compose.runtime.getValue
@@ -49,10 +53,14 @@ import androidx.compose.runtime.saveable.Saver
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.ExperimentalComposeUiApi
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.platform.InterceptPlatformTextInput
+import androidx.compose.ui.platform.PlatformTextInputInterceptor
+import androidx.compose.ui.platform.PlatformTextInputMethodRequest
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -1551,6 +1559,9 @@ private const val REMOTE_IME_BUFFER_MAX_CHARS = 512
  */
 internal class RemoteImeController(
     private val scheduleTwoHopDrain: ((() -> Unit) -> Unit)? = null,
+    private val scheduleHoldTick: ((Long, Runnable) -> Unit)? = null,
+    private val cancelHoldTick: ((Runnable) -> Unit)? = null,
+    private val uptimeMs: () -> Long = { SystemClock.uptimeMillis() },
 ) {
     var text: String = ""
         private set
@@ -1559,6 +1570,25 @@ internal class RemoteImeController(
     private var echoDrainScheduled = false
     private var suppressedEchoKeyCode: Int = -1
     private var consumedPrintableKeyCode: Int = -1
+
+    private var heldRepeatKeyCode: Int = -1
+    private var heldRepeatUntilMs: Long = 0L
+    private var heldRepeatStep: (() -> Unit)? = null
+    private val mainHandler: Handler? by lazy {
+        Looper.getMainLooper()?.let { Handler(it) }
+    }
+    private val heldRepeatRunnable = object : Runnable {
+        override fun run() {
+            if (heldRepeatKeyCode == -1 || uptimeMs() >= heldRepeatUntilMs) {
+                cancelHeldKeyRepeat()
+                return
+            }
+            heldRepeatStep?.invoke()
+            if (heldRepeatKeyCode != -1) {
+                postHoldTick(REMOTE_IME_HOLD_REPEAT_INTERVAL_MS, this)
+            }
+        }
+    }
 
     fun onValueChanged(
         newText: String,
@@ -1570,6 +1600,9 @@ internal class RemoteImeController(
     ): String {
         val (added, deleted) = diffRemoteImeCommit(text, newText)
         text = trimBufferIfOversized(newText)
+        if (deleted > 0 || added != null) {
+            cancelHeldKeyRepeat()
+        }
         if (deleted > 0) {
             repeat(deleted) { onBackspace() }
         }
@@ -1588,17 +1621,23 @@ internal class RemoteImeController(
         onTypeText: (String) -> Unit,
         releaseActiveModifiers: () -> Unit,
         onSpecialKey: ((KeyEvent) -> Boolean)?,
+        onBufferChanged: ((String) -> Unit)? = null,
     ): Boolean {
         val native = event.nativeKeyEvent
         if (native.action == AndroidKeyEvent.ACTION_MULTIPLE) {
             @Suppress("DEPRECATION")
             val chars = native.characters
             if (!chars.isNullOrEmpty()) {
+                cancelHeldKeyRepeat()
                 text = trimBufferIfOversized(text + chars)
                 emitTypedString(chars, hasActiveModifier, onTypeChar, onTypeText, releaseActiveModifiers)
                 return true
             }
             return false
+        }
+
+        if ((native.flags and AndroidKeyEvent.FLAG_CANCELED) != 0) {
+            cancelHeldKeyRepeat()
         }
 
         val isDown = native.action == AndroidKeyEvent.ACTION_DOWN
@@ -1613,12 +1652,32 @@ internal class RemoteImeController(
                 }
                 onBackspace()
                 releaseActiveModifiers()
+                val initialDelay = if (isSoftImeKeyEvent(native)) {
+                    REMOTE_IME_HOLD_INITIAL_DELAY_MS
+                } else {
+                    REMOTE_IME_HARDWARE_HOLD_TAKEOVER_DELAY_MS
+                }
+                startOrRefreshHeldKeyRepeat(
+                    keyCode = native.keyCode,
+                    isOsRepeat = native.repeatCount > 0,
+                    initialDelayMs = initialDelay,
+                ) {
+                    if (text.isNotEmpty()) {
+                        text = deleteLastCodePoint(text)
+                        onBufferChanged?.invoke(text)
+                    }
+                    onBackspace()
+                    releaseActiveModifiers()
+                }
+            } else {
+                cancelHeldKeyRepeat()
             }
             return true
         }
 
         if (key == Key.Enter || key == Key.NumPadEnter) {
             if (isDown) {
+                cancelHeldKeyRepeat()
                 text = ""
             }
             val handled = onSpecialKey?.invoke(event) ?: false
@@ -1640,6 +1699,12 @@ internal class RemoteImeController(
             // without a matching ACTION_UP when the character commits via
             // commitText, leaving Shift stuck down on the guest (#606).
             return false
+        }
+
+        if (isDown && native.keyCode != heldRepeatKeyCode) {
+            cancelHeldKeyRepeat()
+        } else if (isUp && native.keyCode == heldRepeatKeyCode) {
+            cancelHeldKeyRepeat()
         }
 
         if (!hasCtrlAltMeta) {
@@ -1681,12 +1746,79 @@ internal class RemoteImeController(
             }
         }
 
-        return onSpecialKey?.invoke(event) ?: false
+        val handled = onSpecialKey?.invoke(event) ?: false
+        if (handled && isDown && !hasCtrlAltMeta && isSoftImeKeyEvent(native) && isRepeatableImeSpecialKey(key)) {
+            startOrRefreshHeldKeyRepeat(
+                keyCode = native.keyCode,
+                isOsRepeat = native.repeatCount > 0,
+                initialDelayMs = REMOTE_IME_HOLD_INITIAL_DELAY_MS,
+            ) {
+                val syntheticDown = KeyEvent(
+                    AndroidKeyEvent(
+                        native.downTime,
+                        uptimeMs(),
+                        AndroidKeyEvent.ACTION_DOWN,
+                        native.keyCode,
+                        1,
+                        native.metaState,
+                        native.deviceId,
+                        native.scanCode,
+                        native.flags,
+                        native.source,
+                    ),
+                )
+                onSpecialKey?.invoke(syntheticDown)
+            }
+        }
+        return handled
     }
 
     fun drainEchoQueueNow() {
         committedThisTurn.clear()
         echoDrainScheduled = false
+    }
+
+    /**
+     * Cancel any bounded soft-IME hold-repeat loop immediately.
+     * Must run on key release, cancel, Enter, text commit, focus loss, or disposal.
+     */
+    fun cancelHeldKeyRepeat() {
+        if (cancelHoldTick != null) {
+            cancelHoldTick.invoke(heldRepeatRunnable)
+        } else {
+            mainHandler?.removeCallbacks(heldRepeatRunnable)
+        }
+        heldRepeatKeyCode = -1
+        heldRepeatUntilMs = 0L
+        heldRepeatStep = null
+    }
+
+    private fun startOrRefreshHeldKeyRepeat(
+        keyCode: Int,
+        isOsRepeat: Boolean,
+        initialDelayMs: Long,
+        step: () -> Unit,
+    ) {
+        if (cancelHoldTick != null) {
+            cancelHoldTick.invoke(heldRepeatRunnable)
+        } else {
+            mainHandler?.removeCallbacks(heldRepeatRunnable)
+        }
+        heldRepeatKeyCode = keyCode
+        heldRepeatStep = step
+        // Every incoming DOWN slides the max ceiling forward, stopping cleanly
+        // after REMOTE_IME_HOLD_MAX_MS if an IME never delivers ACTION_UP.
+        heldRepeatUntilMs = uptimeMs() + REMOTE_IME_HOLD_MAX_MS
+        val delayMs = if (isOsRepeat) REMOTE_IME_HOLD_TAKEOVER_DELAY_MS else initialDelayMs
+        postHoldTick(delayMs, heldRepeatRunnable)
+    }
+
+    private fun postHoldTick(delayMs: Long, runnable: Runnable) {
+        if (scheduleHoldTick != null) {
+            scheduleHoldTick.invoke(delayMs, runnable)
+        } else {
+            mainHandler?.postDelayed(runnable, delayMs)
+        }
     }
 
     private fun rememberCommittedPrintableEcho(added: String) {
@@ -1736,6 +1868,125 @@ internal class RemoteImeController(
 
     private fun trimBufferIfOversized(s: String): String =
         if (s.length <= REMOTE_IME_BUFFER_MAX_CHARS) s else s.takeLast(REMOTE_IME_BUFFER_MAX_CHARS / 2)
+}
+
+internal const val REMOTE_IME_HOLD_INITIAL_DELAY_MS = 400L
+internal const val REMOTE_IME_HARDWARE_HOLD_TAKEOVER_DELAY_MS = 550L
+internal const val REMOTE_IME_HOLD_TAKEOVER_DELAY_MS = 120L
+internal const val REMOTE_IME_HOLD_REPEAT_INTERVAL_MS = 60L
+internal const val REMOTE_IME_HOLD_MAX_MS = 5_000L
+private const val REMOTE_IME_MAX_UNBACKED_DELETE = 64
+
+private fun isSoftImeKeyEvent(native: AndroidKeyEvent): Boolean =
+    (native.flags and AndroidKeyEvent.FLAG_SOFT_KEYBOARD) != 0 ||
+        native.deviceId == KeyCharacterMap.VIRTUAL_KEYBOARD
+
+private fun isRepeatableImeSpecialKey(key: Key): Boolean = when (key) {
+    Key.Delete,
+    Key.DirectionLeft,
+    Key.DirectionRight,
+    Key.DirectionUp,
+    Key.DirectionDown,
+    Key.PageUp,
+    Key.PageDown,
+    Key.MoveHome,
+    Key.MoveEnd,
+    -> true
+    else -> false
+}
+
+/**
+ * Wraps Compose's `BasicTextField` [InputConnection] so `deleteSurroundingText`
+ * and `deleteSurroundingTextInCodePoints` forward backspaces to the remote
+ * host even after the mirrored local buffer drains to empty (matching
+ * `termlib` `ImeInputView`'s empty-buffer delete contract).
+ */
+internal class RemoteImeDeleteFallbackInputConnection(
+    target: InputConnection,
+    private val onUnbackedBackspace: (Int) -> Unit,
+) : InputConnectionWrapper(target, false) {
+
+    private var batchDepth: Int = 0
+    private var pendingBatchChars: Int = 0
+    private var pendingBatchCodePoints: Int = 0
+
+    override fun beginBatchEdit(): Boolean {
+        batchDepth++
+        return super.beginBatchEdit()
+    }
+
+    override fun endBatchEdit(): Boolean {
+        val result = super.endBatchEdit()
+        if (batchDepth > 0) batchDepth--
+        if (batchDepth == 0) {
+            pendingBatchChars = 0
+            pendingBatchCodePoints = 0
+        }
+        return result
+    }
+
+    override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {
+        recordBatchText(text)
+        return super.commitText(text, newCursorPosition)
+    }
+
+    override fun setComposingText(text: CharSequence?, newCursorPosition: Int): Boolean {
+        recordBatchText(text)
+        return super.setComposingText(text, newCursorPosition)
+    }
+
+    private fun recordBatchText(text: CharSequence?) {
+        if (batchDepth <= 0 || text.isNullOrEmpty()) return
+        pendingBatchChars += text.length
+        pendingBatchCodePoints += Character.codePointCount(text, 0, text.length)
+    }
+
+    override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean =
+        handleDelete(beforeLength, afterLength, inCodePoints = false) {
+            super.deleteSurroundingText(beforeLength, afterLength)
+        }
+
+    override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean =
+        handleDelete(beforeLength, afterLength, inCodePoints = true) {
+            super.deleteSurroundingTextInCodePoints(beforeLength, afterLength)
+        }
+
+    private fun handleDelete(
+        beforeLength: Int,
+        afterLength: Int,
+        inCodePoints: Boolean,
+        callSuper: () -> Boolean,
+    ): Boolean {
+        if (beforeLength == 0 && afterLength == 0) {
+            callSuper()
+            onUnbackedBackspace(1)
+            return true
+        }
+        val unbacked = if (beforeLength > 0) {
+            val requested = beforeLength.coerceAtMost(REMOTE_IME_MAX_UNBACKED_DELETE)
+            val before = getTextBeforeCursor(
+                if (inCodePoints) (requested * 2).coerceAtMost(REMOTE_IME_MAX_UNBACKED_DELETE * 2) else requested,
+                0,
+            )
+            val backedFromField = when {
+                before.isNullOrEmpty() -> 0
+                inCodePoints -> Character.codePointCount(before, 0, before.length)
+                else -> before.length
+            }
+            val backedPending = if (inCodePoints) pendingBatchCodePoints else pendingBatchChars
+            val missing = (requested - (backedFromField + backedPending)).coerceAtLeast(0)
+            pendingBatchChars = (pendingBatchChars - requested).coerceAtLeast(0)
+            pendingBatchCodePoints = (pendingBatchCodePoints - requested).coerceAtLeast(0)
+            missing
+        } else {
+            0
+        }
+        val superResult = callSuper()
+        if (unbacked > 0) {
+            onUnbackedBackspace(unbacked)
+        }
+        return superResult || unbacked > 0
+    }
 }
 
 /**
@@ -1790,6 +2041,7 @@ internal fun resolvePrintableImeCodePoint(event: AndroidKeyEvent): Int {
  * forwarding `sendKeyEvent` digits/symbols/capitals and suppressing duplicate
  * `commitText` + `KeyEvent` echoes (#606).
  */
+@OptIn(ExperimentalComposeUiApi::class)
 @Composable
 fun RemoteDesktopImeField(
     focusRequester: FocusRequester,
@@ -1812,10 +2064,35 @@ fun RemoteDesktopImeField(
     val currentReleaseModifiers by rememberUpdatedState(releaseActiveModifiers)
     val currentOnPreviewKey by rememberUpdatedState(onPreviewKey)
 
+    DisposableEffect(controller) {
+        onDispose { controller.cancelHeldKeyRepeat() }
+    }
+
+    val deleteFallbackInterceptor = remember(controller) {
+        PlatformTextInputInterceptor { request, nextSession ->
+            val wrappedRequest = PlatformTextInputMethodRequest { outAttrs ->
+                outAttrs.imeOptions = outAttrs.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                val baseConn = request.createInputConnection(outAttrs)
+                outAttrs.imeOptions = outAttrs.imeOptions or EditorInfo.IME_FLAG_NO_PERSONALIZED_LEARNING
+                RemoteImeDeleteFallbackInputConnection(baseConn) { count ->
+                    controller.cancelHeldKeyRepeat()
+                    repeat(count) { currentOnBackspace() }
+                    currentReleaseModifiers()
+                }
+            }
+            nextSession.startInputMethod(wrappedRequest)
+        }
+    }
+
     val fieldModifier = Modifier
         .size(1.dp)
         .focusRequester(focusRequester)
-        .onFocusChanged { onFieldFocusChanged(it.isFocused) }
+        .onFocusChanged { focusState ->
+            if (!focusState.isFocused) {
+                controller.cancelHeldKeyRepeat()
+            }
+            onFieldFocusChanged(focusState.isFocused)
+        }
         .onPreviewKeyEvent { event ->
             val handled = controller.onPreviewKeyEvent(
                 event = event,
@@ -1825,6 +2102,9 @@ fun RemoteDesktopImeField(
                 onTypeText = currentOnTypeText,
                 releaseActiveModifiers = currentReleaseModifiers,
                 onSpecialKey = currentOnPreviewKey,
+                onBufferChanged = { updated ->
+                    textFieldValue = TextFieldValue(updated, TextRange(updated.length))
+                },
             )
             if (textFieldValue.text != controller.text) {
                 textFieldValue = TextFieldValue(controller.text, TextRange(controller.text.length))
@@ -1833,29 +2113,31 @@ fun RemoteDesktopImeField(
         }
 
     PrivateKeyboard {
-        BasicTextField(
-            value = textFieldValue,
-            onValueChange = { newValue ->
-                val synced = controller.onValueChanged(
-                    newText = newValue.text,
-                    hasActiveModifier = currentHasActiveModifier,
-                    onBackspace = currentOnBackspace,
-                    onTypeChar = currentOnTypeChar,
-                    onTypeText = currentOnTypeText,
-                    releaseActiveModifiers = currentReleaseModifiers,
-                )
-                textFieldValue = if (synced == newValue.text) {
-                    newValue
-                } else {
-                    TextFieldValue(synced, TextRange(synced.length))
-                }
-            },
-            keyboardOptions = KeyboardOptions(
-                capitalization = KeyboardCapitalization.None,
-                autoCorrectEnabled = false,
-            ),
-            modifier = fieldModifier,
-        )
+        InterceptPlatformTextInput(interceptor = deleteFallbackInterceptor) {
+            BasicTextField(
+                value = textFieldValue,
+                onValueChange = { newValue ->
+                    val synced = controller.onValueChanged(
+                        newText = newValue.text,
+                        hasActiveModifier = currentHasActiveModifier,
+                        onBackspace = currentOnBackspace,
+                        onTypeChar = currentOnTypeChar,
+                        onTypeText = currentOnTypeText,
+                        releaseActiveModifiers = currentReleaseModifiers,
+                    )
+                    textFieldValue = if (synced == newValue.text) {
+                        newValue
+                    } else {
+                        TextFieldValue(synced, TextRange(synced.length))
+                    }
+                },
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.None,
+                    autoCorrectEnabled = false,
+                ),
+                modifier = fieldModifier,
+            )
+        }
     }
 }
 

@@ -2,6 +2,8 @@ package sh.haven.core.ui
 
 import android.os.Looper
 import android.view.KeyEvent as AndroidKeyEvent
+import android.view.inputmethod.BaseInputConnection
+import android.view.inputmethod.InputConnection
 import androidx.compose.ui.input.key.KeyEvent
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -10,6 +12,7 @@ import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 import org.robolectric.Shadows.shadowOf
+import java.time.Duration
 
 /**
  * Regression suite for #606: soft-keyboard number bar (`0`–`9`), shifted
@@ -42,12 +45,16 @@ class RemoteImeControllerTest {
             keyCode: Int,
             metaState: Int = 0,
             repeat: Int = 0,
+            flags: Int = 0,
+            deviceId: Int = 0,
             specialHandler: ((KeyEvent) -> Boolean)? = { ev ->
                 events += "special:${ev.nativeKeyEvent.action}:${ev.nativeKeyEvent.keyCode}"
                 true
             },
         ): Boolean = controller.onPreviewKeyEvent(
-            event = KeyEvent(AndroidKeyEvent(0L, 0L, action, keyCode, repeat, metaState)),
+            event = KeyEvent(
+                AndroidKeyEvent(0L, 0L, action, keyCode, repeat, metaState, deviceId, 0, flags),
+            ),
             hasActiveModifier = hasActiveModifier,
             onBackspace = { events += "BS" },
             onTypeChar = { events += "char:$it" },
@@ -57,6 +64,7 @@ class RemoteImeControllerTest {
                 hasActiveModifier = false
             },
             onSpecialKey = specialHandler,
+            onBufferChanged = { updated -> events += "buf:$updated" },
         )
 
         fun tapKey(keyCode: Int, metaState: Int = 0) {
@@ -221,5 +229,130 @@ class RemoteImeControllerTest {
             h.events,
         )
         assertEquals("", h.controller.text)
+    }
+
+    @Test
+    fun heldSoftBackspaceRepeatsUntilReleasedWithoutOverfiringOnShortTap() {
+        val h = Harness()
+        // Normal tap released at 200ms emits only one BS.
+        assertTrue(h.sendKey(AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_DEL, flags = AndroidKeyEvent.FLAG_SOFT_KEYBOARD))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+        assertTrue(h.sendKey(AndroidKeyEvent.ACTION_UP, AndroidKeyEvent.KEYCODE_DEL, flags = AndroidKeyEvent.FLAG_SOFT_KEYBOARD))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+        assertEquals(listOf("BS"), h.events)
+
+        // Hold past 400ms initial delay + 2 repeat intervals (60ms each) on empty buffer.
+        h.events.clear()
+        h.commit("a")
+        h.events.clear()
+        assertTrue(h.sendKey(AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_DEL, flags = AndroidKeyEvent.FLAG_SOFT_KEYBOARD))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(REMOTE_IME_HOLD_INITIAL_DELAY_MS + 130))
+        assertTrue(h.sendKey(AndroidKeyEvent.ACTION_UP, AndroidKeyEvent.KEYCODE_DEL, flags = AndroidKeyEvent.FLAG_SOFT_KEYBOARD))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(300))
+
+        val bsCount = h.events.count { it == "BS" }
+        assertEquals("expected initial down + 3 hold repeats, got ${h.events}", 4, bsCount)
+        assertEquals("", h.controller.text)
+    }
+
+    @Test
+    fun nativeRepeatEventsDeferFallbackAndTakeoverStopsAtMaxCeiling() {
+        val h = Harness()
+        // OS delivers native repeats at 50ms intervals -> fallback takeover (120ms) stays deferred.
+        assertTrue(h.sendKey(AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_DEL))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(400))
+        assertTrue(h.sendKey(AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_DEL, repeat = 1))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+        assertTrue(h.sendKey(AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_DEL, repeat = 2))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(50))
+        assertTrue(h.sendKey(AndroidKeyEvent.ACTION_UP, AndroidKeyEvent.KEYCODE_DEL))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(200))
+        assertEquals(listOf("BS", "BS", "BS"), h.events)
+
+        // Unattended hold (no ACTION_UP ever arrives) stops cleanly at REMOTE_IME_HOLD_MAX_MS.
+        h.events.clear()
+        assertTrue(h.sendKey(AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_DEL, flags = AndroidKeyEvent.FLAG_SOFT_KEYBOARD))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(REMOTE_IME_HOLD_MAX_MS + 500))
+        val countAtCeiling = h.events.count { it == "BS" }
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(500))
+        assertEquals("repeat must stop after ceiling", countAtCeiling, h.events.count { it == "BS" })
+    }
+
+    @Test
+    fun heldSoftImeArrowRepeatsWhilePhysicalArrowReliesOnRemoteHold() {
+        val h = Harness()
+        // Soft-IME arrow repeats via fallback timer while held.
+        assertTrue(
+            h.sendKey(
+                AndroidKeyEvent.ACTION_DOWN,
+                AndroidKeyEvent.KEYCODE_DPAD_LEFT,
+                flags = AndroidKeyEvent.FLAG_SOFT_KEYBOARD,
+            ),
+        )
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(REMOTE_IME_HOLD_INITIAL_DELAY_MS + 65))
+        assertTrue(
+            h.sendKey(
+                AndroidKeyEvent.ACTION_UP,
+                AndroidKeyEvent.KEYCODE_DPAD_LEFT,
+                flags = AndroidKeyEvent.FLAG_SOFT_KEYBOARD,
+            ),
+        )
+        val softDowns = h.events.count { it == "special:${AndroidKeyEvent.ACTION_DOWN}:${AndroidKeyEvent.KEYCODE_DPAD_LEFT}" }
+        assertEquals(3, softDowns)
+
+        // Physical arrow key relies on remote onKeyDown/onKeyUp hold, so no synthetic timer fires.
+        h.events.clear()
+        assertTrue(h.sendKey(AndroidKeyEvent.ACTION_DOWN, AndroidKeyEvent.KEYCODE_DPAD_RIGHT, flags = 0, deviceId = 2))
+        shadowOf(Looper.getMainLooper()).idleFor(Duration.ofMillis(REMOTE_IME_HOLD_INITIAL_DELAY_MS + 200))
+        assertTrue(h.sendKey(AndroidKeyEvent.ACTION_UP, AndroidKeyEvent.KEYCODE_DPAD_RIGHT, flags = 0, deviceId = 2))
+        val physDowns = h.events.count { it == "special:${AndroidKeyEvent.ACTION_DOWN}:${AndroidKeyEvent.KEYCODE_DPAD_RIGHT}" }
+        assertEquals(1, physDowns)
+    }
+
+    @Test
+    fun deleteFallbackInputConnectionForwardsUnbackedSurroundingDeletes() {
+        var beforeText = ""
+        val emitted = mutableListOf<Int>()
+        val target = object : BaseInputConnection(
+            android.view.View(org.robolectric.RuntimeEnvironment.getApplication()),
+            false,
+        ) {
+            override fun getTextBeforeCursor(n: Int, flags: Int): CharSequence = beforeText.takeLast(n)
+            override fun deleteSurroundingText(beforeLength: Int, afterLength: Int): Boolean {
+                val drop = beforeLength.coerceAtMost(beforeText.length)
+                beforeText = beforeText.dropLast(drop)
+                return true
+            }
+            override fun deleteSurroundingTextInCodePoints(beforeLength: Int, afterLength: Int): Boolean {
+                beforeText = ""
+                return true
+            }
+        }
+        val wrapper = RemoteImeDeleteFallbackInputConnection(target) { count -> emitted += count }
+
+        // Empty buffer: deleteSurroundingText(1, 0) and (0, 0) each emit 1 unbacked backspace.
+        assertTrue(wrapper.deleteSurroundingText(1, 0))
+        assertTrue(wrapper.deleteSurroundingText(0, 0))
+        assertEquals(listOf(1, 1), emitted)
+
+        // Partially backed buffer ("a", delete 3): only 2 unbacked deletions emitted alongside buffer edit.
+        emitted.clear()
+        beforeText = "a"
+        assertTrue(wrapper.deleteSurroundingText(3, 0))
+        assertEquals(listOf(2), emitted)
+
+        // Compound batch with commitText + deleteSurroundingText does not emit spurious unbacked backspace.
+        emitted.clear()
+        beforeText = ""
+        wrapper.beginBatchEdit()
+        wrapper.commitText("x", 1)
+        wrapper.deleteSurroundingText(1, 0)
+        wrapper.endBatchEdit()
+        assertEquals(emptyList<Int>(), emitted)
+
+        // Code-point deletion on empty buffer also forwards unbacked count.
+        beforeText = ""
+        assertTrue(wrapper.deleteSurroundingTextInCodePoints(2, 0))
+        assertEquals(listOf(2), emitted)
     }
 }

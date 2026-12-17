@@ -1605,6 +1605,9 @@ internal class RemoteImeController(
         }
         if (deleted > 0) {
             repeat(deleted) { onBackspace() }
+            if (added == null) {
+                releaseActiveModifiers()
+            }
         }
         if (added != null) {
             rememberCommittedPrintableEcho(added)
@@ -1909,6 +1912,7 @@ internal class RemoteImeDeleteFallbackInputConnection(
     private var batchDepth: Int = 0
     private var pendingBatchChars: Int = 0
     private var pendingBatchCodePoints: Int = 0
+    private var pendingSoftDelUp: Boolean = false
 
     override fun beginBatchEdit(): Boolean {
         batchDepth++
@@ -1923,6 +1927,55 @@ internal class RemoteImeDeleteFallbackInputConnection(
             pendingBatchCodePoints = 0
         }
         return result
+    }
+
+    override fun sendKeyEvent(event: AndroidKeyEvent): Boolean {
+        val hasCtrlAltMeta = (event.metaState and (
+            AndroidKeyEvent.META_CTRL_MASK or
+                AndroidKeyEvent.META_ALT_MASK or
+                AndroidKeyEvent.META_META_MASK
+            )) != 0
+        if (!hasCtrlAltMeta &&
+            event.keyCode == AndroidKeyEvent.KEYCODE_DEL &&
+            isSoftImeKeyEvent(event)
+        ) {
+            when (event.action) {
+                AndroidKeyEvent.ACTION_DOWN -> {
+                    // Route soft-IME Backspace through deleteSurroundingText instead of
+                    // forwarding KEYCODE_DEL into Compose BasicTextField: externally syncing
+                    // TextFieldValue from onPreviewKeyEvent forces InputMethodManager.restartInput()
+                    // ~15 ms later and aborts Gboard's held-Backspace repeat loop.
+                    pendingSoftDelUp = true
+                    beginBatchEdit()
+                    return try {
+                        deleteSurroundingText(1, 0)
+                    } finally {
+                        endBatchEdit()
+                    }
+                }
+                AndroidKeyEvent.ACTION_UP -> {
+                    if (pendingSoftDelUp) {
+                        pendingSoftDelUp = false
+                        return true
+                    }
+                }
+                @Suppress("DEPRECATION")
+                AndroidKeyEvent.ACTION_MULTIPLE -> {
+                    val count = event.repeatCount.coerceIn(1, REMOTE_IME_MAX_UNBACKED_DELETE)
+                    beginBatchEdit()
+                    return try {
+                        var handled = false
+                        repeat(count) {
+                            if (deleteSurroundingText(1, 0)) handled = true
+                        }
+                        handled
+                    } finally {
+                        endBatchEdit()
+                    }
+                }
+            }
+        }
+        return super.sendKeyEvent(event)
     }
 
     override fun commitText(text: CharSequence?, newCursorPosition: Int): Boolean {

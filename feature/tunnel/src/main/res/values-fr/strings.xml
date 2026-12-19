@@ -22,6 +22,13 @@
     <string name="tunnel_tailscale_authkey_label">Clé d\'authentification (tskey-auth-…)</string>
     <string name="tunnel_tailscale_control_url_label">URL du plan de contrôle (facultative)</string>
     <string name="tunnel_tailscale_control_url_help">Laissez vide pour le controlplane hébergé de Tailscale. Indiquez une URL Headscale pour un serveur de coordination auto-hébergé.</string>
+    <string name="tunnel_tailscale_exit_node_label">Nœud de sortie (facultatif)</string>
+    <string name="tunnel_tailscale_exit_node_help">Achemine le trafic quittant le tailnet via un nœud de sortie Tailscale. Le choix s\'applique à la prochaine connexion. La récupération rejoint brièvement le tailnet comme appareil temporaire.</string>
+    <string name="tunnel_tailscale_exit_node_none">Aucun (direct)</string>
+    <string name="tunnel_tailscale_exit_node_fetch">Récupérer les nœuds de sortie</string>
+    <string name="tunnel_tailscale_exit_node_loading">Récupération des nœuds de sortie…</string>
+    <string name="tunnel_tailscale_exit_node_current">Actuel : %1$s</string>
+    <string name="tunnel_tailscale_exit_node_offline">hors ligne</string>
     <string name="tunnel_netbird_help">Générez une clé de configuration dans le tableau de bord NetBird (Setup Keys → Ajouter une clé). Haven rejoint votre réseau à la première utilisation puis réutilise l\'état du pair ; une clé à usage unique suffit donc. Les clés réutilisables permettent de se reconnecter après une réinstallation.</string>
     <string name="tunnel_netbird_setup_key_label">Clé de configuration (setup key)</string>
     <string name="tunnel_netbird_management_url_label">URL de gestion (facultatif)</string>

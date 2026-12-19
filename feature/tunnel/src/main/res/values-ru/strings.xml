@@ -29,6 +29,13 @@
     <string name="tunnel_tailscale_authkey_label">Ключ аутентификации (tskey-auth-…)</string>
     <string name="tunnel_tailscale_control_url_label">URL управляющего сервера (необязательно)</string>
     <string name="tunnel_tailscale_control_url_help">Оставьте пустым для размещённого управляющего сервера Tailscale. Укажите URL Headscale для самостоятельно размещённого сервера координации.</string>
+    <string name="tunnel_tailscale_exit_node_label">Узел выхода (необязательно)</string>
+    <string name="tunnel_tailscale_exit_node_help">Маршрутизирует трафик, покидающий tailnet, через узел выхода Tailscale. Выбор применяется при следующем подключении. Получение списка временно присоединяется к tailnet как временное устройство.</string>
+    <string name="tunnel_tailscale_exit_node_none">Нет (напрямую)</string>
+    <string name="tunnel_tailscale_exit_node_fetch">Получить узлы выхода</string>
+    <string name="tunnel_tailscale_exit_node_loading">Получение узлов выхода…</string>
+    <string name="tunnel_tailscale_exit_node_current">Текущий: %1$s</string>
+    <string name="tunnel_tailscale_exit_node_offline">не в сети</string>
     <string name="tunnel_netbird_help">Создайте ключ настройки в панели NetBird (Setup Keys → Add setup key). Haven присоединяется к вашей сети при первом использовании и затем переиспользует состояние узла, поэтому достаточно одноразового ключа. Многоразовые ключи позволяют переподключиться после переустановки.</string>
     <string name="tunnel_netbird_setup_key_label">Ключ настройки</string>
     <string name="tunnel_netbird_management_url_label">URL управления (необязательно)</string>

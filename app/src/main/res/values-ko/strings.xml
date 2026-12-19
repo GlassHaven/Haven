@@ -162,6 +162,7 @@
     <string name="app_agent_egress_scheme">스킴: %1$s</string>
     <string name="app_agent_egress_allow_once">한 번 허용</string>
     <string name="app_agent_egress_allow_session">세션 동안 허용</string>
+    <string name="app_agent_disable_mcp">MCP 비활성화</string>
 
     <!-- Present / app window overlay -->
     <string name="app_present_app_missing_details">앱 창에 연결 정보가 없습니다.</string>

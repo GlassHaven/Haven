@@ -29,6 +29,13 @@
     <string name="tunnel_tailscale_authkey_label">Auth key (tskey-auth-…)</string>
     <string name="tunnel_tailscale_control_url_label">Control plane URL (वैकल्पिक)</string>
     <string name="tunnel_tailscale_control_url_help">Tailscale के होस्टेड controlplane के लिए खाली छोड़ें। स्व-होस्टेड coordination सर्वर के लिए Headscale URL पर सेट करें।</string>
+    <string name="tunnel_tailscale_exit_node_label">एग्ज़िट नोड (वैकल्पिक)</string>
+    <string name="tunnel_tailscale_exit_node_help">tailnet से बाहर जाने वाले ट्रैफ़िक को Tailscale एग्ज़िट नोड के माध्यम से रूट करें। यह पसंद अगले कनेक्ट पर लागू होती है। फ़ेच करने से एक अस्थायी डिवाइस के रूप में tailnet में क्षणिक रूप से शामिल होते हैं।</string>
+    <string name="tunnel_tailscale_exit_node_none">कोई नहीं (सीधा)</string>
+    <string name="tunnel_tailscale_exit_node_fetch">एग्ज़िट नोड्स प्राप्त करें</string>
+    <string name="tunnel_tailscale_exit_node_loading">एग्ज़िट नोड्स प्राप्त किए जा रहे हैं…</string>
+    <string name="tunnel_tailscale_exit_node_current">वर्तमान: %1$s</string>
+    <string name="tunnel_tailscale_exit_node_offline">ऑफ़लाइन</string>
     <string name="tunnel_netbird_help">NetBird डैशबोर्ड में एक setup key बनाएं (Setup Keys → Add setup key)। Haven पहली बार उपयोग पर आपके नेटवर्क से जुड़ता है और उसके बाद peer state का पुनः उपयोग करता है, इसलिए एक बार उपयोग होने वाली key ही काफी है। पुनः उपयोग योग्य key से पुनर्स्थापना के बाद दोबारा कनेक्ट हुआ जा सकता है।</string>
     <string name="tunnel_netbird_setup_key_label">Setup key</string>
     <string name="tunnel_netbird_management_url_label">Management URL (वैकल्पिक)</string>

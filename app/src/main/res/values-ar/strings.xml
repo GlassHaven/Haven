@@ -154,6 +154,7 @@
     <string name="app_agent_egress_scheme">النظام: %1$s</string>
     <string name="app_agent_egress_allow_once">السماح مرة واحدة</string>
     <string name="app_agent_egress_allow_session">السماح للجلسة</string>
+    <string name="app_agent_disable_mcp">تعطيل MCP</string>
     <string name="app_present_app_missing_details">نافذة التطبيق تفتقر إلى تفاصيل الاتصال.</string>
     <string name="app_present_dismiss">إغلاق</string>
     <string name="app_present_image_shared_cd">صورة مشاركة من الوكيل</string>

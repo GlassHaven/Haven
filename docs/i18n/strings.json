@@ -5827,7 +5827,19 @@
      "en": "Disable MCP",
      "comment": "Agent consent sheet",
      "args": [],
-     "t": {}
+     "t": {
+      "ar": "تعطيل MCP",
+      "bn": "MCP অক্ষম করুন",
+      "de": "MCP deaktivieren",
+      "es": "Desactivar MCP",
+      "fr": "Désactiver MCP",
+      "hi": "MCP अक्षम करें",
+      "ja": "MCP を無効化",
+      "ko": "MCP 비활성화",
+      "pt": "Desativar MCP",
+      "ru": "Отключить MCP",
+      "zh": "禁用 MCP"
+     }
     },
     {
      "name": "app_present_app_missing_details",
@@ -56964,35 +56976,95 @@
      "en": "Exit node (optional)",
      "comment": "Add tunnel dialog",
      "args": [],
-     "t": {}
+     "t": {
+      "ar": "عقدة الخروج (اختياري)",
+      "bn": "এক্সিট নোড (ঐচ্ছিক)",
+      "de": "Exit-Knoten (optional)",
+      "es": "Nodo de salida (opcional)",
+      "fr": "Nœud de sortie (facultatif)",
+      "hi": "एग्ज़िट नोड (वैकल्पिक)",
+      "ja": "Exit ノード（任意）",
+      "ko": "익스 노드 (선택 사항)",
+      "pt": "Nó de saída (opcional)",
+      "ru": "Узел выхода (необязательно)",
+      "zh": "出口节点（可选）"
+     }
     },
     {
      "name": "tunnel_tailscale_exit_node_help",
      "en": "Route traffic leaving the tailnet through a Tailscale exit node. The choice applies on the next connect. Fetching joins the tailnet briefly as a temporary device.",
      "comment": "Add tunnel dialog",
      "args": [],
-     "t": {}
+     "t": {
+      "ar": "وجّه حركة المرور التي تغادر tailnet عبر عقدة خروج من Tailscale. يسري الاختيار عند الاتصال التالي. يؤدي الجلب إلى الانضمام مؤقتًا إلى tailnet كجهاز مؤقت.",
+      "bn": "tailnet থেকে বের হওয়া ট্রাফিককে Tailscale এক্সিট নোডের মাধ্যমে রুট করুন। পরের সংযোগে এই পছন্দটি প্রযোজ্য হবে। ফেচ করার সময় ক্ষণিকের জন্য একটি সাময়িক ডিভাইস হিসেবে tailnet-এ যোগ দেওয়া হয়।",
+      "de": "Richte den Traffic, der das Tailnet verlässt, über einen Tailscale-Exit-Knoten. Die Wahl gilt beim nächsten Verbinden. Das Abrufen tritt dem Tailnet kurz als temporäres Gerät bei.",
+      "es": "Enruta el tráfico que sale del tailnet a través de un nodo de salida de Tailscale. La selección se aplica en la próxima conexión. Obtener los nodos une brevemente el tailnet como un dispositivo temporal.",
+      "fr": "Achemine le trafic quittant le tailnet via un nœud de sortie Tailscale. Le choix s\\'applique à la prochaine connexion. La récupération rejoint brièvement le tailnet comme appareil temporaire.",
+      "hi": "tailnet से बाहर जाने वाले ट्रैफ़िक को Tailscale एग्ज़िट नोड के माध्यम से रूट करें। यह पसंद अगले कनेक्ट पर लागू होती है। फ़ेच करने से एक अस्थायी डिवाइस के रूप में tailnet में क्षणिक रूप से शामिल होते हैं।",
+      "ja": "tailnet から出るトラフィックを Tailscale の Exit ノード経由でルーティングします。選択は次回の接続時に適用されます。取得中は一時デバイスとして短時間 tailnet に参加します。",
+      "ko": "tailnet에서 나가는 트래픽을 Tailscale 익스 노드로 라우팅합니다. 선택한 내용은 다음 연결 시 적용됩니다. 가져오기 작업은 임시 장치로 잠시 tailnet에 참여합니다.",
+      "pt": "Roteia o tráfego que sai do tailnet por meio de um nó de saída do Tailscale. A escolha é aplicada na próxima conexão. A obtenção une-se brevemente ao tailnet como um dispositivo temporário.",
+      "ru": "Маршрутизирует трафик, покидающий tailnet, через узел выхода Tailscale. Выбор применяется при следующем подключении. Получение списка временно присоединяется к tailnet как временное устройство.",
+      "zh": "通过 Tailscale 出口节点路由离开 tailnet 的流量。该选择在下次连接时生效。获取操作会作为临时设备短暂加入 tailnet。"
+     }
     },
     {
      "name": "tunnel_tailscale_exit_node_none",
      "en": "None (direct)",
      "comment": "Add tunnel dialog",
      "args": [],
-     "t": {}
+     "t": {
+      "ar": "لا شيء (مباشر)",
+      "bn": "কিছুই নয় (সরাসরি)",
+      "de": "Keine (direkt)",
+      "es": "Ninguno (directo)",
+      "fr": "Aucun (direct)",
+      "hi": "कोई नहीं (सीधा)",
+      "ja": "なし（ダイレクト）",
+      "ko": "없음(직접)",
+      "pt": "Nenhum (direto)",
+      "ru": "Нет (напрямую)",
+      "zh": "无（直连）"
+     }
     },
     {
      "name": "tunnel_tailscale_exit_node_fetch",
      "en": "Fetch exit nodes",
      "comment": "Add tunnel dialog",
      "args": [],
-     "t": {}
+     "t": {
+      "ar": "جلب عقد الخروج",
+      "bn": "এক্সিট নোড আনুন",
+      "de": "Exit-Knoten abrufen",
+      "es": "Obtener nodos de salida",
+      "fr": "Récupérer les nœuds de sortie",
+      "hi": "एग्ज़िट नोड्स प्राप्त करें",
+      "ja": "Exit ノードを取得",
+      "ko": "익스 노드 가져오기",
+      "pt": "Obter nós de saída",
+      "ru": "Получить узлы выхода",
+      "zh": "获取出口节点"
+     }
     },
     {
      "name": "tunnel_tailscale_exit_node_loading",
      "en": "Fetching exit nodes…",
      "comment": "Add tunnel dialog",
      "args": [],
-     "t": {}
+     "t": {
+      "ar": "جارٍ جلب عقد الخروج…",
+      "bn": "এক্সিট নোড আনা হচ্ছে…",
+      "de": "Exit-Knoten werden abgerufen…",
+      "es": "Obteniendo nodos de salida…",
+      "fr": "Récupération des nœuds de sortie…",
+      "hi": "एग्ज़िट नोड्स प्राप्त किए जा रहे हैं…",
+      "ja": "Exit ノードを取得中…",
+      "ko": "익스 노드 가져오는 중…",
+      "pt": "Obtendo nós de saída…",
+      "ru": "Получение узлов выхода…",
+      "zh": "正在获取出口节点…"
+     }
     },
     {
      "name": "tunnel_tailscale_exit_node_current",
@@ -57001,14 +57073,38 @@
      "args": [
       "%1$s"
      ],
-     "t": {}
+     "t": {
+      "ar": "الحالي: %1$s",
+      "bn": "বর্তমান: %1$s",
+      "de": "Aktuell: %1$s",
+      "es": "Actual: %1$s",
+      "fr": "Actuel : %1$s",
+      "hi": "वर्तमान: %1$s",
+      "ja": "現在: %1$s",
+      "ko": "현재: %1$s",
+      "pt": "Atual: %1$s",
+      "ru": "Текущий: %1$s",
+      "zh": "当前：%1$s"
+     }
     },
     {
      "name": "tunnel_tailscale_exit_node_offline",
      "en": "offline",
      "comment": "Add tunnel dialog",
      "args": [],
-     "t": {}
+     "t": {
+      "ar": "غير متصل",
+      "bn": "অফলাইন",
+      "de": "offline",
+      "es": "sin conexión",
+      "fr": "hors ligne",
+      "hi": "ऑफ़लाइन",
+      "ja": "オフライン",
+      "ko": "오프라인",
+      "pt": "offline",
+      "ru": "не в сети",
+      "zh": "离线"
+     }
     },
     {
      "name": "tunnel_netbird_help",

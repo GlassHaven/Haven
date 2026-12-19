@@ -158,6 +158,7 @@
     <string name="app_agent_egress_scheme">Esquema: %1$s</string>
     <string name="app_agent_egress_allow_once">Permitir una vez</string>
     <string name="app_agent_egress_allow_session">Permitir sesión</string>
+    <string name="app_agent_disable_mcp">Desactivar MCP</string>
 
     <!-- Agent presentation -->
     <string name="app_present_app_missing_details">Faltan los detalles de conexión de la ventana de app.</string>

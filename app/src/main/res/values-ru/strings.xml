@@ -158,6 +158,7 @@
     <string name="app_agent_egress_scheme">Схема: %1$s</string>
     <string name="app_agent_egress_allow_once">Разрешить один раз</string>
     <string name="app_agent_egress_allow_session">Разрешить на сеанс</string>
+    <string name="app_agent_disable_mcp">Отключить MCP</string>
 
     <!-- Present / media overlay -->
     <string name="app_present_app_missing_details">В окне приложения отсутствуют данные подключения.</string>

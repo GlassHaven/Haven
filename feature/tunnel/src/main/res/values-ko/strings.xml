@@ -22,6 +22,13 @@
     <string name="tunnel_tailscale_authkey_label">Auth 키 (tskey-auth-…)</string>
     <string name="tunnel_tailscale_control_url_label">제어 평면 URL (선택 사항)</string>
     <string name="tunnel_tailscale_control_url_help">Tailscale의 호스팅 제어 평면을 사용하려면 비워 두세요. 자체 호스팅 조정 서버를 사용하려면 Headscale URL을 입력하세요.</string>
+    <string name="tunnel_tailscale_exit_node_label">익스 노드 (선택 사항)</string>
+    <string name="tunnel_tailscale_exit_node_help">tailnet에서 나가는 트래픽을 Tailscale 익스 노드로 라우팅합니다. 선택한 내용은 다음 연결 시 적용됩니다. 가져오기 작업은 임시 장치로 잠시 tailnet에 참여합니다.</string>
+    <string name="tunnel_tailscale_exit_node_none">없음(직접)</string>
+    <string name="tunnel_tailscale_exit_node_fetch">익스 노드 가져오기</string>
+    <string name="tunnel_tailscale_exit_node_loading">익스 노드 가져오는 중…</string>
+    <string name="tunnel_tailscale_exit_node_current">현재: %1$s</string>
+    <string name="tunnel_tailscale_exit_node_offline">오프라인</string>
     <string name="tunnel_netbird_help">NetBird 대시보드에서 설정 키를 생성하세요 (Setup Keys → Add setup key). Haven은 처음 사용할 때 네트워크에 참여하고 이후에는 피어 상태를 재사용하므로 일회용 키로 충분합니다. 재사용 가능한 키를 사용하면 재설치 후 다시 연결할 수 있습니다.</string>
     <string name="tunnel_netbird_setup_key_label">설정 키</string>
     <string name="tunnel_netbird_management_url_label">관리 URL (선택 사항)</string>

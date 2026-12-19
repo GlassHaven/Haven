@@ -22,6 +22,13 @@
     <string name="tunnel_tailscale_authkey_label">مفتاح المصادقة (tskey-auth-…)</string>
     <string name="tunnel_tailscale_control_url_label">رابط مستوى التحكم (اختياري)</string>
     <string name="tunnel_tailscale_control_url_help">اتركه فارغًا لمستوى التحكم المستضاف من Tailscale. اضبطه على رابط Headscale لخادم تنسيق ذاتي الاستضافة.</string>
+    <string name="tunnel_tailscale_exit_node_label">عقدة الخروج (اختياري)</string>
+    <string name="tunnel_tailscale_exit_node_help">وجّه حركة المرور التي تغادر tailnet عبر عقدة خروج من Tailscale. يسري الاختيار عند الاتصال التالي. يؤدي الجلب إلى الانضمام مؤقتًا إلى tailnet كجهاز مؤقت.</string>
+    <string name="tunnel_tailscale_exit_node_none">لا شيء (مباشر)</string>
+    <string name="tunnel_tailscale_exit_node_fetch">جلب عقد الخروج</string>
+    <string name="tunnel_tailscale_exit_node_loading">جارٍ جلب عقد الخروج…</string>
+    <string name="tunnel_tailscale_exit_node_current">الحالي: %1$s</string>
+    <string name="tunnel_tailscale_exit_node_offline">غير متصل</string>
     <string name="tunnel_netbird_help">أنشئ مفتاح إعداد في لوحة NetBird (Setup Keys → Add setup key). ينضم Haven إلى شبكتك عند أول استخدام ويعيد استخدام حالة العقدة بعد ذلك، لذا يكفي مفتاح للاستخدام مرة واحدة. المفاتيح القابلة لإعادة الاستخدام تتيح لك إعادة الاتصال بعد إعادة التثبيت.</string>
     <string name="tunnel_netbird_setup_key_label">مفتاح الإعداد</string>
     <string name="tunnel_netbird_management_url_label">رابط الإدارة (اختياري)</string>

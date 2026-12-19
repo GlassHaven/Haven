@@ -169,6 +169,36 @@ class TunnelViewModelTest {
     }
 
     @Test
+    fun updateTailscale_exitNodeId_roundTripsBlob() = runTest {
+        val existing = existingRow(TunnelConfigType.TAILSCALE)
+        coEvery { repository.getById("t1") } returns existing
+        val saved = slot<TunnelConfig>()
+        coEvery { repository.save(capture(saved)) } just runs
+
+        viewModel.updateTailscaleConfig("t1", "New Label", "tskey-auth-x", "", " nodeID1234 ")
+        advanceUntilIdle()
+
+        // #985: the exit-node selection rides through the blob, trimmed.
+        val parsed = TailscaleConfigBlob.parse(saved.captured.configText)
+        assertEquals("tskey-auth-x", parsed.authKey)
+        assertEquals("", parsed.controlURL)
+        assertEquals("nodeID1234", parsed.exitNodeID)
+    }
+
+    @Test
+    fun addTailscale_exitNodeId_savedInBlob() = runTest {
+        val saved = slot<TunnelConfig>()
+        coEvery { repository.save(capture(saved)) } just runs
+
+        viewModel.addTailscaleConfig("Home", "tskey-auth-x", "", "nodeID1234")
+        advanceUntilIdle()
+
+        val parsed = TailscaleConfigBlob.parse(saved.captured.configText)
+        assertEquals("nodeID1234", parsed.exitNodeID)
+        assertEquals("TAILSCALE", saved.captured.type)
+    }
+
+    @Test
     fun updateNetbird_badManagementUrl_setsErrorAndSkipsSave() = runTest {
         coEvery { repository.getById("t1") } returns existingRow(TunnelConfigType.NETBIRD)
 

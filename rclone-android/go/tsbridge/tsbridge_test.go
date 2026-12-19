@@ -9,6 +9,7 @@ import (
 	"time"
 
 	dns "golang.org/x/net/dns/dnsmessage"
+	"tailscale.com/ipn/ipnstate"
 )
 
 // buildAResponse builds a DNS response for qname carrying one A record for addr.
@@ -212,6 +213,38 @@ func TestPickTailscaleAddrPrefersIPv4FallbackIPv6(t *testing.T) {
 	}
 	if got := pickTailscaleAddr(netip.Addr{}, netip.Addr{}); got != "" {
 		t.Errorf("got %q, want empty", got)
+	}
+}
+
+// TestFilterExitNodes covers the #985 dropdown source: only peers
+// carrying ExitNodeOption survive, fields flatten to gomobile-safe
+// strings, and results are sorted by hostname for a stable dropdown
+// order (same filter as `tailscale exit-node list`).
+func TestFilterExitNodesFiltersAndSorts(t *testing.T) {
+	peers := []*ipnstate.PeerStatus{
+		{ID: "nodeZ", HostName: "zeta", DNSName: "zeta.example.ts.net", Online: true, ExitNodeOption: true},
+		{ID: "nodeA", HostName: "alpha", DNSName: "alpha.example.ts.net", Online: false, ExitNodeOption: true},
+		{ID: "nodeNo", HostName: "middle", ExitNodeOption: false}, // not offered as exit
+		nil,                                                       // never from a live map; guard anyway
+	}
+	got := filterExitNodes(peers)
+	if len(got) != 2 {
+		t.Fatalf("filterExitNodes = %d entries, want 2", len(got))
+	}
+	if got[0].ID != "nodeA" || got[0].HostName != "alpha" || got[0].DNSName != "alpha.example.ts.net" || got[0].Online {
+		t.Errorf("got[0] = %+v, want alpha/offline flattened", got[0])
+	}
+	if got[1].ID != "nodeZ" || got[1].HostName != "zeta" || got[1].DNSName != "zeta.example.ts.net" || !got[1].Online {
+		t.Errorf("got[1] = %+v, want zeta/online flattened", got[1])
+	}
+}
+
+func TestFilterExitNodesEmpty(t *testing.T) {
+	if got := filterExitNodes(nil); len(got) != 0 {
+		t.Errorf("filterExitNodes(nil) = %v, want empty", got)
+	}
+	if got := filterExitNodes([]*ipnstate.PeerStatus{nil}); len(got) != 0 {
+		t.Errorf("filterExitNodes with nil peer = %v, want empty", got)
 	}
 }
 

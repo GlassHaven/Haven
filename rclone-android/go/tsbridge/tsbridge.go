@@ -29,18 +29,25 @@ import "C"
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/netip"
 	"os"
+	"sort"
 	"strconv"
 	"sync"
 	"time"
 	"unsafe"
 
+	"tailscale.com/client/local"
+	"tailscale.com/ipn"
+	"tailscale.com/ipn/ipnstate"
+	"tailscale.com/ipn/store/mem"
 	"tailscale.com/net/netmon"
+	"tailscale.com/tailcfg"
 	"tailscale.com/tsnet"
 
 	dns "golang.org/x/net/dns/dnsmessage"
@@ -285,6 +292,15 @@ type UDPRead struct {
 // plane and Headscale share the same control protocol, so the same
 // tsnet client speaks both — see #124, mcbalaam (Headscale users).
 //
+// exitNodeID selects a tailnet exit node for this tunnel's non-tailnet
+// traffic (#985); empty means direct. The preference is re-applied on
+// every start — set when non-empty, cleared when empty — so the
+// persisted tunnel config stays the source of truth even though tsnet
+// keeps prefs in the state dir. When non-empty the node must be present
+// in the netmap and offering exit capability, otherwise StartTunnel
+// fails: a tunnel that silently routed direct (or blackholed on a
+// garbage id) would misrepresent the user's choice.
+//
 // Blocks until authenticated AND the peer map has been received, so a
 // subsequent Dial to a MagicDNS name works first-try. Internal timeout
 // is 60 s — first-run authkey consumption + control-plane handshake +
@@ -296,7 +312,7 @@ type UDPRead struct {
 // tsnet's internal logs route through Go's default logger which
 // gomobile surfaces under logcat's "GoLog" tag, so a stuck handshake
 // or DERP failure is diagnosable without a separate debug build.
-func StartTunnel(authKey, stateDir, hostname, controlURL string) (*TunnelHandle, error) {
+func StartTunnel(authKey, stateDir, hostname, controlURL, exitNodeID string) (*TunnelHandle, error) {
 	if authKey == "" {
 		return nil, errors.New("authkey required")
 	}
@@ -340,7 +356,220 @@ func StartTunnel(authKey, stateDir, hostname, controlURL string) (*TunnelHandle,
 		_ = srv.Close()
 		return nil, fmt.Errorf("tsnet wait-for-peers: %w", err)
 	}
+	// Exit node (#985) rides on the local client the peer-map wait
+	// already opened. Applied after the netmap is up so the validation
+	// below can see peers; failure here is fatal — the handle is closed
+	// rather than returned with a silently-unapplied (or wrongly
+	// applied) exit node.
+	if err := applyExitNode(ctx, srv, exitNodeID); err != nil {
+		_ = srv.Close()
+		return nil, fmt.Errorf("exit node: %w", err)
+	}
 	return &TunnelHandle{srv: srv}, nil
+}
+
+// applyExitNode sets or clears the exit-node preference on a running
+// server, per the recipe documented in the tsnet package doc
+// ("Using an exit node"): EditPrefs with ExitNodeIDSet. Always run
+// (set-or-clear) so a state dir carrying a stale preference cannot keep
+// routing traffic after the user clears the field.
+//
+// Setting validates against the netmap first (the node must exist and
+// carry ExitNodeOption — the same filter `tailscale exit-node list`
+// uses). Unknown or non-exit ids fail closed with a labelled error
+// instead of installing a blackhole route that looks connected.
+func applyExitNode(ctx context.Context, srv *tsnet.Server, exitNodeID string) error {
+	lc, err := srv.LocalClient()
+	if err != nil {
+		return fmt.Errorf("LocalClient: %w", err)
+	}
+	if exitNodeID != "" {
+		if err := waitForExitNode(ctx, lc, tailcfg.StableNodeID(exitNodeID)); err != nil {
+			return err
+		}
+	}
+	if _, err := lc.EditPrefs(ctx, &ipn.MaskedPrefs{
+		Prefs:         ipn.Prefs{ExitNodeID: tailcfg.StableNodeID(exitNodeID)},
+		ExitNodeIDSet: true,
+	}); err != nil {
+		return fmt.Errorf("EditPrefs(exitNodeID=%q): %w", exitNodeID, err)
+	}
+	return nil
+}
+
+// waitForExitNode polls the netmap until the given node appears, then
+// requires it to offer exit capability. A just-joined node receives
+// peers incrementally after Up() returns, so an immediate Status can
+// legitimately miss an exit node that is about to show up; the poll
+// lets the netmap converge, with a bounded grace so a genuinely wrong
+// selection fails with a labelled error rather than the full tunnel
+// timeout.
+func waitForExitNode(ctx context.Context, lc *local.Client, id tailcfg.StableNodeID) error {
+	deadline := time.Now().Add(20 * time.Second)
+	for {
+		if st, err := lc.Status(ctx); err == nil {
+			for _, ps := range st.Peer {
+				if ps == nil || ps.ID != id {
+					continue
+				}
+				if !ps.ExitNodeOption {
+					return fmt.Errorf("exit node %s does not offer exit capability (re-advertise it as an exit node in the tailnet admin console)", id)
+				}
+				return nil
+			}
+		}
+		if time.Now().After(deadline) {
+			return fmt.Errorf("exit node %s not found in the tailnet netmap; refresh the exit node list and pick again", id)
+		}
+		select {
+		case <-ctx.Done():
+			return fmt.Errorf("exit node lookup: %w", ctx.Err())
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+}
+
+// ExitNodeInfo is one tailnet node that can serve as an exit node:
+// the flattening of the ipnstate.PeerStatus subset the tunnel editor's
+// dropdown needs (#985). ipnstate types are not bindable across JNI
+// (views slices, netip.Addr, unexported key structs), and gobind does
+// not map slice-of-struct returns either — [ListExitNodes] marshals
+// these to JSON, which the Kotlin side parses.
+type ExitNodeInfo struct {
+	ID       string `json:"id"`
+	HostName string `json:"hostName"`
+	DNSName  string `json:"dnsName"`
+	Online   bool   `json:"online"`
+}
+
+// filterExitNodes keeps the peers offering exit capability and sorts
+// them by hostname for a stable dropdown order. Same filter as
+// `tailscale exit-node list`.
+func filterExitNodes(peers []*ipnstate.PeerStatus) []ExitNodeInfo {
+	out := make([]ExitNodeInfo, 0, len(peers))
+	for _, ps := range peers {
+		if ps == nil || !ps.ExitNodeOption {
+			continue
+		}
+		out = append(out, ExitNodeInfo{
+			ID:       string(ps.ID),
+			HostName: ps.HostName,
+			DNSName:  ps.DNSName,
+			Online:   ps.Online,
+		})
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].HostName < out[j].HostName })
+	return out
+}
+
+// peerStatuses flattens a Status's peer map into a slice for
+// [filterExitNodes].
+func peerStatuses(st *ipnstate.Status) []*ipnstate.PeerStatus {
+	if st == nil {
+		return nil
+	}
+	out := make([]*ipnstate.PeerStatus, 0, len(st.Peer))
+	for _, ps := range st.Peer {
+		out = append(out, ps)
+	}
+	return out
+}
+
+// ListExitNodes joins the tailnet as a short-lived ephemeral node and
+// returns the nodes offering exit capability as a JSON array (fields:
+// id, hostName, dnsName, online), for the tunnel editor's exit-node
+// dropdown (#985). controlURL follows StartTunnel's semantics (empty =
+// Tailscale's hosted control plane).
+//
+// JSON rather than []ExitNodeInfo because gobind does not bind
+// slice-of-struct returns — it silently drops the function. Strings
+// and errors are the safe boundary.
+//
+// The ephemeral server registers no persistent node identity: a
+// temporary device ("haven-exitnode-list") appears in the admin console
+// for the duration of the call and goes away when it closes. Nothing is
+// persisted locally either — Dir and the log dir point at the temp dir
+// this call removes, and the state store is in-memory (supported for
+// Ephemeral nodes). With Dir unset, tsnet resolves os.UserConfigDir()
+// and MkdirAll's it even for an ephemeral server; on Android that lands
+// outside the app's writable area (found on-device during #985 testing).
+// Joining from inside the tailnet is the only way to see exit
+// capability — there is no control-plane API reachable with an authkey
+// alone. Blocks for up to ~45 s (join + a short netmap-convergence
+// grace); call from a background thread.
+//
+// baseDir must be an app-writable directory (on Android, pass
+// context.cacheDir — the process default /data/local/tmp is not
+// writable by apps). A short-lived tsbridge-exitnodes-* subdir is
+// created inside it and removed on return.
+func ListExitNodes(authKey, controlURL, baseDir string) (string, error) {
+	if authKey == "" {
+		return "", errors.New("authkey required")
+	}
+	if baseDir == "" {
+		return "", errors.New("base directory required")
+	}
+	// Same HyperOS guard as StartTunnel (#866): tsnet's log policy
+	// needs a writable dir; point it at the temp dir this call
+	// removes anyway.
+	if err := os.MkdirAll(baseDir, 0o700); err != nil {
+		return "", fmt.Errorf("create base dir: %w", err)
+	}
+	tmpDir, err := os.MkdirTemp(baseDir, "tsbridge-exitnodes-")
+	if err != nil {
+		return "", fmt.Errorf("create temp dir: %w", err)
+	}
+	defer os.RemoveAll(tmpDir)
+	if err := os.Setenv("TS_LOGS_DIR", tmpDir); err != nil {
+		return "", fmt.Errorf("set TS_LOGS_DIR: %w", err)
+	}
+	srv := &tsnet.Server{
+		AuthKey:    authKey,
+		ControlURL: controlURL,
+		Hostname:   "haven-exitnode-list",
+		Ephemeral:  true,
+		Dir:        tmpDir,
+		Store:      &mem.Store{},
+		Logf:       tsnetLogf,
+		UserLogf:   tsnetLogf,
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 45*time.Second)
+	defer cancel()
+	if _, err := srv.Up(ctx); err != nil {
+		_ = srv.Close()
+		return "", fmt.Errorf("tsnet.Up (exit node list): %w", err)
+	}
+	defer srv.Close()
+	lc, err := srv.LocalClient()
+	if err != nil {
+		return "", fmt.Errorf("LocalClient: %w", err)
+	}
+	// Peers arrive incrementally after Up(); an immediate Status can
+	// legitimately show an empty netmap. Wait briefly for peers so a
+	// tailnet that HAS exit nodes is not reported as empty, then take
+	// the first status that either has peers or exhausts the grace.
+	deadline := time.Now().Add(10 * time.Second)
+	var st *ipnstate.Status
+	for {
+		s, err := lc.Status(ctx)
+		if err == nil && (len(s.Peer) > 0 || time.Now().After(deadline)) {
+			st = s
+			break
+		}
+		if err != nil && time.Now().After(deadline) {
+			return "", fmt.Errorf("status (exit node list): %w", err)
+		}
+		select {
+		case <-ctx.Done():
+			return "", fmt.Errorf("exit node list: %w", ctx.Err())
+		case <-time.After(500 * time.Millisecond):
+		}
+	}
+	data, err := json.Marshal(filterExitNodes(peerStatuses(st)))
+	if err != nil {
+		return "", fmt.Errorf("marshal exit nodes: %w", err)
+	}
+	return string(data), nil
 }
 
 // tsnetLogf pipes tsnet's internal log lines through Go's default

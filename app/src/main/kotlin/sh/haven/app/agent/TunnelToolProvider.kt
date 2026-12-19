@@ -44,6 +44,7 @@ internal class TunnelToolProvider(
                 string("wireguardUnderlayNetwork", "Optional physical Android network to bind WireGuard underlay UDP sockets and endpoint DNS resolution to when the phone's default route points elsewhere (#876): WIFI, CELLULAR, or ETHERNET (omit or DEFAULT for system default route).")
                 string("tailscaleAuthKey", "Tailscale single-use authkey (tskey-auth-...). Required when type=TAILSCALE.")
                 string("tailscaleControlUrl", "Self-hosted Headscale coordination URL. Optional — empty defaults to controlplane.tailscale.com.")
+                string("tailscaleExitNodeId", "Stable node id of a tailnet exit node to route this tunnel traffic out through (#985). Optional — empty means direct. Fetch candidates with the Tailscale exit-node list in the app dialog, or from `tailscale exit-node list` on any tailnet device.")
                 string("netbirdSetupKey", "NetBird setup key from the NetBird dashboard. Required when type=NETBIRD.")
                 string("netbirdManagementUrl", "Self-hosted NetBird management URL (https://...). Optional — empty defaults to the hosted management.")
                 boolean("netbirdRosenpass", "Enable NetBird's post-quantum Rosenpass key exchange for this tunnel. Optional, default false; turn on when the peers you connect to require it.")
@@ -210,7 +211,8 @@ internal class TunnelToolProvider(
                     throw IllegalArgumentException("tailscaleAuthKey required for TAILSCALE type")
                 }
                 val controlUrl = args.optString("tailscaleControlUrl")
-                sh.haven.core.tunnel.TailscaleConfigBlob(authKey, controlUrl).encode()
+                val exitNodeId = args.optString("tailscaleExitNodeId")
+                sh.haven.core.tunnel.TailscaleConfigBlob(authKey, controlUrl, exitNodeId).encode()
             }
             TunnelConfigType.NETBIRD -> {
                 val setupKey = args.optString("netbirdSetupKey")

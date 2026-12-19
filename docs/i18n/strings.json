@@ -56960,6 +56960,57 @@
      }
     },
     {
+     "name": "tunnel_tailscale_exit_node_label",
+     "en": "Exit node (optional)",
+     "comment": "Add tunnel dialog",
+     "args": [],
+     "t": {}
+    },
+    {
+     "name": "tunnel_tailscale_exit_node_help",
+     "en": "Route traffic leaving the tailnet through a Tailscale exit node. The choice applies on the next connect. Fetching joins the tailnet briefly as a temporary device.",
+     "comment": "Add tunnel dialog",
+     "args": [],
+     "t": {}
+    },
+    {
+     "name": "tunnel_tailscale_exit_node_none",
+     "en": "None (direct)",
+     "comment": "Add tunnel dialog",
+     "args": [],
+     "t": {}
+    },
+    {
+     "name": "tunnel_tailscale_exit_node_fetch",
+     "en": "Fetch exit nodes",
+     "comment": "Add tunnel dialog",
+     "args": [],
+     "t": {}
+    },
+    {
+     "name": "tunnel_tailscale_exit_node_loading",
+     "en": "Fetching exit nodes…",
+     "comment": "Add tunnel dialog",
+     "args": [],
+     "t": {}
+    },
+    {
+     "name": "tunnel_tailscale_exit_node_current",
+     "en": "Current: %1$s",
+     "comment": "Add tunnel dialog",
+     "args": [
+      "%1$s"
+     ],
+     "t": {}
+    },
+    {
+     "name": "tunnel_tailscale_exit_node_offline",
+     "en": "offline",
+     "comment": "Add tunnel dialog",
+     "args": [],
+     "t": {}
+    },
+    {
      "name": "tunnel_netbird_help",
      "en": "Generate a setup key in the NetBird dashboard (Setup Keys → Add setup key). Haven joins your network on first use and reuses the peer state after that, so a one-time key is fine. Reusable keys let you reconnect after reinstall.",
      "comment": "Add tunnel dialog",

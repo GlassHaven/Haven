@@ -26,12 +26,24 @@ import sh.haven.core.tunnel.StunnelConfigBlob
 import sh.haven.core.tunnel.StunnelTrustMode
 import sh.haven.core.tunnel.StunnelTunnel
 import sh.haven.core.tunnel.StunnelUpstreamMode
+import sh.haven.core.tunnel.TailscaleExitNode
 import sh.haven.core.tunnel.TunnelForwardProtocol
 import sh.haven.core.tunnel.TunnelManager
 import sh.haven.core.tunnel.TunnelPortForwardManager
 import sh.haven.core.tunnel.TunnelPortForwardRule
 import java.util.concurrent.TimeUnit
 import javax.inject.Inject
+
+/**
+ * Exit-node candidates for the Tailscale dialog's dropdown (#985):
+ * [loading] while the ephemeral tailnet join runs, [nodes] once the
+ * fetch succeeded, [error] with the labelled failure when it did not.
+ */
+data class TailscaleExitNodeList(
+    val loading: Boolean = false,
+    val nodes: List<TailscaleExitNode> = emptyList(),
+    val error: String? = null,
+)
 
 /**
  * Backs the "Tunnels" management screen. List/add/edit/delete tunnel
@@ -43,7 +55,7 @@ class TunnelViewModel @Inject constructor(
     private val repository: TunnelConfigRepository,
     private val connectionLogRepository: ConnectionLogRepository,
     private val httpClient: OkHttpClient,
-    tunnelManager: TunnelManager,
+    private val tunnelManager: TunnelManager,
     private val anyConnectSessions: AnyConnectSessionController,
     private val portForwardManager: TunnelPortForwardManager,
 ) : ViewModel() {
@@ -86,6 +98,36 @@ class TunnelViewModel @Inject constructor(
 
     /** Whether PRoot shells/desktops auto-export `ALL_PROXY` when a tunnel SOCKS5 proxy is up. */
     val autoProxyGuests: StateFlow<Boolean> = portForwardManager.autoProxyGuests
+
+    /** Exit-node candidates fetched for the Tailscale dropdown (#985). */
+    private val _tailscaleExitNodes = MutableStateFlow(TailscaleExitNodeList())
+    val tailscaleExitNodes: StateFlow<TailscaleExitNodeList> = _tailscaleExitNodes.asStateFlow()
+
+    /**
+     * Fetch the tailnet's exit nodes for the dropdown. The native listing
+     * joins as a short-lived ephemeral node, so a temporary device
+     * ("haven-exitnode-list") briefly appears in the tailnet admin console
+     * — triggered by an explicit tap only, never automatically.
+     */
+    fun fetchTailscaleExitNodes(authKey: String, controlURL: String) {
+        if (authKey.isBlank()) {
+            _tailscaleExitNodes.value = TailscaleExitNodeList(error = "Auth key is required")
+            return
+        }
+        _tailscaleExitNodes.value = TailscaleExitNodeList(loading = true)
+        viewModelScope.launch {
+            _tailscaleExitNodes.value = try {
+                TailscaleExitNodeList(nodes = tunnelManager.listTailscaleExitNodes(authKey.trim(), controlURL.trim()))
+            } catch (e: Exception) {
+                TailscaleExitNodeList(error = e.message ?: "Failed to list exit nodes")
+            }
+        }
+    }
+
+    /** Clears a fetched (or failed) list when the dialog inputs change materially. */
+    fun resetTailscaleExitNodes() {
+        _tailscaleExitNodes.value = TailscaleExitNodeList()
+    }
 
     /**
      * Connect a standalone tunnel directly from the Tunnels screen (#792) so
@@ -484,8 +526,13 @@ class TunnelViewModel @Inject constructor(
      * [controlURL] points at a self-hosted Headscale (or other compatible)
      * coordination server, e.g. "https://headscale.example.com". Leave
      * blank for the default Tailscale control plane (#124, mcbalaam).
+     *
+     * [exitNodeID] selects a tailnet exit node for the tunnel's non-tailnet
+     * traffic (#985); blank means direct. Opaque string — no validation
+     * beyond trimming; the Go side fails a start when the id is not a
+     * known exit-capable node.
      */
-    fun addTailscaleConfig(label: String, authKey: String, controlURL: String = "") {
+    fun addTailscaleConfig(label: String, authKey: String, controlURL: String = "", exitNodeID: String = "") {
         if (label.isBlank()) {
             _error.value = "Label is required"
             return
@@ -507,6 +554,7 @@ class TunnelViewModel @Inject constructor(
         val blob = sh.haven.core.tunnel.TailscaleConfigBlob(
             authKey = authKey.trim(),
             controlURL = trimmedUrl,
+            exitNodeID = exitNodeID.trim(),
         )
         save(label, TunnelConfigType.TAILSCALE, blob.encode())
     }
@@ -752,8 +800,8 @@ class TunnelViewModel @Inject constructor(
         update(id, label, encoded.toByteArray(Charsets.UTF_8))
     }
 
-    /** Edit an existing Tailscale tunnel's label / authkey / control plane (#666). */
-    fun updateTailscaleConfig(id: String, label: String, authKey: String, controlURL: String = "") {
+    /** Edit an existing Tailscale tunnel's label / authkey / control plane / exit node (#666, #985). */
+    fun updateTailscaleConfig(id: String, label: String, authKey: String, controlURL: String = "", exitNodeID: String = "") {
         if (label.isBlank()) {
             _error.value = "Label is required"
             return
@@ -773,6 +821,7 @@ class TunnelViewModel @Inject constructor(
         val blob = sh.haven.core.tunnel.TailscaleConfigBlob(
             authKey = authKey.trim(),
             controlURL = trimmedUrl,
+            exitNodeID = exitNodeID.trim(),
         )
         update(id, label, blob.encode())
     }

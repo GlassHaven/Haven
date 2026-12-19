@@ -2123,6 +2123,7 @@ Add a new WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN, AnyConnect, stunnel
 - `stunnelVerifyHostname` (boolean) — Verify X.509 SAN/CN against stunnelSni (or stunnelServer host) in CUSTOM_CA mode. Optional, default true.
 - `tailscaleAuthKey` (string) — Tailscale single-use authkey (tskey-auth-...). Required when type=TAILSCALE.
 - `tailscaleControlUrl` (string) — Self-hosted Headscale coordination URL. Optional — empty defaults to controlplane.tailscale.com.
+- `tailscaleExitNodeId` (string) — Stable node id of a tailnet exit node to route this tunnel traffic out through (#985). Optional — empty means direct. Fetch candidates with the Tailscale exit-node list in the app dialog, or from `tailscale exit-node list` on any tailnet device.
 - `wireguardUnderlayNetwork` (string) — Optional physical Android network to bind WireGuard underlay UDP sockets and endpoint DNS resolution to when the phone's default route points elsewhere (#876): WIFI, CELLULAR, or ETHERNET (omit or DEFAULT for system default route).
 - `yggdrasilGroupPassword` (string) — Yggdrasil group password for a private sub-network. Optional — empty permits public connectivity; set the same password on all group members.
 - `yggdrasilIfMTU` (integer) — Yggdrasil mesh MTU. Optional — 0 uses the yggdrasil default (65535); minimum 1280.

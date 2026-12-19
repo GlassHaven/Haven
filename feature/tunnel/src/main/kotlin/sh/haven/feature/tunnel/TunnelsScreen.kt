@@ -81,6 +81,7 @@ import sh.haven.core.tunnel.StunnelConfigBlob
 import sh.haven.core.tunnel.StunnelTrustMode
 import sh.haven.core.tunnel.StunnelUpstreamMode
 import sh.haven.core.tunnel.TailscaleConfigBlob
+import sh.haven.core.tunnel.TailscaleExitNode
 import sh.haven.core.tunnel.UnderlayNetworkPreference
 import sh.haven.core.tunnel.WireguardUnderlayConfig
 import sh.haven.core.tunnel.YggdrasilConfigBlob
@@ -123,6 +124,7 @@ fun TunnelsScreen(
     val forwardRuleErrors by viewModel.forwardRuleErrors.collectAsState()
     val autoProxyGuests by viewModel.autoProxyGuests.collectAsState()
     val stunnelProbeState by viewModel.stunnelProbeState.collectAsState()
+    val tailscaleExitNodes by viewModel.tailscaleExitNodes.collectAsState()
     val error by viewModel.error.collectAsState()
     val message by viewModel.message.collectAsState()
 
@@ -311,16 +313,20 @@ fun TunnelsScreen(
             carrierTunnels = tunnels.filter { it.typeEnum != TunnelConfigType.CLOUDFLARE_ACCESS },
             onDismiss = {
                 viewModel.resetStunnelProbe()
+                viewModel.resetTailscaleExitNodes()
                 showAddDialog = false
             },
             stunnelProbeState = stunnelProbeState,
             onProbeStunnel = viewModel::probeStunnel,
+            tailscaleExitNodes = tailscaleExitNodes,
+            onFetchExitNodes = { key, url -> viewModel.fetchTailscaleExitNodes(key, url) },
+            onResetExitNodes = viewModel::resetTailscaleExitNodes,
             onSubmitWireguard = { label, configText, underlayNetwork ->
                 viewModel.addWireguardConfig(label, configText, underlayNetwork)
                 showAddDialog = false
             },
-            onSubmitTailscale = { label, authKey, controlUrl ->
-                viewModel.addTailscaleConfig(label, authKey, controlUrl)
+            onSubmitTailscale = { label, authKey, controlUrl, exitNodeId ->
+                viewModel.addTailscaleConfig(label, authKey, controlUrl, exitNodeId)
                 showAddDialog = false
             },
             onSubmitNetbird = { label, setupKey, managementUrl, rosenpass, underlayTunnelId ->
@@ -355,17 +361,21 @@ fun TunnelsScreen(
                 },
                 onDismiss = {
                     viewModel.resetStunnelProbe()
+                    viewModel.resetTailscaleExitNodes()
                     editTarget = null
                     pendingEditId = null
                 },
                 stunnelProbeState = stunnelProbeState,
                 onProbeStunnel = viewModel::probeStunnel,
+                tailscaleExitNodes = tailscaleExitNodes,
+                onFetchExitNodes = { key, url -> viewModel.fetchTailscaleExitNodes(key, url) },
+                onResetExitNodes = viewModel::resetTailscaleExitNodes,
                 onSubmitWireguard = { label, configText, underlayNetwork ->
                     viewModel.updateWireguardConfig(existing.id, label, configText, underlayNetwork)
                     editTarget = null; pendingEditId = null
                 },
-                onSubmitTailscale = { label, authKey, controlUrl ->
-                    viewModel.updateTailscaleConfig(existing.id, label, authKey, controlUrl)
+                onSubmitTailscale = { label, authKey, controlUrl, exitNodeId ->
+                    viewModel.updateTailscaleConfig(existing.id, label, authKey, controlUrl, exitNodeId)
                     editTarget = null; pendingEditId = null
                 },
                 onSubmitNetbird = { label, setupKey, managementUrl, rosenpass, underlayTunnelId ->
@@ -797,8 +807,11 @@ private fun AddTunnelDialog(
     onDismiss: () -> Unit,
     stunnelProbeState: TunnelViewModel.StunnelProbeUiState = TunnelViewModel.StunnelProbeUiState.Idle,
     onProbeStunnel: (form: StunnelForm, verifyTrust: Boolean, onPinFetched: ((String) -> Unit)?) -> Unit = { _, _, _ -> },
+    tailscaleExitNodes: TailscaleExitNodeList = TailscaleExitNodeList(),
+    onFetchExitNodes: (authKey: String, controlUrl: String) -> Unit = { _, _ -> },
+    onResetExitNodes: () -> Unit = {},
     onSubmitWireguard: (label: String, configText: String, underlayNetwork: String) -> Unit,
-    onSubmitTailscale: (label: String, authKey: String, controlUrl: String) -> Unit,
+    onSubmitTailscale: (label: String, authKey: String, controlUrl: String, exitNodeId: String) -> Unit,
     onSubmitNetbird: (label: String, setupKey: String, managementUrl: String, rosenpass: Boolean, underlayTunnelId: String) -> Unit,
     onSubmitYggdrasil: (label: String, peers: String, privateKey: String, listen: String, ifMTU: Int, groupPassword: String, underlayTunnelId: String) -> Unit,
     onSubmitOpenVpn: (label: String, ovpnConfigText: String, username: String, password: String) -> Unit,
@@ -837,6 +850,17 @@ private fun AddTunnelDialog(
                 .orEmpty(),
         )
     }
+    var exitNodeId by remember {
+        mutableStateOf(
+            existing?.takeIf { it.typeEnum == TunnelConfigType.TAILSCALE }
+                ?.let { runCatching { TailscaleConfigBlob.parse(it.configText) }.getOrNull()?.exitNodeID }
+                .orEmpty(),
+        )
+    }
+    // The fetched list reflects one tailnet; the dialog authkey / control
+    // URL may pick a different one. Drop the list whenever the inputs
+    // change so a stale tailnet node cannot linger in the dropdown.
+    LaunchedEffect(authKey, controlUrl) { onResetExitNodes() }
     var setupKey by remember {
         mutableStateOf(
             existing?.takeIf { it.typeEnum == TunnelConfigType.NETBIRD }
@@ -1081,43 +1105,56 @@ private fun AddTunnelDialog(
                     }
                 }
                 TunnelConfigType.TAILSCALE -> {
-                    Text(
-                        stringResource(R.string.tunnel_tailscale_help),
-                        style = MaterialTheme.typography.bodySmall,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    )
-                    sh.haven.core.ui.PasswordField(
-                        value = authKey,
-                        onValueChange = { authKey = it },
-                        label = stringResource(R.string.tunnel_tailscale_authkey_label),
-                        modifier = Modifier.fillMaxWidth(),
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                        ),
-                    )
-                    OutlinedTextField(
-                        value = controlUrl,
-                        onValueChange = { controlUrl = it },
-                        label = { Text(stringResource(R.string.tunnel_tailscale_control_url_label)) },
-                        placeholder = {
-                            Text(
-                                "https://headscale.example.com",
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .weight(1f)
+                            .verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.tunnel_tailscale_help),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        sh.haven.core.ui.PasswordField(
+                            value = authKey,
+                            onValueChange = { authKey = it },
+                            label = stringResource(R.string.tunnel_tailscale_authkey_label),
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
                                 fontFamily = FontFamily.Monospace,
-                            )
-                        },
-                        supportingText = {
-                            Text(
-                                stringResource(R.string.tunnel_tailscale_control_url_help),
-                                style = MaterialTheme.typography.bodySmall,
-                            )
-                        },
-                        singleLine = true,
-                        modifier = Modifier.fillMaxWidth(),
-                        textStyle = MaterialTheme.typography.bodyMedium.copy(
-                            fontFamily = FontFamily.Monospace,
-                        ),
-                    )
-                    androidx.compose.foundation.layout.Spacer(Modifier.weight(1f))
+                            ),
+                        )
+                        OutlinedTextField(
+                            value = controlUrl,
+                            onValueChange = { controlUrl = it },
+                            label = { Text(stringResource(R.string.tunnel_tailscale_control_url_label)) },
+                            placeholder = {
+                                Text(
+                                    "https://headscale.example.com",
+                                    fontFamily = FontFamily.Monospace,
+                                )
+                            },
+                            supportingText = {
+                                Text(
+                                    stringResource(R.string.tunnel_tailscale_control_url_help),
+                                    style = MaterialTheme.typography.bodySmall,
+                                )
+                            },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                fontFamily = FontFamily.Monospace,
+                            ),
+                        )
+                        TailscaleExitNodeDropdown(
+                            selectedId = exitNodeId,
+                            state = tailscaleExitNodes,
+                            onSelect = { exitNodeId = it },
+                            onFetch = { onFetchExitNodes(authKey, controlUrl) },
+                        )
+                    }
                 }
                 TunnelConfigType.NETBIRD -> {
                     Column(
@@ -1405,7 +1442,7 @@ private fun AddTunnelDialog(
                             TunnelConfigType.WIREGUARD ->
                                 onSubmitWireguard(label, configText, wgUnderlayNetwork)
                             TunnelConfigType.TAILSCALE ->
-                                onSubmitTailscale(label, authKey, controlUrl)
+                                onSubmitTailscale(label, authKey, controlUrl, exitNodeId)
                             TunnelConfigType.NETBIRD ->
                                 onSubmitNetbird(label, setupKey, managementUrl, rosenpass, netbirdUnderlayTunnelId)
                             TunnelConfigType.YGGDRASIL ->
@@ -1438,6 +1475,112 @@ private fun tunnelTypeLabel(t: TunnelConfigType): String =
         TunnelConfigType.STUNNEL -> "stunnel (TLS)"
         TunnelConfigType.CLOUDFLARE_ACCESS -> "Cloudflare Tunnel"
     }
+
+/**
+ * Exit-node picker for the Tailscale form (#985). Shows the fetched
+ * tailnet exit nodes, but also keeps the saved selection visible (as
+ * "Current: <id>") before any fetch so edit-mode prefill survives.
+ * Fetching is an explicit tap — the listing joins the tailnet as an
+ * ephemeral node, so it must not happen automatically.
+ */
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+private fun TailscaleExitNodeDropdown(
+    selectedId: String,
+    state: TailscaleExitNodeList,
+    onSelect: (String) -> Unit,
+    onFetch: () -> Unit,
+) {
+    var expanded by remember { mutableStateOf(false) }
+    val noneLabel = stringResource(R.string.tunnel_tailscale_exit_node_none)
+    val selectedNode = state.nodes.firstOrNull { it.id == selectedId }
+    val selectedLabel = when {
+        selectedId.isBlank() -> noneLabel
+        selectedNode != null -> tailscaleExitNodeLabel(selectedNode)
+        else -> stringResource(R.string.tunnel_tailscale_exit_node_current, selectedId)
+    }
+    Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+        ExposedDropdownMenuBox(
+            expanded = expanded,
+            onExpandedChange = { expanded = it },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            OutlinedTextField(
+                value = selectedLabel,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text(stringResource(R.string.tunnel_tailscale_exit_node_label)) },
+                supportingText = {
+                    Text(
+                        stringResource(R.string.tunnel_tailscale_exit_node_help),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded) },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            )
+            ExposedDropdownMenu(
+                expanded = expanded,
+                onDismissRequest = { expanded = false },
+            ) {
+                DropdownMenuItem(
+                    text = { Text(noneLabel) },
+                    onClick = {
+                        onSelect("")
+                        expanded = false
+                    },
+                )
+                state.nodes.forEach { node ->
+                    DropdownMenuItem(
+                        text = { Text(tailscaleExitNodeLabel(node)) },
+                        onClick = {
+                            onSelect(node.id)
+                            expanded = false
+                        },
+                    )
+                }
+            }
+        }
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            TextButton(onClick = onFetch, enabled = !state.loading) {
+                Text(stringResource(R.string.tunnel_tailscale_exit_node_fetch))
+            }
+            if (state.loading) {
+                Text(
+                    stringResource(R.string.tunnel_tailscale_exit_node_loading),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+        }
+        state.error?.let { err ->
+            Text(
+                err,
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.error,
+            )
+        }
+    }
+}
+
+/** Dropdown row label: hostname, MagicDNS name when it differs, offline marker. */
+@Composable
+private fun tailscaleExitNodeLabel(node: TailscaleExitNode): String = buildString {
+    append(node.hostName.ifBlank { node.dnsName.ifBlank { node.id } })
+    if (node.dnsName.isNotBlank() && node.dnsName != node.hostName) {
+        append(" (").append(node.dnsName).append(")")
+    }
+    if (!node.online) {
+        append(" · ").append(stringResource(R.string.tunnel_tailscale_exit_node_offline))
+    }
+}
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable

@@ -92,6 +92,7 @@ internal fun underlayTunnelIdOf(config: TunnelConfig): String? = when (config.ty
 class TunnelManager @Inject constructor(
     private val tunnelConfigRepository: TunnelConfigRepository,
     private val tunnelFactory: TunnelFactory,
+    @ApplicationContext private val appContext: Context? = null,
 ) {
     private val mutex = Mutex()
     private val liveTunnels = mutableMapOf<String, Tunnel>()
@@ -117,6 +118,27 @@ class TunnelManager @Inject constructor(
     /** Observe saved standalone tunnels (WireGuard, Tailscale, OpenVPN, AnyConnect, NetBird) (#835). */
     fun observeStandaloneConfigs(): kotlinx.coroutines.flow.Flow<List<TunnelConfig>> =
         tunnelConfigRepository.observeStandalone()
+
+    /**
+     * Lists the tailnet's exit nodes for the Tailscale editor's dropdown
+     * (#985). The bridge creates a short-lived subdir under the app's
+     * cache dir for its ephemeral logs/state; joining is bounded (~45 s)
+     * and shows a temporary device in the admin console for the
+     * duration of the call.
+     *
+     * @throws IllegalStateException when constructed without an
+     *   application context (only possible in hand-rolled tests).
+     */
+    suspend fun listTailscaleExitNodes(authKey: String, controlURL: String): List<TailscaleExitNode> {
+        val context = checkNotNull(appContext) {
+            "TunnelManager has no application context; exit-node listing needs one"
+        }
+        return listTailscaleExitNodes(
+            authKey = authKey,
+            controlURL = controlURL,
+            tempBaseDir = File(context.cacheDir, "tailscale-exitnodes"),
+        )
+    }
 
     /** Caller must hold [mutex]. */
     private fun publish() {
@@ -553,6 +575,7 @@ class DefaultTunnelFactory @Inject constructor(
                 stateDir = File(context.filesDir, "tailscale-${config.id}").also { it.mkdirs() },
                 hostname = deriveHostname(config.label),
                 controlURL = parsed.controlURL,
+                exitNodeID = parsed.exitNodeID,
             )
         }
         TunnelConfigType.CLOUDFLARE_ACCESS -> {

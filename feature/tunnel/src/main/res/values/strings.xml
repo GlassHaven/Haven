@@ -29,6 +29,13 @@
     <string name="tunnel_tailscale_authkey_label">Auth key (tskey-auth-…)</string>
     <string name="tunnel_tailscale_control_url_label">Control plane URL (optional)</string>
     <string name="tunnel_tailscale_control_url_help">Leave blank for Tailscale\'s hosted controlplane. Set to a Headscale URL for a self-hosted coordination server.</string>
+    <string name="tunnel_tailscale_exit_node_label">Exit node (optional)</string>
+    <string name="tunnel_tailscale_exit_node_help">Route traffic leaving the tailnet through a Tailscale exit node. The choice applies on the next connect. Fetching joins the tailnet briefly as a temporary device.</string>
+    <string name="tunnel_tailscale_exit_node_none">None (direct)</string>
+    <string name="tunnel_tailscale_exit_node_fetch">Fetch exit nodes</string>
+    <string name="tunnel_tailscale_exit_node_loading">Fetching exit nodes…</string>
+    <string name="tunnel_tailscale_exit_node_current">Current: %1$s</string>
+    <string name="tunnel_tailscale_exit_node_offline">offline</string>
     <string name="tunnel_netbird_help">Generate a setup key in the NetBird dashboard (Setup Keys → Add setup key). Haven joins your network on first use and reuses the peer state after that, so a one-time key is fine. Reusable keys let you reconnect after reinstall.</string>
     <string name="tunnel_netbird_setup_key_label">Setup key</string>
     <string name="tunnel_netbird_management_url_label">Management URL (optional)</string>

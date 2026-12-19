@@ -46,8 +46,8 @@ internal interface TsNativeUdpConn : AutoCloseable {
 }
 
 private object GomobileTsNative {
-    fun start(authKey: String, stateDir: String, hostname: String, controlURL: String): TsNativeDevice {
-        val handle: NativeHandle = Tsbridge.startTunnel(authKey, stateDir, hostname, controlURL)
+    fun start(authKey: String, stateDir: String, hostname: String, controlURL: String, exitNodeID: String): TsNativeDevice {
+        val handle: NativeHandle = Tsbridge.startTunnel(authKey, stateDir, hostname, controlURL, exitNodeID)
         return object : TsNativeDevice {
             override fun dial(host: String, port: Long, timeoutMs: Long): TsNativeConn =
                 TsConnBinding(handle.dial(host, port, timeoutMs))
@@ -118,6 +118,11 @@ private class TsUdpBinding(private val udp: NativeUDPConn) : TsNativeUdpConn {
  *
  * [controlURL] points at a self-hosted Headscale (or other compatible)
  * coordination server; empty keeps the default controlplane.tailscale.com.
+ *
+ * [exitNodeID] selects a tailnet exit node for the tunnel's non-tailnet
+ * traffic (#985); empty routes direct. The Go side re-applies the
+ * preference on every start (set or clear), so editing the field takes
+ * effect on the next connect — there is no live reconfigure.
  */
 class TailscaleTunnel internal constructor(
     private val native: TsNativeDevice,
@@ -128,9 +133,10 @@ class TailscaleTunnel internal constructor(
         stateDir: File,
         hostname: String,
         controlURL: String = "",
+        exitNodeID: String = "",
     ) : this(
         native = try {
-            GomobileTsNative.start(authKey, stateDir.absolutePath, hostname, controlURL)
+            GomobileTsNative.start(authKey, stateDir.absolutePath, hostname, controlURL, exitNodeID)
         } catch (e: Exception) {
             throw IOException("Failed to start Tailscale tunnel: ${e.message}", e)
         },

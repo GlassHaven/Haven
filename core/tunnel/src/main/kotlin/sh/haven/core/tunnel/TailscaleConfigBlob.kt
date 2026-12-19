@@ -15,22 +15,26 @@ import org.json.JSONObject
  *
  * Format (UTF-8 JSON):
  * ```
- * { "authKey": "tskey-auth-…", "controlUrl": "https://headscale.example.com" }
+ * { "authKey": "tskey-auth-…", "controlUrl": "https://headscale.example.com",
+ *   "exitNodeId": "nodeID1234" }
  * ```
  *
  * `controlUrl` is optional; absent or empty means the default Tailscale
- * coordination server. Unknown JSON keys are ignored — adding fields
- * (tags, hostname overrides) won't break older clients reading newer
- * blobs.
+ * coordination server. `exitNodeId` (#985) is optional; absent or empty
+ * means direct egress (no exit node). Unknown JSON keys are ignored —
+ * adding fields (tags, hostname overrides) won't break older clients
+ * reading newer blobs.
  */
 data class TailscaleConfigBlob(
     val authKey: String,
     val controlURL: String = "",
+    val exitNodeID: String = "",
 ) {
     fun encode(): ByteArray {
         val json = JSONObject().apply {
             put("authKey", authKey)
             if (controlURL.isNotBlank()) put("controlUrl", controlURL)
+            if (exitNodeID.isNotBlank()) put("exitNodeId", exitNodeID)
         }
         return json.toString().toByteArray(Charsets.UTF_8)
     }
@@ -52,6 +56,7 @@ data class TailscaleConfigBlob(
                         return TailscaleConfigBlob(
                             authKey = authKey,
                             controlURL = json.optString("controlUrl", "").trim(),
+                            exitNodeID = json.optString("exitNodeId", "").trim(),
                         )
                     }
                 } catch (_: Throwable) {

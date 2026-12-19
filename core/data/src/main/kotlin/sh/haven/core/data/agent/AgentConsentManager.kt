@@ -124,8 +124,29 @@ data class ConsentRequest(
 @Singleton
 class AgentConsentManager @Inject constructor() {
 
+    /**
+     * Test hook: overrides the prompt-suppression window armed by
+     * [denyAllPending] (the consent sheet's emergency stop). Tests pass 0
+     * to re-arm prompts immediately; production uses the default.
+     */
+    internal constructor(emergencySuppressMs: Long) : this() {
+        emergencySuppressWindowMs = emergencySuppressMs
+    }
+
     private val nextId = AtomicLong(1)
     private val mutex = Mutex()
+
+    /**
+     * Prompt-suppression window armed by [denyAllPending]: while
+     * `now < suppressPromptsUntilMs` the three request entry points return
+     * DENY immediately without raising a prompt, so a straggler request
+     * racing MCP endpoint teardown cannot re-show the sheet the user just
+     * dismissed with the emergency-stop button. Time-boxed and
+     * self-expiring — no disarm wiring, so no stuck state; fail-closed
+     * throughout.
+     */
+    private var suppressPromptsUntilMs = 0L
+    private var emergencySuppressWindowMs = DEFAULT_EMERGENCY_SUPPRESS_MS
 
     /**
      * Per-pending-request bundle: the deferred the caller is awaiting,
@@ -363,6 +384,14 @@ class AgentConsentManager @Inject constructor() {
             }
         }
 
+        // Emergency-stop suppression (see [suppressPromptsUntilMs]): placed
+        // after every ALLOW short-circuit, so bypassed/memoised calls keep
+        // their existing semantics — suppression only gates new prompts.
+        if (System.currentTimeMillis() < suppressPromptsUntilMs) {
+            Log.w(LOG_TAG, "requestConsent('$toolName'): emergency suppression active — DENY without prompt")
+            return ConsentDecision.DENY
+        }
+
         val id = nextId.getAndIncrement()
         val deferred = CompletableDeferred<ConsentDecision>()
         val request = ConsentRequest(
@@ -477,6 +506,13 @@ class AgentConsentManager @Inject constructor() {
         clientHint: String?,
         timeoutMs: Long = 60_000,
     ): EgressDecision {
+        // Emergency-stop suppression (see [suppressPromptsUntilMs]): egress
+        // is always prompt-driven (no bypass set), so the check sits at the
+        // very top.
+        if (System.currentTimeMillis() < suppressPromptsUntilMs) {
+            Log.w(LOG_TAG, "requestEgressConsent(${LogRedact.host(target.host, target.port)}): emergency suppression active — DENY without prompt")
+            return EgressDecision.DENY
+        }
         val id = nextId.getAndIncrement()
         val deferred = CompletableDeferred<EgressDecision>()
         val request = ConsentRequest(
@@ -525,6 +561,32 @@ class AgentConsentManager @Inject constructor() {
     }
 
     /**
+     * Emergency stop from the consent sheet ("Disable MCP" button): completes
+     * every queued prompt — tool consent, egress, pairing — with DENY, empties
+     * the sheet queue, and arms a short prompt-suppression window
+     * ([suppressPromptsUntilMs]) so requests racing MCP endpoint teardown
+     * cannot re-show the sheet. The endpoint stop itself lives in the app
+     * layer (Settings toggle → `HavenApp` collector stops the McpServer);
+     * this method only clears the manager-side prompt queue.
+     *
+     * Fail-closed by design: everything in the queue resolves to DENY and no
+     * grant is added or modified. Safe to call on an empty queue (no-op).
+     */
+    suspend fun denyAllPending() {
+        mutex.withLock {
+            pendingEntries.values.forEach { it.deferred.complete(ConsentDecision.DENY) }
+            pendingEntries.clear()
+            egressDeferreds.values.forEach { it.complete(EgressDecision.DENY) }
+            egressDeferreds.clear()
+            pairingInFlight.values.forEach { it.complete(ConsentDecision.DENY) }
+            pairingInFlight.clear()
+            _pending.value = emptyList()
+            suppressPromptsUntilMs = System.currentTimeMillis() + emergencySuppressWindowMs
+        }
+        Log.w(LOG_TAG, "denyAllPending(): emergency stop — all queued prompts denied; suppression armed for ${emergencySuppressWindowMs}ms")
+    }
+
+    /**
      * Suspend until the user resolves a pairing prompt for a new MCP
      * client, or [timeoutMs] elapses. Distinct from [requestConsent] —
      * a paired client is a *connection-time* gate (in `initialize`),
@@ -538,6 +600,12 @@ class AgentConsentManager @Inject constructor() {
         clientVersion: String?,
         timeoutMs: Long = 60_000,
     ): ConsentDecision {
+        // Emergency-stop suppression (see [suppressPromptsUntilMs]): pairing
+        // always prompts (no bypass set), so the check sits at the very top.
+        if (System.currentTimeMillis() < suppressPromptsUntilMs) {
+            Log.w(LOG_TAG, "requestClientPairing('$clientName'): emergency suppression active — DENY without prompt")
+            return ConsentDecision.DENY
+        }
         // Blocked outranks everything — it's the user's explicit "stop asking
         // me about this client" from the pairing sheet (#337).
         mutex.withLock {
@@ -872,5 +940,14 @@ class AgentConsentManager @Inject constructor() {
          * the user hours later.
          */
         const val BLOCKED_PAIRING_TTL_MS = 10 * 60_000L
+
+        /**
+         * Length of the prompt-suppression window armed by [denyAllPending]
+         * (the consent sheet's emergency stop): long enough to cover the MCP
+         * endpoint-teardown race — straggler in-flight requests must not
+         * re-show the sheet — and short enough that a user who re-enables the
+         * endpoint is unaffected.
+         */
+        private const val DEFAULT_EMERGENCY_SUPPRESS_MS = 10_000L
     }
 }

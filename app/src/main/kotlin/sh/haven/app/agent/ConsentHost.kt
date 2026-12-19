@@ -47,6 +47,7 @@ import sh.haven.core.data.agent.AgentConsentManager
 import sh.haven.core.data.agent.ConsentDecision
 import sh.haven.core.data.agent.ConsentRequest
 import sh.haven.core.data.agent.EgressDecision
+import sh.haven.core.data.preferences.UserPreferencesRepository
 import javax.inject.Inject
 
 /**
@@ -59,6 +60,7 @@ import javax.inject.Inject
 @HiltViewModel
 internal class ConsentHostViewModel @Inject constructor(
     private val consentManager: AgentConsentManager,
+    private val preferencesRepository: UserPreferencesRepository,
     val uiBridge: HavenUiBridge,
 ) : ViewModel() {
 
@@ -79,6 +81,20 @@ internal class ConsentHostViewModel @Inject constructor(
     /** Resolve a controlled-egress request (three-way, non-bypassable). */
     fun respondEgress(requestId: Long, decision: EgressDecision) {
         viewModelScope.launch { consentManager.respondEgress(requestId, decision) }
+    }
+
+    /**
+     * Emergency stop from the sheet ("Disable MCP"): deny every queued prompt
+     * and arm suppression so requests racing server teardown cannot re-show
+     * the sheet, then flip the same settings toggle Settings uses — the
+     * HavenApp collector stops the MCP server, tunnel, near carrier, and guest
+     * autostart. One tap, no confirmation: this is an emergency control.
+     */
+    fun emergencyStop() {
+        viewModelScope.launch {
+            consentManager.denyAllPending()
+            preferencesRepository.setMcpAgentEndpointEnabled(false)
+        }
     }
 }
 
@@ -401,6 +417,27 @@ internal fun ConsentHost(viewModel: ConsentHostViewModel = hiltViewModel()) {
                         )
                     }
                 }
+            }
+            // Emergency stop (#984): a chrome-devtools-mcp session flooded the
+            // consent channel and stopping it meant walking to Settings to
+            // toggle off the agent endpoint. This button puts that kill switch
+            // on the sheet itself: deny every queued prompt, suppress
+            // re-prompts while the endpoint tears down, disable the MCP
+            // endpoint. Shown for all sheet types; error-colored and on its
+            // own full-width row below the Allow/Deny row, so it is reachable
+            // but never adjacent to an approval.
+            Spacer(Modifier.height(8.dp))
+            OutlinedButton(
+                onClick = {
+                    answeredId = current.id
+                    viewModel.emergencyStop()
+                },
+                colors = ButtonDefaults.outlinedButtonColors(
+                    contentColor = MaterialTheme.colorScheme.error,
+                ),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text(stringResource(R.string.app_agent_disable_mcp))
             }
             Spacer(Modifier.height(16.dp))
         }

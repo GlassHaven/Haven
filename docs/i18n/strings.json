@@ -5823,6 +5823,13 @@
      }
     },
     {
+     "name": "app_agent_disable_mcp",
+     "en": "Disable MCP",
+     "comment": "Agent consent sheet",
+     "args": [],
+     "t": {}
+    },
+    {
      "name": "app_present_app_missing_details",
      "en": "App window is missing its connection details.",
      "comment": "Agent presentation sheet",

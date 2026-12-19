@@ -332,6 +332,7 @@
     <string name="app_agent_egress_scheme">Scheme: %1$s</string>
     <string name="app_agent_egress_allow_once">Allow once</string>
     <string name="app_agent_egress_allow_session">Allow session</string>
+    <string name="app_agent_disable_mcp">Disable MCP</string>
 
     <!-- Agent presentation sheet -->
     <string name="app_present_app_missing_details">App window is missing its connection details.</string>

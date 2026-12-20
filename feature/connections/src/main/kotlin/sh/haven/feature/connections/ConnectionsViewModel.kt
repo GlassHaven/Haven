@@ -6207,11 +6207,13 @@ class ConnectionsViewModel @Inject constructor(
         )
     }
 
-    internal var jumpClientFactory: () -> SshConnection = {
-        // The jump leg runs the jump profile's own auth — an FIDO2 SK key or
-        // a security-chip key on the jump host must work here too (#732).
-        newSshClient()
-    }
+    /**
+     * Optional override for tests to stand in the jump leg's client (#690).
+     * When null (production), [connectJumpHost] calls [clientFactory] with
+     * [resolveEffectiveEngineProfile] so explicit `HavenSshEngine sshlib` and
+     * auto-selected `ssh-mldsa*` jump hosts use sshlib instead of JSch.
+     */
+    internal var jumpClientFactory: (() -> SshConnection)? = null
 
     internal suspend fun connectJumpHost(
         jumpProfileId: String,
@@ -6267,12 +6269,18 @@ class ConnectionsViewModel @Inject constructor(
         // logger the direct path uses and persist the result below, so a
         // failed jump is diagnosable from Settings → View connection log.
         val jumpVerbose = if (preferencesRepository.verboseLoggingEnabled.first()) SshVerboseLogger() else null
-        // Wire the verbose logger the direct path uses — the FIDO
-        // authenticator, chip signer and OpenKeychain clients are already
-        // attached by newSshClient (jumpClientFactory's default), so a
-        // jump host with a security-key or OpenKeychain auth method works
-        // without re-wiring it here (#286).
-        val jumpClient = jumpClientFactory().apply {
+        // Resolve the jump profile's effective engine so explicit
+        // `HavenSshEngine sshlib` and auto-selected `ssh-mldsa*` keys use
+        // sshlib on auto-connected jump legs too, matching direct connects.
+        val effectiveJumpProfile = resolveEffectiveEngineProfile(jumpProfile)
+        // Wire the verbose logger and signing ceremonies the direct path uses —
+        // a jump host with a security-key, chip key, or OpenKeychain auth
+        // method works without re-wiring it here (#286, #732).
+        val jumpClient = (jumpClientFactory?.invoke() ?: clientFactory(effectiveJumpProfile).apply {
+            fidoAuthenticator = this@ConnectionsViewModel.fidoAuthenticator
+            hardwareKeySigner = this@ConnectionsViewModel.keystoreSshKeySigner
+            openKeychainClients = OpenKeychainClientFactory.from(appContext)
+        }).apply {
             verboseLogger = jumpVerbose
         }
         val jumpSessionId = sshSessionManager.registerSession(jumpProfileId, "Jump: ${jumpProfile.label}", jumpClient)
@@ -6289,7 +6297,7 @@ class ConnectionsViewModel @Inject constructor(
                     port = jumpProfile.port,
                     username = jumpProfile.username,
                     authMethod = authMethod,
-                    sshOptions = effectiveSshOptions(jumpProfile.sshOptions),
+                    sshOptions = effectiveSshOptions(effectiveJumpProfile.sshOptions),
                     addressFamily = jumpProfile.addressFamilyForSsh,
                     reconnectPolicy = jumpProfile.reconnectPolicy,
                 )

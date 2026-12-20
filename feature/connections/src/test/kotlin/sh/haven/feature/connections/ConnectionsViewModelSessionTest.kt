@@ -2304,4 +2304,65 @@ class ConnectionsViewModelSessionTest {
         coVerify(exactly = 1) { stunnelProfileSessionManager.removeRule("p-tls-gw", "pf-1") }
         coVerify(exactly = 1) { portForwardRepository.delete("pf-1") }
     }
+
+    @Test
+    fun `connectJumpHost honors explicit HavenSshEngine sshlib via clientFactory`() = runTest {
+        val jp = jumpProfile("PASSWORD").copy(
+            sshPassword = "pw",
+            sshOptions = "HavenSshEngine sshlib",
+        )
+        every { sshSessionManager.getSessionsForProfile("jump") } returns emptyList()
+        coEvery { repository.getById("jump") } returns jp
+        every { sshSessionManager.registerSession("jump", any(), any(), any()) } returns "jump-sess"
+        coEvery { tunnelResolver.havenProxy(any()) } throws IllegalStateException("stop-before-dial")
+        val mockClient = mockk<sh.haven.core.ssh.SshConnection>(relaxed = true)
+        var seenProfile: ConnectionProfile? = null
+        viewModel.clientFactory = { profile ->
+            seenProfile = profile
+            mockClient
+        }
+
+        runCatching { viewModel.connectJumpHost("jump", password = "") }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(
+            sh.haven.core.ssh.SshEngine.SSHLIB,
+            seenProfile?.let { sh.haven.core.ssh.sshEngineFromOptionsText(it.sshOptions) },
+        )
+    }
+
+    @Test
+    fun `connectJumpHost auto-selects sshlib for ssh-mldsa jump host keys`() = runTest {
+        val mldsaKey = SshKey(
+            id = "mldsa-1",
+            label = "pq-jump",
+            keyType = "ssh-mldsa44-ed25519",
+            privateKeyBytes = ByteArray(0),
+            publicKeyOpenSsh = "ssh-mldsa44-ed25519 AAAA",
+            fingerprintSha256 = "SHA256:pq",
+        )
+        val jp = jumpProfile("").copy(
+            authType = ConnectionProfile.AuthType.KEY,
+            keyId = "mldsa-1",
+        )
+        every { sshSessionManager.getSessionsForProfile("jump") } returns emptyList()
+        coEvery { repository.getById("jump") } returns jp
+        coEvery { sshKeyRepository.getById("mldsa-1") } returns mldsaKey
+        every { sshSessionManager.registerSession("jump", any(), any(), any()) } returns "jump-sess"
+        coEvery { tunnelResolver.havenProxy(any()) } throws IllegalStateException("stop-before-dial")
+        val mockClient = mockk<sh.haven.core.ssh.SshConnection>(relaxed = true)
+        var seenProfile: ConnectionProfile? = null
+        viewModel.clientFactory = { profile ->
+            seenProfile = profile
+            mockClient
+        }
+
+        runCatching { viewModel.connectJumpHost("jump", password = "") }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals(
+            sh.haven.core.ssh.SshEngine.SSHLIB,
+            seenProfile?.let { sh.haven.core.ssh.sshEngineFromOptionsText(it.sshOptions) },
+        )
+    }
 }

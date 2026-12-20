@@ -9,6 +9,7 @@ import androidx.compose.ui.input.pointer.PointerType
 import androidx.compose.ui.unit.IntSize
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -644,5 +645,38 @@ class RemoteDesktopViewportTest {
                 elapsedMs = 150L,
             ),
         )
+    }
+
+    @Test
+    fun `TouchpadTapDeferredState cancels pending click on follow-up drag and flushes on double-tap (#955)`() {
+        val state = TouchpadTapDeferredState(windowMs = 300L)
+        assertFalse(state.hasPendingTap)
+        assertFalse(state.isFollowUpTouch(100L))
+
+        // First tap is staged instead of clicking immediately.
+        assertNull(state.stageFirstTap(120, 240, upUptimeMs = 1_000L))
+        assertTrue(state.hasPendingTap)
+        assertTrue(state.isFollowUpTouch(1_000L))
+        assertTrue(state.isFollowUpTouch(1_300L))
+        assertFalse(state.isFollowUpTouch(1_301L))
+        assertFalse(state.isFollowUpTouch(999L))
+
+        // Follow-up drag cancels the staged tap so Explorer keeps its multi-selection.
+        state.cancel()
+        assertFalse(state.hasPendingTap)
+        assertNull(state.takePendingTap())
+        assertFalse(state.isFollowUpTouch(1_100L))
+
+        // Follow-up lift without drag (double-tap) flushes the first tap in order.
+        assertNull(state.stageFirstTap(50, 60, upUptimeMs = 2_000L))
+        assertTrue(state.isFollowUpTouch(2_150L))
+        assertEquals(50 to 60, state.takePendingTap())
+        assertNull(state.takePendingTap())
+        assertFalse(state.hasPendingTap)
+
+        // Staging a new tap while an older one is still pending returns the older tap to flush.
+        assertNull(state.stageFirstTap(10, 20, upUptimeMs = 3_000L))
+        assertEquals(10 to 20, state.stageFirstTap(30, 40, upUptimeMs = 3_500L))
+        assertEquals(30 to 40, state.takePendingTap())
     }
 }

@@ -99,6 +99,7 @@ import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import kotlin.math.abs
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withTimeoutOrNull
 
@@ -605,6 +606,52 @@ inline fun resolveRemoteTouchLongPressTarget(
     directPos: () -> Pair<Int, Int>,
 ): Pair<Int, Int> = if (effectiveInputMode == "TOUCHPAD") virtualCursor else directPos()
 
+/** Follow-up window (ms) for touchpad double-tap and tap-and-drag (#955). */
+internal const val TOUCHPAD_TAP_DRAG_WINDOW_MS = 300L
+
+/**
+ * Coordinates the first tap of a touchpad tap-and-drag gesture (#955).
+ *
+ * Releasing the first tap immediately sends a plain left-click, which clears
+ * multi-selections (e.g. Windows Explorer) before the follow-up touch begins
+ * dragging. Deferring the first tap for [TOUCHPAD_TAP_DRAG_WINDOW_MS] lets a
+ * follow-up drag cancel the click while double-tap still flushes both taps.
+ */
+internal class TouchpadTapDeferredState(
+    private val windowMs: Long = TOUCHPAD_TAP_DRAG_WINDOW_MS,
+) {
+    private var pendingPos: Pair<Int, Int>? = null
+    private var pendingUpMs: Long = 0L
+
+    val hasPendingTap: Boolean get() = pendingPos != null
+
+    /** True when a touch starting at [downUptimeMs] falls inside the follow-up window. */
+    fun isFollowUpTouch(downUptimeMs: Long): Boolean =
+        pendingPos != null && (downUptimeMs - pendingUpMs) in 0L..windowMs
+
+    /** Stage a first tap; returns any prior pending tap that must be flushed first. */
+    fun stageFirstTap(x: Int, y: Int, upUptimeMs: Long): Pair<Int, Int>? {
+        val previous = pendingPos
+        pendingPos = x to y
+        pendingUpMs = upUptimeMs
+        return previous
+    }
+
+    /** Consume the pending tap (timer expiry or double-tap flush) and clear state. */
+    fun takePendingTap(): Pair<Int, Int>? {
+        val pos = pendingPos
+        pendingPos = null
+        pendingUpMs = 0L
+        return pos
+    }
+
+    /** Discard any pending tap (follow-up drag started, mode switched, or gesture aborted). */
+    fun cancel() {
+        pendingPos = null
+        pendingUpMs = 0L
+    }
+}
+
 fun shouldFireRemotePostGestureTap(
     totalFingers: Int,
     totalMovement: Float,
@@ -851,7 +898,8 @@ fun RemoteDesktopViewport(
 ) {
     val imageBitmap = remember(frame) { frame.asImageBitmap() }
     val cursorImage = remember(cursor?.bitmap) { cursor?.bitmap?.asImageBitmap() }
-    var lastTapUpMs by remember { mutableStateOf(0L) }
+    val touchpadTapState = remember { TouchpadTapDeferredState() }
+    var pendingTapJob by remember { mutableStateOf<Job?>(null) }
 
     val currentCoverFill by rememberUpdatedState(coverFill)
     val currentMinZoom by rememberUpdatedState(minZoom)
@@ -879,6 +927,13 @@ fun RemoteDesktopViewport(
     // by the next touch and when the viewport leaves composition.
     val flingScope = rememberCoroutineScope()
     var flingJob by remember { mutableStateOf<Job?>(null) }
+    LaunchedEffect(inputMode) {
+        if (inputMode != "TOUCHPAD") {
+            pendingTapJob?.cancel()
+            pendingTapJob = null
+            touchpadTapState.cancel()
+        }
+    }
 
     Box(
         modifier = modifier
@@ -988,7 +1043,19 @@ fun RemoteDesktopViewport(
                     val longPressMs = viewConfiguration.longPressTimeoutMillis
                     val downUptimeMs = firstDown.uptimeMillis
                     val isFollowUpTouch = !isMouseDevice && inputMode == "TOUCHPAD" &&
-                        (downUptimeMs - lastTapUpMs) <= 300L
+                        touchpadTapState.isFollowUpTouch(downUptimeMs)
+                    if (isFollowUpTouch) {
+                        // Hold the pending first tap until we know whether this
+                        // follow-up touch becomes a drag (#955) or a double-tap.
+                        pendingTapJob?.cancel()
+                        pendingTapJob = null
+                    } else if (touchpadTapState.hasPendingTap) {
+                        // A new non-follow-up touch arrived after the window
+                        // (e.g. delayed timer): flush the expired tap first.
+                        pendingTapJob?.cancel()
+                        pendingTapJob = null
+                        touchpadTapState.takePendingTap()?.let { (px, py) -> currentOnTap(px, py) }
+                    }
                     var dragButtonPressed = false
 
                     var event: PointerEvent
@@ -1230,6 +1297,7 @@ fun RemoteDesktopViewport(
                                         val (intDx, intDy) = relativeDeltaAccumulator.step(scaledDx, scaledDy)
                                         if (readyForTouchDrag || dragButtonPressed) {
                                             if (isFollowUpTouch && !dragButtonPressed) {
+                                                touchpadTapState.cancel()
                                                 currentOnPressButton(1)
                                                 dragButtonPressed = true
                                                 everDragged = true
@@ -1249,6 +1317,7 @@ fun RemoteDesktopViewport(
                                             when {
                                                 activeHeld != null -> currentOnDrag(nx, ny)
                                                 isFollowUpTouch && !dragButtonPressed -> {
+                                                    touchpadTapState.cancel()
                                                     currentOnDragStart(nx, ny)
                                                     dragButtonPressed = true
                                                     everDragged = true
@@ -1345,15 +1414,33 @@ fun RemoteDesktopViewport(
                             state.setVirtualCursorPosition(pos)
                             pos
                         }
-                        when {
-                            isMouseDevice && mouseButton == 3 -> currentOnRightClick(vx, vy)
-                            isMouseDevice && mouseButton == 2 -> currentOnMiddleClick(vx, vy)
-                            else -> currentOnTap(vx, vy)
-                        }
-                        lastTapUpMs = if (!isMouseDevice && inputMode == "TOUCHPAD" && !isFollowUpTouch) {
-                            SystemClock.uptimeMillis()
+                        if (!isMouseDevice && inputMode == "TOUCHPAD") {
+                            if (isFollowUpTouch) {
+                                // Double-tap without drag: emit both taps in order.
+                                touchpadTapState.takePendingTap()?.let { (px, py) -> currentOnTap(px, py) }
+                                currentOnTap(vx, vy)
+                            } else {
+                                // Defer the first tap so a follow-up tap-and-drag
+                                // can cancel it before clearing selections (#955).
+                                pendingTapJob?.cancel()
+                                touchpadTapState.stageFirstTap(vx, vy, upUptimeMs)?.let { (px, py) ->
+                                    currentOnTap(px, py)
+                                }
+                                pendingTapJob = flingScope.launch {
+                                    delay(TOUCHPAD_TAP_DRAG_WINDOW_MS)
+                                    touchpadTapState.takePendingTap()?.let { (px, py) -> currentOnTap(px, py) }
+                                    pendingTapJob = null
+                                }
+                            }
                         } else {
-                            0L
+                            when {
+                                isMouseDevice && mouseButton == 3 -> currentOnRightClick(vx, vy)
+                                isMouseDevice && mouseButton == 2 -> currentOnMiddleClick(vx, vy)
+                                else -> currentOnTap(vx, vy)
+                            }
+                            pendingTapJob?.cancel()
+                            pendingTapJob = null
+                            touchpadTapState.cancel()
                         }
                     } else {
                         val multiTapAction = resolveRemoteMultiFingerTapAction(
@@ -1396,7 +1483,9 @@ fun RemoteDesktopViewport(
                                 onRightClick = currentOnRightClick,
                             )
                         }
-                        lastTapUpMs = 0L
+                        pendingTapJob?.cancel()
+                        pendingTapJob = null
+                        touchpadTapState.cancel()
                     }
                 }
             },

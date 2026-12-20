@@ -6,6 +6,8 @@ import java.io.EOFException
 import java.net.InetSocketAddress
 import java.net.Socket
 import java.net.SocketTimeoutException
+import java.util.concurrent.ExecutorService
+import java.util.concurrent.Executors
 
 private const val TAG = "SocketTelnetLink"
 
@@ -37,6 +39,13 @@ class SocketTelnetLink(
 
     private var readerThread: Thread? = null
 
+    // Serializes all outbound writes off the caller thread (InputCoalescer and
+    // resize run on the Android main looper, where a direct Socket.write throws
+    // NetworkOnMainThreadException) and keeps reader-thread IAC replies from
+    // interleaving with keystrokes.
+    @Volatile
+    private var writerExecutor: ExecutorService? = null
+
     override val displayName: String get() = "$host:$port"
 
     /** Test seam: supplies the socket. Real path opens a TCP connection. */
@@ -52,6 +61,9 @@ class SocketTelnetLink(
         } catch (e: Exception) {
             runCatching { opened.close() }
             throw e
+        }
+        writerExecutor = Executors.newSingleThreadExecutor { r ->
+            Thread(r, "telnet-writer-${LogRedact.of(host)}").apply { isDaemon = true }
         }
         socket = opened
     }
@@ -94,15 +106,22 @@ class SocketTelnetLink(
     }
 
     override fun write(bytes: ByteArray) {
-        val s = socket ?: return
-        try {
-            s.getOutputStream().write(bytes)
-        } catch (e: Exception) {
-            // A failed write is not worth tearing the session down over: the
-            // reader thread hits the same dead socket and reports the real drop.
-            // The host is redacted (#518); LogRedact.host keeps the port because
-            // a port on its own does not identify a machine.
-            Log.d(TAG, "write to ${LogRedact.host(host, port)} failed: ${e.message}")
+        val exec = writerExecutor ?: return
+        if (socket == null || bytes.isEmpty()) return
+        val payload = bytes.copyOf()
+        runCatching {
+            exec.execute {
+                val s = socket ?: return@execute
+                try {
+                    s.getOutputStream().write(payload)
+                } catch (e: Exception) {
+                    // A failed write is not worth tearing the session down over: the
+                    // reader thread hits the same dead socket and reports the real drop.
+                    // The host is redacted (#518); LogRedact.host keeps the port because
+                    // a port on its own does not identify a machine.
+                    Log.d(TAG, "write to ${LogRedact.host(host, port)} failed: ${e.message}")
+                }
+            }
         }
     }
 
@@ -110,7 +129,10 @@ class SocketTelnetLink(
         reading = false
         val s = socket
         socket = null
+        val exec = writerExecutor
+        writerExecutor = null
         runCatching { s?.close() }
+        exec?.shutdownNow()
         // Closing the socket unblocks the reader; interrupt covers a reader parked
         // somewhere else. Both are idempotent.
         readerThread?.interrupt()

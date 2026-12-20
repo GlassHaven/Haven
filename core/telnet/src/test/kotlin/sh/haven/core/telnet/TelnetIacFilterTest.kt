@@ -174,11 +174,17 @@ class TelnetIacFilterTest {
     }
 
     @Test
-    fun `DO NAWS is accepted once a size is known`() {
+    fun `DO NAWS is accepted with WILL and immediate SB NAWS once a size is known`() {
         val h = Harness()
         h.filter.reportWindowSize(120, 40)
         val r = h.feed(Telnet.IAC, Telnet.DO, Telnet.NAWS)
-        assertArrayEquals(bytes(Telnet.IAC, Telnet.WILL, Telnet.NAWS), r.out)
+        assertArrayEquals(
+            bytes(
+                Telnet.IAC, Telnet.WILL, Telnet.NAWS,
+                Telnet.IAC, Telnet.SB, Telnet.NAWS, 0, 120, 0, 40, Telnet.IAC, Telnet.SE,
+            ),
+            r.out,
+        )
     }
 
     @Test

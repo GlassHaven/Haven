@@ -44,8 +44,13 @@ class TelnetSessionManager @Inject constructor() {
         enum class Status { CONNECTING, CONNECTED, DISCONNECTED, ERROR }
     }
 
-    /** What this client negotiates. Mutable so a settings surface can tune it. */
-    var policy: TelnetOptionPolicy = TelnetOptionPolicy()
+    /**
+     * What this client negotiates. Mutable so a settings surface can tune it.
+     * Defaults to an 80×24 NAWS size (matching the terminal emulator's initial
+     * grid) so servers asking `DO NAWS` at connect get `WILL NAWS` + `SB NAWS`
+     * before layout triggers [resizeSession] with the real dimensions.
+     */
+    var policy: TelnetOptionPolicy = TelnetOptionPolicy(windowSize = DEFAULT_WINDOW_SIZE)
 
     /** Open the socket for a host/port pair. Test seam (real path = socket IO). */
     internal var openLink: (host: String, port: Int) -> TelnetLink = { host, port ->
@@ -256,4 +261,8 @@ class TelnetSessionManager @Inject constructor() {
         _sessions.value.values.any {
             it.profileId == profileId && it.status == SessionState.Status.CONNECTED
         }
+
+    companion object {
+        private val DEFAULT_WINDOW_SIZE = TelnetWindowSize(80, 24)
+    }
 }

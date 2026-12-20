@@ -178,7 +178,18 @@ class TelnetIacFilter(private val policy: TelnetOptionPolicy = TelnetOptionPolic
                 Telnet.SUPPRESS_GO_AHEAD -> if (policy.suppressGoAhead) Telnet.WILL else Telnet.WONT
                 Telnet.BINARY -> if (policy.binary) Telnet.WILL else Telnet.WONT
                 Telnet.TERMINAL_TYPE -> if (policy.terminalType != null) Telnet.WILL else Telnet.WONT
-                Telnet.NAWS -> if (windowSize != null) Telnet.WILL else Telnet.WONT
+                Telnet.NAWS -> {
+                    val size = windowSize
+                    if (size != null) {
+                        // Send SB NAWS immediately after WILL NAWS (RFC 1073):
+                        // servers such as BusyBox telnetd expect the client to
+                        // volunteer its window size without sending a prompt.
+                        emit(TelnetOut.option(Telnet.WILL, Telnet.NAWS))
+                        emit(TelnetOut.naws(size))
+                        return
+                    }
+                    Telnet.WONT
+                }
                 else -> Telnet.WONT
             }
 

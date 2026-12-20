@@ -266,6 +266,25 @@ class TelnetSessionManagerTest {
     }
 
     @Test
+    fun `default manager policy accepts DO NAWS with WILL and SB NAWS`() = runTest {
+        val link = FakeTelnetLink()
+        val m = manager(link)
+        val id = m.registerSession("p1", "router", "10.0.0.1", 23)
+        m.connectSession(id)
+        m.createTerminalSession(id) { _, _, _ -> }
+
+        link.serverSends(telnetBytes(Telnet.IAC, Telnet.DO, Telnet.NAWS))
+
+        assertArrayEquals(
+            telnetBytes(
+                Telnet.IAC, Telnet.WILL, Telnet.NAWS,
+                Telnet.IAC, Telnet.SB, Telnet.NAWS, 0, 80, 0, 24, Telnet.IAC, Telnet.SE,
+            ),
+            link.writes.toByteArray(),
+        )
+    }
+
+    @Test
     fun `the manager policy is what the terminal actually negotiates with`() = runTest {
         val link = FakeTelnetLink()
         val m = manager(link)

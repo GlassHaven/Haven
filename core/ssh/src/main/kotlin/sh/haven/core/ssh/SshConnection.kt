@@ -74,6 +74,14 @@ interface SshConnection : Closeable {
     val negotiatedCrypto: SshNegotiatedCrypto?
         get() = null
 
+    /**
+     * Tunnel-resolved peer IP of the proxy dial that carried the last
+     * successful [connect], when supported by the engine and proxy (#539).
+     * Null when unavailable (e.g. direct TCP, plain proxies, or sshlib).
+     */
+    val tunnelPeerAddress: String?
+        get() = null
+
     suspend fun connect(
         config: ConnectionConfig,
         connectTimeoutMs: Int = 10_000,

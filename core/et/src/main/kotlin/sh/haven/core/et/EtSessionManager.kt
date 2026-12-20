@@ -115,7 +115,7 @@ class EtSessionManager @Inject constructor(
 
     /**
      * Get the SSH client for a connected ET profile (for SFTP access).
-     * Returns the opaque Closeable — caller must cast to SshClient.
+     * Returns the opaque Closeable — caller casts to SshConnection.
      */
     fun getSshClientForProfile(profileId: String): Closeable? {
         return _sessions.value.values

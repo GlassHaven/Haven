@@ -86,7 +86,7 @@ class SshClient : SshConnection {
      * profile's host may be a MagicDNS name only the tunnel can resolve.
      */
     @Volatile
-    var tunnelPeerAddress: String? = null
+    override var tunnelPeerAddress: String? = null
         private set
 
     /**

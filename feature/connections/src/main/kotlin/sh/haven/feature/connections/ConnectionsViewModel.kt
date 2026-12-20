@@ -1745,12 +1745,12 @@ class ConnectionsViewModel @Inject constructor(
     private val reconnectingMoshProfiles = java.util.concurrent.ConcurrentHashMap.newKeySet<String>()
 
     /** SSH client + host kept alive during mosh session picker (for mosh-server exec). */
-    private var moshPendingClient: SshClient? = null
+    private var moshPendingClient: SshConnection? = null
     private var moshPendingHost: String? = null
     private var moshPendingVerboseLogger: SshVerboseLogger? = null
 
     /** SSH client + host kept alive during ET session picker. */
-    private var etPendingClient: SshClient? = null
+    private var etPendingClient: SshConnection? = null
     private var etPendingProfile: ConnectionProfile? = null
     private var etPendingVerboseLogger: SshVerboseLogger? = null
 
@@ -5435,8 +5435,17 @@ class ConnectionsViewModel @Inject constructor(
         config: ConnectionConfig,
         verboseLogger: SshVerboseLogger?,
         interactive: Boolean,
-    ): SshClient = withContext(Dispatchers.IO) {
-        val sshClient = newSshClient().apply {
+    ): SshConnection = withContext(Dispatchers.IO) {
+        val engineProfile = resolveEffectiveEngineProfile(profile)
+        val effectiveConfig = if (engineProfile.sshOptions != profile.sshOptions) {
+            config.copy(sshOptions = ConnectionConfig.parseSshOptions(engineProfile.sshOptions))
+        } else {
+            config
+        }
+        val sshClient = clientFactory(engineProfile).apply {
+            fidoAuthenticator = this@ConnectionsViewModel.fidoAuthenticator
+            hardwareKeySigner = this@ConnectionsViewModel.keystoreSshKeySigner
+            openKeychainClients = OpenKeychainClientFactory.from(appContext)
             this.verboseLogger = verboseLogger
         }
 
@@ -5454,7 +5463,7 @@ class ConnectionsViewModel @Inject constructor(
             try {
                 connectWithTofu(
                     client = sshClient,
-                    config = config,
+                    config = effectiveConfig,
                     proxy = proxy,
                     keyboardInteractivePrompter = keyboardInteractivePrompter,
                     totpCodeProvider = buildTotpCodeProvider(profile),
@@ -5476,7 +5485,7 @@ class ConnectionsViewModel @Inject constructor(
         } else {
             connectWithTrustedHostKey(
                 client = sshClient,
-                config = config,
+                config = effectiveConfig,
                 hostLabel = profile.host,
                 proxy = proxy,
                 preConnect = buildKnockHook(profile, verboseLogger),
@@ -6554,7 +6563,7 @@ class ConnectionsViewModel @Inject constructor(
         sessionId: String,
         profileId: String,
         serverHost: String,
-        client: SshClient,
+        client: SshConnection,
         manager: SessionManager,
         chosenSessionName: String?,
         silent: Boolean = false,
@@ -6690,7 +6699,7 @@ class ConnectionsViewModel @Inject constructor(
     private suspend fun finishEtConnect(
         sessionId: String,
         profile: ConnectionProfile,
-        client: SshClient,
+        client: SshConnection,
         manager: SessionManager,
         chosenSessionName: String?,
         silent: Boolean = false,

@@ -2365,4 +2365,81 @@ class ConnectionsViewModelSessionTest {
             seenProfile?.let { sh.haven.core.ssh.sshEngineFromOptionsText(it.sshOptions) },
         )
     }
+
+    @Test
+    fun `connectMosh honors explicit HavenSshEngine sshlib via clientFactory`() = runTest {
+        val profile = ConnectionProfile(
+            id = "mosh-sshlib",
+            label = "mosh",
+            host = "127.0.0.1",
+            username = "u",
+            connectionType = "SSH",
+            useMosh = true,
+            sshPassword = "pw",
+            authMethods = "PASSWORD",
+            sshOptions = "HavenSshEngine sshlib",
+        )
+        every { moshSessionManager.registerSession(any(), any()) } returns "m-sess"
+        coEvery { tunnelResolver.havenProxy(any()) } throws IllegalStateException("stop-before-dial")
+        val mockClient = mockk<sh.haven.core.ssh.SshConnection>(relaxed = true)
+        var seenProfile: ConnectionProfile? = null
+        viewModel.clientFactory = { p ->
+            seenProfile = p
+            mockClient
+        }
+
+        viewModel.connectMosh(profile, password = "", keyOnly = false)
+        awaitError()
+
+        assertEquals(
+            sh.haven.core.ssh.SshEngine.SSHLIB,
+            seenProfile?.let { sh.haven.core.ssh.sshEngineFromOptionsText(it.sshOptions) },
+        )
+    }
+
+    @Test
+    fun `connectEternalTerminal auto-selects sshlib for ssh-mldsa keys`() = runTest {
+        val mldsaKey = SshKey(
+            id = "mldsa-et",
+            label = "pq-et",
+            keyType = "ssh-mldsa44-ed25519",
+            privateKeyBytes = ByteArray(0),
+            publicKeyOpenSsh = "ssh-mldsa44-ed25519 AAAA",
+            fingerprintSha256 = "SHA256:pq",
+            isEncrypted = true,
+        )
+        val profile = ConnectionProfile(
+            id = "et-mldsa",
+            label = "et",
+            host = "127.0.0.1",
+            username = "u",
+            connectionType = "SSH",
+            useEternalTerminal = true,
+            authMethods = "",
+            authType = ConnectionProfile.AuthType.KEY,
+            keyId = "mldsa-et",
+        )
+        coEvery { sshKeyRepository.getById("mldsa-et") } returns mldsaKey
+        coEvery { sshKeyRepository.getCertificateBytes("mldsa-et") } returns null
+        coEvery { sshKeyRepository.getStoredPassphrase("mldsa-et") } returns null
+        coEvery { sshKeyRepository.fetchKeyMaterial("mldsa-et") } returns
+            KeyMaterial.Available(byteArrayOf(1))
+        every { etSessionManager.registerSession(any(), any()) } returns "et-sess"
+        coEvery { tunnelResolver.havenProxy(any()) } throws IllegalStateException("stop-before-dial")
+        val mockClient = mockk<sh.haven.core.ssh.SshConnection>(relaxed = true)
+        var seenProfile: ConnectionProfile? = null
+        viewModel.clientFactory = { p ->
+            seenProfile = p
+            mockClient
+        }
+
+        viewModel.connectEternalTerminal(profile, password = "", keyOnly = true)
+        awaitError()
+
+        assertEquals(
+            "error was: ${viewModel.error.value}",
+            sh.haven.core.ssh.SshEngine.SSHLIB,
+            seenProfile?.let { sh.haven.core.ssh.sshEngineFromOptionsText(it.sshOptions) },
+        )
+    }
 }

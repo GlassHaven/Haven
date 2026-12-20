@@ -74,6 +74,7 @@ import sh.haven.core.security.posixShellQuote
 import sh.haven.core.smb.SmbClient
 import sh.haven.core.smb.SmbSessionManager
 import sh.haven.core.ssh.SshClient
+import sh.haven.core.ssh.SshConnection
 import sh.haven.core.ssh.SshSessionManager
 import sh.haven.core.ssh.SshSessionManager.SessionState
 import sh.haven.feature.archive.ArchiveEntryUi
@@ -6616,7 +6617,7 @@ class SftpViewModel @Inject constructor(
     }
 
     private fun openMoshSftpSession(profileId: String): SftpSession? {
-        val client = moshSessionManager.getSshClientForProfile(profileId) as? SshClient
+        val client = moshSessionManager.getSshClientForProfile(profileId) as? SshConnection
             ?: return null
         return try {
             client.openSftpSession()
@@ -6627,7 +6628,7 @@ class SftpViewModel @Inject constructor(
     }
 
     private fun openEtSftpSession(profileId: String): SftpSession? {
-        val client = etSessionManager.getSshClientForProfile(profileId) as? SshClient
+        val client = etSessionManager.getSshClientForProfile(profileId) as? SshConnection
             ?: return null
         return try {
             client.openSftpSession()

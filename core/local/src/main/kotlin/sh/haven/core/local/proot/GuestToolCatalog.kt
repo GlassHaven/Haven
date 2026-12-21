@@ -111,7 +111,29 @@ object GuestToolCatalog {
         ),
     )
 
-    val PACKS: List<GuestToolPack> = listOf(ARCHIVE_TOOLS)
+    /**
+     * Optional guest ffmpeg + ffprobe (#961): lets proot users transcode or
+     * probe over the loopback HTTP bridge without replacing the bundled APK
+     * binaries. All four supported distro families ship both `/usr/bin/ffmpeg`
+     * and `/usr/bin/ffprobe` inside the `ffmpeg` package.
+     */
+    val FFMPEG_TOOLS = GuestToolPack(
+        id = "ffmpeg-tools",
+        label = "Media tools (ffmpeg + ffprobe)",
+        description = "ffmpeg and ffprobe inside the guest rootfs for optional transcoding and probing over the loopback bridge.",
+        packages = mapOf(
+            PackageFamily.APT to listOf("ffmpeg"),
+            PackageFamily.APK to listOf("ffmpeg"),
+            PackageFamily.PACMAN to listOf("ffmpeg"),
+            PackageFamily.XBPS to listOf("ffmpeg"),
+        ),
+        toolBinaries = mapOf(
+            "ffmpeg" to "usr/bin/ffmpeg",
+            "ffprobe" to "usr/bin/ffprobe",
+        ),
+    )
+
+    val PACKS: List<GuestToolPack> = listOf(ARCHIVE_TOOLS, FFMPEG_TOOLS)
 
     fun byId(id: String): GuestToolPack? = PACKS.find { it.id == id }
 }

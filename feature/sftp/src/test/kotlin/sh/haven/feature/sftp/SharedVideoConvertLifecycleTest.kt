@@ -1,6 +1,7 @@
 package sh.haven.feature.sftp
 
 import android.content.Context
+import io.mockk.coEvery
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
@@ -28,6 +29,12 @@ import sh.haven.core.data.agent.AgentUiCommandBus
 import sh.haven.core.data.preferences.UserPreferencesRepository
 import sh.haven.core.ffmpeg.FfmpegExecutor
 import sh.haven.core.ffmpeg.FfmpegResult
+import sh.haven.core.local.LocalSessionManager
+import sh.haven.core.local.ProotManager
+import sh.haven.core.local.proot.Distro
+import sh.haven.core.local.proot.GuestToolCatalog
+import sh.haven.core.local.proot.PackageFamily
+import java.io.File
 import java.util.concurrent.atomic.AtomicBoolean
 
 /**
@@ -62,7 +69,9 @@ class SharedVideoConvertLifecycleTest {
         Dispatchers.resetMain()
     }
 
-    private fun newViewModel(): SftpViewModel {
+    private fun newViewModel(
+        localSessionManager: LocalSessionManager = mockk(relaxed = true),
+    ): SftpViewModel {
         val prefs = mockk<UserPreferencesRepository>(relaxed = true)
         every { prefs.sftpSortMode } returns flowOf("NAME_ASC")
         every { prefs.rootFilesEnabled } returns flowOf(false)
@@ -91,9 +100,35 @@ class SharedVideoConvertLifecycleTest {
             chatAttachBroker = mockk(relaxed = true),
             servedFileTracker = mockk(relaxed = true),
             rootFsClient = mockk(relaxed = true),
-            localSessionManager = mockk(relaxed = true),
+            localSessionManager = localSessionManager,
             appContext = app,
         )
+    }
+
+    private fun guestCapableLocalManager(
+        shareStorage: Boolean = true,
+    ): Pair<LocalSessionManager, ProotManager> {
+        val rootfs = tmp.newFolder("rootfs")
+        val ffmpegRel = GuestToolCatalog.FFMPEG_TOOLS.toolBinaries.getValue("ffmpeg")
+        File(rootfs, ffmpegRel).apply {
+            parentFile!!.mkdirs()
+            writeText("#!/bin/sh\n")
+        }
+        val pm = mockk<ProotManager>(relaxed = true)
+        every { pm.isRootfsInstalled } returns true
+        every { pm.activeDistro } returns Distro(
+            id = "test-ubuntu",
+            label = "Test Ubuntu",
+            family = PackageFamily.APT,
+            rootfsSources = emptyMap(),
+            baselinePackages = emptyList(),
+            sizeEstimateMb = 100,
+        )
+        every { pm.activeRootfsDir } returns rootfs
+        every { pm.shareStorageWithGuest } returns shareStorage
+        val lsm = mockk<LocalSessionManager>(relaxed = true)
+        every { lsm.prootManager } returns pm
+        return lsm to pm
     }
 
     @Test
@@ -137,6 +172,7 @@ class SharedVideoConvertLifecycleTest {
             true
         }
         val argsSlot = slot<List<String>>()
+        every { ffmpegExecutor.isAvailable() } returns true
         every { ffmpegExecutor.probe(any(), any()) } returns FfmpegResult(0, "10.0\n", "", false, 1L)
         every { ffmpegExecutor.execute(capture(argsSlot), any()) } returns FfmpegResult(1, "", "boom", false, 1L)
 
@@ -194,5 +230,66 @@ class SharedVideoConvertLifecycleTest {
         verify(exactly = 1) { streamServer.release(first.releasePath) }
         verify(exactly = 0) { streamServer.release(second.releasePath) }
         assertEquals("b.mp4", vm.convertDialogEntry.value?.name)
+    }
+
+    @Test
+    fun `resolveFfmpegBackend keeps bundled default and falls back to guest when absent or requested`() {
+        val (lsm, _) = guestCapableLocalManager()
+        val vm = newViewModel(lsm)
+
+        every { ffmpegExecutor.isAvailable() } returns true
+        assertEquals(SftpViewModel.FfmpegBackend.BUNDLED, vm.resolveFfmpegBackend(preferGuest = false))
+        assertEquals(SftpViewModel.FfmpegBackend.GUEST, vm.resolveFfmpegBackend(preferGuest = true))
+
+        every { ffmpegExecutor.isAvailable() } returns false
+        assertTrue(vm.ffmpegAvailable)
+        assertEquals(SftpViewModel.FfmpegBackend.GUEST, vm.resolveFfmpegBackend(preferGuest = false))
+    }
+
+    @Test
+    fun `guest ffmpeg transcodes shared loopback URL to Downloads and releases bridge entry`() = runTest(dispatcher) {
+        val (lsm, pm) = guestCapableLocalManager(shareStorage = true)
+        val cmdSlot = slot<String>()
+        coEvery { pm.runCommandInProot(capture(cmdSlot), any()) } returns ("" to 0)
+        every { ffmpegExecutor.isAvailable() } returns false
+
+        val cmd = AgentUiCommand.OpenSharedVideoConvert(
+            name = "clip.mkv",
+            size = 4096L,
+            streamUrl = "http://127.0.0.1:41234/tok/shared/g/clip.mkv",
+            releasePath = "/tok/shared/g/clip.mkv",
+            contentType = "video/x-matroska",
+        )
+        val released = AtomicBoolean(false)
+        every { streamServer.release(cmd.releasePath) } answers {
+            released.set(true)
+            true
+        }
+
+        bus.emit(cmd)
+        val vm = newViewModel(lsm)
+        vm.downloadsDirOverride = "/storage/emulated/0/Download"
+        advanceUntilIdle()
+        val entry = vm.convertDialogEntry.value!!
+
+        vm.dismissConvertDialog(releaseSharedSource = false)
+        vm.convertFile(
+            entry = entry,
+            container = "mp4",
+            videoEncoder = "copy",
+            audioEncoder = "copy",
+        )
+        val deadline = System.currentTimeMillis() + 5_000L
+        while (!released.get() && System.currentTimeMillis() < deadline) {
+            advanceUntilIdle()
+            if (!released.get()) Thread.sleep(10)
+        }
+
+        assertTrue("expected bridge entry to be released after guest transcode", released.get())
+        assertTrue("expected guest ffmpeg command, got: ${cmdSlot.captured}", cmdSlot.captured.startsWith("ffmpeg "))
+        assertTrue(cmdSlot.captured.contains(cmd.streamUrl))
+        assertTrue(cmdSlot.captured.contains("/storage/emulated/0/Download/clip_converted.mp4"))
+        assertTrue(cmdSlot.captured.endsWith("< /dev/null"))
+        verify(exactly = 0) { ffmpegExecutor.execute(any(), any()) }
     }
 }

@@ -112,6 +112,12 @@ private const val GUEST_TOOL_INSTALL_TIMEOUT_MS = 600_000L
  *  proot; 30 minutes covers anything the Files tab realistically holds. */
 private const val GUEST_EXTRACT_TIMEOUT_MS = 1_800_000L
 
+/** #961 — guest ffmpeg probe budget. */
+private const val GUEST_PROBE_TIMEOUT_MS = 60_000L
+
+/** #961 — guest ffmpeg transcode budget (matches extraction headroom). */
+private const val GUEST_FFMPEG_TIMEOUT_MS = 1_800_000L
+
 data class SftpEntry(
     val name: String,
     val path: String,
@@ -606,8 +612,35 @@ class SftpViewModel @Inject constructor(
     val lastDownload: StateFlow<DownloadResult?> = _lastDownload.asStateFlow()
     fun clearLastDownload() { _lastDownload.value = null }
 
-    /** Whether ffmpeg binaries are available for media conversion. */
-    val ffmpegAvailable: Boolean get() = ffmpegExecutor.isAvailable()
+    /** Optional ffmpeg backend (#961): bundled remains the default path. */
+    internal enum class FfmpegBackend { BUNDLED, GUEST }
+
+    @VisibleForTesting
+    internal var downloadsDirOverride: String? = null
+
+    /** True when the installed guest rootfs carries the `ffmpeg-tools` binary. */
+    val guestFfmpegReady: Boolean
+        get() = prootManager.isRootfsInstalled &&
+            GuestToolCatalog.FFMPEG_TOOLS.packages.containsKey(prootManager.activeDistro.family) &&
+            GuestToolCatalog.FFMPEG_TOOLS.isToolPresent(prootManager.activeRootfsDir, "ffmpeg")
+
+    private fun guestFfprobeReady(): Boolean =
+        guestFfmpegReady &&
+            GuestToolCatalog.FFMPEG_TOOLS.isToolPresent(prootManager.activeRootfsDir, "ffprobe")
+
+    /**
+     * Resolve which ffmpeg runs a conversion (#961). Bundled stays default;
+     * guest is used when requested or when the bundled binary is absent.
+     */
+    internal fun resolveFfmpegBackend(preferGuest: Boolean): FfmpegBackend? = when {
+        !preferGuest && ffmpegExecutor.isAvailable() -> FfmpegBackend.BUNDLED
+        guestFfmpegReady -> FfmpegBackend.GUEST
+        ffmpegExecutor.isAvailable() -> FfmpegBackend.BUNDLED
+        else -> null
+    }
+
+    /** Whether ffmpeg binaries are available (bundled or installed in the guest). */
+    val ffmpegAvailable: Boolean get() = ffmpegExecutor.isAvailable() || guestFfmpegReady
 
     /** Preview frame state for the convert dialog. */
     sealed class PreviewState {
@@ -2690,6 +2723,8 @@ class SftpViewModel @Inject constructor(
         scaleHeight: Int? = null,
         /** Audio bitrate like "192k", or null for the encoder default. */
         audioBitrate: String? = null,
+        /** Opt into guest-installed ffmpeg over the loopback bridge (#961); bundled stays default. */
+        useGuestFfmpeg: Boolean = false,
     ) {
         val sharedSource = activeSharedDialogSource?.takeIf { it.streamUrl == entry.path }
         if (sharedSource != null) {
@@ -2707,6 +2742,11 @@ class SftpViewModel @Inject constructor(
             var cacheOutputRef: java.io.File? = null
             try {
                 _loading.value = true
+                val backend = resolveFfmpegBackend(useGuestFfmpeg)
+                if (backend == null) {
+                    _error.value = "No ffmpeg binary available (bundled or guest)"
+                    return@launch
+                }
 
                 // Phase 1: Resolve the ffmpeg input — either a local path or an
                 // http:// URL. Only SFTP/SMB and user-forced rclone downloads
@@ -2815,6 +2855,102 @@ class SftpViewModel @Inject constructor(
                     "mpegts" -> "ts"; "m4a" -> "m4a"; else -> container
                 }
                 val outName = "${baseName}_converted.$outExt"
+                val mimeType = when (outExt) {
+                    "mp4", "m4a" -> if (videoEncoder != null) "video/mp4" else "audio/mp4"
+                    "mkv" -> "video/x-matroska"
+                    "webm" -> "video/webm"
+                    "mov" -> "video/quicktime"
+                    "avi" -> "video/x-msvideo"
+                    "ts" -> "video/mp2t"
+                    "mp3" -> "audio/mpeg"
+                    "wav" -> "audio/wav"
+                    "ogg" -> "audio/ogg"
+                    "opus" -> "audio/opus"
+                    "flac" -> "audio/flac"
+                    else -> "application/octet-stream"
+                }
+
+                if (backend == FfmpegBackend.GUEST) {
+                    val isLoopbackInput = ffmpegInput.startsWith("http://127.0.0.1:")
+                    if (!prootManager.shareStorageWithGuest) {
+                        _error.value = "Storage sharing with the guest is disabled"
+                        return@launch
+                    }
+                    if (!isLoopbackInput && !isGuestVisiblePath(ffmpegInput)) {
+                        _error.value = "Guest ffmpeg cannot read this path outside shared storage"
+                        return@launch
+                    }
+                    @Suppress("DEPRECATION")
+                    val downloadsDir = downloadsDirOverride
+                        ?: android.os.Environment.getExternalStoragePublicDirectory(
+                            android.os.Environment.DIRECTORY_DOWNLOADS,
+                        )?.absolutePath
+                        ?: ""
+                    val guestOutputPath = GuestFfmpegCommands.resolveGuestOutputPath(
+                        downloadsDir = downloadsDir,
+                        outName = outName,
+                        sourcePath = entry.path,
+                        destination = effectiveDestination,
+                        isLocalProfile = _isLocalProfile.value,
+                        isSharedSource = sharedSource != null,
+                    )
+                    if (guestOutputPath == null) {
+                        _error.value = "Guest ffmpeg can only write to shared storage paths (/storage or /sdcard)"
+                        return@launch
+                    }
+                    val guestCmd = sh.haven.core.ffmpeg.TranscodeCommand(ffmpegInput, guestOutputPath)
+                    if (videoEncoder != null) {
+                        guestCmd.videoCodec(videoEncoder)
+                        val effectiveCrf = if (crf > 0) crf else when (videoEncoder) {
+                            "libx264" -> 23; "libx265" -> 28; "libvpx-vp9" -> 31
+                            else -> 0
+                        }
+                        val effectivePreset = preset ?: when (videoEncoder) {
+                            "libx264", "libx265" -> "medium"
+                            else -> null
+                        }
+                        if (effectiveCrf > 0 && videoEncoder != "copy") guestCmd.crf(effectiveCrf)
+                        if (effectivePreset != null && (videoEncoder == "libx264" || videoEncoder == "libx265")) {
+                            guestCmd.preset(effectivePreset)
+                        }
+                        if (videoEncoder == "libvpx-vp9") guestCmd.extra("-b:v", "0")
+                        scaleHeight?.let { h -> guestCmd.scale("-2:$h") }
+                    } else {
+                        guestCmd.extra("-vn")
+                    }
+                    guestCmd.audioCodec(audioEncoder)
+                        .videoFilters(videoFilters)
+                        .audioFilters(audioFilters)
+                    if (audioBitrate != null && audioEncoder != "copy" && audioEncoder != "flac") {
+                        guestCmd.audioBitrate(audioBitrate)
+                    }
+                    val convertLabel = "\u2699 Converting to $outExt"
+                    _transferProgress.value = TransferProgress(convertLabel, 0, 0)
+                    val (output, exitCode) = withContext(Dispatchers.IO) {
+                        prootManager.runCommandInProot(
+                            GuestFfmpegCommands.buildTranscodeCommand(guestCmd.build()),
+                            timeoutMs = GUEST_FFMPEG_TIMEOUT_MS,
+                        )
+                    }
+                    if (exitCode != 0) {
+                        java.io.File(guestOutputPath).delete()
+                        _error.value = tailOf(output, "Guest ffmpeg failed (exit $exitCode)")
+                        return@launch
+                    }
+                    notifyMediaScanner(guestOutputPath, mimeType)
+                    val savedLocation = if (effectiveDestination == ConvertDestination.DOWNLOADS) {
+                        appContext.getString(R.string.sftp_location_downloads)
+                    } else {
+                        entry.path.substringBeforeLast('/', "").ifEmpty { "/" }
+                    }
+                    _message.value = appContext.getString(R.string.sftp_saved_file_to, outName, savedLocation)
+                    if (effectiveDestination == ConvertDestination.SOURCE_FOLDER) {
+                        val sourceDir = entry.path.substringBeforeLast('/', "").ifEmpty { "/" }
+                        if (_currentPath.value == sourceDir) refresh()
+                    }
+                    return@launch
+                }
+
                 val cacheOutput = java.io.File(appContext.cacheDir, outName)
                 cacheOutputRef = cacheOutput
 
@@ -2883,20 +3019,6 @@ class SftpViewModel @Inject constructor(
                 }
 
                 // Phase 3: Save the output to the user's chosen destination.
-                val mimeType = when (outExt) {
-                    "mp4", "m4a" -> if (videoEncoder != null) "video/mp4" else "audio/mp4"
-                    "mkv" -> "video/x-matroska"
-                    "webm" -> "video/webm"
-                    "mov" -> "video/quicktime"
-                    "avi" -> "video/x-msvideo"
-                    "ts" -> "video/mp2t"
-                    "mp3" -> "audio/mpeg"
-                    "wav" -> "audio/wav"
-                    "ogg" -> "audio/ogg"
-                    "opus" -> "audio/opus"
-                    "flac" -> "audio/flac"
-                    else -> "application/octet-stream"
-                }
                 val savedLocation: String = when (effectiveDestination) {
                     ConvertDestination.DOWNLOADS -> {
                         withContext(Dispatchers.IO) {
@@ -3959,6 +4081,31 @@ class SftpViewModel @Inject constructor(
                 }
                 previewInputSource = inputSource
                 _previewIsRemote.value = isRemote
+
+                if (!ffmpegExecutor.isAvailable()) {
+                    if (guestFfprobeReady() &&
+                        (inputSource.startsWith("http://127.0.0.1:") ||
+                            (prootManager.shareStorageWithGuest && isGuestVisiblePath(inputSource)))
+                    ) {
+                        val (durOut, exitCode) = withContext(Dispatchers.IO) {
+                            prootManager.runCommandInProot(
+                                GuestFfmpegCommands.buildProbeCommand(
+                                    listOf(
+                                        "-v", "error", "-show_entries", "format=duration",
+                                        "-of", "default=noprint_wrappers=1:nokey=1",
+                                        inputSource,
+                                    ),
+                                ),
+                                timeoutMs = GUEST_PROBE_TIMEOUT_MS,
+                            )
+                        }
+                        if (exitCode == 0) {
+                            _previewDuration.value = durOut.trim().toDoubleOrNull() ?: 0.0
+                        }
+                    }
+                    _previewState.value = PreviewState.Idle
+                    return@launch
+                }
 
                 // Probe duration and detect video streams (ffprobe uses HTTP Range requests
                 // for remote URLs — typically only reads ~200KB of moov atom)

@@ -52,6 +52,22 @@ class GuestToolCatalogTest {
         assertEquals("usr/bin/7z", pack.toolBinaries["7z"])
     }
 
+    @Test
+    fun `ffmpeg tools matrix covers all four package families`() {
+        val pack = GuestToolCatalog.FFMPEG_TOOLS
+        assertEquals(listOf("ffmpeg"), pack.packages[PackageFamily.APT])
+        assertEquals(listOf("ffmpeg"), pack.packages[PackageFamily.APK])
+        assertEquals(listOf("ffmpeg"), pack.packages[PackageFamily.PACMAN])
+        assertEquals(listOf("ffmpeg"), pack.packages[PackageFamily.XBPS])
+        assertEquals("usr/bin/ffmpeg", pack.toolBinaries["ffmpeg"])
+        assertEquals("usr/bin/ffprobe", pack.toolBinaries["ffprobe"])
+        for (family in listOf(PackageFamily.APT, PackageFamily.APK, PackageFamily.PACMAN, PackageFamily.XBPS)) {
+            val script = buildToolPackInstallScript(pack, family)
+            assertTrue(script.startsWith("set -e\n"))
+            assertTrue(script.contains("ffmpeg"))
+        }
+    }
+
     /** supportsRar is derived from the matrix and must report the Alpine gap
      *  instead of letting the consumer fail silently (#960 criterion 6). */
     @Test

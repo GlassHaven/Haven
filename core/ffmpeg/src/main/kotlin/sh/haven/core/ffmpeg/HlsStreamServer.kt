@@ -138,70 +138,26 @@ class HlsStreamServer @Inject constructor(
 
     private fun startFfmpegForInput(inputPath: String, dir: File) {
         val playlistPath = File(dir, "stream.m3u8").absolutePath
+        val segmentPattern = File(dir, "seg%03d.ts").absolutePath
 
-        // Probe input for video + audio streams (excluding attached pictures like album art)
-        val probeResult = ffmpegExecutor.probe(listOf(
-            "-v", "error",
-            "-show_entries", "stream=codec_type:stream_disposition=attached_pic",
-            "-of", "flat", inputPath,
-        ))
-        val probeOut = probeResult.stdout
-        val hasVideoStream = probeOut.contains("codec_type=\"video\"")
-        val isAttachedPic = probeOut.contains("attached_pic=1")
-        val hasRealVideo = hasVideoStream && !isAttachedPic
-        val hasAudio = probeOut.contains("codec_type=\"audio\"")
-        Log.w(TAG, "Probe: hasRealVideo=$hasRealVideo hasAudio=$hasAudio stdout=${probeOut.take(300)}")
+        // Probe input streams (skipping attached pictures like album art) so
+        // Chrome-compatible H.264/AAC sources remux with -c copy instead of
+        // burning CPU on a full libx264/aac re-encode (#961).
+        val probeResult = ffmpegExecutor.probe(HlsTranscodePlanner.probeArgs(inputPath))
+        val plan = HlsTranscodePlanner.plan(probeResult.stdout)
+        Log.w(
+            TAG,
+            "Probe: hasRealVideo=${plan.hasRealVideo} hasAudio=${plan.hasAudio} " +
+                "copyVideo=${plan.copyVideo} copyAudio=${plan.copyAudio} " +
+                "stdout=${probeResult.stdout.take(300)}",
+        )
 
-        // Start ffmpeg: transcode to HLS segments.
-        // For video inputs, force H.264 Main profile, level 4.0, max 30fps
-        // and max 1920x1080 dimensions so the output works with Android
-        // Chrome's MediaCodec (it rejects non-standard resolutions and
-        // framerates — e.g. portrait 1344x2992 at 55fps from screen
-        // recordings would fail with MEDIA_ERR_SRC_NOT_SUPPORTED).
-        val args = buildList {
-            add("-y")
-            add("-i"); add(inputPath)
-            if (hasRealVideo) {
-                add("-map"); add("0:v:0")
-                if (hasAudio) {
-                    add("-map"); add("0:a:0?")
-                    add("-c:a"); add("aac"); add("-b:a"); add("128k")
-                } else {
-                    add("-an")
-                }
-                add("-c:v"); add("libx264")
-                // `ultrafast` disables CABAC + 8x8dct + weight_p and makes
-                // libx264 write "Constrained Baseline" into the SPS regardless
-                // of `-profile:v main`. Chrome's MSE rejects Constrained
-                // Baseline > 720p, so 1080p inputs silently fail with
-                // MEDIA_ERR_SRC_NOT_SUPPORTED. `veryfast` is the cheapest
-                // preset that actually honours Main profile. The `zerolatency`
-                // tune is dropped because it's a live-streaming knob with no
-                // benefit in a VOD pipeline and it bloats output ~2.7x.
-                add("-preset"); add("veryfast")
-                add("-profile:v"); add("main")
-                add("-level"); add("4.0")
-                add("-pix_fmt"); add("yuv420p")
-                // Scale to fit within 1920x1080 (or the other way for portrait),
-                // preserving aspect ratio. Even dimensions required by libx264.
-                add("-vf"); add("scale='min(1920,iw)':'min(1080,ih)':force_original_aspect_ratio=decrease,scale=trunc(iw/2)*2:trunc(ih/2)*2")
-                // Cap framerate at 30fps — screen recordings at 54.80fps
-                // trip MediaCodec on some Android devices
-                add("-r"); add("30")
-            } else {
-                // Audio-only: map only audio stream to avoid decoding
-                // attached pictures (album art) that lack a decoder
-                add("-map"); add("0:a:0?")
-                add("-c:a"); add("aac"); add("-b:a"); add("128k")
-            }
-            add("-f"); add("hls")
-            add("-hls_time"); add("2")
-            add("-hls_list_size"); add("0")              // 0 = keep all segments
-            add("-hls_playlist_type"); add("event")      // growing playlist — hls.js plays segments as they appear
-            add("-hls_flags"); add("independent_segments")
-            add("-hls_segment_filename"); add(File(dir, "seg%03d.ts").absolutePath)
-            add(playlistPath)
-        }
+        val args = HlsTranscodePlanner.buildHlsArgs(
+            inputPath = inputPath,
+            segmentPattern = segmentPattern,
+            playlistPath = playlistPath,
+            plan = plan,
+        )
 
         Log.w(TAG, "Starting ffmpeg HLS: ${args.joinToString(" ")}")
         onStderr?.invoke("cmd=ffmpeg ${args.joinToString(" ")}")

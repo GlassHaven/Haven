@@ -144,6 +144,21 @@ class AgentUiCommandBusTest {
     }
 
     @Test
+    fun `OpenSharedVideoConvert is latched for cold-start share intake`() {
+        val bus = AgentUiCommandBus()
+        val cmd = AgentUiCommand.OpenSharedVideoConvert(
+            name = "clip.mp4",
+            size = 1024L,
+            streamUrl = "http://127.0.0.1:12345/tok/shared/u/clip.mp4",
+            releasePath = "/tok/shared/u/clip.mp4",
+            contentType = "video/mp4",
+        )
+        bus.emit(cmd)
+        assertEquals(cmd, bus.peekPendingSftpCommand())
+        assertEquals(cmd, bus.takePendingSftpCommand())
+    }
+
+    @Test
     fun `takePendingSftpCommand is single-consume`() {
         val bus = AgentUiCommandBus()
         bus.emit(AgentUiCommand.DecryptFile("p1", "/a/doc.bin.age"))

@@ -75,6 +75,69 @@ object ShareIntakeNames {
 }
 
 /**
+ * Pure classification rules for zero-copy shared video transcode (#961),
+ * kept Android-free so unit tests run on the JVM without Robolectric.
+ */
+object ShareIntakeVideo {
+    private val VIDEO_EXTENSIONS = setOf(
+        "mp4", "mkv", "webm", "mov", "avi", "m4v",
+        "ts", "mts", "m2ts", "mpg", "mpeg",
+        "3gp", "flv", "wmv", "ogv",
+    )
+
+    private val EXTENSION_MIME = mapOf(
+        "mp4" to "video/mp4",
+        "m4v" to "video/mp4",
+        "mkv" to "video/x-matroska",
+        "webm" to "video/webm",
+        "mov" to "video/quicktime",
+        "avi" to "video/x-msvideo",
+        "ts" to "video/mp2t",
+        "mts" to "video/mp2t",
+        "m2ts" to "video/mp2t",
+        "mpg" to "video/mpeg",
+        "mpeg" to "video/mpeg",
+        "3gp" to "video/3gpp",
+        "flv" to "video/x-flv",
+        "wmv" to "video/x-ms-wmv",
+        "ogv" to "video/ogg",
+    )
+
+    /** True when the MIME type or display-name extension marks a video file. */
+    fun isVideo(name: String, mimeType: String?): Boolean {
+        val mime = mimeType?.lowercase()?.trim()
+        if (mime != null && mime.startsWith("video/")) return true
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return ext in VIDEO_EXTENSIONS
+    }
+
+    /** Concrete video MIME type for HTTP Content-Type (never a wildcard). */
+    fun contentTypeFor(name: String, mimeType: String?): String {
+        val mime = mimeType?.lowercase()?.trim()
+        if (mime != null && mime.startsWith("video/") && !mime.contains('*')) return mime
+        val ext = name.substringAfterLast('.', "").lowercase()
+        return EXTENSION_MIME[ext] ?: "application/octet-stream"
+    }
+
+    /**
+     * Gate for the loopback bridge path (#961): only single seekable
+     * `content://` videos with a known positive byte length skip the pre-copy;
+     * anything else falls back to [ShareIntakeCopier].
+     */
+    fun shouldUseZeroCopyVideoBridge(
+        uriCount: Int,
+        scheme: String?,
+        isVideo: Boolean,
+        size: Long,
+        seekable: Boolean,
+    ): Boolean = uriCount == 1 &&
+        scheme.equals("content", ignoreCase = true) &&
+        isVideo &&
+        size > 0L &&
+        seekable
+}
+
+/**
  * Copies files shared via ACTION_SEND / SEND_MULTIPLE into the public
  * Downloads directory (#959), where the Files tab shows them immediately —
  * its "Downloads" volume is the same directory LocalFileBackend lists.

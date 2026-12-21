@@ -219,6 +219,7 @@ fun SftpScreen(
     val previewState by viewModel.previewState.collectAsState()
     val previewDuration by viewModel.previewDuration.collectAsState()
     val convertDialogEntry by viewModel.convertDialogEntry.collectAsState()
+    val convertDialogIsSharedStream by viewModel.convertDialogIsSharedStream.collectAsState()
     val mediaSheetEntry by viewModel.mediaSheetEntry.collectAsState()
     val trimDialogEntry by viewModel.trimDialogEntry.collectAsState()
     val extractAudioDialogEntry by viewModel.extractAudioDialogEntry.collectAsState()
@@ -2010,10 +2011,14 @@ fun SftpScreen(
                         isRclone -> stringResource(R.string.sftp_convert_dest_same_folder_cloud)
                         else -> stringResource(R.string.sftp_convert_dest_same_folder_server)
                     }
-                    val destinationOptions = listOf(
-                        "downloads" to stringResource(R.string.sftp_convert_dest_downloads),
-                        "source" to sourceFolderLabel,
-                    )
+                    val destinationOptions = if (convertDialogIsSharedStream) {
+                        listOf("downloads" to stringResource(R.string.sftp_convert_dest_downloads))
+                    } else {
+                        listOf(
+                            "downloads" to stringResource(R.string.sftp_convert_dest_downloads),
+                            "source" to sourceFolderLabel,
+                        )
+                    }
                     destinationOptions.forEach { (key, label) ->
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -2204,7 +2209,8 @@ fun SftpScreen(
             },
             confirmButton = {
                 TextButton(onClick = {
-                    viewModel.dismissConvertDialog()
+                    val isSharedStream = convertDialogIsSharedStream
+                    viewModel.dismissConvertDialog(releaseSharedSource = !isSharedStream)
                     viewModel.convertFile(
                         entry = entry,
                         container = selectedContainer,
@@ -2213,7 +2219,7 @@ fun SftpScreen(
                         videoFilters = filterState.buildVideoFilters(),
                         audioFilters = filterState.buildAudioFilters(),
                         downloadFirst = downloadFirst,
-                        destination = if (destinationKey == "source") {
+                        destination = if (!isSharedStream && destinationKey == "source") {
                             ConvertDestination.SOURCE_FOLDER
                         } else {
                             ConvertDestination.DOWNLOADS

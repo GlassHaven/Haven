@@ -7,9 +7,12 @@ import java.io.OutputStream
 import java.net.InetAddress
 import java.net.ServerSocket
 import java.net.Socket
+import java.nio.ByteBuffer
+import java.nio.channels.FileChannel
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.atomic.AtomicBoolean
 import javax.inject.Inject
 import javax.inject.Singleton
 import kotlin.concurrent.thread
@@ -55,7 +58,20 @@ class SftpStreamServer @Inject constructor() : Closeable {
          * seek, so serialising them stalls playback; SMB doesn't need to. (§2)
          */
         val concurrentSafe: Boolean,
-    )
+        val onRelease: (() -> Unit)? = null,
+    ) {
+        private val released = AtomicBoolean(false)
+
+        fun releaseOnce() {
+            if (!released.compareAndSet(false, true)) return
+            val callback = onRelease ?: return
+            try {
+                callback()
+            } catch (e: Exception) {
+                Log.w(TAG, "onRelease failed: ${e.javaClass.simpleName}")
+            }
+        }
+    }
 
     private var serverSocket: ServerSocket? = null
     private var serverThread: Thread? = null
@@ -107,8 +123,9 @@ class SftpStreamServer @Inject constructor() : Closeable {
      * `/`) to use. The path includes the per-server-start auth token —
      * callers concatenate it onto `http://127.0.0.1:$port` to form the
      * full URL. Re-publishing the same file path replaces the previous
-     * opener so a caller can point ffmpeg at the same URL with a fresh
-     * channel after reconnecting.
+     * entry (invoking its [onRelease] callback once, if any) so a caller
+     * can point ffmpeg at the same URL with a fresh channel after
+     * reconnecting without leaking the replaced handle.
      */
     fun publish(
         path: String,
@@ -116,19 +133,49 @@ class SftpStreamServer @Inject constructor() : Closeable {
         contentType: String = "application/octet-stream",
         opener: Opener,
         concurrentSafe: Boolean = false,
+        onRelease: (() -> Unit)? = null,
     ): String {
         val key = path.trimStart('/').split('/').joinToString("/") {
             java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20")
         }
-        entries[key] = Entry(
+        val entry = Entry(
             path = path,
             size = size,
             contentType = contentType,
             opener = opener,
             concurrentSafe = concurrentSafe,
+            onRelease = onRelease,
         )
+        val previous = entries.put(key, entry)
+        if (previous != null && previous !== entry) {
+            previous.releaseOnce()
+        }
         return "/$token/$key"
     }
+
+    /**
+     * Remove the entry identified by a token-prefixed [urlPath] returned from
+     * [publish] and invoke its `onRelease` callback once. Returns true when a
+     * matching entry existed and was removed.
+     */
+    fun release(urlPath: String): Boolean {
+        val pathOnly = urlPath.substringBefore('?').removePrefix("/")
+        val slash = pathOnly.indexOf('/')
+        if (slash <= 0) return false
+        val receivedToken = pathOnly.substring(0, slash)
+        val key = pathOnly.substring(slash + 1)
+        val expected = token
+        if (expected.isEmpty() || !constantTimeEquals(receivedToken, expected)) {
+            return false
+        }
+        return releaseByKey(key)
+    }
+
+    private fun releaseByKey(key: String): Boolean =
+        entries.remove(key)?.let {
+            it.releaseOnce()
+            true
+        } ?: false
 
     override fun close() = stop()
 
@@ -137,10 +184,12 @@ class SftpStreamServer @Inject constructor() : Closeable {
         try { serverSocket?.close() } catch (_: Exception) {}
         serverSocket = null
         serverThread = null
+        val toRelease = entries.values.toList()
         entries.clear()
         token = ""
         tokenBytes.fill(0)
         port = 0
+        toRelease.forEach { it.releaseOnce() }
     }
 
     private fun handle(socket: Socket) {
@@ -174,6 +223,18 @@ class SftpStreamServer @Inject constructor() : Closeable {
                 val expected = token
                 if (expected.isEmpty() || !constantTimeEquals(receivedToken, expected)) {
                     writeStatus(out, 404, "Not Found")
+                    return
+                }
+                if (method.equals("DELETE", ignoreCase = true)) {
+                    if (releaseByKey(key)) {
+                        writeStatus(out, 200, "OK")
+                    } else {
+                        writeStatus(out, 404, "Not Found")
+                    }
+                    return
+                }
+                if (!method.equals("GET", ignoreCase = true) && !method.equals("HEAD", ignoreCase = true)) {
+                    writeStatus(out, 405, "Method Not Allowed")
                     return
                 }
                 val entry = entries[key]
@@ -280,4 +341,34 @@ class SftpStreamServer @Inject constructor() : Closeable {
 
     private fun constantTimeEquals(a: String, b: String): Boolean =
         MessageDigest.isEqual(a.toByteArray(Charsets.US_ASCII), b.toByteArray(Charsets.US_ASCII))
+
+    companion object {
+        /**
+         * Returns an [InputStream] reading [channel] positionally starting at
+         * [offset] without altering the channel's shared position or closing
+         * [channel] when the returned stream closes. Suitable for
+         * `concurrentSafe = true` entries whose backing descriptor is owned by
+         * the entry's `onRelease` callback (e.g. shared content URIs in #961).
+         */
+        fun openChannelAt(channel: FileChannel, offset: Long): InputStream {
+            require(offset >= 0L) { "offset must be non-negative: $offset" }
+            return object : InputStream() {
+                private var position = offset
+                private val single = ByteArray(1)
+
+                override fun read(): Int {
+                    val n = read(single, 0, 1)
+                    return if (n <= 0) -1 else single[0].toInt() and 0xFF
+                }
+
+                override fun read(b: ByteArray, off: Int, len: Int): Int {
+                    if (len == 0) return 0
+                    val buf = ByteBuffer.wrap(b, off, len)
+                    val n = channel.read(buf, position)
+                    if (n > 0) position += n
+                    return n
+                }
+            }
+        }
+    }
 }

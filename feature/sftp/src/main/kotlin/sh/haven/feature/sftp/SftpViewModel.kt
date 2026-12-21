@@ -413,6 +413,24 @@ class SftpViewModel @Inject constructor(
                             ),
                         )
                     }
+                    is sh.haven.core.data.agent.AgentUiCommand.OpenSharedVideoConvert -> {
+                        releaseSharedDialogSource()
+                        activeSharedDialogSource = SharedVideoSource(
+                            streamUrl = command.streamUrl,
+                            releasePath = command.releasePath,
+                            contentType = command.contentType,
+                        )
+                        _convertDialogIsSharedStream.value = true
+                        _convertDialogPrefill.value = null
+                        _convertDialogEntry.value = SftpEntry(
+                            name = command.name,
+                            path = command.streamUrl,
+                            isDirectory = false,
+                            size = command.size,
+                            modifiedTime = 0L,
+                            permissions = "",
+                        )
+                    }
                     is sh.haven.core.data.agent.AgentUiCommand.OpenInEditor -> {
                         if (command.profileId == ROOT_PROFILE_ID) return
                         if (_activeProfileId.value != command.profileId) {
@@ -629,6 +647,16 @@ class SftpViewModel @Inject constructor(
     private val _convertDialogEntry = MutableStateFlow<SftpEntry?>(null)
     val convertDialogEntry: StateFlow<SftpEntry?> = _convertDialogEntry.asStateFlow()
 
+    /** Backing loopback HTTP bridge entry for a zero-copy shared video (#961). */
+    private data class SharedVideoSource(
+        val streamUrl: String,
+        val releasePath: String,
+        val contentType: String,
+    )
+    private var activeSharedDialogSource: SharedVideoSource? = null
+    private val _convertDialogIsSharedStream = MutableStateFlow(false)
+    val convertDialogIsSharedStream: StateFlow<Boolean> = _convertDialogIsSharedStream.asStateFlow()
+
     /**
      * Optional initial values for the convert dialog's form fields. Set by
      * the agent's `open_convert_dialog_with_args` verb when it stages a
@@ -652,7 +680,15 @@ class SftpViewModel @Inject constructor(
     private val _activeTransportLabel = MutableStateFlow<String?>(null)
     val activeTransportLabel: StateFlow<String?> = _activeTransportLabel.asStateFlow()
 
+    private fun releaseSharedDialogSource() {
+        val prev = activeSharedDialogSource ?: return
+        activeSharedDialogSource = null
+        _convertDialogIsSharedStream.value = false
+        sftpStreamServer.release(prev.releasePath)
+    }
+
     fun openConvertDialog(entry: SftpEntry) {
+        releaseSharedDialogSource()
         _convertDialogPrefill.value = null
         _convertDialogEntry.value = entry
     }
@@ -664,13 +700,17 @@ class SftpViewModel @Inject constructor(
      * stage a conversion for the user to review and confirm.
      */
     fun openConvertDialogPrefilled(entry: SftpEntry, prefill: ConvertDialogPrefill?) {
+        releaseSharedDialogSource()
         _convertDialogPrefill.value = prefill
         _convertDialogEntry.value = entry
     }
 
-    fun dismissConvertDialog() {
+    fun dismissConvertDialog(releaseSharedSource: Boolean = true) {
         _convertDialogEntry.value = null
         _convertDialogPrefill.value = null
+        if (releaseSharedSource) {
+            releaseSharedDialogSource()
+        }
         clearPreview()
     }
 
@@ -2052,6 +2092,7 @@ class SftpViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
+        releaseSharedDialogSource()
         rootFsClient.shutdownAsync()
     }
 
@@ -2650,8 +2691,20 @@ class SftpViewModel @Inject constructor(
         /** Audio bitrate like "192k", or null for the encoder default. */
         audioBitrate: String? = null,
     ) {
-        val profileId = _activeProfileId.value ?: return
+        val sharedSource = activeSharedDialogSource?.takeIf { it.streamUrl == entry.path }
+        if (sharedSource != null) {
+            activeSharedDialogSource = null
+            _convertDialogIsSharedStream.value = false
+        }
+        val profileId = _activeProfileId.value
+        if (sharedSource == null && profileId == null) return
+        val effectiveDestination = if (sharedSource != null) {
+            ConvertDestination.DOWNLOADS
+        } else {
+            destination
+        }
         viewModelScope.launch {
+            var cacheOutputRef: java.io.File? = null
             try {
                 _loading.value = true
 
@@ -2659,7 +2712,11 @@ class SftpViewModel @Inject constructor(
                 // http:// URL. Only SFTP/SMB and user-forced rclone downloads
                 // produce a temp cache file here.
                 val ffmpegInput: String
-                if (_isLocalProfile.value) {
+                if (sharedSource != null) {
+                    // Zero-copy shared content URI (#961) — already published on
+                    // the loopback bridge with Range support.
+                    ffmpegInput = sharedSource.streamUrl
+                } else if (_isLocalProfile.value) {
                     ffmpegInput = entry.path
                 } else if (_isRcloneProfile.value && !downloadFirst) {
                     // Stream via the rclone HTTP media server — no bulk download.
@@ -2705,7 +2762,7 @@ class SftpViewModel @Inject constructor(
                         path = entry.path,
                         size = entry.size,
                         contentType = guessContentType(entry.name),
-                        opener = sftpOpener(profileId, entry.path),
+                        opener = sftpOpener(profileId!!, entry.path),
                     )
                     ffmpegInput = "http://127.0.0.1:$port$urlPath"
                     Log.d(TAG, "convertFile: streaming SFTP via $ffmpegInput")
@@ -2741,7 +2798,7 @@ class SftpViewModel @Inject constructor(
                                     }
                                 }
                             } else {
-                                val session = getOrOpenSession(profileId) ?: throw IllegalStateException("Not connected")
+                                val session = getOrOpenSession(profileId!!) ?: throw IllegalStateException("Not connected")
                                 session.download(entry.path, out) { transferred, total ->
                                     _transferProgress.value = TransferProgress(dlLabel, total, transferred)
                                 }
@@ -2759,6 +2816,7 @@ class SftpViewModel @Inject constructor(
                 }
                 val outName = "${baseName}_converted.$outExt"
                 val cacheOutput = java.io.File(appContext.cacheDir, outName)
+                cacheOutputRef = cacheOutput
 
                 val cmd = sh.haven.core.ffmpeg.TranscodeCommand(ffmpegInput, cacheOutput.absolutePath)
                 if (videoEncoder != null) {
@@ -2839,7 +2897,7 @@ class SftpViewModel @Inject constructor(
                     "flac" -> "audio/flac"
                     else -> "application/octet-stream"
                 }
-                val savedLocation: String = when (destination) {
+                val savedLocation: String = when (effectiveDestination) {
                     ConvertDestination.DOWNLOADS -> {
                         withContext(Dispatchers.IO) {
                             if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.Q) {
@@ -2921,7 +2979,7 @@ class SftpViewModel @Inject constructor(
                             }
                             else -> {
                                 // SFTP
-                                val session = getOrOpenSession(profileId)
+                                val session = getOrOpenSession(profileId!!)
                                     ?: throw IllegalStateException("Not connected")
                                 val uploadLabel = "\u2B06 Uploading $outName"
                                 val total = cacheOutput.length()
@@ -2939,7 +2997,7 @@ class SftpViewModel @Inject constructor(
 
                 _message.value = appContext.getString(R.string.sftp_saved_file_to, outName, savedLocation)
                 // If we saved into the folder currently showing, refresh so the user sees it
-                if (destination == ConvertDestination.SOURCE_FOLDER) {
+                if (effectiveDestination == ConvertDestination.SOURCE_FOLDER) {
                     val sourceDir = entry.path.substringBeforeLast('/', "").ifEmpty { "/" }
                     if (_currentPath.value == sourceDir) refresh()
                 }
@@ -2949,8 +3007,14 @@ class SftpViewModel @Inject constructor(
             } finally {
                 _loading.value = false
                 _transferProgress.value = null
-                // Clean up cache files (don't delete the original if it's a local file)
-                if (!_isLocalProfile.value) {
+                if (sharedSource != null) {
+                    // Grant dies with the bridge entry (#961): drop the stream
+                    // entry (closing its fd and any persistable SAF grant) and
+                    // remove the intermediate cache output.
+                    sftpStreamServer.release(sharedSource.releasePath)
+                    cacheOutputRef?.delete()
+                } else if (!_isLocalProfile.value) {
+                    // Clean up cache files (don't delete the original if it's a local file)
                     java.io.File(appContext.cacheDir, "ffmpeg_in_${entry.name}").delete()
                 }
             }
@@ -3815,7 +3879,9 @@ class SftpViewModel @Inject constructor(
      * protocol layer, so downstream preview generation is identical.
      */
     fun preparePreview(entry: SftpEntry) {
-        val profileId = _activeProfileId.value ?: return
+        val sharedSource = activeSharedDialogSource?.takeIf { it.streamUrl == entry.path }
+        val profileId = _activeProfileId.value
+        if (sharedSource == null && profileId == null) return
         viewModelScope.launch {
             try {
                 _previewState.value = PreviewState.Generating
@@ -3824,6 +3890,10 @@ class SftpViewModel @Inject constructor(
                 val inputSource: String
                 val isRemote: Boolean
                 when {
+                    sharedSource != null -> {
+                        inputSource = sharedSource.streamUrl
+                        isRemote = false
+                    }
                     _isLocalProfile.value -> {
                         inputSource = entry.path
                         isRemote = false
@@ -3880,7 +3950,7 @@ class SftpViewModel @Inject constructor(
                             path = entry.path,
                             size = entry.size,
                             contentType = guessContentType(entry.name),
-                            opener = sftpOpener(profileId, entry.path),
+                            opener = sftpOpener(profileId!!, entry.path),
                         )
                         inputSource = "http://127.0.0.1:$port$urlPath"
                         isRemote = true

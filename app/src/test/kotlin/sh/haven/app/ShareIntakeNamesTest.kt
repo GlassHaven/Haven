@@ -1,6 +1,8 @@
 package sh.haven.app
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -111,5 +113,44 @@ class ShareIntakeNamesTest {
         // filesystem then surfaces the residual collision as a write error).
         val result = ShareIntakeNames.unique("file.zip") { true }
         assertEquals("file (999).zip", result)
+    }
+
+    // --- ShareIntakeVideo (#961) ---
+
+    @Test
+    fun `isVideo recognizes video mime types and extensions`() {
+        assertTrue(ShareIntakeVideo.isVideo("shared_file", "video/mp4"))
+        assertTrue(ShareIntakeVideo.isVideo("shared_file", "VIDEO/*"))
+        assertTrue(ShareIntakeVideo.isVideo("clip.MKV", "application/octet-stream"))
+        assertTrue(ShareIntakeVideo.isVideo("clip.webm", null))
+        assertFalse(ShareIntakeVideo.isVideo("archive.zip", "application/zip"))
+        assertFalse(ShareIntakeVideo.isVideo("notes.txt", "text/plain"))
+    }
+
+    @Test
+    fun `contentTypeFor keeps concrete video mime and resolves wildcards from extension`() {
+        assertEquals("video/quicktime", ShareIntakeVideo.contentTypeFor("clip.bin", "video/quicktime"))
+        assertEquals("video/x-matroska", ShareIntakeVideo.contentTypeFor("clip.mkv", "video/*"))
+        assertEquals("video/mp4", ShareIntakeVideo.contentTypeFor("clip.m4v", null))
+        assertEquals("application/octet-stream", ShareIntakeVideo.contentTypeFor("clip.bin", "video/*"))
+    }
+
+    @Test
+    fun `shouldUseZeroCopyVideoBridge requires single seekable content video with positive size`() {
+        assertTrue(
+            ShareIntakeVideo.shouldUseZeroCopyVideoBridge(
+                uriCount = 1,
+                scheme = "content",
+                isVideo = true,
+                size = 4096L,
+                seekable = true,
+            ),
+        )
+        assertFalse(ShareIntakeVideo.shouldUseZeroCopyVideoBridge(2, "content", true, 4096L, true))
+        assertFalse(ShareIntakeVideo.shouldUseZeroCopyVideoBridge(1, "file", true, 4096L, true))
+        assertFalse(ShareIntakeVideo.shouldUseZeroCopyVideoBridge(1, "content", false, 4096L, true))
+        assertFalse(ShareIntakeVideo.shouldUseZeroCopyVideoBridge(1, "content", true, 0L, true))
+        assertFalse(ShareIntakeVideo.shouldUseZeroCopyVideoBridge(1, "content", true, -1L, true))
+        assertFalse(ShareIntakeVideo.shouldUseZeroCopyVideoBridge(1, "content", true, 4096L, false))
     }
 }

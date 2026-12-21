@@ -71,6 +71,22 @@ sealed class AgentUiCommand {
     ) : AgentUiCommand()
 
     /**
+     * Open the convert dialog for a video shared from another app via the
+     * zero-copy loopback HTTP bridge (#961). No file copy is made before the
+     * dialog opens; [releasePath] is the token-prefixed path passed to
+     * `SftpStreamServer.release` when the dialog is dismissed or the transcode
+     * ends (dropping the backing descriptor and any temporary persistable SAF
+     * grant).
+     */
+    data class OpenSharedVideoConvert(
+        val name: String,
+        val size: Long,
+        val streamUrl: String,
+        val releasePath: String,
+        val contentType: String,
+    ) : AgentUiCommand()
+
+    /**
      * Open a new terminal tab for [profileId]. The transport (SSH /
      * Mosh / ET / Reticulum / Local) derives from the profile's
      * `connectionType` and flags — this verb is profile-shaped, not

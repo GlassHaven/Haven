@@ -416,6 +416,7 @@ fun HavenNavHost(
             val screen = when (command) {
                 is sh.haven.core.data.agent.AgentUiCommand.NavigateToSftpPath -> Screen.Sftp
                 is sh.haven.core.data.agent.AgentUiCommand.OpenConvertDialog -> Screen.Sftp
+                is sh.haven.core.data.agent.AgentUiCommand.OpenSharedVideoConvert -> Screen.Sftp
                 is sh.haven.core.data.agent.AgentUiCommand.FocusTerminalSession -> Screen.Terminal
                 is sh.haven.core.data.agent.AgentUiCommand.OpenTerminalSession -> Screen.Terminal
                 is sh.haven.core.data.agent.AgentUiCommand.OpenRemoteDesktop -> Screen.Desktop

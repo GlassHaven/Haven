@@ -2,6 +2,7 @@ package sh.haven.core.data.agent
 
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.async
+import kotlinx.coroutines.launch
 import kotlinx.coroutines.test.UnconfinedTestDispatcher
 import kotlinx.coroutines.test.advanceTimeBy
 import kotlinx.coroutines.test.runTest
@@ -281,5 +282,126 @@ class EgressConsentTest {
         assertEquals("emergency stop must not arm host deny cooldown", 1, mgr.pending.value.size)
         mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.ONCE)
         assertEquals(EgressDecision.ONCE, retry.await())
+    }
+
+    @Test
+    fun `flood detector mutes host once, counts suppressed retries, expires, and unmutes`() = runTest(UnconfinedTestDispatcher()) {
+        var now = 1_000L
+        val mgr = AgentConsentManager(
+            emergencySuppressMs = 0L,
+            egressDenyCooldownMs = 0L,
+            clockMs = { now },
+            maxEgressPromptsPerWindow = 2,
+            egressPromptWindowMs = 60_000L,
+            egressMuteDurationMs = 10 * 60_000L,
+        )
+        mgr.setForegroundActive(true)
+        val muteEvents = mutableListOf<EgressHostMuteEvent>()
+        val collector = launch { mgr.egressHostMuted.collect { muteEvents.add(it) } }
+
+        // First two prompts in the window are shown normally.
+        val r1 = async { mgr.requestEgressConsent(target("Flood.Example", 80).copy(requestId = "r1"), "proxy") }
+        mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.ONCE)
+        assertEquals(EgressDecision.ONCE, r1.await())
+
+        now += 1_000L
+        val r2 = async { mgr.requestEgressConsent(target("flood.example", 80).copy(requestId = "r2"), "proxy") }
+        mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.ONCE)
+        assertEquals(EgressDecision.ONCE, r2.await())
+
+        // Third request crosses the threshold: auto-denied, emits exactly one mute event, increments counter.
+        now += 1_000L
+        val r3 = async { mgr.requestEgressConsent(target("flood.example", 80).copy(requestId = "r3"), "proxy") }
+        assertTrue(mgr.pending.value.isEmpty())
+        assertTrue(r3.isCompleted)
+        assertEquals(EgressDecision.DENY, r3.await())
+        assertEquals(1, muteEvents.size)
+        assertEquals("flood.example:80", muteEvents[0].hostKey)
+        assertEquals(1, mgr.egressSuppressedCounts.value["flood.example:80"])
+
+        // Fourth retry while muted increments counter without emitting another mute event.
+        now += 1_000L
+        val r4 = async { mgr.requestEgressConsent(target("flood.example", 80).copy(requestId = "r4"), "proxy") }
+        assertEquals(EgressDecision.DENY, r4.await())
+        assertEquals(1, muteEvents.size)
+        assertEquals(2, mgr.egressSuppressedCounts.value["flood.example:80"])
+
+        // Unmute clears mute and suppressed counter immediately.
+        mgr.unmuteEgressHost("FLOOD.EXAMPLE:80")
+        assertTrue(mgr.egressSuppressedCounts.value.isEmpty())
+        val r5 = async { mgr.requestEgressConsent(target("flood.example", 80).copy(requestId = "r5"), "proxy") }
+        assertEquals(1, mgr.pending.value.size)
+        mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.ONCE)
+        assertEquals(EgressDecision.ONCE, r5.await())
+
+        // Trigger mute again and verify natural expiry after egressMuteDurationMs.
+        now += 1_000L
+        val r6 = async { mgr.requestEgressConsent(target("flood.example", 80).copy(requestId = "r6"), "proxy") }
+        mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.ONCE)
+        assertEquals(EgressDecision.ONCE, r6.await())
+
+        now += 1_000L
+        assertEquals(EgressDecision.DENY, mgr.requestEgressConsent(target("flood.example", 80).copy(requestId = "r7"), "proxy"))
+        assertEquals(2, muteEvents.size)
+
+        now += 10 * 60_000L + 1L
+        val r8 = async { mgr.requestEgressConsent(target("flood.example", 80).copy(requestId = "r8"), "proxy") }
+        assertEquals(1, mgr.pending.value.size)
+        mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.DENY)
+        assertEquals(EgressDecision.DENY, r8.await())
+
+        collector.cancel()
+    }
+
+    @Test
+    fun `cooldown-suppressed retries increment suppressed count and clearMemoised resets mute state`() = runTest(UnconfinedTestDispatcher()) {
+        val mgr = AgentConsentManager(
+            emergencySuppressMs = 0L,
+            egressDenyCooldownMs = 60_000L,
+            clockMs = { 1_000L },
+            maxEgressPromptsPerWindow = 10,
+        )
+        mgr.setForegroundActive(true)
+        val r1 = async { mgr.requestEgressConsent(target("api.example", 443).copy(requestId = "r1"), "proxy") }
+        mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.DENY)
+        assertEquals(EgressDecision.DENY, r1.await())
+
+        assertEquals(EgressDecision.DENY, mgr.requestEgressConsent(target("api.example", 443).copy(requestId = "r2"), "proxy"))
+        assertEquals(EgressDecision.DENY, mgr.requestEgressConsent(target("api.example", 443).copy(requestId = "r3"), "proxy"))
+        assertEquals(2, mgr.egressSuppressedCounts.value["api.example:443"])
+
+        mgr.clearMemoised()
+        assertTrue(mgr.egressSuppressedCounts.value.isEmpty())
+        val r4 = async { mgr.requestEgressConsent(target("api.example", 443).copy(requestId = "r4"), "proxy") }
+        assertEquals(1, mgr.pending.value.size)
+        mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.ONCE)
+        assertEquals(EgressDecision.ONCE, r4.await())
+    }
+
+    @Test
+    fun `secret reveal is exempt from egress flood muting`() = runTest(UnconfinedTestDispatcher()) {
+        val mgr = AgentConsentManager(
+            emergencySuppressMs = 0L,
+            egressDenyCooldownMs = 0L,
+            clockMs = { 1_000L },
+            maxEgressPromptsPerWindow = 1,
+            egressPromptWindowMs = 60_000L,
+        )
+        mgr.setForegroundActive(true)
+        val base = EgressTarget(
+            requestId = "reveal-signing-secret-1",
+            sandboxId = "provision-host",
+            host = "signing-key.local",
+            port = 1,
+            scheme = "https",
+            reason = "reveal",
+        )
+        repeat(2) { i ->
+            val call = async { mgr.requestEgressConsent(base.copy(requestId = "reveal-signing-secret-${i + 1}"), "host") }
+            assertEquals(1, mgr.pending.value.size)
+            mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.DENY)
+            assertEquals(EgressDecision.DENY, call.await())
+        }
+        assertTrue(mgr.egressSuppressedCounts.value.isEmpty())
     }
 }

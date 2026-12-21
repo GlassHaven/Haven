@@ -42,6 +42,7 @@ class ConsentActionReceiver : BroadcastReceiver() {
         val client = intent.getStringExtra(EXTRA_CLIENT)
         val tool = intent.getStringExtra(EXTRA_TOOL)
         val egressRequestId = intent.getLongExtra(EXTRA_EGRESS_REQUEST_ID, -1L)
+        val egressHostKey = intent.getStringExtra(EXTRA_EGRESS_HOST_KEY)
 
         if (action == ACTION_DENY) {
             Log.i(TAG, "consent notification: Deny/dismiss (call already failed closed)")
@@ -50,12 +51,13 @@ class ConsentActionReceiver : BroadcastReceiver() {
         if (action != ACTION_ALLOW &&
             action != ACTION_EGRESS_ONCE &&
             action != ACTION_EGRESS_SESSION &&
-            action != ACTION_EGRESS_DENY
+            action != ACTION_EGRESS_DENY &&
+            action != ACTION_EGRESS_UNMUTE
         ) {
             return
         }
 
-        // respondEgress / armRetryWindow are suspend; keep the receiver alive across them.
+        // respondEgress / armRetryWindow / unmuteEgressHost are suspend; keep the receiver alive across them.
         val pending = goAsync()
         CoroutineScope(Dispatchers.Default).launch {
             try {
@@ -65,6 +67,7 @@ class ConsentActionReceiver : BroadcastReceiver() {
                     clientHint = client,
                     toolName = tool,
                     egressRequestId = egressRequestId,
+                    egressHostKey = egressHostKey,
                 )
             } catch (e: Exception) {
                 Log.w(TAG, "consent action ($action) failed: ${e.message}")
@@ -81,10 +84,12 @@ class ConsentActionReceiver : BroadcastReceiver() {
         const val ACTION_EGRESS_ONCE = "sh.haven.app.agent.CONSENT_EGRESS_ONCE"
         const val ACTION_EGRESS_SESSION = "sh.haven.app.agent.CONSENT_EGRESS_SESSION"
         const val ACTION_EGRESS_DENY = "sh.haven.app.agent.CONSENT_EGRESS_DENY"
+        const val ACTION_EGRESS_UNMUTE = "sh.haven.app.agent.CONSENT_EGRESS_UNMUTE"
         const val EXTRA_CLIENT = "consent_client"
         const val EXTRA_TOOL = "consent_tool"
         const val EXTRA_NOTIF_ID = "consent_notif_id"
         const val EXTRA_EGRESS_REQUEST_ID = "consent_egress_request_id"
+        const val EXTRA_EGRESS_HOST_KEY = "consent_egress_host_key"
 
         internal suspend fun dispatchConsentAction(
             consentManager: AgentConsentManager,
@@ -92,6 +97,7 @@ class ConsentActionReceiver : BroadcastReceiver() {
             clientHint: String?,
             toolName: String?,
             egressRequestId: Long,
+            egressHostKey: String? = null,
         ) {
             when (action) {
                 ACTION_EGRESS_ONCE -> if (egressRequestId >= 0L) {
@@ -102,6 +108,9 @@ class ConsentActionReceiver : BroadcastReceiver() {
                 }
                 ACTION_EGRESS_DENY -> if (egressRequestId >= 0L) {
                     consentManager.respondEgress(egressRequestId, EgressDecision.DENY)
+                }
+                ACTION_EGRESS_UNMUTE -> if (!egressHostKey.isNullOrEmpty()) {
+                    consentManager.unmuteEgressHost(egressHostKey)
                 }
                 ACTION_ALLOW -> {
                     if (!toolName.isNullOrEmpty() && toolName != AgentConsentManager.EGRESS_TOOL_NAME) {

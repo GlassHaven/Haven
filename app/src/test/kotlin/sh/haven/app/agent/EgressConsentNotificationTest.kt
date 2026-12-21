@@ -131,4 +131,40 @@ class EgressConsentNotificationTest {
         assertEquals(listOf(10L, 12L), cancelled)
         assertEquals(setOf(11L), active)
     }
+
+    @Test
+    fun `unmute action lifts egress host cooldown and clears suppressed counter`() = runTest {
+        val mgr = AgentConsentManager()
+        mgr.setForegroundActive(true)
+        val target = EgressTarget(
+            requestId = "r1",
+            sandboxId = "sb-1",
+            host = "192.168.0.146",
+            port = 80,
+            scheme = "http",
+            reason = "poll",
+        )
+        val first = async { mgr.requestEgressConsent(target, "proxy") }
+        mgr.respondEgress(mgr.pending.first { it.isNotEmpty() }.single().id, EgressDecision.DENY)
+        assertEquals(EgressDecision.DENY, first.await())
+
+        assertEquals(EgressDecision.DENY, mgr.requestEgressConsent(target.copy(requestId = "r2"), "proxy"))
+        assertEquals(1, mgr.egressSuppressedCounts.value["192.168.0.146:80"])
+
+        ConsentActionReceiver.dispatchConsentAction(
+            consentManager = mgr,
+            action = ConsentActionReceiver.ACTION_EGRESS_UNMUTE,
+            clientHint = null,
+            toolName = null,
+            egressRequestId = -1L,
+            egressHostKey = "192.168.0.146:80",
+        )
+        assertTrue(mgr.egressSuppressedCounts.value.isEmpty())
+
+        val afterUnmute = async { mgr.requestEgressConsent(target.copy(requestId = "r3"), "proxy") }
+        val queued = mgr.pending.first { it.isNotEmpty() }.single()
+        mgr.respondEgress(queued.id, EgressDecision.ONCE)
+        assertEquals(EgressDecision.ONCE, afterUnmute.await())
+        assertEquals(HavenApp.egressMuteNotifId("a:80"), HavenApp.egressMuteNotifId("a:80"))
+    }
 }

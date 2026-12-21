@@ -59,6 +59,19 @@ data class EgressTarget(
 )
 
 /**
+ * Emitted once when an egress host crosses the sliding-window prompt threshold
+ * and enters temporary mute (#984). Drives a single notification with an
+ * Unmute action instead of flooding the phone with sheets or alerts.
+ */
+data class EgressHostMuteEvent(
+    val hostKey: String,
+    val host: String,
+    val port: Int,
+    val attemptCount: Int,
+    val mutedUntilMs: Long,
+)
+
+/**
  * One pending consent request the UI is expected to render and resolve.
  * `id` lets the UI route a tap on "Allow" / "Deny" back to the right
  * waiting RPC even when several pile up.
@@ -135,10 +148,16 @@ class AgentConsentManager @Inject constructor() {
         emergencySuppressMs: Long,
         egressDenyCooldownMs: Long = DEFAULT_EGRESS_DENY_COOLDOWN_MS,
         clockMs: () -> Long = System::currentTimeMillis,
+        maxEgressPromptsPerWindow: Int = MAX_EGRESS_PROMPTS_PER_WINDOW,
+        egressPromptWindowMs: Long = EGRESS_PROMPT_WINDOW_MS,
+        egressMuteDurationMs: Long = DEFAULT_EGRESS_MUTE_DURATION_MS,
     ) : this() {
         emergencySuppressWindowMs = emergencySuppressMs
         this.egressDenyCooldownMs = egressDenyCooldownMs
         this.clockMs = clockMs
+        this.maxEgressPromptsPerWindow = maxEgressPromptsPerWindow
+        this.egressPromptWindowMs = egressPromptWindowMs
+        this.egressMuteDurationMs = egressMuteDurationMs
     }
 
     private val nextId = AtomicLong(1)
@@ -157,6 +176,9 @@ class AgentConsentManager @Inject constructor() {
     private var emergencySuppressWindowMs = DEFAULT_EMERGENCY_SUPPRESS_MS
     private var egressDenyCooldownMs = DEFAULT_EGRESS_DENY_COOLDOWN_MS
     private var clockMs: () -> Long = System::currentTimeMillis
+    private var maxEgressPromptsPerWindow = MAX_EGRESS_PROMPTS_PER_WINDOW
+    private var egressPromptWindowMs = EGRESS_PROMPT_WINDOW_MS
+    private var egressMuteDurationMs = DEFAULT_EGRESS_MUTE_DURATION_MS
 
     private data class EgressCoalesceKey(val sandboxId: String, val host: String, val port: Int)
 
@@ -203,6 +225,31 @@ class AgentConsentManager @Inject constructor() {
      * Cleared by [clearMemoised].
      */
     private val egressDenyCooldowns = mutableMapOf<String, Long>()
+
+    /**
+     * Sliding-window timestamps of recently raised egress sheets per
+     * `lowerHost:port` (#984). Stops retry loops that never hit explicit DENY
+     * (e.g. timeouts or repeated ONCE prompts) from hammering the phone.
+     */
+    private val egressRecentPrompts = mutableMapOf<String, ArrayDeque<Long>>()
+
+    /**
+     * `lowerHost:port -> mutedUntilMs`: once a host exceeds
+     * [maxEgressPromptsPerWindow] prompts inside [egressPromptWindowMs],
+     * further requests auto-deny until expiry or [unmuteEgressHost] (#984).
+     */
+    private val egressMutedHosts = mutableMapOf<String, Long>()
+
+    private val _egressSuppressedCounts = MutableStateFlow<Map<String, Int>>(emptyMap())
+    /** Per-`lowerHost:port` count of egress attempts suppressed by cooldown or mute (#984). */
+    val egressSuppressedCounts: StateFlow<Map<String, Int>> = _egressSuppressedCounts.asStateFlow()
+
+    private val _egressHostMuted = MutableSharedFlow<EgressHostMuteEvent>(
+        extraBufferCapacity = 16,
+        onBufferOverflow = BufferOverflow.DROP_OLDEST,
+    )
+    /** Emits once when a host transitions into muted state (#984). */
+    val egressHostMuted: SharedFlow<EgressHostMuteEvent> = _egressHostMuted.asSharedFlow()
     private val sessionAllowed = mutableSetOf<String>()
 
     /**
@@ -556,11 +603,24 @@ class AgentConsentManager @Inject constructor() {
         var id = -1L
         var joined: CompletableDeferred<EgressDecision>? = null
         var inCooldown = false
+        var hostMuted = false
+        var muteEvent: EgressHostMuteEvent? = null
         val request: ConsentRequest? = mutex.withLock {
+            val now = clockMs()
             if (hostKey != null) {
+                val mutedUntil = egressMutedHosts[hostKey]
+                if (mutedUntil != null) {
+                    if (mutedUntil > now) {
+                        incrementSuppressedCountLocked(hostKey)
+                        hostMuted = true
+                        return@withLock null
+                    }
+                    egressMutedHosts.remove(hostKey)
+                }
                 val cooldownExpiry = egressDenyCooldowns[hostKey]
                 if (cooldownExpiry != null) {
-                    if (cooldownExpiry > clockMs()) {
+                    if (cooldownExpiry > now) {
+                        incrementSuppressedCountLocked(hostKey)
                         inCooldown = true
                         return@withLock null
                     }
@@ -573,6 +633,29 @@ class AgentConsentManager @Inject constructor() {
                     joined = existing
                     return@withLock null
                 }
+            }
+            if (hostKey != null && maxEgressPromptsPerWindow > 0 && egressPromptWindowMs > 0L) {
+                val recent = egressRecentPrompts.getOrPut(hostKey) { ArrayDeque() }
+                while (recent.isNotEmpty() && now - recent.first() > egressPromptWindowMs) {
+                    recent.removeFirst()
+                }
+                if (recent.size >= maxEgressPromptsPerWindow) {
+                    val mutedUntil = now + egressMuteDurationMs
+                    val count = incrementSuppressedCountLocked(hostKey)
+                    egressMutedHosts[hostKey] = mutedUntil
+                    muteEvent = EgressHostMuteEvent(
+                        hostKey = hostKey,
+                        host = target.host,
+                        port = target.port,
+                        attemptCount = recent.size + count,
+                        mutedUntilMs = mutedUntil,
+                    )
+                    hostMuted = true
+                    return@withLock null
+                }
+                recent.addLast(now)
+            }
+            if (coalesceKey != null) {
                 egressInFlight[coalesceKey] = deferred
             }
             id = nextId.getAndIncrement()
@@ -586,6 +669,14 @@ class AgentConsentManager @Inject constructor() {
             egressDeferreds[id] = PendingEgressEntry(deferred, hostKey)
             _pending.value = _pending.value + req
             req
+        }
+        muteEvent?.let {
+            Log.w(LOG_TAG, "requestEgressConsent(${LogRedact.host(target.host, target.port)}): prompt flood detected — muting host for ${egressMuteDurationMs}ms")
+            _egressHostMuted.tryEmit(it)
+        }
+        if (hostMuted) {
+            Log.w(LOG_TAG, "requestEgressConsent(${LogRedact.host(target.host, target.port)}): host muted — DENY without prompt")
+            return EgressDecision.DENY
         }
         if (inCooldown) {
             Log.w(LOG_TAG, "requestEgressConsent(${LogRedact.host(target.host, target.port)}): deny cooldown active — DENY without prompt")
@@ -949,7 +1040,35 @@ class AgentConsentManager @Inject constructor() {
             blockedPairingClients.clear()
             pairingDenyCooldowns.clear()
             egressDenyCooldowns.clear()
+            egressMutedHosts.clear()
+            egressRecentPrompts.clear()
+            _egressSuppressedCounts.value = emptyMap()
         }
+    }
+
+    /**
+     * Lift a flood mute and deny cooldown for [hostKey] (`lowerHost:port`) and
+     * reset its suppressed-attempt counter (#984). Never auto-allows; the next
+     * request simply prompts again.
+     */
+    suspend fun unmuteEgressHost(hostKey: String) {
+        val normalized = hostKey.lowercase(Locale.ROOT)
+        mutex.withLock {
+            egressMutedHosts.remove(normalized)
+            egressDenyCooldowns.remove(normalized)
+            egressRecentPrompts.remove(normalized)
+            if (normalized in _egressSuppressedCounts.value) {
+                _egressSuppressedCounts.value = _egressSuppressedCounts.value - normalized
+            }
+        }
+        Log.i(LOG_TAG, "unmuteEgressHost(${LogRedact.of(normalized)}): mute and cooldown cleared")
+    }
+
+    private fun incrementSuppressedCountLocked(hostKey: String): Int {
+        val current = _egressSuppressedCounts.value
+        val next = (current[hostKey] ?: 0) + 1
+        _egressSuppressedCounts.value = current + (hostKey to next)
+        return next
     }
 
     private fun isSecretReveal(target: EgressTarget): Boolean =
@@ -1022,6 +1141,16 @@ class AgentConsentManager @Inject constructor() {
          * that a legitimate re-try isn't stuck.
          */
         const val DEFAULT_EGRESS_DENY_COOLDOWN_MS = 2 * 60_000L
+
+        /**
+         * Sliding window + cap + mute duration for the per-host egress flood
+         * detector (#984). After [MAX_EGRESS_PROMPTS_PER_WINDOW] raised sheets
+         * for one host:port within [EGRESS_PROMPT_WINDOW_MS], the host is muted
+         * for [DEFAULT_EGRESS_MUTE_DURATION_MS] and emits one mute event.
+         */
+        const val EGRESS_PROMPT_WINDOW_MS = 60_000L
+        const val MAX_EGRESS_PROMPTS_PER_WINDOW = 6
+        const val DEFAULT_EGRESS_MUTE_DURATION_MS = 10 * 60_000L
 
         /**
          * Sliding window + cap for the rotating-name pairing spam guard

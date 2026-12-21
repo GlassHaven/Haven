@@ -13,6 +13,7 @@ import sh.haven.app.agent.ConsentActionReceiver
 import sh.haven.core.data.NativeCrashLog
 import sh.haven.core.data.agent.AgentConsentManager
 import sh.haven.core.data.agent.ConsentRequest
+import sh.haven.core.data.agent.EgressHostMuteEvent
 import androidx.hilt.work.HiltWorkerFactory
 import androidx.work.Configuration
 import dagger.hilt.android.HiltAndroidApp
@@ -341,6 +342,12 @@ class HavenApp : Application(), Configuration.Provider {
         // note §85: "notification explaining what was blocked".)
         agentConsentManager.blockedWhileBackground
             .onEach { postConsentBlockedNotification(it) }
+            .launchIn(appScope)
+
+        // #984: post a single quiet notification per flooded egress host with
+        // an Unmute action so repeated retries do not flood the phone.
+        agentConsentManager.egressHostMuted
+            .onEach { postEgressHostMutedNotification(it) }
             .launchIn(appScope)
 
         // #889: cancel any backgrounded egress notification as soon as its
@@ -767,6 +774,57 @@ class HavenApp : Application(), Configuration.Provider {
         }
     }
 
+    private fun postEgressHostMutedNotification(event: EgressHostMuteEvent) {
+        val mgr = NotificationManagerCompat.from(this)
+        if (!mgr.areNotificationsEnabled()) return
+
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        if (nm.getNotificationChannel(EGRESS_MUTE_CHANNEL_ID) == null) {
+            nm.createNotificationChannel(
+                NotificationChannel(
+                    EGRESS_MUTE_CHANNEL_ID,
+                    "Muted egress hosts",
+                    NotificationManager.IMPORTANCE_DEFAULT,
+                ).apply {
+                    description = "Alerts once when repeated internet-egress prompts for a host are muted."
+                },
+            )
+        }
+
+        val notifId = egressMuteNotifId(event.hostKey)
+        val unmutePi = PendingIntent.getBroadcast(
+            this,
+            notifId,
+            Intent(this, ConsentActionReceiver::class.java).apply {
+                action = ConsentActionReceiver.ACTION_EGRESS_UNMUTE
+                putExtra(ConsentActionReceiver.EXTRA_NOTIF_ID, notifId)
+                putExtra(ConsentActionReceiver.EXTRA_EGRESS_HOST_KEY, event.hostKey)
+            },
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+        )
+        val unmuteAction = NotificationCompat.Action.Builder(0, "Unmute", unmutePi)
+            .apply {
+                if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.S) {
+                    setAuthenticationRequired(true)
+                }
+            }
+            .build()
+        val minutes = ((event.mutedUntilMs - System.currentTimeMillis()).coerceAtLeast(60_000L) + 59_999L) / 60_000L
+        val notification = NotificationCompat.Builder(this, EGRESS_MUTE_CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_alert)
+            .setContentTitle("Haven: egress host muted")
+            .setContentText("${event.host}:${event.port} muted after ${event.attemptCount} prompts. Auto-denying for ${minutes}m.")
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .addAction(unmuteAction)
+            .build()
+        try {
+            mgr.notify(notifId, notification)
+        } catch (_: SecurityException) {
+            // POST_NOTIFICATIONS revoked between the enabled-check and notify; ignore.
+        }
+    }
+
     /**
      * Path to the advertised MCP config file inside the extracted
      * rootfs. The file is visible as `/root/.config/haven/
@@ -825,6 +883,7 @@ class HavenApp : Application(), Configuration.Provider {
     companion object {
         internal const val CONSENT_CHANNEL_ID = "haven-agent-consent"
         internal const val EGRESS_CONSENT_CHANNEL_ID = "haven-egress-consent"
+        internal const val EGRESS_MUTE_CHANNEL_ID = "haven-egress-muted"
 
         internal data class ConsentNotificationSpec(
             val channelId: String,
@@ -886,6 +945,8 @@ class HavenApp : Application(), Configuration.Provider {
         }
 
         fun egressNotifId(requestId: Long): Int = 0x4547_0000 xor requestId.hashCode()
+
+        fun egressMuteNotifId(hostKey: String): Int = 0x454D_0000 xor hostKey.hashCode()
 
         /**
          * Per-(client, tool) id for the blocked-consent notification. Shared

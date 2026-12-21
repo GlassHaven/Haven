@@ -90,4 +90,38 @@ class VncClientEventLoopTest {
             events,
         )
     }
+
+    @Test
+    fun `FramebufferUpdatePacer does not stack full refreshes while bytes arrive on a slow link (#989)`() {
+        val pacer = VncClient.FramebufferUpdatePacer(initialRetryMs = 2_000L, idleRetryMs = 10_000L)
+        pacer.onStart(nowMs = 0L, bytesRead = 0L)
+
+        // Initial startup request is non-incremental.
+        assertEquals(VncClient.FramebufferUpdatePacer.Action.SEND_FULL, pacer.nextAction(0L, 0L))
+
+        // Mid-frame byte progress suppresses duplicate full requests even past 2 s.
+        assertEquals(VncClient.FramebufferUpdatePacer.Action.WAIT_ONLY, pacer.nextAction(2_000L, 120_000L))
+        assertEquals(VncClient.FramebufferUpdatePacer.Action.WAIT_ONLY, pacer.nextAction(4_000L, 240_000L))
+
+        // If the server stays completely silent before any pixels arrive, retry full after 2 s.
+        assertEquals(VncClient.FramebufferUpdatePacer.Action.SEND_FULL, pacer.nextAction(6_000L, 240_000L))
+
+        // First rectangle received switches to incremental mode.
+        pacer.onUpdateReceived(hadRectangles = true, nowMs = 6_500L, bytesRead = 300_000L)
+        assertEquals(VncClient.FramebufferUpdatePacer.Action.SEND_INCREMENTAL, pacer.nextAction(6_516L, 300_000L))
+
+        // Slow incremental update with advancing bytes never triggers another request.
+        assertEquals(VncClient.FramebufferUpdatePacer.Action.WAIT_ONLY, pacer.nextAction(8_516L, 350_000L))
+        assertEquals(VncClient.FramebufferUpdatePacer.Action.WAIT_ONLY, pacer.nextAction(12_516L, 420_000L))
+
+        // Idle desktop with zero bytes does not spam full refreshes every 2 s;
+        // after idleRetryMs it sends a gentle incremental request instead.
+        assertEquals(VncClient.FramebufferUpdatePacer.Action.WAIT_ONLY, pacer.nextAction(16_516L, 420_000L))
+        assertEquals(VncClient.FramebufferUpdatePacer.Action.WAIT_ONLY, pacer.nextAction(20_516L, 420_000L))
+        assertEquals(VncClient.FramebufferUpdatePacer.Action.SEND_INCREMENTAL, pacer.nextAction(22_516L, 420_000L))
+
+        // Normal completion immediately clears in-flight state for fast LAN cadence.
+        pacer.onUpdateReceived(hadRectangles = true, nowMs = 22_530L, bytesRead = 421_000L)
+        assertEquals(VncClient.FramebufferUpdatePacer.Action.SEND_INCREMENTAL, pacer.nextAction(22_546L, 421_000L))
+    }
 }

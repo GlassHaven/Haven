@@ -521,12 +521,31 @@ private fun VncViewer(
         pointerPos = pointerPos,
         saveable = false,
     )
+    // Mirror RdpScreen's bounded connect-window fallback cursor and overlay
+    // alignment (#989): in TOUCHPAD mode the cursor renders at virtualCursor
+    // so it always matches where taps land, and a missing cursor shape falls
+    // back to a local arrow only until a shape arrives (or 6s elapse).
+    var pointerActive by remember(sessionKey) { mutableStateOf(false) }
+    var hasReceivedCursorShape by remember(sessionKey) { mutableStateOf(false) }
+    LaunchedEffect(cursor) {
+        if (cursor != null) hasReceivedCursorShape = true
+    }
+    var fallbackExpired by remember(sessionKey) { mutableStateOf(false) }
+    LaunchedEffect(pointerActive, hasReceivedCursorShape) {
+        if (pointerActive && !hasReceivedCursorShape) {
+            delay(6000)
+            fallbackExpired = true
+        }
+    }
+    val overlayCursorPos = if (inputMode == "TOUCHPAD") viewportState.virtualCursor else pointerPos
+    val showFallbackCursor = pointerActive && !hasReceivedCursorShape && !fallbackExpired
     val externalDisplay = sh.haven.core.ui.rememberExternalDisplayProjection(
         frame = frame,
         cursor = cursor,
-        pointerX = pointerPos.first,
-        pointerY = pointerPos.second,
+        pointerX = overlayCursorPos.first,
+        pointerY = overlayCursorPos.second,
         showCursor = true,
+        showFallbackCursor = showFallbackCursor,
         coverFill = coverFill,
         sessionKey = sessionKey,
     )
@@ -555,7 +574,7 @@ private fun VncViewer(
 
     RemoteDesktopCameraFollowEffect(
         state = viewportState,
-        cursorPos = pointerPos,
+        cursorPos = overlayCursorPos,
         enabled = inputMode == "TOUCHPAD",
         fbWidth = frame.width,
         fbHeight = frame.height,
@@ -877,12 +896,15 @@ private fun VncViewer(
             isProjectingExternal = externalDisplay.isProjecting,
             cursor = cursor,
             pointerPos = pointerPos,
+            showFallbackCursor = showFallbackCursor,
+            useVirtualCursorPositionForOverlay = inputMode == "TOUCHPAD",
             hardwareKeyFocus = hardwareKeyFocus,
             onCanvasFocusChanged = { canvasFocused = it },
             shouldReclaimHardwareKeyFocusOnTap = {
                 !currentImeVisible && !currentFieldFocused &&
                     currentKeyboardVisible == currentPhysicalKeyboardAttached
             },
+            onPointerActivated = { pointerActive = true },
             onTap = onTap,
             onMiddleClick = onMiddleClick,
             onRightClick = onLongPress,

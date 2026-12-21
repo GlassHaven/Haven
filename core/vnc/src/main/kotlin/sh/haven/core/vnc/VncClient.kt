@@ -284,11 +284,69 @@ class VncClient(private val config: VncConfig) : Closeable {
         }, "vnc-server-events").also { it.isDaemon = true; it.start() }
     }
 
+    /**
+     * Coordinates RFB FramebufferUpdateRequest pacing so a slow link never
+     * floods the server with stacked full-screen non-incremental refreshes.
+     *
+     * - Before the first rectangle arrives ([receivedPixels] == false), requests
+     *   are non-incremental so servers that ignore incremental startup requests
+     *   still send an initial frame.
+     * - While bytes are advancing on the socket (`bytesRead > lastBytesRead`),
+     *   no duplicate request is sent: the server is actively transmitting the
+     *   in-flight frame (queueing back-to-back full requests over a 1–2 Mbps link
+     *   starves input and cursor updates, #989).
+     * - Once pixels have arrived, timeouts with no new bytes stay incremental
+     *   instead of forcing a full-screen refresh every 2 s.
+     */
+    internal class FramebufferUpdatePacer(
+        private val initialRetryMs: Long = 2_000L,
+        private val idleRetryMs: Long = 10_000L,
+    ) {
+        enum class Action { WAIT_ONLY, SEND_FULL, SEND_INCREMENTAL }
+
+        private var receivedPixels = false
+        private var requestInFlight = false
+        private var lastBytesRead = 0L
+        private var lastProgressMs = 0L
+
+        fun onStart(nowMs: Long, bytesRead: Long) {
+            lastBytesRead = bytesRead
+            lastProgressMs = nowMs
+        }
+
+        fun nextAction(nowMs: Long, bytesRead: Long): Action {
+            if (bytesRead > lastBytesRead) {
+                lastBytesRead = bytesRead
+                lastProgressMs = nowMs
+                if (requestInFlight) return Action.WAIT_ONLY
+            }
+            if (!requestInFlight) {
+                requestInFlight = true
+                lastProgressMs = nowMs
+                return if (receivedPixels) Action.SEND_INCREMENTAL else Action.SEND_FULL
+            }
+            val retryAfter = if (receivedPixels) idleRetryMs else initialRetryMs
+            return if (nowMs - lastProgressMs >= retryAfter) {
+                lastProgressMs = nowMs
+                if (receivedPixels) Action.SEND_INCREMENTAL else Action.SEND_FULL
+            } else {
+                Action.WAIT_ONLY
+            }
+        }
+
+        fun onUpdateReceived(hadRectangles: Boolean, nowMs: Long, bytesRead: Long) {
+            requestInFlight = false
+            lastBytesRead = bytesRead
+            if (hadRectangles) {
+                receivedPixels = true
+                lastProgressMs = nowMs
+            }
+        }
+    }
+
     private fun startClientEventLoop(sess: VncSession) {
         clientEventLoop = Thread({
             try {
-                var receivedPixels = false
-                var lastPixelTime = System.currentTimeMillis()
                 // Bandwidth-suggestion state (#107). Sample bytes-received
                 // every loop iteration into the tracker. Once we've measured
                 // for at least 10s and throughput is sustained below the
@@ -296,6 +354,8 @@ class VncClient(private val config: VncConfig) : Closeable {
                 // ViewModel debounces and the UI shows a banner.
                 val tracker = ThroughputTracker(windowMs = 10_000L)
                 val sessionStartMs = System.currentTimeMillis()
+                val pacer = FramebufferUpdatePacer()
+                pacer.onStart(sessionStartMs, sess.bandwidthCounter?.bytesRead ?: 0L)
                 var bandwidthSuggestionFired = false
                 while (running) {
                     if (paused) {
@@ -304,25 +364,29 @@ class VncClient(private val config: VncConfig) : Closeable {
                     }
                     val interval = 1000L / config.targetFps
                     val now = System.currentTimeMillis()
+                    val bytesNow = sess.bandwidthCounter?.bytesRead ?: 0L
 
-                    // If we haven't received pixel data in 2s, force a full refresh
-                    val forceFullRefresh = receivedPixels && (now - lastPixelTime > 2000)
-                    val incremental = receivedPixels && !forceFullRefresh
+                    when (pacer.nextAction(now, bytesNow)) {
+                        FramebufferUpdatePacer.Action.SEND_FULL ->
+                            sess.requestFramebufferUpdate(incremental = false)
+                        FramebufferUpdatePacer.Action.SEND_INCREMENTAL ->
+                            sess.requestFramebufferUpdate(incremental = true)
+                        FramebufferUpdatePacer.Action.WAIT_ONLY -> Unit
+                    }
 
-                    sess.requestFramebufferUpdate(incremental = incremental)
-
-                    // Use timeout so we don't block forever on incremental requests
+                    // Use timeout so we don't block forever on silent links.
                     val got = sess.waitForFramebufferUpdate(2000)
-                    if (got && sess.lastUpdateHadRectangles) {
-                        receivedPixels = true
-                        lastPixelTime = System.currentTimeMillis()
+                    val afterMs = System.currentTimeMillis()
+                    val afterBytes = sess.bandwidthCounter?.bytesRead ?: 0L
+                    if (got) {
+                        pacer.onUpdateReceived(sess.lastUpdateHadRectangles, afterMs, afterBytes)
                     }
 
                     // Bandwidth check.
                     sess.bandwidthCounter?.let { counter ->
-                        tracker.sample(now, counter.bytesRead)
+                        tracker.sample(afterMs, counter.bytesRead)
                         if (!bandwidthSuggestionFired &&
-                            (now - sessionStartMs) > 10_000L &&
+                            (afterMs - sessionStartMs) > 10_000L &&
                             tracker.windowSpanMs() >= 10_000L &&
                             config.colorDepth == ColorDepth.BPP_24_TRUE
                         ) {

@@ -5,14 +5,17 @@
     android:layout_height="match_parent"
     android:background="@drawable/widget_bg"
     android:orientation="vertical"
-    android:padding="12dp">
+    android:paddingStart="12dp"
+    android:paddingTop="4dp"
+    android:paddingEnd="12dp"
+    android:paddingBottom="12dp">
 
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingBottom="8dp">
+        android:paddingBottom="2dp">
 
         <TextView
             android:id="@+id/widget_header_title"
@@ -20,25 +23,41 @@
             android:layout_height="wrap_content"
             android:layout_weight="1"
             android:ellipsize="end"
+            android:gravity="center_vertical"
             android:maxLines="1"
+            android:minHeight="48dp"
             android:text="@string/widget_connections_title"
             android:textColor="@color/widget_header_text"
             android:textSize="15sp"
             android:textStyle="bold" />
 
-        <TextView
+        <FrameLayout
             android:id="@+id/widget_header_config"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/widget_badge_bg"
-            android:paddingStart="8dp"
-            android:paddingTop="3dp"
-            android:paddingEnd="8dp"
-            android:paddingBottom="3dp"
-            android:text="@string/widget_connections_filter_action"
-            android:textColor="@color/widget_badge_text"
-            android:textSize="11sp"
-            android:textStyle="bold" />
+            android:layout_marginStart="12dp"
+            android:minWidth="48dp"
+            android:minHeight="48dp"
+            android:paddingStart="6dp"
+            android:paddingTop="6dp"
+            android:paddingEnd="2dp"
+            android:paddingBottom="6dp">
+
+            <TextView
+                android:id="@+id/widget_header_config_label"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_gravity="end|center_vertical"
+                android:background="@drawable/widget_badge_bg"
+                android:paddingStart="10dp"
+                android:paddingTop="4dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="4dp"
+                android:text="@string/widget_connections_filter_action"
+                android:textColor="@color/widget_badge_text"
+                android:textSize="12sp"
+                android:textStyle="bold" />
+        </FrameLayout>
     </LinearLayout>
 
     <ListView

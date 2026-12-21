@@ -3,7 +3,7 @@ package sh.haven.app.widget
 import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
-import android.view.View
+import android.util.Log
 import android.widget.RemoteViews
 import android.widget.RemoteViewsService
 import dagger.hilt.EntryPoint
@@ -11,10 +11,10 @@ import dagger.hilt.InstallIn
 import dagger.hilt.android.EntryPointAccessors
 import dagger.hilt.components.SingletonComponent
 import kotlinx.coroutines.runBlocking
-import sh.haven.app.R
-import sh.haven.app.launcher.LauncherShortcutManager
 import sh.haven.core.data.db.ConnectionDao
 import sh.haven.core.data.db.ConnectionGroupDao
+
+private const val SERVICE_TAG = "ConnectionsWidget"
 
 @EntryPoint
 @InstallIn(SingletonComponent::class)
@@ -49,9 +49,12 @@ private class ConnectionsRemoteViewsFactory(
             ConnectionsWidgetEntryPoint::class.java,
         )
         val config = ConnectionsWidgetModel.loadConfig(context, appWidgetId)
-        val profiles = runCatching {
+        val profiles = try {
             runBlocking { entryPoint.connectionDao().getAll() }
-        }.getOrDefault(emptyList())
+        } catch (e: Exception) {
+            Log.w(SERVICE_TAG, "failed to load connections in service: ${e.message}")
+            emptyList()
+        }
         rows = ConnectionsWidgetModel.buildRows(profiles, config)
     }
 
@@ -64,20 +67,7 @@ private class ConnectionsRemoteViewsFactory(
     override fun getViewAt(position: Int): RemoteViews? {
         val snapshot = rows
         val row = snapshot.getOrNull(position) ?: return null
-        return RemoteViews(context.packageName, R.layout.widget_connection_item).apply {
-            setTextViewText(R.id.widget_item_badge, row.badge)
-            setTextViewText(R.id.widget_item_label, row.label)
-            if (row.subtitle.isNotBlank()) {
-                setTextViewText(R.id.widget_item_subtitle, row.subtitle)
-                setViewVisibility(R.id.widget_item_subtitle, View.VISIBLE)
-            } else {
-                setViewVisibility(R.id.widget_item_subtitle, View.GONE)
-            }
-            val fillIn = Intent().apply {
-                putExtra(LauncherShortcutManager.EXTRA_CONNECTION_ID, row.profileId)
-            }
-            setOnClickFillInIntent(R.id.widget_item_root, fillIn)
-        }
+        return buildRowRemoteViews(context.packageName, row)
     }
 
     override fun getLoadingView(): RemoteViews? = null

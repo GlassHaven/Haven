@@ -200,4 +200,24 @@ class ConnectionsWidgetModelTest {
         assertEquals("TELNET" to "router.lan", rows.getValue("tn23").let { it.badge to it.subtitle })
         assertEquals("TELNET" to "switch.lan:2323", rows.getValue("tn2323").let { it.badge to it.subtitle })
     }
+
+    @Test
+    fun `uses inline collection on API 31+ up to MAX_INLINE_ROWS`() {
+        assertFalse(ConnectionsWidgetModel.shouldUseInlineCollection(rowCount = 0, sdkInt = 30))
+        assertFalse(ConnectionsWidgetModel.shouldUseInlineCollection(rowCount = 5, sdkInt = 30))
+        assertTrue(ConnectionsWidgetModel.shouldUseInlineCollection(rowCount = 0, sdkInt = 31))
+        assertTrue(
+            ConnectionsWidgetModel.shouldUseInlineCollection(
+                rowCount = ConnectionsWidgetModel.MAX_INLINE_ROWS,
+                sdkInt = 31,
+            ),
+        )
+        assertFalse(
+            ConnectionsWidgetModel.shouldUseInlineCollection(
+                rowCount = ConnectionsWidgetModel.MAX_INLINE_ROWS + 1,
+                sdkInt = 31,
+            ),
+        )
+        assertTrue(ConnectionsWidgetModel.shouldUseInlineCollection(rowCount = 5, sdkInt = 37))
+    }
 }

@@ -35,8 +35,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.lifecycleScope
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import sh.haven.app.R
 import sh.haven.core.data.db.ConnectionGroupDao
 import sh.haven.core.data.preferences.UserPreferencesRepository
@@ -144,28 +148,35 @@ class ConnectionsWidgetConfigActivity : AppCompatActivity() {
                             Button(
                                 onClick = {
                                     val groupLabel = groups.firstOrNull { it.id == selectedGroupId }?.label
-                                    ConnectionsWidgetModel.saveConfig(
-                                        context = this@ConnectionsWidgetConfigActivity,
-                                        appWidgetId = appWidgetId,
-                                        config = WidgetConfig(
-                                            groupId = selectedGroupId,
-                                            groupLabel = groupLabel,
-                                            sortOrder = selectedSort,
-                                        ),
+                                    val config = WidgetConfig(
+                                        groupId = selectedGroupId,
+                                        groupLabel = groupLabel,
+                                        sortOrder = selectedSort,
                                     )
-                                    val mgr = AppWidgetManager.getInstance(this@ConnectionsWidgetConfigActivity)
-                                    ConnectionsAppWidgetProvider.updateAppWidget(
-                                        context = this@ConnectionsWidgetConfigActivity,
-                                        appWidgetManager = mgr,
-                                        appWidgetId = appWidgetId,
-                                    )
-                                    @Suppress("DEPRECATION")
-                                    mgr.notifyAppWidgetViewDataChanged(appWidgetId, R.id.widget_connections_list)
-                                    setResult(
-                                        RESULT_OK,
-                                        Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
-                                    )
-                                    finish()
+                                    lifecycleScope.launch {
+                                        ConnectionsWidgetModel.saveConfig(
+                                            context = this@ConnectionsWidgetConfigActivity,
+                                            appWidgetId = appWidgetId,
+                                            config = config,
+                                        )
+                                        val profiles = withContext(Dispatchers.IO) {
+                                            ConnectionsAppWidgetProvider.loadProfiles(
+                                                this@ConnectionsWidgetConfigActivity,
+                                            )
+                                        }
+                                        val mgr = AppWidgetManager.getInstance(this@ConnectionsWidgetConfigActivity)
+                                        ConnectionsAppWidgetProvider.updateAppWidget(
+                                            context = this@ConnectionsWidgetConfigActivity,
+                                            appWidgetManager = mgr,
+                                            appWidgetId = appWidgetId,
+                                            profiles = profiles,
+                                        )
+                                        setResult(
+                                            RESULT_OK,
+                                            Intent().putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId),
+                                        )
+                                        finish()
+                                    }
                                 },
                             ) {
                                 Text(stringResource(R.string.widget_config_save))

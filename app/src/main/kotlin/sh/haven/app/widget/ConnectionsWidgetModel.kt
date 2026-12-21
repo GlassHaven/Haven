@@ -24,6 +24,16 @@ data class WidgetConnectionRow(
 object ConnectionsWidgetModel {
 
     private const val PREFS_NAME = "haven_connections_widget_prefs"
+    const val MAX_INLINE_ROWS = 100
+
+    /**
+     * API 31+ renders widget lists inline via `RemoteCollectionItems` to avoid
+     * `RemoteViewsService` binding failures on newer Android versions; larger
+     * lists fall back to the paged service to stay well under the 1 MB Binder
+     * transaction limit.
+     */
+    fun shouldUseInlineCollection(rowCount: Int, sdkInt: Int): Boolean =
+        sdkInt >= 31 && rowCount <= MAX_INLINE_ROWS
 
     fun loadConfig(context: Context, appWidgetId: Int): WidgetConfig {
         val prefs = context.getSharedPreferences(PREFS_NAME, Context.MODE_PRIVATE)

@@ -1,5 +1,6 @@
 package sh.haven.core.ssh.sshlib
 
+import com.jcraft.jsch.Proxy
 import kotlinx.coroutines.runBlocking
 import org.apache.sshd.common.session.Session as MinaSession
 import org.apache.sshd.common.util.net.SshdSocketAddress
@@ -12,6 +13,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import sh.haven.core.ssh.ConnectionConfig
@@ -19,6 +21,7 @@ import sh.haven.core.ssh.HavenProxy
 import sh.haven.core.ssh.ProxyJump
 import sh.haven.core.ssh.SshClient
 import sh.haven.core.ssh.SshConnection
+import sh.haven.core.ssh.TunnelPeerAware
 import java.nio.file.Files
 import java.util.Collections
 
@@ -83,6 +86,45 @@ class SshlibProxyJumpContractTest {
         } finally {
             connection.disconnect()
         }
+    }
+
+    @Test
+    fun sshlibPropagatesTunnelPeerAddressAndClearsOnDisconnect() {
+        startServers()
+        val delegate = jumpProxy().jschProxy!!
+        val aware = object : Proxy by delegate, TunnelPeerAware {
+            override var tunnelPeerAddress: String? = null
+                private set
+
+            override fun connect(
+                socketFactory: com.jcraft.jsch.SocketFactory?,
+                host: String?,
+                port: Int,
+                timeout: Int,
+            ) {
+                delegate.connect(socketFactory, host, port, timeout)
+                tunnelPeerAddress = "100.64.0.42"
+            }
+        }
+        val connection: SshConnection = SshlibConnection()
+        try {
+            runBlocking {
+                connection.connect(
+                    config = targetConfig(),
+                    connectTimeoutMs = 10_000,
+                    proxy = HavenProxy(aware),
+                    keyboardInteractivePrompter = null,
+                    totpCodeProvider = null,
+                    confirmOtp = false,
+                    preConnect = null,
+                    trustedHostCaKeys = emptyList(),
+                )
+            }
+            assertEquals("100.64.0.42", connection.tunnelPeerAddress)
+        } finally {
+            connection.disconnect()
+        }
+        assertNull("disconnect must clear tunnelPeerAddress", connection.tunnelPeerAddress)
     }
 
     /**

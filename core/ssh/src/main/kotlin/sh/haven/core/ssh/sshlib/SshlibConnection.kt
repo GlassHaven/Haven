@@ -107,6 +107,10 @@ internal class SshlibConnection : SshConnection {
     override var connectedViaProxy: Boolean = false
         private set
 
+    @Volatile
+    override var tunnelPeerAddress: String? = null
+        private set
+
     /** Always false: OpenSSH certificates are refused, so no host is CA-verified on this engine. */
     override val hostVerifiedByCa: Boolean = false
 
@@ -194,6 +198,7 @@ internal class SshlibConnection : SshConnection {
             agentProvider = provider
         }
         connectedViaProxy = proxy != null
+        tunnelPeerAddress = proxy?.tunnelPeerAddress
         transportUp = true
         return gate.seen
     }
@@ -336,6 +341,7 @@ internal class SshlibConnection : SshConnection {
         client = null
         transportUp = false
         connectedViaProxy = false
+        tunnelPeerAddress = null
         runCatching { runBlocking { connected?.disconnect() } }
     }
 

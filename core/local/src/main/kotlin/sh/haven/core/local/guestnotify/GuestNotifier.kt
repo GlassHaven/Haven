@@ -55,15 +55,58 @@ class GuestNotifier @Inject constructor(
             .setContentTitle(title)
             .setContentText(body)
             .setStyle(NotificationCompat.BigTextStyle().bigText(body))
+            .setGroup(GROUP_GUEST)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setAutoCancel(true)
             .build()
         return try {
-            mgr.notify(id, notification)
+            mgr.notify(TAG_GUEST, id, notification)
+            maybePostGroupSummary(mgr, title, body, id)
             PostResult.Posted(id)
         } catch (e: SecurityException) {
             // POST_NOTIFICATIONS revoked between the check and notify.
             PostResult.Failed(e.message ?: "permission denied")
         }
+    }
+
+    @SuppressLint("MissingPermission")
+    private fun maybePostGroupSummary(
+        mgr: NotificationManagerCompat,
+        latestTitle: String,
+        latestBody: String,
+        latestId: Int,
+    ) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val active = runCatching { nm.activeNotifications.orEmpty() }.getOrDefault(emptyArray())
+        val children = linkedMapOf<Int, Pair<String, String>>()
+        for (sbn in active) {
+            if (sbn.tag != TAG_GUEST || sbn.id == SUMMARY_ID) continue
+            val extras = sbn.notification.extras
+            val cTitle = extras?.getCharSequence(NotificationCompat.EXTRA_TITLE)?.toString().orEmpty()
+            val cText = extras?.getCharSequence(NotificationCompat.EXTRA_TEXT)?.toString().orEmpty()
+            children[sbn.id] = cTitle to cText
+        }
+        children[latestId] = latestTitle to latestBody
+        if (children.size < 2) return
+        val style = NotificationCompat.InboxStyle()
+        children.values.take(SUMMARY_INBOX_LINES).forEach { (cTitle, cText) ->
+            style.addLine(if (cTitle.isNotEmpty()) "$cTitle: $cText" else cText)
+        }
+        if (children.size > SUMMARY_INBOX_LINES) {
+            style.setSummaryText("+${children.size - SUMMARY_INBOX_LINES}")
+        }
+        val summary = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(R.drawable.ic_guest_notify)
+            .setContentTitle("Guest notifications (${children.size})")
+            .setContentText(latestBody)
+            .setStyle(style)
+            .setGroup(GROUP_GUEST)
+            .setGroupSummary(true)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .build()
+        runCatching { mgr.notify(TAG_GUEST, SUMMARY_ID, summary) }
     }
 
     private fun ensureChannel() {
@@ -78,5 +121,9 @@ class GuestNotifier @Inject constructor(
 
     companion object {
         const val CHANNEL_ID: String = "guest.notifications"
+        private const val TAG_GUEST = "guest.notifications"
+        private const val GROUP_GUEST = "sh.haven.guest.NOTIFICATIONS"
+        private const val SUMMARY_ID = 49_999
+        private const val SUMMARY_INBOX_LINES = 5
     }
 }

@@ -59,17 +59,63 @@ class MailRuleNotifier @Inject constructor(
         val mgr = NotificationManagerCompat.from(context)
         if (!mgr.areNotificationsEnabled()) return
         ensureChannel()
+        val childTitle = "Mail rule fired: $ruleName"
+        val childId = firedCounter.getAndIncrement() % FIRED_ID_SPAN
         val n = NotificationCompat.Builder(context, CHANNEL_ID)
             .setSmallIcon(android.R.drawable.ic_dialog_email)
-            .setContentTitle("Mail rule fired: $ruleName")
+            .setContentTitle(childTitle)
             .setContentText(subject)
             .setStyle(NotificationCompat.BigTextStyle().bigText(subject))
             .setContentIntent(openRulesIntent())
             .setGroup(GROUP_RULE_FIRED)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
             .setAutoCancel(true)
             .build()
         try {
-            mgr.notify(TAG_RULE_FIRED, firedCounter.getAndIncrement() % FIRED_ID_SPAN, n)
+            mgr.notify(TAG_RULE_FIRED, childId, n)
+            maybePostFiredSummary(mgr, childTitle, subject, childId)
+        } catch (_: SecurityException) {
+            // POST_NOTIFICATIONS revoked between the check and notify; ignore.
+        }
+    }
+
+    private fun maybePostFiredSummary(
+        mgr: NotificationManagerCompat,
+        latestTitle: String,
+        latestSubject: String,
+        latestId: Int,
+    ) {
+        val nm = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val active = runCatching { nm.activeNotifications.orEmpty() }.getOrDefault(emptyArray())
+        val children = linkedMapOf<Int, Pair<String, String>>()
+        for (sbn in active) {
+            if (sbn.tag != TAG_RULE_FIRED || sbn.id == FIRED_SUMMARY_ID) continue
+            val extras = sbn.notification.extras
+            val cTitle = extras?.getCharSequence(NotificationCompat.EXTRA_TITLE)?.toString().orEmpty()
+            val cText = extras?.getCharSequence(NotificationCompat.EXTRA_TEXT)?.toString().orEmpty()
+            children[sbn.id] = cTitle to cText
+        }
+        children[latestId] = latestTitle to latestSubject
+        if (children.size < 2) return
+        val style = NotificationCompat.InboxStyle()
+        children.values.take(INBOX_LINES).forEach { (cTitle, cText) ->
+            style.addLine(if (cTitle.isNotEmpty()) "$cTitle: $cText" else cText)
+        }
+        if (children.size > INBOX_LINES) style.setSummaryText("+${children.size - INBOX_LINES} more")
+        val summary = NotificationCompat.Builder(context, CHANNEL_ID)
+            .setSmallIcon(android.R.drawable.ic_dialog_email)
+            .setContentTitle("${children.size} mail rules fired")
+            .setContentText(latestSubject)
+            .setStyle(style)
+            .setContentIntent(openRulesIntent())
+            .setGroup(GROUP_RULE_FIRED)
+            .setGroupSummary(true)
+            .setGroupAlertBehavior(NotificationCompat.GROUP_ALERT_CHILDREN)
+            .setOnlyAlertOnce(true)
+            .setAutoCancel(true)
+            .build()
+        try {
+            mgr.notify(TAG_RULE_FIRED, FIRED_SUMMARY_ID, summary)
         } catch (_: SecurityException) {
             // POST_NOTIFICATIONS revoked between the check and notify; ignore.
         }
@@ -148,6 +194,7 @@ class MailRuleNotifier @Inject constructor(
         private const val PENDING_ID = 0
         private const val TAG_RULE_FIRED = "mail.rules.fired"
         private const val GROUP_RULE_FIRED = "sh.haven.app.MAIL_RULE_FIRED"
+        private const val FIRED_SUMMARY_ID = -1
         /** Ids recycle inside their own tag namespace; the shade never holds this many. */
         private const val FIRED_ID_SPAN = 200
         private const val INBOX_LINES = 5

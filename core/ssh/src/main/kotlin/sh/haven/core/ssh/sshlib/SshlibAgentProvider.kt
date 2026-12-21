@@ -11,6 +11,7 @@ import org.connectbot.sshlib.AgentSignatureFlags
 import org.connectbot.sshlib.AgentSigningContext
 import org.connectbot.sshlib.SshKeys
 import org.connectbot.sshlib.SshSigning
+import sh.haven.core.redact.LogRedact
 import sh.haven.core.ssh.AgentSignConfirmation
 import sh.haven.core.ssh.AgentSignConfirmer
 import sh.haven.core.ssh.AgentSignPurpose
@@ -86,7 +87,7 @@ internal class SshlibAgentProvider(
                 }
             }
             if (!allowed) {
-                Log.i(TAG, "Forwarded sign refused for '${entry.label}' on $sessionLabel")
+                Log.i(TAG, "Forwarded sign refused for '${LogRedact.of(entry.label)}' on ${LogRedact.of(sessionLabel)}")
                 return AgentResult.Failure("Forwarded sign refused")
             }
         }
@@ -97,7 +98,7 @@ internal class SshlibAgentProvider(
         } catch (e: CancellationException) {
             throw e
         } catch (t: Throwable) {
-            Log.w(TAG, "Forwarded sign failed for '${entry.label}': ${t.javaClass.simpleName}: ${t.message}")
+            Log.w(TAG, "Forwarded sign failed for '${LogRedact.of(entry.label)}': ${t.javaClass.simpleName}: ${t.message}")
             AgentResult.Failure("Signing failed: ${t.message}", t)
         }
     }
@@ -120,15 +121,15 @@ internal class SshlibAgentProvider(
                 when {
                     identity.skKeyData != null -> {
                         skipped++
-                        diag("Skipped agent identity #$index '${identity.label}': FIDO2/SK keys are not supported on sshlib yet")
+                        diag("Skipped agent identity #$index '${LogRedact.of(identity.label)}': FIDO2/SK keys are not supported on sshlib yet")
                     }
                     identity.hardwareAlias != null -> {
                         skipped++
-                        diag("Skipped agent identity #$index '${identity.label}': security-chip keys are not supported on sshlib yet")
+                        diag("Skipped agent identity #$index '${LogRedact.of(identity.label)}': security-chip keys are not supported on sshlib yet")
                     }
                     identity.certBytes != null -> {
                         skipped++
-                        diag("Skipped agent identity #$index '${identity.label}': OpenSSH certificates are not supported on sshlib yet")
+                        diag("Skipped agent identity #$index '${LogRedact.of(identity.label)}': OpenSSH certificates are not supported on sshlib yet")
                     }
                     else -> try {
                         val passphrase = identity.passphrase?.let { String(it, Charsets.UTF_8) }
@@ -146,7 +147,7 @@ internal class SshlibAgentProvider(
                     } catch (e: Exception) {
                         skipped++
                         diag(
-                            "Skipped agent identity #$index '${identity.label}': " +
+                            "Skipped agent identity #$index '${LogRedact.of(identity.label)}': " +
                                 "${e.javaClass.simpleName}: ${e.message}",
                         )
                     }

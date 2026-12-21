@@ -78,6 +78,8 @@ internal class SshlibConnection : SshConnection {
 
     private var forwarders: SshlibPortForwarders? = null
 
+    private var agentProvider: SshlibAgentProvider? = null
+
     /** Unused on this engine — FIDO2 auth is refused by the capability gate. */
     override var fidoAuthenticator: FidoAuthenticator? = null
 
@@ -183,6 +185,14 @@ internal class SshlibConnection : SshConnection {
         }
         client = connected
         forwarders = SshlibPortForwarders(connected)
+        if (config.forwardAgent) {
+            val provider = SshlibAgentProvider.from(
+                identities = config.agentIdentities,
+                sessionLabel = SshlibAgentProvider.sessionLabel(config),
+            )
+            connected.enableAgentForwarding(provider)
+            agentProvider = provider
+        }
         connectedViaProxy = proxy != null
         transportUp = true
         return gate.seen
@@ -318,6 +328,8 @@ internal class SshlibConnection : SshConnection {
         requireForwarders().delDynamic(bindAddress, bindPort)
 
     override fun disconnect() {
+        runCatching { agentProvider?.clear() }
+        agentProvider = null
         runCatching { forwarders?.closeAll() }
         forwarders = null
         val connected = client

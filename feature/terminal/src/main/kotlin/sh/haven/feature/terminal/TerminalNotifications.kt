@@ -85,7 +85,7 @@ fun showTerminalNotification(context: Context, title: String, body: String, tabL
     }
 
     // Also post a system notification when in background
-    if (!isAppForeground()) return
+    if (!shouldPostBackgroundTerminalAlert(isAppForeground())) return
     val displayTitle = title.ifEmpty { tabLabel }
     postSystemNotification(
         context = context,
@@ -97,6 +97,9 @@ fun showTerminalNotification(context: Context, title: String, body: String, tabL
         summaryTitle = displayTitle.ifEmpty { context.getString(R.string.terminal_bell_notification_title) },
     )
 }
+
+/** Pure background gate for OSC 9/777 terminal alerts (regression from 15d2d4fed). */
+internal fun shouldPostBackgroundTerminalAlert(isForeground: Boolean): Boolean = !isForeground
 
 /**
  * #753: whether a BEL should raise a system notification. Pure so the policy

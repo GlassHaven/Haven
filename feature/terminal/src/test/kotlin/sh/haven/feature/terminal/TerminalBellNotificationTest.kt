@@ -89,4 +89,10 @@ class TerminalBellNotificationTest {
             alertNotificationId("Build", "Done", "prod"),
         )
     }
+
+    @Test
+    fun `terminal alert posts only when backgrounded`() {
+        assertTrue(shouldPostBackgroundTerminalAlert(isForeground = false))
+        assertFalse(shouldPostBackgroundTerminalAlert(isForeground = true))
+    }
 }

@@ -16,6 +16,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.CompletableDeferred
+import java.util.Locale
 import java.util.concurrent.atomic.AtomicLong
 import javax.inject.Inject
 import javax.inject.Singleton
@@ -126,11 +127,18 @@ class AgentConsentManager @Inject constructor() {
 
     /**
      * Test hook: overrides the prompt-suppression window armed by
-     * [denyAllPending] (the consent sheet's emergency stop). Tests pass 0
-     * to re-arm prompts immediately; production uses the default.
+     * [denyAllPending] (the consent sheet's emergency stop) and optionally
+     * the egress deny cooldown and clock. Tests pass 0 to re-arm prompts
+     * immediately; production uses the defaults.
      */
-    internal constructor(emergencySuppressMs: Long) : this() {
+    internal constructor(
+        emergencySuppressMs: Long,
+        egressDenyCooldownMs: Long = DEFAULT_EGRESS_DENY_COOLDOWN_MS,
+        clockMs: () -> Long = System::currentTimeMillis,
+    ) : this() {
         emergencySuppressWindowMs = emergencySuppressMs
+        this.egressDenyCooldownMs = egressDenyCooldownMs
+        this.clockMs = clockMs
     }
 
     private val nextId = AtomicLong(1)
@@ -147,6 +155,15 @@ class AgentConsentManager @Inject constructor() {
      */
     private var suppressPromptsUntilMs = 0L
     private var emergencySuppressWindowMs = DEFAULT_EMERGENCY_SUPPRESS_MS
+    private var egressDenyCooldownMs = DEFAULT_EGRESS_DENY_COOLDOWN_MS
+    private var clockMs: () -> Long = System::currentTimeMillis
+
+    private data class EgressCoalesceKey(val sandboxId: String, val host: String, val port: Int)
+
+    private data class PendingEgressEntry(
+        val deferred: CompletableDeferred<EgressDecision>,
+        val hostKey: String?,
+    )
 
     /**
      * Per-pending-request bundle: the deferred the caller is awaiting,
@@ -168,7 +185,24 @@ class AgentConsentManager @Inject constructor() {
      * shared [_pending] flow still carries the request so the sheet renders and
      * the agent-injected-tap guard (which keys on `pending`) covers it.
      */
-    private val egressDeferreds = mutableMapOf<Long, CompletableDeferred<EgressDecision>>()
+    private val egressDeferreds = mutableMapOf<Long, PendingEgressEntry>()
+
+    /**
+     * In-flight egress prompt per (sandboxId, lower-case host, port) (#984).
+     * Retries arriving while a sheet is already up share its outcome instead
+     * of queueing duplicate sheets. Only SESSION propagates to joined waiters;
+     * ONCE resolves joined waiters as DENY so one tap never mints multiple
+     * single-use grants.
+     */
+    private val egressInFlight = mutableMapOf<EgressCoalesceKey, CompletableDeferred<EgressDecision>>()
+
+    /**
+     * `lowerHost:port -> expiry`: after an explicit egress DENY, retries to
+     * the same host:port auto-deny without raising a prompt until the cooldown
+     * lapses (#984). Timeout and emergency-stop cancels do not arm it.
+     * Cleared by [clearMemoised].
+     */
+    private val egressDenyCooldowns = mutableMapOf<String, Long>()
     private val sessionAllowed = mutableSetOf<String>()
 
     /**
@@ -513,19 +547,58 @@ class AgentConsentManager @Inject constructor() {
             Log.w(LOG_TAG, "requestEgressConsent(${LogRedact.host(target.host, target.port)}): emergency suppression active — DENY without prompt")
             return EgressDecision.DENY
         }
-        val id = nextId.getAndIncrement()
+        val secretReveal = isSecretReveal(target)
+        val normalizedHost = target.host.lowercase(Locale.ROOT)
+        val hostKey = if (secretReveal) null else "$normalizedHost:${target.port}"
+        val coalesceKey = if (secretReveal) null else EgressCoalesceKey(target.sandboxId, normalizedHost, target.port)
+
         val deferred = CompletableDeferred<EgressDecision>()
-        val request = ConsentRequest(
-            id = id,
-            toolName = EGRESS_TOOL_NAME,
-            clientHint = clientHint,
-            summary = "Bash egress to ${target.host}:${target.port}",
-            egress = target,
-        )
-        mutex.withLock {
-            egressDeferreds[id] = deferred
-            _pending.value = _pending.value + request
+        var id = -1L
+        var joined: CompletableDeferred<EgressDecision>? = null
+        var inCooldown = false
+        val request: ConsentRequest? = mutex.withLock {
+            if (hostKey != null) {
+                val cooldownExpiry = egressDenyCooldowns[hostKey]
+                if (cooldownExpiry != null) {
+                    if (cooldownExpiry > clockMs()) {
+                        inCooldown = true
+                        return@withLock null
+                    }
+                    egressDenyCooldowns.remove(hostKey)
+                }
+            }
+            if (coalesceKey != null) {
+                val existing = egressInFlight[coalesceKey]
+                if (existing != null) {
+                    joined = existing
+                    return@withLock null
+                }
+                egressInFlight[coalesceKey] = deferred
+            }
+            id = nextId.getAndIncrement()
+            val req = ConsentRequest(
+                id = id,
+                toolName = EGRESS_TOOL_NAME,
+                clientHint = clientHint,
+                summary = "Bash egress to ${target.host}:${target.port}",
+                egress = target,
+            )
+            egressDeferreds[id] = PendingEgressEntry(deferred, hostKey)
+            _pending.value = _pending.value + req
+            req
         }
+        if (inCooldown) {
+            Log.w(LOG_TAG, "requestEgressConsent(${LogRedact.host(target.host, target.port)}): deny cooldown active — DENY without prompt")
+            return EgressDecision.DENY
+        }
+        joined?.let { primary ->
+            Log.i(LOG_TAG, "requestEgressConsent(${LogRedact.host(target.host, target.port)}): prompt already in flight — coalescing")
+            val primaryDecision = withTimeoutOrNull(timeoutMs) { primary.await() }
+            // Only SESSION carries over to a coalesced retry from the same
+            // sandboxId; ONCE must never fan out into multiple single-use grants.
+            return if (primaryDecision == EgressDecision.SESSION) EgressDecision.SESSION else EgressDecision.DENY
+        }
+        if (request == null) return EgressDecision.DENY
         if (!foregroundState.value) {
             Log.i(LOG_TAG, "requestEgressConsent(${LogRedact.host(target.host, target.port)}) id=$id: holding for foreground (denied on timeout)")
             _blockedWhileBackground.tryEmit(request)
@@ -534,7 +607,12 @@ class AgentConsentManager @Inject constructor() {
             withTimeoutOrNull(timeoutMs) { deferred.await() }
         } finally {
             withContext(NonCancellable) {
+                // Ensure coalesced waiters never hang past primary teardown.
+                deferred.complete(EgressDecision.DENY)
                 mutex.withLock {
+                    if (coalesceKey != null) {
+                        egressInFlight.remove(coalesceKey, deferred)
+                    }
                     egressDeferreds.remove(id)
                     _pending.value = _pending.value.filterNot { it.id == id }
                 }
@@ -553,10 +631,16 @@ class AgentConsentManager @Inject constructor() {
      * Called by the egress sheet when the user taps Allow once / Allow session
      * / Deny. Completes the matching [requestEgressConsent] waiter. No bypass
      * or windowed-allow side effects — egress grants are never memoised here.
+     * An explicit [EgressDecision.DENY] arms [egressDenyCooldowns] so a retry
+     * loop cannot immediately re-raise the sheet (#984).
      */
     suspend fun respondEgress(requestId: Long, decision: EgressDecision) {
         mutex.withLock {
-            egressDeferreds[requestId]?.complete(decision)
+            val entry = egressDeferreds[requestId] ?: return
+            if (decision == EgressDecision.DENY && entry.hostKey != null && egressDenyCooldownMs > 0L) {
+                egressDenyCooldowns[entry.hostKey] = clockMs() + egressDenyCooldownMs
+            }
+            entry.deferred.complete(decision)
         }
     }
 
@@ -576,8 +660,10 @@ class AgentConsentManager @Inject constructor() {
         mutex.withLock {
             pendingEntries.values.forEach { it.deferred.complete(ConsentDecision.DENY) }
             pendingEntries.clear()
-            egressDeferreds.values.forEach { it.complete(EgressDecision.DENY) }
+            egressDeferreds.values.forEach { it.deferred.complete(EgressDecision.DENY) }
             egressDeferreds.clear()
+            egressInFlight.values.forEach { it.complete(EgressDecision.DENY) }
+            egressInFlight.clear()
             pairingInFlight.values.forEach { it.complete(ConsentDecision.DENY) }
             pairingInFlight.clear()
             _pending.value = emptyList()
@@ -862,8 +948,12 @@ class AgentConsentManager @Inject constructor() {
             windowedAllows.clear()
             blockedPairingClients.clear()
             pairingDenyCooldowns.clear()
+            egressDenyCooldowns.clear()
         }
     }
+
+    private fun isSecretReveal(target: EgressTarget): Boolean =
+        target.sandboxId == "provision-host" && target.requestId.startsWith("reveal-signing-secret-")
 
     private fun memoKey(clientHint: String?, toolName: String): String =
         "${clientHint ?: "unknown"}::$toolName"
@@ -924,6 +1014,14 @@ class AgentConsentManager @Inject constructor() {
          * isn't painful.
          */
         const val PAIRING_DENY_COOLDOWN_MS = 2 * 60_000L
+
+        /**
+         * How long an explicit egress DENY auto-denies re-attempts to the same
+         * host:port without prompting (#984). Matches [PAIRING_DENY_COOLDOWN_MS]:
+         * long enough to stop a retry loop hammering the phone, short enough
+         * that a legitimate re-try isn't stuck.
+         */
+        const val DEFAULT_EGRESS_DENY_COOLDOWN_MS = 2 * 60_000L
 
         /**
          * Sliding window + cap for the rotating-name pairing spam guard

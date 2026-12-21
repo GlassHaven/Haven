@@ -104,4 +104,182 @@ class EgressConsentTest {
         mgr.respondEgress(id, EgressDecision.ONCE)
         assertEquals(EgressDecision.ONCE, call.await())
     }
+
+    @Test
+    fun `concurrent egress requests for same sandbox and host coalesce and DENY resolves both`() = runTest(UnconfinedTestDispatcher()) {
+        val mgr = AgentConsentManager()
+        mgr.setForegroundActive(true)
+        val first = async { mgr.requestEgressConsent(target(host = "Example.Invalid", port = 80), "claude-egress-proxy") }
+        val second = async {
+            mgr.requestEgressConsent(
+                target(host = "example.invalid", port = 80).copy(requestId = "req-2"),
+                "claude-egress-proxy",
+            )
+        }
+        assertEquals("duplicate retry must not queue a second sheet", 1, mgr.pending.value.size)
+        mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.DENY)
+        assertEquals(EgressDecision.DENY, first.await())
+        assertEquals(EgressDecision.DENY, second.await())
+        assertTrue(mgr.pending.value.isEmpty())
+    }
+
+    @Test
+    fun `coalesced egress duplicate gets SESSION on SESSION`() = runTest(UnconfinedTestDispatcher()) {
+        val mgr = AgentConsentManager()
+        mgr.setForegroundActive(true)
+        val first = async { mgr.requestEgressConsent(target(), "claude-egress-proxy") }
+        val second = async {
+            mgr.requestEgressConsent(target().copy(requestId = "req-2"), "claude-egress-proxy")
+        }
+        assertEquals(1, mgr.pending.value.size)
+        mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.SESSION)
+        assertEquals(EgressDecision.SESSION, first.await())
+        assertEquals(EgressDecision.SESSION, second.await())
+    }
+
+    @Test
+    fun `coalesced egress duplicate gets DENY on ONCE so one tap mints one grant`() = runTest(UnconfinedTestDispatcher()) {
+        val mgr = AgentConsentManager()
+        mgr.setForegroundActive(true)
+        val first = async { mgr.requestEgressConsent(target(), "claude-egress-proxy") }
+        val second = async {
+            mgr.requestEgressConsent(target().copy(requestId = "req-2"), "claude-egress-proxy")
+        }
+        assertEquals(1, mgr.pending.value.size)
+        mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.ONCE)
+        assertEquals(EgressDecision.ONCE, first.await())
+        assertEquals("ONCE must not fan out to coalesced retries", EgressDecision.DENY, second.await())
+    }
+
+    @Test
+    fun `different sandboxes targeting same host do NOT coalesce`() = runTest(UnconfinedTestDispatcher()) {
+        val mgr = AgentConsentManager()
+        mgr.setForegroundActive(true)
+        val first = async { mgr.requestEgressConsent(target(), "claude-egress-proxy") }
+        val second = async {
+            mgr.requestEgressConsent(target().copy(requestId = "req-2", sandboxId = "sb-2"), "claude-egress-proxy")
+        }
+        assertEquals("distinct sandboxes must get separate sheets", 2, mgr.pending.value.size)
+        val firstId = mgr.pending.value[0].id
+        val secondId = mgr.pending.value[1].id
+        mgr.respondEgress(firstId, EgressDecision.SESSION)
+        mgr.respondEgress(secondId, EgressDecision.DENY)
+        assertEquals(EgressDecision.SESSION, first.await())
+        assertEquals(EgressDecision.DENY, second.await())
+    }
+
+    @Test
+    fun `explicit egress DENY arms cooldown, expires, and clearMemoised resets it`() = runTest(UnconfinedTestDispatcher()) {
+        var now = 1_000L
+        val mgr = AgentConsentManager(
+            emergencySuppressMs = 0L,
+            egressDenyCooldownMs = 60_000L,
+            clockMs = { now },
+        )
+        mgr.setForegroundActive(true)
+        val first = async { mgr.requestEgressConsent(target(host = "192.168.0.146", port = 80), "claude-egress-proxy") }
+        mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.DENY)
+        assertEquals(EgressDecision.DENY, first.await())
+
+        // Retry within cooldown (case-variant host) auto-denies without a sheet.
+        val blocked = async {
+            mgr.requestEgressConsent(
+                target(host = "192.168.0.146", port = 80).copy(requestId = "req-2", sandboxId = "sb-2"),
+                "claude-egress-proxy",
+            )
+        }
+        assertTrue(mgr.pending.value.isEmpty())
+        assertTrue(blocked.isCompleted)
+        assertEquals(EgressDecision.DENY, blocked.await())
+
+        // Once clock advances past cooldown, a new request prompts again.
+        now += 60_001L
+        val afterExpiry = async { mgr.requestEgressConsent(target(host = "192.168.0.146", port = 80), "claude-egress-proxy") }
+        assertEquals(1, mgr.pending.value.size)
+        mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.DENY)
+        assertEquals(EgressDecision.DENY, afterExpiry.await())
+
+        // clearMemoised clears the cooldown immediately.
+        mgr.clearMemoised()
+        val afterClear = async { mgr.requestEgressConsent(target(host = "192.168.0.146", port = 80), "claude-egress-proxy") }
+        assertEquals(1, mgr.pending.value.size)
+        mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.ONCE)
+        assertEquals(EgressDecision.ONCE, afterClear.await())
+    }
+
+    @Test
+    fun `egress timeout does NOT arm deny cooldown`() = runTest(UnconfinedTestDispatcher()) {
+        var now = 1_000L
+        val mgr = AgentConsentManager(
+            emergencySuppressMs = 0L,
+            egressDenyCooldownMs = 60_000L,
+            clockMs = { now },
+        )
+        mgr.setForegroundActive(true)
+        val first = async { mgr.requestEgressConsent(target(), "claude-egress-proxy", timeoutMs = 500) }
+        advanceTimeBy(501)
+        assertEquals(EgressDecision.DENY, first.await())
+
+        val retry = async { mgr.requestEgressConsent(target().copy(requestId = "req-2"), "claude-egress-proxy") }
+        assertEquals("timeout must not suppress the next prompt", 1, mgr.pending.value.size)
+        mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.ONCE)
+        assertEquals(EgressDecision.ONCE, retry.await())
+    }
+
+    @Test
+    fun `secret reveal is exempt from egress deny cooldown and coalescing`() = runTest(UnconfinedTestDispatcher()) {
+        val now = 1_000L
+        val mgr = AgentConsentManager(
+            emergencySuppressMs = 0L,
+            egressDenyCooldownMs = 60_000L,
+            clockMs = { now },
+        )
+        mgr.setForegroundActive(true)
+        val reveal1 = EgressTarget(
+            requestId = "reveal-signing-secret-1",
+            sandboxId = "provision-host",
+            host = "signing-key.local",
+            port = 1,
+            scheme = "https",
+            reason = "reveal",
+        )
+        val reveal2 = reveal1.copy(requestId = "reveal-signing-secret-2")
+        val first = async { mgr.requestEgressConsent(reveal1, "host") }
+        mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.DENY)
+        assertEquals(EgressDecision.DENY, first.await())
+
+        val second = async { mgr.requestEgressConsent(reveal2, "host") }
+        assertEquals("secret reveal must still prompt after DENY", 1, mgr.pending.value.size)
+        val third = async { mgr.requestEgressConsent(reveal1.copy(requestId = "reveal-signing-secret-3"), "host") }
+        assertEquals("secret reveals must not coalesce", 2, mgr.pending.value.size)
+        val secondId = mgr.pending.value[0].id
+        val thirdId = mgr.pending.value[1].id
+        mgr.respondEgress(secondId, EgressDecision.DENY)
+        mgr.respondEgress(thirdId, EgressDecision.DENY)
+        assertEquals(EgressDecision.DENY, second.await())
+        assertEquals(EgressDecision.DENY, third.await())
+    }
+
+    @Test
+    fun `denyAllPending resolves coalesced egress waiter as DENY without arming host cooldown`() = runTest(UnconfinedTestDispatcher()) {
+        val now = 1_000L
+        val mgr = AgentConsentManager(
+            emergencySuppressMs = 0L,
+            egressDenyCooldownMs = 60_000L,
+            clockMs = { now },
+        )
+        mgr.setForegroundActive(true)
+        val first = async { mgr.requestEgressConsent(target(), "flooder") }
+        val second = async { mgr.requestEgressConsent(target().copy(requestId = "req-2"), "flooder") }
+        assertEquals(1, mgr.pending.value.size)
+        mgr.denyAllPending()
+        assertEquals(EgressDecision.DENY, first.await())
+        assertEquals(EgressDecision.DENY, second.await())
+        assertTrue(mgr.pending.value.isEmpty())
+
+        val retry = async { mgr.requestEgressConsent(target().copy(requestId = "req-3"), "flooder") }
+        assertEquals("emergency stop must not arm host deny cooldown", 1, mgr.pending.value.size)
+        mgr.respondEgress(mgr.pending.value.single().id, EgressDecision.ONCE)
+        assertEquals(EgressDecision.ONCE, retry.await())
+    }
 }

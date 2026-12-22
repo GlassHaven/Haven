@@ -677,4 +677,8 @@
     <string name="settings_section_tunnels">Туннели</string>
     <string name="settings_manage_tunnels_title">Управление туннелями</string>
     <string name="settings_manage_tunnels_subtitle">Настройка туннелей WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil и stunnel (TLS), а также локальных прокси</string>
+    <string name="settings_proxy_bypass_title">Исключения прокси</string>
+    <string name="settings_proxy_bypass_subtitle_empty">Без исключений — трафик идёт через настроенный прокси или туннель</string>
+    <string name="settings_proxy_bypass_subtitle_count">Напрямую: %1$d правил(а)</string>
+    <string name="settings_proxy_bypass_help">Указанные здесь адреса (по одному на строку) подключаются напрямую в обход прокси, туннеля и SSH -D SOCKS5. Поддерживаются IP, CIDR, домены, маски (*.local) и необязательный :port.</string>
 </resources>

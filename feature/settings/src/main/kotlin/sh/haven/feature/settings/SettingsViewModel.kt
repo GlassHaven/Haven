@@ -1094,6 +1094,17 @@ class SettingsViewModel @Inject constructor(
         preferencesRepository.defaultAddressFamily
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "AUTO")
 
+    /** One-per-line address/CIDR/hostname proxy & tunnel bypass rules (#966). */
+    val proxyBypassRules: StateFlow<String> =
+        preferencesRepository.proxyBypassRules
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "")
+
+    fun setProxyBypassRules(rules: String) {
+        sh.haven.core.data.network.ProxyBypassRules.active =
+            sh.haven.core.data.network.ProxyBypassRules.parse(rules)
+        viewModelScope.launch { preferencesRepository.setProxyBypassRules(rules) }
+    }
+
     val lockTimeout: StateFlow<UserPreferencesRepository.LockTimeout> =
         preferencesRepository.lockTimeout
             .stateIn(

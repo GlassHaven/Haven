@@ -679,4 +679,8 @@
     <string name="settings_section_tunnels">الأنفاق</string>
     <string name="settings_manage_tunnels_title">إدارة الأنفاق</string>
     <string name="settings_manage_tunnels_subtitle">تهيئة أنفاق WireGuard وTailscale وNetBird وOpenVPN وAnyConnect وYggdrasil وstunnel (TLS) والوكلاء المحليين</string>
+    <string name="settings_proxy_bypass_title">قائمة استثناءات الوكيل</string>
+    <string name="settings_proxy_bypass_subtitle_empty">لا توجد استثناءات — تمر حركة المرور عبر الوكيل أو النفق المحدد</string>
+    <string name="settings_proxy_bypass_subtitle_count">تتصل %1$d قاعدة مباشرة</string>
+    <string name="settings_proxy_bypass_help">تتصل العناوين المدرجة هنا (سطر لكل عنوان) مباشرة بدلاً من المرور عبر الوكيل أو النفق أو منفذ SOCKS5 (-D). يدعم IP وCIDR واسم المضيف و(*.local) والمنفذ الاختياري :port.</string>
 </resources>

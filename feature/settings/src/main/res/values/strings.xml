@@ -720,4 +720,8 @@ Every private key already stored in Haven will need to be imported or generated 
     <string name="settings_section_tunnels">Tunnels</string>
     <string name="settings_manage_tunnels_title">Manage tunnels</string>
     <string name="settings_manage_tunnels_subtitle">Configure WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil, and stunnel (TLS) tunnels and local proxies</string>
+    <string name="settings_proxy_bypass_title">Proxy bypass list</string>
+    <string name="settings_proxy_bypass_subtitle_empty">No exclusions — routed traffic uses the configured proxy or tunnel</string>
+    <string name="settings_proxy_bypass_subtitle_count">%1$d rule(s) connect directly</string>
+    <string name="settings_proxy_bypass_help">Addresses listed here (one per line) connect directly instead of going through a profile proxy, tunnel, or SSH -D SOCKS5 forward. Supports IP, CIDR, hostname, wildcard (*.local), and optional :port.</string>
 </resources>

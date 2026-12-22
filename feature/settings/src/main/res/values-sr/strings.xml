@@ -581,5 +581,9 @@
     <string name="settings_section_tunnels">Тунели</string>
     <string name="settings_manage_tunnels_title">Управљање тунелима</string>
     <string name="settings_manage_tunnels_subtitle">Подешавање WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil и stunnel (TLS) тунела и локалних проксија</string>
+    <string name="settings_proxy_bypass_title">Листа изузетака проксија</string>
+    <string name="settings_proxy_bypass_subtitle_empty">Без изузетака — саобраћај користи подешени прокси или тунел</string>
+    <string name="settings_proxy_bypass_subtitle_count">%1$d правила се повезују директно</string>
+    <string name="settings_proxy_bypass_help">Адресе наведене овде (једна по реду) повезују се директно уместо преко проксија, тунела или SSH -D SOCKS5 прослеђивања. Подржава IP, CIDR, име домаћина, џокер (*.local) и опциони :port.</string>
 </resources>
 

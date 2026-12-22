@@ -675,4 +675,8 @@ Cada chave privada já armazenada no Haven precisará ser importada ou gerada no
     <string name="settings_section_tunnels">Túneis</string>
     <string name="settings_manage_tunnels_title">Gerenciar túneis</string>
     <string name="settings_manage_tunnels_subtitle">Configurar túneis WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil e stunnel (TLS) e proxies locais</string>
+    <string name="settings_proxy_bypass_title">Lista de exceções de proxy</string>
+    <string name="settings_proxy_bypass_subtitle_empty">Sem exceções — o tráfego usa o proxy ou túnel configurado</string>
+    <string name="settings_proxy_bypass_subtitle_count">%1$d regra(s) conectam diretamente</string>
+    <string name="settings_proxy_bypass_help">Os endereços listados aqui (um por linha) conectam diretamente em vez de usar proxy, túnel ou encaminhamento SOCKS5 SSH -D. Suporta IP, CIDR, hostname, curinga (*.local) e :port opcional.</string>
 </resources>

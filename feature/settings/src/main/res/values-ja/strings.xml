@@ -674,4 +674,8 @@ Haven にすでに保存されているすべての秘密鍶は、再びイン�
     <string name="settings_section_tunnels">トンネル</string>
     <string name="settings_manage_tunnels_title">トンネルを管理</string>
     <string name="settings_manage_tunnels_subtitle">WireGuard、Tailscale、NetBird、OpenVPN、AnyConnect、Yggdrasil、stunnel (TLS) トンネルとローカルプロキシを設定</string>
+    <string name="settings_proxy_bypass_title">プロキシ除外リスト</string>
+    <string name="settings_proxy_bypass_subtitle_empty">除外なし — 設定されたプロキシまたはトンネルを使用</string>
+    <string name="settings_proxy_bypass_subtitle_count">%1$d 件のルールが直接接続</string>
+    <string name="settings_proxy_bypass_help">ここに記載したアドレス（1行に1件）は、プロキシ・トンネル・SSH -D SOCKS5 を経由せず直接接続します。IP、CIDR、ホスト名、ワイルドカード（*.local）、任意の :port に対応します。</string>
 </resources>

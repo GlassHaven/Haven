@@ -4,10 +4,15 @@ import android.util.Log
 import com.jcraft.jsch.ProxyHTTP
 import com.jcraft.jsch.ProxySOCKS4
 import com.jcraft.jsch.ProxySOCKS5
-import sh.haven.core.redact.LogRedact
+import kotlinx.coroutines.flow.first
 import sh.haven.core.data.db.entities.ConnectionProfile
+import sh.haven.core.data.network.ProxyBypassRules
+import sh.haven.core.data.preferences.UserPreferencesRepository
+import sh.haven.core.redact.LogRedact
 import sh.haven.core.ssh.HavenProxy
+import java.net.InetAddress
 import java.net.InetSocketAddress
+import java.net.Socket
 import javax.inject.Inject
 import javax.inject.Singleton
 import javax.net.SocketFactory
@@ -44,10 +49,19 @@ import javax.net.SocketFactory
 @Singleton
 class TunnelResolver @Inject constructor(
     private val tunnelManager: TunnelManager,
+    private val preferencesRepository: UserPreferencesRepository? = null,
 ) {
+    constructor(tunnelManager: TunnelManager) : this(tunnelManager, null)
 
     private companion object {
         const val TAG = "TunnelResolver"
+    }
+
+    private suspend fun bypassRules(): ProxyBypassRules {
+        val raw = preferencesRepository?.proxyBypassRules?.first().orEmpty()
+        val parsed = ProxyBypassRules.parse(raw)
+        ProxyBypassRules.active = parsed
+        return parsed
     }
 
     /** Observe saved standalone tunnels so per-distro PRoot routing can pick one (#835). */
@@ -61,6 +75,10 @@ class TunnelResolver @Inject constructor(
         timeoutMs: Int,
     ): TunneledConnection? {
         val cleanHost = host.trim().removeSurrounding("[", "]")
+        if (bypassRules().isBypassed(cleanHost, port)) {
+            Log.i(TAG, "Bypass rule matched ${LogRedact.host(cleanHost, port)} — dialling directly")
+            return null
+        }
         tunnelFor(profile)?.let { return it.dial(cleanHost, port, timeoutMs) }
         if (profile.tunnelConfigId != null) {
             Log.i(TAG, "tunnel ${profile.tunnelConfigId} unavailable — dialling ${LogRedact.host(host, port)} directly (rides any system VPN routing)")
@@ -79,8 +97,11 @@ class TunnelResolver @Inject constructor(
     }
 
     suspend fun socketFactory(profile: ConnectionProfile): SocketFactory? {
-        tunnelFor(profile)?.let { return TunnelSocketFactory(it) }
-        return proxySocketFactoryFor(profile)
+        val rules = bypassRules()
+        val base: SocketFactory = tunnelFor(profile)?.let { TunnelSocketFactory(it) }
+            ?: proxySocketFactoryFor(profile)
+            ?: return null
+        return if (rules.isEmpty) base else BypassAwareSocketFactory(base, rules)
     }
 
     /**
@@ -133,8 +154,25 @@ class TunnelResolver @Inject constructor(
     }
 
     suspend fun socksEndpoint(profile: ConnectionProfile): InetSocketAddress? {
-        val tunnel = tunnelFor(profile) ?: return null
-        return tunnel.socksAddress()
+        if (profile.host.isNotBlank() && bypassRules().isBypassed(profile.host, profile.port)) {
+            Log.i(TAG, "Bypass rule matched ${LogRedact.host(profile.host, profile.port)} — skipping SOCKS endpoint")
+            return null
+        }
+        tunnelFor(profile)?.socksAddress()?.let { return it }
+        // #966: also honour unauthenticated profile SOCKS5 proxies for FFI
+        // transports (RDP, rclone, Proton) that consume a SOCKS5 host:port.
+        if (profile.tunnelConfigId == null &&
+            profile.proxyType.equals("SOCKS5", ignoreCase = true) &&
+            profile.proxyUser.isNullOrEmpty()
+        ) {
+            val (proxyHost, proxyPort) = normalizeProxyEndpoint(
+                rawHost = profile.proxyHost,
+                rawPort = profile.proxyPort,
+                proxyType = profile.proxyType,
+            ) ?: return null
+            return InetSocketAddress.createUnresolved(proxyHost, proxyPort)
+        }
+        return null
     }
 
     /**
@@ -175,6 +213,10 @@ class TunnelResolver @Inject constructor(
      * Production code uses [havenProxy] instead.
      */
     internal suspend fun jschProxy(profile: ConnectionProfile): com.jcraft.jsch.Proxy? {
+        if (profile.host.isNotBlank() && bypassRules().isBypassed(profile.host, profile.port)) {
+            Log.i(TAG, "Bypass rule matched ${LogRedact.host(profile.host, profile.port)} — dialling SSH directly")
+            return null
+        }
         tunnelFor(profile)?.let { return TunnelProxy(it) }
         val (proxyHost, proxyPort) = normalizeProxyEndpoint(
             rawHost = profile.proxyHost,
@@ -248,19 +290,41 @@ class TunnelResolver @Inject constructor(
     suspend fun socketDialer(
         profile: ConnectionProfile,
     ): ((String, Int, Int) -> java.net.Socket)? {
+        val rules = bypassRules()
         tunnelFor(profile)?.let { tunnel ->
             return { host, port, timeoutMs ->
                 val cleanHost = host.trim().removeSurrounding("[", "]")
-                val conn = tunnel.dial(cleanHost, port, timeoutMs)
-                TunneledSocket(conn, cleanHost, port)
+                if (rules.isBypassed(cleanHost, port)) {
+                    directTcpSocket(cleanHost, port, timeoutMs)
+                } else {
+                    val conn = tunnel.dial(cleanHost, port, timeoutMs)
+                    TunneledSocket(conn, cleanHost, port)
+                }
             }
         }
         proxySocketFactoryFor(profile)?.let { factory ->
-            return { host, port, _ ->
-                factory.createSocket(host.trim().removeSurrounding("[", "]"), port)
+            return { host, port, timeoutMs ->
+                val cleanHost = host.trim().removeSurrounding("[", "]")
+                if (rules.isBypassed(cleanHost, port)) {
+                    directTcpSocket(cleanHost, port, timeoutMs)
+                } else {
+                    factory.createSocket(cleanHost, port)
+                }
             }
         }
         return null
+    }
+
+    private fun directTcpSocket(host: String, port: Int, timeoutMs: Int): Socket {
+        val socket = Socket()
+        val effectiveTimeout = if (timeoutMs > 0) timeoutMs else 30_000
+        try {
+            socket.connect(InetSocketAddress(host, port), effectiveTimeout)
+            return socket
+        } catch (e: Throwable) {
+            runCatching { socket.close() }
+            throw e
+        }
     }
 
     private suspend fun tunnelFor(profile: ConnectionProfile): Tunnel? {
@@ -352,6 +416,35 @@ class TunnelResolver @Inject constructor(
  * see a uniform shape regardless of whether the routing layer is a
  * userspace tunnel or a JDK-style proxy.
  */
+private class BypassAwareSocketFactory(
+    private val delegate: SocketFactory,
+    private val rules: ProxyBypassRules,
+) : SocketFactory() {
+    override fun createSocket(host: String, port: Int): Socket =
+        if (rules.isBypassed(host, port)) Socket(host, port) else delegate.createSocket(host, port)
+
+    override fun createSocket(host: String, port: Int, localHost: InetAddress?, localPort: Int): Socket =
+        if (rules.isBypassed(host, port)) {
+            Socket(host, port, localHost, localPort)
+        } else {
+            delegate.createSocket(host, port, localHost, localPort)
+        }
+
+    override fun createSocket(host: InetAddress, port: Int): Socket {
+        val addr = host.hostAddress ?: host.hostName
+        return if (rules.isBypassed(addr, port)) Socket(host, port) else delegate.createSocket(host, port)
+    }
+
+    override fun createSocket(address: InetAddress, port: Int, localAddress: InetAddress?, localPort: Int): Socket {
+        val addr = address.hostAddress ?: address.hostName
+        return if (rules.isBypassed(addr, port)) {
+            Socket(address, port, localAddress, localPort)
+        } else {
+            delegate.createSocket(address, port, localAddress, localPort)
+        }
+    }
+}
+
 private class SocketTunneledConnection(
     private val socket: java.net.Socket,
 ) : TunneledConnection {

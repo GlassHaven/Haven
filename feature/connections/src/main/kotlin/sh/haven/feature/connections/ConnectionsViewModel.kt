@@ -3926,7 +3926,8 @@ class ConnectionsViewModel @Inject constructor(
                 port = profile.port,
             )
             try {
-                telnetSessionManager.connectSession(sessionId) // opens the socket (IO)
+                val dialer = tunnelResolver.socketDialer(profile)
+                telnetSessionManager.connectSession(sessionId, socketDialer = dialer) // opens the socket (IO)
                 repository.markConnected(profile.id)
                 connectionLogRepository.logEvent(
                     profile.id,

@@ -2986,6 +2986,8 @@ fun ConnectionEditDialog(
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
                         modifier = Modifier.width(120.dp),
                     )
+                    Spacer(Modifier.height(8.dp))
+                    routingBody()
                 } else if (connectionType == "TLS") {
                     val tunnelVm: TunnelViewModel = hiltViewModel()
                     val stunnelProbeState by tunnelVm.stunnelProbeState.collectAsState()
@@ -4432,7 +4434,7 @@ fun ConnectionEditDialog(
             }
             val proxyOk = (connectionType == "SSH" && useCloudflareTunnel) ||
                 (connectionType == "OPENAI" && aiRouteMode != "NONE") ||
-                connectionType in setOf("LOCAL", "GUEST", "BTSERIAL", "BLESERIAL", "USBSERIAL", "RCLONE", "RETICULUM", "TLS", "TELNET") ||
+                connectionType in setOf("LOCAL", "GUEST", "BTSERIAL", "BLESERIAL", "USBSERIAL", "RCLONE", "RETICULUM", "TLS") ||
                 proxyComplete(proxyType, proxyHost)
             val canSave = knockOk && proxyOk && when (connectionType) {
                 "LOCAL" -> true // No host/auth needed
@@ -4890,6 +4892,8 @@ fun ConnectionEditDialog(
                                 colorTag = colorTag,
                                 groupId = groupId,
                                 identityId = null,
+                            ).withRoutingSelection(
+                                proxyType, proxyHost, proxyPort, proxyUser, proxyPassword, tunnelConfigId,
                             )
                         } else if (connectionType == "TLS") {
                             val endpoint = sh.haven.core.tunnel.StunnelConfigBlob.parseEndpoint(stunnelForm.server)

@@ -204,6 +204,7 @@ fun SettingsScreen(
     val theme by viewModel.theme.collectAsState()
     val sessionManager by viewModel.sessionManager.collectAsState()
     val defaultAddressFamily by viewModel.defaultAddressFamily.collectAsState()
+    val proxyBypassRules by viewModel.proxyBypassRules.collectAsState()
     val colorScheme by viewModel.terminalColorScheme.collectAsState()
     val autoSwitchColorScheme by viewModel.terminalAutoSwitchScheme.collectAsState()
     val applySchemePalette by viewModel.terminalApplySchemePalette.collectAsState()
@@ -302,6 +303,7 @@ fun SettingsScreen(
     var showScrollbackRowsDialog by remember { mutableStateOf(false) }
     var showSessionManagerDialog by remember { mutableStateOf(false) }
     var showAddressFamilyDialog by remember { mutableStateOf(false) }
+    var showProxyBypassDialog by remember { mutableStateOf(false) }
     var showThemeDialog by remember { mutableStateOf(false) }
     var showColorSchemeDialog by remember { mutableStateOf(false) }
     var showLightColorSchemeDialog by remember { mutableStateOf(false) }
@@ -1229,6 +1231,19 @@ fun SettingsScreen(
                     title = stringResource(R.string.settings_manage_tunnels_title),
                     subtitle = stringResource(R.string.settings_manage_tunnels_subtitle),
                     onClick = onManageTunnels,
+                )
+                val bypassCount = remember(proxyBypassRules) {
+                    sh.haven.core.data.network.ProxyBypassRules.parse(proxyBypassRules).entries.size
+                }
+                SettingsItem(
+                    icon = Icons.Filled.Language,
+                    title = stringResource(R.string.settings_proxy_bypass_title),
+                    subtitle = if (bypassCount == 0) {
+                        stringResource(R.string.settings_proxy_bypass_subtitle_empty)
+                    } else {
+                        stringResource(R.string.settings_proxy_bypass_subtitle_count, bypassCount)
+                    },
+                    onClick = { showProxyBypassDialog = true },
                 )
             }
         }
@@ -2543,6 +2558,54 @@ fun SettingsScreen(
             onSelect = { selected ->
                 viewModel.setDefaultAddressFamily(selected)
                 showAddressFamilyDialog = false
+            },
+        )
+    }
+
+    if (showProxyBypassDialog) {
+        var draft by remember(proxyBypassRules) { mutableStateOf(proxyBypassRules) }
+        AlertDialog(
+            onDismissRequest = { showProxyBypassDialog = false },
+            title = { Text(stringResource(R.string.settings_proxy_bypass_title)) },
+            text = {
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(
+                        text = stringResource(R.string.settings_proxy_bypass_help),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    OutlinedTextField(
+                        value = draft,
+                        onValueChange = { draft = it },
+                        placeholder = {
+                            Text(
+                                "127.0.0.1:5354\n10.0.0.0/8\n*.local",
+                                fontFamily = FontFamily.Monospace,
+                            )
+                        },
+                        minLines = 5,
+                        maxLines = 10,
+                        modifier = Modifier.fillMaxWidth(),
+                        textStyle = MaterialTheme.typography.bodySmall.copy(
+                            fontFamily = FontFamily.Monospace,
+                        ),
+                    )
+                }
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        viewModel.setProxyBypassRules(draft.trim())
+                        showProxyBypassDialog = false
+                    },
+                ) {
+                    Text(stringResource(R.string.common_save))
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showProxyBypassDialog = false }) {
+                    Text(stringResource(R.string.common_cancel))
+                }
             },
         )
     }

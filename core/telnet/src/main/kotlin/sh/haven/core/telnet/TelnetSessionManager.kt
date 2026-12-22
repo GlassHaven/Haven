@@ -90,7 +90,10 @@ class TelnetSessionManager @Inject constructor() {
      * stashes the link for [createTerminalSession] to wrap. Throws on failure
      * (status → ERROR, with the reason kept for the UI).
      */
-    suspend fun connectSession(sessionId: String) {
+    suspend fun connectSession(
+        sessionId: String,
+        socketDialer: ((host: String, port: Int, timeoutMs: Int) -> java.net.Socket)? = null,
+    ) {
         val state = _sessions.value[sessionId]
             ?: throw IllegalStateException("Session $sessionId not found")
         if (state.link != null || state.session != null) return
@@ -99,7 +102,12 @@ class TelnetSessionManager @Inject constructor() {
 
         val link = try {
             withContext(Dispatchers.IO) {
-                openLink(state.host, state.port).also { it.connect() }
+                val created = if (socketDialer != null) {
+                    SocketTelnetLink(state.host, state.port, socketDialer = socketDialer)
+                } else {
+                    openLink(state.host, state.port)
+                }
+                created.also { it.connect() }
             }
         } catch (e: Exception) {
             Log.e(TAG, "telnet connect failed for ${LogRedact.of(state.label)}: ${e.message}")

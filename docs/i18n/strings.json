@@ -46849,6 +46849,88 @@
       "sr": "Подешавање WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil и stunnel (TLS) тунела и локалних проксија",
       "zh": "配置 WireGuard、Tailscale、NetBird、OpenVPN、AnyConnect、Yggdrasil 和 stunnel (TLS) 隧道及本地代理"
      }
+    },
+    {
+     "name": "settings_proxy_bypass_title",
+     "en": "Proxy bypass list",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "قائمة استثناءات الوكيل",
+      "bn": "প্রক্সি বাইপাস তালিকা",
+      "de": "Proxy-Ausnahmeliste",
+      "es": "Lista de exclusiones de proxy",
+      "fr": "Liste d\\'exclusions du proxy",
+      "hi": "प्रॉक्सी बायपास सूची",
+      "ja": "プロキシ除外リスト",
+      "ko": "프록시 우회 목록",
+      "pt": "Lista de exceções de proxy",
+      "ru": "Исключения прокси",
+      "sr": "Листа изузетака проксија",
+      "zh": "代理绕过列表"
+     }
+    },
+    {
+     "name": "settings_proxy_bypass_subtitle_empty",
+     "en": "No exclusions — routed traffic uses the configured proxy or tunnel",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "لا توجد استثناءات — تمر حركة المرور عبر الوكيل أو النفق المحدد",
+      "bn": "কোনো ব্যতিক্রম নেই — ট্র্যাফিক কনফিগার করা প্রক্সি বা টানেল ব্যবহার করে",
+      "de": "Keine Ausnahmen — Datenverkehr nutzt den konfigurierten Proxy oder Tunnel",
+      "es": "Sin exclusiones — el tráfico usa el proxy o túnel configurado",
+      "fr": "Aucune exclusion — le trafic passe par le proxy ou le tunnel configuré",
+      "hi": "कोई अपवाद नहीं — ट्रैफ़िक कॉन्फ़िगर प्रॉक्सी या टनल से जाता है",
+      "ja": "除外なし — 設定されたプロキシまたはトンネルを使用",
+      "ko": "예외 없음 — 구성된 프록시 또는 터널 사용",
+      "pt": "Sem exceções — o tráfego usa o proxy ou túnel configurado",
+      "ru": "Без исключений — трафик идёт через настроенный прокси или туннель",
+      "sr": "Без изузетака — саобраћај користи подешени прокси или тунел",
+      "zh": "无排除规则 — 流量通过已配置的代理或隧道转发"
+     }
+    },
+    {
+     "name": "settings_proxy_bypass_subtitle_count",
+     "en": "%1$d rule(s) connect directly",
+     "comment": "Offline user guide (#833)",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "تتصل %1$d قاعدة مباشرة",
+      "bn": "%1$dটি নিয়ম সরাসরি সংযুক্ত হয়",
+      "de": "%1$d Regel(n) verbinden direkt",
+      "es": "%1$d regla(s) se conectan directamente",
+      "fr": "%1$d règle(s) se connectent directement",
+      "hi": "%1$d नियम सीधे कनेक्ट होते हैं",
+      "ja": "%1$d 件のルールが直接接続",
+      "ko": "%1$d개 규칙이 직접 연결됨",
+      "pt": "%1$d regra(s) conectam diretamente",
+      "ru": "Напрямую: %1$d правил(а)",
+      "sr": "%1$d правила се повезују директно",
+      "zh": "%1$d 条规则直连"
+     }
+    },
+    {
+     "name": "settings_proxy_bypass_help",
+     "en": "Addresses listed here (one per line) connect directly instead of going through a profile proxy, tunnel, or SSH -D SOCKS5 forward. Supports IP, CIDR, hostname, wildcard (*.local), and optional :port.",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "تتصل العناوين المدرجة هنا (سطر لكل عنوان) مباشرة بدلاً من المرور عبر الوكيل أو النفق أو منفذ SOCKS5 (-D). يدعم IP وCIDR واسم المضيف و(*.local) والمنفذ الاختياري :port.",
+      "bn": "এখানে তালিকাভুক্ত ঠিকানাগুলো (প্রতি লাইনে একটি) প্রক্সি, টানেল বা SSH -D SOCKS5 ফরওয়ার্ডের বদলে সরাসরি সংযুক্ত হয়। IP, CIDR, হোস্টনেম, ওয়াইল্ডকার্ড (*.local) ও ঐচ্ছিক :port সমর্থিত।",
+      "de": "Hier eingetragene Adressen (eine pro Zeile) verbinden direkt statt über Proxy, Tunnel oder SSH -D SOCKS5. Unterstützt IP, CIDR, Hostname, Wildcard (*.local) und optional :port.",
+      "es": "Las direcciones indicadas aquí (una por línea) se conectan directamente en lugar de pasar por un proxy, túnel o reenvío SOCKS5 SSH -D. Admite IP, CIDR, nombre de host, comodín (*.local) y :port opcional.",
+      "fr": "Les adresses listées ici (une par ligne) se connectent directement sans passer par le proxy, le tunnel ou le transfert SOCKS5 SSH -D. Prend en charge IP, CIDR, nom d\\'hôte, joker (*.local) et :port optionnel.",
+      "hi": "यहाँ सूचीबद्ध पते (प्रति पंक्ति एक) प्रॉक्सी, टनल या SSH -D SOCKS5 फ़ॉरवर्ड के बजाय सीधे कनेक्ट होते हैं। IP, CIDR, होस्टनाम, वाइल्डकार्ड (*.local) और वैकल्पिक :port समर्थित हैं।",
+      "ja": "ここに記載したアドレス（1行に1件）は、プロキシ・トンネル・SSH -D SOCKS5 を経由せず直接接続します。IP、CIDR、ホスト名、ワイルドカード（*.local）、任意の :port に対応します。",
+      "ko": "여기에 나열된 주소(한 줄에 하나)는 프록시, 터널 또는 SSH -D SOCKS5 포워딩 대신 직접 연결됩니다. IP, CIDR, 호스트 이름, 와일드카드(*.local) 및 선택적 :port를 지원합니다.",
+      "pt": "Os endereços listados aqui (um por linha) conectam diretamente em vez de usar proxy, túnel ou encaminhamento SOCKS5 SSH -D. Suporta IP, CIDR, hostname, curinga (*.local) e :port opcional.",
+      "ru": "Указанные здесь адреса (по одному на строку) подключаются напрямую в обход прокси, туннеля и SSH -D SOCKS5. Поддерживаются IP, CIDR, домены, маски (*.local) и необязательный :port.",
+      "sr": "Адресе наведене овде (једна по реду) повезују се директно уместо преко проксија, тунела или SSH -D SOCKS5 прослеђивања. Подржава IP, CIDR, име домаћина, џокер (*.local) и опциони :port.",
+      "zh": "此处列出的地址（每行一条）将直接连接，不经过代理、隧道或 SSH -D SOCKS5 转发。支持 IP、CIDR、主机名、通配符（*.local）以及可选的 :port。"
+     }
     }
    ]
   },

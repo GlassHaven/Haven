@@ -3,6 +3,8 @@ package sh.haven.core.ssh
 import android.util.Log
 import com.jcraft.jsch.ChannelDirectTCPIP
 import com.jcraft.jsch.Session
+import sh.haven.core.data.network.ProxyBypassRules
+import sh.haven.core.redact.LogRedact
 import java.io.Closeable
 import java.io.DataInputStream
 import java.io.DataOutputStream
@@ -38,6 +40,14 @@ class DynamicForwardServer(
     private val session: Session,
     private val bindAddress: String,
     private val requestedPort: Int,
+    /**
+     * Optional per-destination bypass check (#966, #958). When true for
+     * `(destHost, destPort)`, the proxy connects directly via a plain TCP
+     * socket instead of opening an SSH `direct-tcpip` channel.
+     */
+    private val bypassMatcher: (host: String, port: Int) -> Boolean = { host, port ->
+        ProxyBypassRules.active.isBypassed(host, port)
+    },
 ) : Closeable {
 
     @Volatile
@@ -153,6 +163,11 @@ class DynamicForwardServer(
                 }
             }
             val destPort = input.readUnsignedShort()
+            if (bypassMatcher(destHost, destPort)) {
+                Log.d(TAG, "SOCKS5 BYPASS direct ${LogRedact.host(destHost, destPort)}")
+                handleDirectBypass(client, output, destHost, destPort)
+                return
+            }
             Log.d(TAG, "SOCKS5 CONNECT $destHost:$destPort")
 
             // --- Open direct-tcpip channel through the SSH session ---
@@ -230,6 +245,62 @@ class DynamicForwardServer(
             Log.w(TAG, "Client handler error: ${e.message}")
             try { client.close() } catch (_: Exception) {}
         }
+    }
+
+    private fun handleDirectBypass(
+        client: Socket,
+        output: DataOutputStream,
+        destHost: String,
+        destPort: Int,
+    ) {
+        val direct = Socket()
+        try {
+            direct.tcpNoDelay = true
+            direct.connect(InetSocketAddress(destHost, destPort), 15_000)
+        } catch (e: Exception) {
+            Log.w(TAG, "Direct bypass connect failed for ${LogRedact.host(destHost, destPort)}: ${e.message}")
+            val code = when {
+                e.message?.contains("refused", ignoreCase = true) == true -> 0x05
+                e.message?.contains("unreachable", ignoreCase = true) == true -> 0x03
+                else -> 0x01
+            }
+            writeReply(output, code)
+            try { direct.close() } catch (_: Exception) {}
+            try { client.close() } catch (_: Exception) {}
+            return
+        }
+
+        writeReply(output, 0x00)
+        client.soTimeout = 0
+        val clientIn = client.getInputStream()
+        val clientOut = client.getOutputStream()
+        val directIn = direct.getInputStream()
+        val directOut = direct.getOutputStream()
+
+        val upstream = thread(name = "socks5-bypass-up", isDaemon = true) {
+            try {
+                val buf = ByteArray(8192)
+                while (true) {
+                    val n = clientIn.read(buf)
+                    if (n < 0) break
+                    directOut.write(buf, 0, n)
+                    directOut.flush()
+                }
+            } catch (_: Exception) {}
+            try { direct.shutdownOutput() } catch (_: Exception) {}
+        }
+        try {
+            val buf = ByteArray(8192)
+            while (true) {
+                val n = directIn.read(buf)
+                if (n < 0) break
+                clientOut.write(buf, 0, n)
+                clientOut.flush()
+            }
+        } catch (_: Exception) {}
+        try { direct.close() } catch (_: Exception) {}
+        try { client.close() } catch (_: Exception) {}
+        upstream.join(1000)
     }
 
     /** Write a SOCKS5 reply with the given REP code and a 0.0.0.0:0 BND. */

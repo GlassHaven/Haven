@@ -673,4 +673,8 @@ Haven 中已存储的每一个私钥都需要重新导入或生成。它们已�
     <string name="settings_section_tunnels">隧道</string>
     <string name="settings_manage_tunnels_title">管理隧道</string>
     <string name="settings_manage_tunnels_subtitle">配置 WireGuard、Tailscale、NetBird、OpenVPN、AnyConnect、Yggdrasil 和 stunnel (TLS) 隧道及本地代理</string>
+    <string name="settings_proxy_bypass_title">代理绕过列表</string>
+    <string name="settings_proxy_bypass_subtitle_empty">无排除规则 — 流量通过已配置的代理或隧道转发</string>
+    <string name="settings_proxy_bypass_subtitle_count">%1$d 条规则直连</string>
+    <string name="settings_proxy_bypass_help">此处列出的地址（每行一条）将直接连接，不经过代理、隧道或 SSH -D SOCKS5 转发。支持 IP、CIDR、主机名、通配符（*.local）以及可选的 :port。</string>
 </resources>

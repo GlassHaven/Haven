@@ -674,4 +674,8 @@ Haven에 이미 저장된 모든 개인 키는 다시 가져오거나 생성해�
     <string name="settings_section_tunnels">터널</string>
     <string name="settings_manage_tunnels_title">터널 관리</string>
     <string name="settings_manage_tunnels_subtitle">WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil, stunnel (TLS) 터널 및 로컬 프록시 구성</string>
+    <string name="settings_proxy_bypass_title">프록시 우회 목록</string>
+    <string name="settings_proxy_bypass_subtitle_empty">예외 없음 — 구성된 프록시 또는 터널 사용</string>
+    <string name="settings_proxy_bypass_subtitle_count">%1$d개 규칙이 직접 연결됨</string>
+    <string name="settings_proxy_bypass_help">여기에 나열된 주소(한 줄에 하나)는 프록시, 터널 또는 SSH -D SOCKS5 포워딩 대신 직접 연결됩니다. IP, CIDR, 호스트 이름, 와일드카드(*.local) 및 선택적 :port를 지원합니다.</string>
 </resources>

@@ -675,4 +675,8 @@ Haven-এ ইম্মদ্য সংরক্ষিত প্রত্যে�
     <string name="settings_section_tunnels">টানেলস</string>
     <string name="settings_manage_tunnels_title">টানেল পরিচালনা করুন</string>
     <string name="settings_manage_tunnels_subtitle">WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil এবং stunnel (TLS) টানেল ও স্থানীয় প্রক্সি কনফিগার করুন</string>
+    <string name="settings_proxy_bypass_title">প্রক্সি বাইপাস তালিকা</string>
+    <string name="settings_proxy_bypass_subtitle_empty">কোনো ব্যতিক্রম নেই — ট্র্যাফিক কনফিগার করা প্রক্সি বা টানেল ব্যবহার করে</string>
+    <string name="settings_proxy_bypass_subtitle_count">%1$dটি নিয়ম সরাসরি সংযুক্ত হয়</string>
+    <string name="settings_proxy_bypass_help">এখানে তালিকাভুক্ত ঠিকানাগুলো (প্রতি লাইনে একটি) প্রক্সি, টানেল বা SSH -D SOCKS5 ফরওয়ার্ডের বদলে সরাসরি সংযুক্ত হয়। IP, CIDR, হোস্টনেম, ওয়াইল্ডকার্ড (*.local) ও ঐচ্ছিক :port সমর্থিত।</string>
 </resources>

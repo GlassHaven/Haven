@@ -3457,12 +3457,13 @@ class TerminalViewModel @Inject constructor(
                 val sessionId = if (live != null) {
                     live.sessionId
                 } else {
+                    val dialer = tunnelResolver.socketDialer(profile)
                     telnetSessionManager.registerSession(
                         profileId = profileId,
                         label = resolvedLabel,
                         host = profile.host,
                         port = profile.port,
-                    ).also { telnetSessionManager.connectSession(it) } // opens the socket (IO); throws on failure
+                    ).also { telnetSessionManager.connectSession(it, socketDialer = dialer) } // opens the socket (IO); throws on failure
                 }
                 syncSessions()
                 selectTabBySessionId(sessionId)

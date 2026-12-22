@@ -29,6 +29,8 @@ class SocketTelnetLink(
     private val port: Int,
     private val connectTimeoutMs: Int = DEFAULT_CONNECT_TIMEOUT_MS,
     private val soTimeoutMs: Int = 0,
+    /** Optional pre-connected socket dialer (tunnel / upstream SOCKS5 or HTTP proxy, #966). */
+    private val socketDialer: ((host: String, port: Int, timeoutMs: Int) -> Socket)? = null,
 ) : TelnetLink {
 
     @Volatile
@@ -52,9 +54,20 @@ class SocketTelnetLink(
     internal var socketFactory: () -> Socket = { Socket() }
 
     override fun connect() {
-        val opened = socketFactory()
+        val dialer = socketDialer
+        val opened = if (dialer != null) {
+            dialer(host, port, connectTimeoutMs)
+        } else {
+            socketFactory().also { s ->
+                try {
+                    s.connect(InetSocketAddress(host, port), connectTimeoutMs)
+                } catch (e: Exception) {
+                    runCatching { s.close() }
+                    throw e
+                }
+            }
+        }
         try {
-            opened.connect(InetSocketAddress(host, port), connectTimeoutMs)
             opened.tcpNoDelay = true
             opened.keepAlive = true
             if (soTimeoutMs > 0) opened.soTimeout = soTimeoutMs

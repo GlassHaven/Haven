@@ -60,6 +60,9 @@ class UserPreferencesRepository @Inject constructor(
     // ConnectionProfile.AddressFamily names (AUTO/IPV4_ONLY/IPV6_ONLY/
     // IPV6_PREFERRED/IPV4_PREFERRED). Existing profiles keep their own value.
     private val defaultAddressFamilyKey = stringPreferencesKey("default_address_family")
+    // One-per-line address/CIDR/hostname rules bypassed from upstream proxies
+    // and SSH dynamic (-D) forwarding (#966, #958).
+    private val proxyBypassRulesKey = stringPreferencesKey("proxy_bypass_rules")
     private val reticulumRpcKeyKey = stringPreferencesKey("reticulum_rpc_key")
     private val reticulumHostKey = stringPreferencesKey("reticulum_host")
     private val reticulumPortKey = intPreferencesKey("reticulum_port")
@@ -2034,6 +2037,17 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setDefaultAddressFamily(family: String) {
         dataStore.edit { prefs ->
             prefs[defaultAddressFamilyKey] = family
+        }
+    }
+
+    /** One-per-line proxy/tunnel bypass rules (IP, CIDR, host, optional `:port`, #966). */
+    val proxyBypassRules: Flow<String> = dataStore.data.map { prefs ->
+        prefs[proxyBypassRulesKey] ?: ""
+    }
+
+    suspend fun setProxyBypassRules(rules: String) {
+        dataStore.edit { prefs ->
+            prefs[proxyBypassRulesKey] = rules
         }
     }
 

@@ -318,6 +318,46 @@ class TunnelResolverTest {
         io.mockk.verify(exactly = 1) { tunnel.dial("200:dab9::1", 2022, 10_000) }
     }
 
+    @Test
+    fun socksEndpointFallsBackToUnauthenticatedProfileSocks5Proxy() = runTest {
+        val resolver = TunnelResolver(mockk(relaxed = true))
+        val addr = resolver.socksEndpoint(
+            profile(proxyType = "SOCKS5", proxyHost = "127.0.0.1", proxyPort = 9050),
+        )
+        assertNotNull(addr)
+        assertEquals("127.0.0.1", addr!!.hostString)
+        assertEquals(9050, addr.port)
+
+        // Authenticated SOCKS5 and HTTP proxies are not returned as raw SOCKS5 endpoints.
+        assertNull(
+            resolver.socksEndpoint(
+                profile(proxyType = "SOCKS5", proxyHost = "127.0.0.1", proxyPort = 9050, proxyUser = "u"),
+            ),
+        )
+        assertNull(
+            resolver.socksEndpoint(
+                profile(proxyType = "HTTP", proxyHost = "127.0.0.1", proxyPort = 8080),
+            ),
+        )
+    }
+
+    @Test
+    fun bypassRulesShortCircuitDialJschProxyAndSocksEndpoint() = runTest {
+        val prefs = mockk<sh.haven.core.data.preferences.UserPreferencesRepository>(relaxed = true)
+        every { prefs.proxyBypassRules } returns kotlinx.coroutines.flow.flowOf("127.0.0.1:5354\n*.local\n10.0.0.0/8")
+
+        val mgr = mockk<TunnelManager>(relaxed = true)
+        val resolver = TunnelResolver(mgr, prefs)
+
+        val socksProfile = profile(proxyType = "SOCKS5", proxyHost = "127.0.0.1", proxyPort = 1080)
+            .copy(host = "nas.local", port = 22)
+
+        assertNull(resolver.dial(socksProfile, "127.0.0.1", 5354, 5_000))
+        assertNull(resolver.dial(socksProfile, "10.20.30.40", 443, 5_000))
+        assertNull(resolver.jschProxy(socksProfile))
+        assertNull(resolver.socksEndpoint(socksProfile))
+    }
+
     private fun profile(
         tunnelConfigId: String? = null,
         proxyType: String? = null,

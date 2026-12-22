@@ -11,7 +11,6 @@
     <string name="mail_close">Затвори</string>
     <string name="mail_from">Од</string>
     <string name="mail_switch_account">Пребаци налог</string>
-    <string name="mail_engine_proton">Proton</string>
     <string name="mail_engine_imap">IMAP</string>
     <string name="mail_to">За</string>
     <string name="mail_cc">Cc</string>

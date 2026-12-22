@@ -13,7 +13,6 @@
 
     <string name="mail_from">من</string>
     <string name="mail_switch_account">تبديل الحساب</string>
-    <string name="mail_engine_proton">Proton</string>
     <string name="mail_engine_imap">IMAP</string>
     <string name="mail_to">إلى</string>
     <string name="mail_cc">نسخة</string>

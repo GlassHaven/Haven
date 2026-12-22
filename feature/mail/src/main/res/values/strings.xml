@@ -14,7 +14,6 @@
 
     <string name="mail_from">From</string>
     <string name="mail_switch_account">Switch account</string>
-    <string name="mail_engine_proton">Proton</string>
     <string name="mail_engine_imap">IMAP</string>
     <string name="mail_to">To</string>
     <string name="mail_cc">Cc</string>

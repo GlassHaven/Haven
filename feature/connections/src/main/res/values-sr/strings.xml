@@ -399,16 +399,8 @@
     <string name="connections_openai_url_preview">URL крајње тачке: %1$s</string>
     <string name="connections_section_smb">SMB подешавања</string>
     <string name="connections_section_email">И-мејл налог</string>
-    <string name="connections_auth_method_proton_srp">ProtonMail SRP</string>
-    <string name="connections_email_provider_proton">Пружалац услуге: ProtonMail</string>
-    <string name="connections_email_proton_unofficial_warning">Користи незванични Proton API. Ово је добијено реверзним инжењерством и крши Proton услове — ваш налог би могао бити ограничен или закључан. Наставите уз сопствени ризик.</string>
     <string name="connections_field_email_address">И-мејл адреса</string>
     <string name="connections_field_email_password">Лозинка</string>
-    <string name="connections_field_email_mailbox_password">Лозинка сандучета (само за режим са две лозинке)</string>
-    <string name="connections_email_mailbox_password_hint">Оставите празно осим ако ваш Proton налог има посебну лозинку за сандуче.</string>
-    <string name="connections_email_2fa_hint">Ако ваш налог користи 2FA, повежите његову TOTP тајну у SSH кључ / TOTP менаџер и аутоматски ће се применити.</string>
-    <string name="connections_email_provider_proton_short">ProtonMail</string>
-    <string name="connections_email_provider_imap_short">IMAP/SMTP</string>
     <string name="connections_email_app_password_hint">Користите своју лозинку, или лозинку апликације ако пружалац услуге то захтева (Fastmail, iCloud, Yahoo, Gmail/2FA).</string>
     <string name="connections_email_preset_label">Унапред сачувана подешавања пружаоца</string>
     <string name="connections_email_app_password_link">Креирајте лозинку апликације за %1$s</string>

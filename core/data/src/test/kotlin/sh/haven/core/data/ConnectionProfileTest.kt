@@ -306,11 +306,9 @@ class ConnectionProfileTest {
     }
 
     @Test
-    fun `AuthMethodSpec round-trips PROTON_SRP`() {
-        assertEquals("PROTON_SRP", ConnectionProfile.AuthMethodSpec.ProtonSrp.serialize())
+    fun `AuthMethodSpec ignores legacy PROTON_SRP tokens while keeping valid methods`() {
         assertEquals(
             listOf(
-                ConnectionProfile.AuthMethodSpec.ProtonSrp,
                 ConnectionProfile.AuthMethodSpec.Totp("sec1"),
             ),
             ConnectionProfile.AuthMethodSpec.parseList("PROTON_SRP\nTOTP:sec1"),

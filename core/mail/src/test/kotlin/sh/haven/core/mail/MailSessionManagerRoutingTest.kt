@@ -10,8 +10,8 @@ import org.junit.Test
 
 /**
  * CP-1 (Stage 2a) — proves [MailSessionManager] routes by the session's
- * [MailEngine] across a multi-engine registry, so a Proton and an IMAP session
- * each reach their own [MailClient]. No mockk: a recording fake suffices.
+ * [MailEngine] across the client registry so IMAP sessions connect and revoke
+ * through their registered [MailClient]. No mockk: a recording fake suffices.
  */
 class MailSessionManagerRoutingTest {
 
@@ -46,16 +46,13 @@ class MailSessionManagerRoutingTest {
         override suspend fun logout(sessionId: String) { logouts += sessionId }
     }
 
-    private fun managerWith(proton: FakeClient, imap: FakeClient) =
-        MailSessionManager(mapOf(MailEngine.PROTON to proton, MailEngine.IMAP to imap))
+    private fun managerWith(imap: FakeClient) =
+        MailSessionManager(mapOf(MailEngine.IMAP to imap))
 
     @Test
     fun connectRoutesToTheSessionsEngine() = runBlocking {
-        val proton = FakeClient(); val imap = FakeClient()
-        val mgr = managerWith(proton, imap)
-
-        val ps = mgr.registerSession("p1", "Proton", MailEngine.PROTON)
-        mgr.connectSession(ps, MailConnectParams.Proton(username = "u", password = "pw"))
+        val imap = FakeClient()
+        val mgr = managerWith(imap)
 
         val isid = mgr.registerSession("p2", "Imap", MailEngine.IMAP)
         mgr.connectSession(
@@ -66,19 +63,15 @@ class MailSessionManagerRoutingTest {
             ),
         )
 
-        assertEquals("proton engine saw exactly its session", listOf(ps), proton.logins.map { it.first })
         assertEquals("imap engine saw exactly its session", listOf(isid), imap.logins.map { it.first })
-        assertTrue(proton.logins[0].second is MailConnectParams.Proton)
         assertTrue(imap.logins[0].second is MailConnectParams.Imap)
     }
 
     @Test
     fun clientLookupReturnsTheEngineForProfileAndSession() = runBlocking {
-        val proton = FakeClient(); val imap = FakeClient()
-        val mgr = managerWith(proton, imap)
+        val imap = FakeClient()
+        val mgr = managerWith(imap)
 
-        val ps = mgr.registerSession("p1", "Proton", MailEngine.PROTON)
-        mgr.connectSession(ps, MailConnectParams.Proton(username = "u", password = "pw"))
         val isid = mgr.registerSession("p2", "Imap", MailEngine.IMAP)
         mgr.connectSession(
             isid,
@@ -88,9 +81,7 @@ class MailSessionManagerRoutingTest {
             ),
         )
 
-        assertSame(proton, mgr.clientForProfile("p1"))
         assertSame(imap, mgr.clientForProfile("p2"))
-        assertSame(proton, mgr.clientForSession(ps))
         assertSame(imap, mgr.clientForSession(isid))
         assertNull("unknown profile has no client", mgr.clientForProfile("nope"))
         assertNull("unknown session has no client", mgr.clientForSession("nope"))
@@ -98,9 +89,15 @@ class MailSessionManagerRoutingTest {
 
     @Test
     fun connectOnUnknownSessionThrows() = runBlocking {
-        val mgr = managerWith(FakeClient(), FakeClient())
+        val mgr = managerWith(FakeClient())
         try {
-            mgr.connectSession("ghost", MailConnectParams.Proton(username = "u", password = "pw"))
+            mgr.connectSession(
+                "ghost",
+                MailConnectParams.Imap(
+                    username = "u", password = "pw",
+                    server = "imap.example.com", port = 993, smtpPort = 465, tls = true,
+                ),
+            )
             fail("expected IllegalStateException for an unregistered session")
         } catch (e: IllegalStateException) {
             assertTrue(e.message!!.contains("ghost"))

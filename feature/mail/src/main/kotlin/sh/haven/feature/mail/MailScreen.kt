@@ -99,9 +99,9 @@ import java.util.Date
 import java.util.Locale
 
 /**
- * Read-only Proton mail client (v1): folder list → message list → reader. The
+ * Embedded IMAP/SMTP mail client: folder list → message list → reader. The
  * reader shows plain text only (see [ParsedMessage.bodyText]) — no WebView, so
- * remote images/scripts never load. No compose/send in v1.
+ * remote images/scripts never load.
  *
  * Mirrors the rclone→SFTP pattern: the connect happens in ConnectionsViewModel;
  * this screen consumes an already-connected session via [pendingProfileId].
@@ -969,10 +969,9 @@ private fun ComposeFromRow(
     }
 }
 
-/** Short engine tag shown next to an account label (Proton vs generic IMAP). */
+/** Short engine tag shown next to an account label. */
 @Composable
 private fun engineLabel(engine: MailEngine): String = when (engine) {
-    MailEngine.PROTON -> stringResource(R.string.mail_engine_proton)
     MailEngine.IMAP -> stringResource(R.string.mail_engine_imap)
 }
 

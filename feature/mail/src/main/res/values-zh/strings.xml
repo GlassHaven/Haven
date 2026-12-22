@@ -13,7 +13,6 @@
 
     <string name="mail_from">发件人</string>
     <string name="mail_switch_account">切换账户</string>
-    <string name="mail_engine_proton">Proton</string>
     <string name="mail_engine_imap">IMAP</string>
     <string name="mail_to">收件人</string>
     <string name="mail_cc">抄送</string>

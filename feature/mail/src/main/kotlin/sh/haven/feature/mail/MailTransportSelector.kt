@@ -7,10 +7,8 @@ import javax.inject.Singleton
 
 /**
  * Resolves the [MailBackend] for a profile, mirroring `feature/sftp`'s
- * TransportSelector. Engine-agnostic: it pairs the session's engine [MailClient]
- * (Proton or IMAP) with the one [RfcMailBackend], since both engines expose the
- * same RFC822 read surface. Passes the profile id + connection log through so the
- * backend can audit-log sends.
+ * TransportSelector. Pairs the session's [MailClient] with [RfcMailBackend]
+ * and passes the profile id + connection log through so sends are audit-logged.
  */
 @Singleton
 class MailTransportSelector @Inject constructor(

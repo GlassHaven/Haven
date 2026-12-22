@@ -79,7 +79,7 @@ title: Haven
 - **[أسطح المكتب](../features/desktops.md)** — VNC (RFB 3.8 / VeNCrypt)، RDP (IronRDP + EGFX)، SPICE (QEMU/KVM، GLZ/QUIC)، مُركِّب Wayland أصلي مُسرَّع بواسطة وحدة معالجة الرسوميات، ومدير أسطح مكتب محلية متعدد التوزيعات.
 - **[الملفات والسحابة](../features/files-and-cloud.md)** — SFTP/SCP، SMB، أكثر من 60 مزوّد سحابي (rclone)، النسخ/النقل عبر أنظمة الملفات؛ إضافةً إلى ترميز FFmpeg و HLS و DLNA.
 - **[الاتصالات](../features/connections.md)** — إعادة توجيه المنافذ (-L/-R/-D/-J)، وكلاء SOCKS/HTTP/Tor، أنفاق WireGuard و Tailscale لكل تطبيق، طَرْق المنافذ + fwknop SPA، مفاتيح SSH و FIDO2.
-- **[البريد الإلكتروني](../features/email.md)** — ProtonMail + IMAP/SMTP، الكتابة/الرد/إعادة التوجيه، تعدد الحسابات، أتمتة قواعد البريد.
+- **[البريد الإلكتروني](../features/email.md)** — IMAP/SMTP، الكتابة/الرد/إعادة التوجيه، تعدد الحسابات، أتمتة قواعد البريد.
 - **[لينكس المحلي](../features/local-linux.md)** — Alpine / Debian / Ubuntu / Arch / Void عبر PRoot، جنبًا إلى جنب، دون الحاجة إلى صلاحيات الجذر.
 - **[ضيف لينكس (UML)](../features/uml-guest.md)** — نواة لينكس كاملة (user-mode Linux) تقلع كعملية تطبيق على أي جهاز arm64 دون صلاحيات الجذر: Alpine مع `apk` وقرص ext4 ومكدس شبكة خاصين بها، عندما لا تكفي محاكاة استدعاءات النظام في PRoot.
 - **[وحدة تحكم إنقاذ بطاقات USB](../features/usb-recovery-live.md)** — يصل الجهاز الخام لبطاقة SD المتعطلة إلى ضيف لينكس خلال ثوانٍ، جاهزًا لـ `ddrescue`.

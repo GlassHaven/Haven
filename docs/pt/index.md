@@ -74,7 +74,7 @@ sideloads diretos seguem a chave do GitHub Releases.
 - **[Áreas de trabalho](../features/desktops.md)** — VNC (RFB 3.8 / VeNCrypt), RDP (IronRDP + EGFX), SPICE (QEMU/KVM, GLZ/QUIC), um compositor Wayland nativo acelerado por GPU e um gerenciador de áreas de trabalho locais multi-distribuição.
 - **[Arquivos e nuvem](../features/files-and-cloud.md)** — SFTP/SCP, SMB, mais de 60 provedores de nuvem (rclone), cópia/movimentação entre sistemas de arquivos; além de transcodificação com FFmpeg, HLS e DLNA.
 - **[Conexões](../features/connections.md)** — encaminhamento de portas (-L/-R/-D/-J), proxies SOCKS/HTTP/Tor, túneis WireGuard e Tailscale por aplicativo, port knocking + fwknop SPA, chaves SSH e FIDO2.
-- **[E-mail](../features/email.md)** — ProtonMail + IMAP/SMTP, escrever/responder/encaminhar, várias contas, automação de Regras de E-mail.
+- **[E-mail](../features/email.md)** — IMAP/SMTP, escrever/responder/encaminhar, várias contas, automação de Regras de E-mail.
 - **[Linux local](../features/local-linux.md)** — Alpine / Debian / Ubuntu / Arch / Void via PRoot, lado a lado, sem necessidade de root.
 - **[Convidado Linux (UML)](../features/uml-guest.md)** — um kernel Linux completo (user-mode Linux) iniciado como processo de aplicativo em qualquer dispositivo arm64, sem root: Alpine com `apk`, seu próprio disco ext4 e pilha de rede, para quando a emulação de chamadas de sistema do PRoot não é suficiente.
 - **[Console de resgate de cartão USB](../features/usb-recovery-live.md)** — o dispositivo bruto de um cartão SD com falha chega a um convidado Linux em segundos, pronto para o `ddrescue`.

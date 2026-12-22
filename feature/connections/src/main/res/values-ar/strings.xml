@@ -498,16 +498,8 @@
     <string name="connections_openai_url_preview">عنوان نقطة النهاية: %1$s</string>
     <!-- Email account -->
     <string name="connections_section_email">حساب البريد الإلكتروني</string>
-    <string name="connections_auth_method_proton_srp">ProtonMail SRP</string>
-    <string name="connections_email_provider_proton">المزوّد: ProtonMail</string>
-    <string name="connections_email_proton_unofficial_warning">يستخدم واجهة Proton غير الرسمية. هذه الواجهة عُكست هندسيًا وتخالف شروط Proton — قد يُقيَّد حسابك أو يُقفل. تابع على مسؤوليتك الخاصة.</string>
     <string name="connections_field_email_address">عنوان البريد الإلكتروني</string>
     <string name="connections_field_email_password">كلمة المرور</string>
-    <string name="connections_field_email_mailbox_password">كلمة مرور صندوق البريد (وضع كلمتَي المرور فقط)</string>
-    <string name="connections_email_mailbox_password_hint">اتركه فارغًا ما لم يكن لحساب Proton الخاص بك كلمة مرور منفصلة لصندوق البريد.</string>
-    <string name="connections_email_2fa_hint">إذا كان لحسابك تحقق بخطوتين، فاربط سرّ TOTP الخاص به في مدير مفاتيح SSH / TOTP وسيُطبَّق تلقائيًا.</string>
-    <string name="connections_email_provider_proton_short">ProtonMail</string>
-    <string name="connections_email_provider_imap_short">IMAP/SMTP</string>
     <string name="connections_email_app_password_hint">استخدم كلمة مرورك، أو كلمة مرور التطبيق إذا كان مزوّدك يتطلبها (Fastmail، iCloud، Yahoo، Gmail/تحقق بخطوتين).</string>
     <string name="connections_email_preset_label">إعداد مسبق للمزوّد</string>
     <string name="connections_email_app_password_link">إنشاء كلمة مرور تطبيق لـ %1$s</string>

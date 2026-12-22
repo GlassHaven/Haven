@@ -13,7 +13,6 @@
 
     <string name="mail_from">Von</string>
     <string name="mail_switch_account">Konto wechseln</string>
-    <string name="mail_engine_proton">Proton</string>
     <string name="mail_engine_imap">IMAP</string>
     <string name="mail_to">An</string>
     <string name="mail_cc">Cc</string>

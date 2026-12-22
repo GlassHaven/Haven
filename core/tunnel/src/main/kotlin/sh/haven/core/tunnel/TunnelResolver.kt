@@ -160,7 +160,7 @@ class TunnelResolver @Inject constructor(
         }
         tunnelFor(profile)?.socksAddress()?.let { return it }
         // #966: also honour unauthenticated profile SOCKS5 proxies for FFI
-        // transports (RDP, rclone, Proton) that consume a SOCKS5 host:port.
+        // transports (RDP, rclone) that consume a SOCKS5 host:port.
         if (profile.tunnelConfigId == null &&
             profile.proxyType.equals("SOCKS5", ignoreCase = true) &&
             profile.proxyUser.isNullOrEmpty()

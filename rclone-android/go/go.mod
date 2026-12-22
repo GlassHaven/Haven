@@ -3,9 +3,7 @@ module sh.haven/rcbridge
 go 1.27.4
 
 require (
-	github.com/ProtonMail/gopenpgp/v3 v3.4.1
 	github.com/netbirdio/netbird v0.76.1
-	github.com/rclone/go-proton-api v1.0.4
 	github.com/rclone/rclone v1.76.1
 	github.com/yggdrasil-network/yggdrasil-go v0.5.15
 	golang.org/x/crypto v0.62.0
@@ -42,6 +40,7 @@ require (
 	github.com/ProtonMail/gluon v0.17.1-0.20230724134000-308be39be96e // indirect
 	github.com/ProtonMail/go-crypto v1.5.2 // indirect
 	github.com/ProtonMail/go-srp v0.0.7 // indirect
+	github.com/ProtonMail/gopenpgp/v3 v3.4.1 // indirect
 	github.com/PuerkitoBio/goquery v1.12.0 // indirect
 	github.com/a1ex3/zstd-seekable-format-go/pkg v0.10.0 // indirect
 	github.com/aalpar/deheap v1.1.2 // indirect
@@ -244,6 +243,7 @@ require (
 	github.com/putdotio/go-putio/putio v0.0.0-20200123120452-16d982cac2b8 // indirect
 	github.com/quic-go/quic-go v0.64.1 // indirect
 	github.com/rclone/Proton-API-Bridge v1.0.5 // indirect
+	github.com/rclone/go-proton-api v1.0.4 // indirect
 	github.com/relvacode/iso8601 v1.7.0 // indirect
 	github.com/rfjakob/eme v1.2.0 // indirect
 	github.com/rs/xid v1.6.0 // indirect

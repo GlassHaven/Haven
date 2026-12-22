@@ -542,13 +542,9 @@ fun ConnectionEditDialog(
     // Existing rclone profiles are already configured; a new one isn't until
     // Configure succeeds, and editing a credential field invalidates it.
     var rcloneConfigured by rememberSaveable { mutableStateOf(existing?.connectionType == "RCLONE") }
-    // EMAIL engines: "imap" (JVM, password/app-password — the common case, listed
-    // first) or "proton" (Go bridge, SRP). Gmail/Outlook (OAuth) land in stage 2b
-    // on the same IMAP engine.
-    var emailProvider by rememberSaveable { mutableStateOf(existing?.emailProvider ?: "imap") }
+    // EMAIL engine: JVM IMAP/SMTP (password/app-password).
     var emailUsername by rememberSaveable { mutableStateOf(existing?.emailUsername ?: "") }
     var emailPassword by rememberSaveable { mutableStateOf(existing?.emailPassword ?: "") }
-    var emailMailboxPassword by rememberSaveable { mutableStateOf(existing?.emailMailboxPassword ?: "") }
     var emailServer by rememberSaveable { mutableStateOf(existing?.emailServer ?: "") }
     var emailSmtpServer by rememberSaveable { mutableStateOf(existing?.emailSmtpServer ?: "") }
     var emailPort by rememberSaveable { mutableStateOf(existing?.emailPort?.toString() ?: "993") }
@@ -1255,7 +1251,7 @@ fun ConnectionEditDialog(
                     "GLKVM" to "GLKVM / PiKVM (Desktop)",
                     "SMB" to "SMB (File Share)",
                     "RCLONE" to "Cloud Storage (rclone)",
-                    "EMAIL" to "Email (IMAP / Proton)",
+                    "EMAIL" to "Email (IMAP / SMTP)",
                     "OPENAI" to "AI Endpoint (OpenAI-compatible)",
                     "RETICULUM" to "Reticulum",
                 )
@@ -1820,38 +1816,11 @@ fun ConnectionEditDialog(
                     }
                 } else if (connectionType == "EMAIL") {
                     ConnectionSection(stringResource(R.string.connections_section_email))
-                    // Engine picker — one compact segmented row (portrait-friendly).
-                    val emailProviderOptions = listOf(
-                        "imap" to stringResource(R.string.connections_email_provider_imap_short),
-                        "proton" to stringResource(R.string.connections_email_provider_proton_short),
-                    )
-                    SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
-                        emailProviderOptions.forEachIndexed { index, (key, label) ->
-                            SegmentedButton(
-                                selected = emailProvider == key,
-                                onClick = { emailProvider = key },
-                                shape = SegmentedButtonDefaults.itemShape(
-                                    index = index,
-                                    count = emailProviderOptions.size,
-                                ),
-                            ) { Text(label) }
-                        }
-                    }
-                    val isImapProvider = emailProvider.equals("imap", ignoreCase = true)
-                    if (!isImapProvider) {
-                        Text(
-                            stringResource(R.string.connections_email_proton_unofficial_warning),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.padding(top = 4.dp, bottom = 8.dp),
-                        )
-                    }
-                    Spacer(Modifier.height(4.dp))
                     OutlinedTextField(
                         value = emailUsername,
                         onValueChange = { emailUsername = it },
                         label = { Text(stringResource(R.string.connections_field_email_address)) },
-                        placeholder = { Text(if (isImapProvider) "you@example.com" else "you@proton.me") },
+                        placeholder = { Text("you@example.com") },
                         singleLine = true,
                         keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Email),
                         modifier = Modifier.fillMaxWidth(),
@@ -1864,9 +1833,7 @@ fun ConnectionEditDialog(
                         modifier = Modifier.fillMaxWidth(),
                         onRevealRequest = onRevealSavedSecret,
                     )
-                    if (isImapProvider) {
-                        // Generic IMAP/SMTP fields — gated, so they never bloat the
-                        // dialog for Proton (the common case).
+                    run {
                         val preset = EmailProviderPreset.valueOf(emailPreset)
                         Spacer(Modifier.height(4.dp))
                         // Provider preset: prefills server/ports/TLS for the major
@@ -1978,27 +1945,6 @@ fun ConnectionEditDialog(
                             label = stringResource(R.string.connections_toggle_imap_tls),
                             checked = emailTls,
                             onCheckedChange = { emailTls = it },
-                        )
-                    } else {
-                        Spacer(Modifier.height(4.dp))
-                        sh.haven.core.ui.PasswordField(
-                            value = emailMailboxPassword,
-                            onValueChange = { emailMailboxPassword = it },
-                            label = stringResource(R.string.connections_field_email_mailbox_password),
-                            modifier = Modifier.fillMaxWidth(),
-                            onRevealRequest = onRevealSavedSecret,
-                        )
-                        Text(
-                            stringResource(R.string.connections_email_mailbox_password_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 2.dp),
-                        )
-                        Text(
-                            stringResource(R.string.connections_email_2fa_hint),
-                            style = MaterialTheme.typography.bodySmall,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            modifier = Modifier.padding(top = 4.dp),
                         )
                     }
                 } else if (connectionType == "OPENAI") {
@@ -4453,7 +4399,7 @@ fun ConnectionEditDialog(
                 "RCLONE" -> rcloneProvider.isNotBlank() &&
                     (rcloneProvider in sh.haven.core.rclone.RCLONE_OAUTH_PROVIDERS || rcloneConfigured)
                 "EMAIL" -> emailUsername.isNotBlank() && emailPassword.isNotBlank() &&
-                    (!emailProvider.equals("imap", ignoreCase = true) || emailServer.isNotBlank())
+                    emailServer.isNotBlank()
                 "OPENAI" -> host.isNotBlank() && aiRouteComplete(aiRouteMode, aiRouteCarrierId)
                 "TLS" -> validatedStunnelBlob != null
                 "TELNET" -> host.isNotBlank() && (port.toIntOrNull() ?: 0) in 1..65535
@@ -4758,21 +4704,18 @@ fun ConnectionEditDialog(
                                 username = emailUsername,
                             )).copy(
                                 label = label.ifBlank {
-                                    emailUsername.ifBlank {
-                                        if (emailProvider.equals("imap", true)) "Email" else "Proton Mail"
-                                    }
+                                    emailUsername.ifBlank { "Email" }
                                 },
                                 // host carries the optional tunnel-ingress/bastion that
-                                // SPA/knock guards; for Proton the mail server is Proton's,
-                                // for IMAP it's emailServer (reached through the tunnel).
+                                // SPA/knock guards; emailServer is reached through the tunnel.
                                 host = host,
                                 port = 0,
                                 username = emailUsername,
                                 connectionType = "EMAIL",
-                                emailProvider = emailProvider,
+                                emailProvider = "imap",
                                 emailUsername = emailUsername,
                                 emailPassword = emailPassword.ifBlank { null },
-                                emailMailboxPassword = emailMailboxPassword.ifBlank { null },
+                                emailMailboxPassword = null,
                                 emailServer = emailServer.ifBlank { null },
                                 emailSmtpServer = emailSmtpServer.ifBlank { null },
                                 emailPort = emailPort.toIntOrNull()?.takeIf { it in 1..65535 } ?: 993,
@@ -5725,14 +5668,6 @@ private fun AuthMethodsEditor(
                         }
                     }
                 }
-                // ProtonSrp is EMAIL-only (emailAuthMethods), not part of the SSH
-                // auth chain this editor manages; render a read-only label so the
-                // when stays exhaustive.
-                ConnectionProfile.AuthMethodSpec.ProtonSrp ->
-                    Text(
-                        stringResource(R.string.connections_auth_method_proton_srp),
-                        modifier = Modifier.weight(1f),
-                    )
             }
             IconButton(onClick = { swap(index, index - 1) }, enabled = index > 0) {
                 Icon(Icons.Default.KeyboardArrowUp, contentDescription = stringResource(R.string.connections_auth_move_up))

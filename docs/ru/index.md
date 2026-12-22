@@ -74,7 +74,7 @@ title: Haven
 - **[Рабочие столы](../features/desktops.md)** — VNC (RFB 3.8 / VeNCrypt), RDP (IronRDP + EGFX), SPICE (QEMU/KVM, GLZ/QUIC), нативный композитор Wayland с GPU-ускорением и менеджер локальных рабочих столов для нескольких дистрибутивов.
 - **[Файлы и облако](../features/files-and-cloud.md)** — SFTP/SCP, SMB, более 60 облачных провайдеров (rclone), копирование/перемещение между файловыми системами; плюс перекодирование FFmpeg, HLS и DLNA.
 - **[Соединения](../features/connections.md)** — проброс портов (-L/-R/-D/-J), прокси SOCKS/HTTP/Tor, попакетные туннели WireGuard и Tailscale, port knocking + fwknop SPA, ключи SSH и FIDO2.
-- **[Почта](../features/email.md)** — ProtonMail + IMAP/SMTP, создание/ответ/пересылка, несколько аккаунтов, автоматизация Mail Rules.
+- **[Почта](../features/email.md)** — IMAP/SMTP, создание/ответ/пересылка, несколько аккаунтов, автоматизация Mail Rules.
 - **[Локальный Linux](../features/local-linux.md)** — Alpine / Debian / Ubuntu / Arch / Void через PRoot, бок о бок, без необходимости в root.
 - **[Гостевой Linux (UML)](../features/uml-guest.md)** — полноценное ядро Linux (user-mode Linux), запускаемое как процесс приложения на любом устройстве arm64 без root: Alpine с `apk`, собственным диском ext4 и сетевым стеком — когда эмуляции системных вызовов PRoot недостаточно.
 - **[Консоль спасения USB-карт](../features/usb-recovery-live.md)** — блочное устройство сбоящей SD-карты за секунды пробрасывается в гостевой Linux и готово для `ddrescue`.

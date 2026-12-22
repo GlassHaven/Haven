@@ -24,10 +24,6 @@ android {
 }
 
 dependencies {
-    // :core:rclone owns the gomobile binding (rclone-transport, which carries
-    // the Proton MailBridge wrapper) and the libgojni.so jniLibs — depending on
-    // it gives us MailBridge at compile time and the native lib in the APK.
-    implementation(project(":core:rclone"))
     implementation(libs.coroutines.core)
     implementation(libs.coroutines.android)
     implementation(libs.hilt.android)

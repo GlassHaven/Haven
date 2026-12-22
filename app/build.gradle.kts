@@ -141,7 +141,7 @@ android {
             useLegacyPackaging = true
             // #510: the terminal flavour ships a libgojni.so built without
             // rclone (see rclone-android/tools/build-android.sh) — ~8 MB
-            // against ~28 MB, keeping tailscale, WireGuard and Proton mail.
+            // against ~28 MB, keeping tailscale and WireGuard.
             //
             // gomobile always names its output libgojni.so, so the two cannot
             // be told apart by name and both reach the merge: the app's own

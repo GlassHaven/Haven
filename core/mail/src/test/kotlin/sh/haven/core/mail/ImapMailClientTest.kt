@@ -45,27 +45,16 @@ class ImapMailClientTest {
     }
 
     @Test
-    fun loginRejectsNonImapParams() = runBlocking {
-        try {
-            ImapMailClient().login("s1", MailConnectParams.Proton(username = "u", password = "p"))
-            fail("expected IllegalArgumentException for Proton params on the IMAP engine")
-        } catch (e: IllegalArgumentException) {
-            assertTrue(e.message!!.contains("Imap"))
-        }
-    }
-
-    @Test
     fun imapInboxIsDetectedByFullName() {
         assertTrue(MailFolder(id = "INBOX", name = "INBOX", type = 0).isInbox)
         assertTrue(MailFolder(id = "inbox", name = "inbox", type = 0).isInbox)
-        assertTrue("Proton inbox id still works", MailFolder(id = "0", name = "Inbox", type = 3).isInbox)
+        assertTrue("legacy inbox sentinel still works", MailFolder(id = "0", name = "Inbox", type = 3).isInbox)
         assertTrue(!MailFolder(id = "Archive", name = "Archive", type = 0).isInbox)
     }
 
     @Test
     fun imapFolderIdMapsInboxSentinel() {
-        // The engine-neutral read layer may pass Proton's inbox sentinel ("0"); IMAP has no
-        // such folder, so it normalises to "INBOX". Every other id passes through unchanged.
+        // Legacy inbox sentinel ("0") normalises to "INBOX". Every other id passes through unchanged.
         assertEquals("INBOX", ImapMailClient.imapFolderId("0"))
         assertEquals("INBOX", ImapMailClient.imapFolderId(MailFolder.INBOX_ID))
         assertEquals("INBOX", ImapMailClient.imapFolderId("INBOX"))

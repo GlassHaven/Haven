@@ -74,7 +74,7 @@ title: Haven
 - **[ডেস্কটপ](../features/desktops.md)** — VNC (RFB 3.8 / VeNCrypt), RDP (IronRDP + EGFX), SPICE (QEMU/KVM, GLZ/QUIC), একটি GPU-অ্যাক্সিলারেটেড নেটিভ Wayland কম্পোজিটর, এবং একটি বহু-ডিস্ট্রো লোকাল-ডেস্কটপ ম্যানেজার।
 - **[ফাইল ও ক্লাউড](../features/files-and-cloud.md)** — SFTP/SCP, SMB, ৬০+ ক্লাউড প্রদানকারী (rclone), ক্রস-ফাইলসিস্টেম কপি/মুভ; এছাড়াও FFmpeg ট্রান্সকোড, HLS, এবং DLNA।
 - **[সংযোগ](../features/connections.md)** — পোর্ট ফরওয়ার্ডিং (-L/-R/-D/-J), SOCKS/HTTP/Tor প্রক্সি, প্রতি-অ্যাপ WireGuard ও Tailscale টানেল, পোর্ট নকিং + fwknop SPA, SSH কী ও FIDO2।
-- **[ইমেইল](../features/email.md)** — ProtonMail + IMAP/SMTP, রচনা/উত্তর/ফরওয়ার্ড, বহু-অ্যাকাউন্ট, Mail Rules অটোমেশন।
+- **[ইমেইল](../features/email.md)** — IMAP/SMTP, রচনা/উত্তর/ফরওয়ার্ড, বহু-অ্যাকাউন্ট, Mail Rules অটোমেশন।
 - **[লোকাল Linux](../features/local-linux.md)** — PRoot এর মাধ্যমে Alpine / Debian / Ubuntu / Arch / Void, পাশাপাশি, কোনো root প্রয়োজন নেই।
 - **[Linux গেস্ট (UML)](../features/uml-guest.md)** — যেকোনো arm64 ডিভাইসে কোনো root ছাড়াই অ্যাপ প্রসেস হিসেবে বুট হওয়া একটি পূর্ণ Linux কার্নেল (user-mode Linux): `apk` সহ Alpine, নিজস্ব ext4 ডিস্ক ও নেটওয়ার্ক স্ট্যাক, যখন PRoot-এর সিসকল ইমুলেশন যথেষ্ট নয়।
 - **[USB কার্ড রেসকিউ কনসোল](../features/usb-recovery-live.md)** — ত্রুটিপূর্ণ SD কার্ডের কাঁচা ডিভাইস কয়েক সেকেন্ডে Linux গেস্টে পৌঁছে যায়, `ddrescue`-এর জন্য প্রস্তুত।

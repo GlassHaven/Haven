@@ -20527,66 +20527,6 @@
      }
     },
     {
-     "name": "connections_auth_method_proton_srp",
-     "en": "ProtonMail SRP",
-     "comment": "Import rclone.conf (#251)",
-     "args": [],
-     "t": {
-      "ar": "ProtonMail SRP",
-      "bn": "ProtonMail SRP",
-      "de": "ProtonMail SRP",
-      "es": "SRP de ProtonMail",
-      "fr": "ProtonMail SRP",
-      "hi": "ProtonMail SRP",
-      "ja": "ProtonMail SRP",
-      "ko": "ProtonMail SRP",
-      "pt": "ProtonMail SRP",
-      "ru": "ProtonMail SRP",
-      "sr": "ProtonMail SRP",
-      "zh": "ProtonMail SRP"
-     }
-    },
-    {
-     "name": "connections_email_provider_proton",
-     "en": "Provider: ProtonMail",
-     "comment": "Import rclone.conf (#251)",
-     "args": [],
-     "t": {
-      "ar": "المزوّد: ProtonMail",
-      "bn": "প্রদানকারী: ProtonMail",
-      "de": "Anbieter: ProtonMail",
-      "es": "Proveedor: ProtonMail",
-      "fr": "Fournisseur : ProtonMail",
-      "hi": "प्रदाता: ProtonMail",
-      "ja": "プロバイダー: ProtonMail",
-      "ko": "제공자: ProtonMail",
-      "pt": "Provedor: ProtonMail",
-      "ru": "Провайдер: ProtonMail",
-      "sr": "Пружалац услуге: ProtonMail",
-      "zh": "提供商：ProtonMail"
-     }
-    },
-    {
-     "name": "connections_email_proton_unofficial_warning",
-     "en": "Uses Proton\\'s unofficial API. This is reverse-engineered and against Proton\\'s terms — your account could be rate-limited or locked. Proceed at your own risk.",
-     "comment": "Import rclone.conf (#251)",
-     "args": [],
-     "t": {
-      "ar": "يستخدم واجهة Proton غير الرسمية. هذه الواجهة عُكست هندسيًا وتخالف شروط Proton — قد يُقيَّد حسابك أو يُقفل. تابع على مسؤوليتك الخاصة.",
-      "bn": "Proton-এর অনানুষ্ঠানিক API ব্যবহার করে। এটি রিভার্স-ইঞ্জিনিয়ার করা এবং Proton-এর শর্তের বিরুদ্ধে — আপনার অ্যাকাউন্ট রেট-সীমিত বা লক হতে পারে। নিজ দায়িত্বে এগিয়ে যান।",
-      "de": "Verwendet Protons inoffizielle API. Diese ist per Reverse Engineering nachgebaut und verstößt gegen Protons Nutzungsbedingungen — dein Konto könnte ratenbegrenzt oder gesperrt werden. Nutzung auf eigenes Risiko.",
-      "es": "Usa la API no oficial de Proton. Está obtenida por ingeniería inversa y va contra los términos de Proton — tu cuenta podría sufrir límites de tasa o bloquearse. Continúa bajo tu propia responsabilidad.",
-      "fr": "Utilise l\\'API non officielle de Proton. Elle est issue de rétro-ingénierie et contraire aux conditions de Proton — votre compte pourrait être limité en débit ou bloqué. Continuez à vos risques et périls.",
-      "hi": "Proton का अनौपचारिक API उपयोग करता है। यह रिवर्स-इंजीनियर्ड है और Proton की शर्तों के विरुद्ध है — आपके खाते की दर सीमित हो सकती है या वह लॉक हो सकता है। अपने जोखिम पर आगे बढ़ें।",
-      "ja": "Proton の非公式 API を使用します。これはリバースエンジニアリングされたもので Proton の利用規約に反します — アカウントがレート制限されたりロックされたりする可能性があります。自己責任でご利用ください。",
-      "ko": "Proton의 비공식 API를 사용합니다. 이는 리버스 엔지니어링된 것으로 Proton의 약관에 위배됩니다 — 계정에 속도 제한이 걸리거나 잠길 수 있습니다. 위험을 감수하고 진행하세요.",
-      "pt": "Usa a API não oficial do Proton. Ela foi obtida por engenharia reversa e viola os termos do Proton — sua conta pode sofrer limitação de taxa ou ser bloqueada. Prossiga por sua conta e risco.",
-      "ru": "Использует неофициальный API Proton. Он получен методом обратной разработки и нарушает условия Proton — учётная запись может быть ограничена по скорости или заблокирована. Действуйте на свой страх и риск.",
-      "sr": "Користи незванични Proton API. Ово је добијено реверзним инжењерством и крши Proton услове — ваш налог би могао бити ограничен или закључан. Наставите уз сопствени ризик.",
-      "zh": "使用 Proton 的非官方 API。此接口为逆向工程所得，违反 Proton 的服务条款——您的账户可能被限速或锁定。继续即表示您自担风险。"
-     }
-    },
-    {
      "name": "connections_field_email_address",
      "en": "Email address",
      "comment": "Import rclone.conf (#251)",
@@ -20624,106 +20564,6 @@
       "ru": "Пароль",
       "sr": "Лозинка",
       "zh": "密码"
-     }
-    },
-    {
-     "name": "connections_field_email_mailbox_password",
-     "en": "Mailbox password (two-password mode only)",
-     "comment": "Import rclone.conf (#251)",
-     "args": [],
-     "t": {
-      "ar": "كلمة مرور صندوق البريد (وضع كلمتَي المرور فقط)",
-      "bn": "মেইলবক্স পাসওয়ার্ড (শুধু দুই-পাসওয়ার্ড মোড)",
-      "de": "Mailbox-Passwort (nur Zwei-Passwort-Modus)",
-      "es": "Contraseña del buzón (solo modo de dos contraseñas)",
-      "fr": "Mot de passe de la boîte (mode à deux mots de passe uniquement)",
-      "hi": "मेलबॉक्स पासवर्ड (केवल दो-पासवर्ड मोड)",
-      "ja": "メールボックスパスワード（2パスワードモードのみ）",
-      "ko": "메일박스 비밀번호 (2단계 비밀번호 모드 전용)",
-      "pt": "Senha da caixa de correio (apenas no modo de duas senhas)",
-      "ru": "Пароль почтового ящика (только в режиме двух паролей)",
-      "sr": "Лозинка сандучета (само за режим са две лозинке)",
-      "zh": "邮箱密码（仅双密码模式）"
-     }
-    },
-    {
-     "name": "connections_email_mailbox_password_hint",
-     "en": "Leave blank unless your Proton account has a separate mailbox password.",
-     "comment": "Import rclone.conf (#251)",
-     "args": [],
-     "t": {
-      "ar": "اتركه فارغًا ما لم يكن لحساب Proton الخاص بك كلمة مرور منفصلة لصندوق البريد.",
-      "bn": "আপনার Proton অ্যাকাউন্টে আলাদা মেইলবক্স পাসওয়ার্ড না থাকলে খালি রাখুন।",
-      "de": "Leer lassen, sofern dein Proton-Konto kein separates Mailbox-Passwort hat.",
-      "es": "Déjalo en blanco a menos que tu cuenta de Proton tenga una contraseña de buzón aparte.",
-      "fr": "Laissez vide sauf si votre compte Proton possède un mot de passe de boîte distinct.",
-      "hi": "तब तक खाली छोड़ें जब तक आपके Proton खाते में अलग मेलबॉक्स पासवर्ड न हो।",
-      "ja": "Proton アカウントに別のメールボックスパスワードがある場合を除き、空欄のままにしてください。",
-      "ko": "Proton 계정에 별도의 메일박스 비밀번호가 있는 경우가 아니면 비워 두세요.",
-      "pt": "Deixe em branco a menos que sua conta Proton tenha uma senha de caixa de correio separada.",
-      "ru": "Оставьте пустым, если у вашей учётной записи Proton нет отдельного пароля почтового ящика.",
-      "sr": "Оставите празно осим ако ваш Proton налог има посебну лозинку за сандуче.",
-      "zh": "除非您的 Proton 账户设有独立的邮箱密码，否则请留空。"
-     }
-    },
-    {
-     "name": "connections_email_2fa_hint",
-     "en": "If your account has 2FA, link its TOTP secret in the SSH key / TOTP manager and it will be applied automatically.",
-     "comment": "Import rclone.conf (#251)",
-     "args": [],
-     "t": {
-      "ar": "إذا كان لحسابك تحقق بخطوتين، فاربط سرّ TOTP الخاص به في مدير مفاتيح SSH / TOTP وسيُطبَّق تلقائيًا.",
-      "bn": "আপনার অ্যাকাউন্টে 2FA থাকলে, SSH কী / TOTP ম্যানেজারে এর TOTP সিক্রেট সংযুক্ত করুন এবং তা স্বয়ংক্রিয়ভাবে প্রয়োগ হবে।",
-      "de": "Wenn dein Konto 2FA nutzt, verknüpfe sein TOTP-Geheimnis im SSH-Schlüssel-/TOTP-Manager — es wird dann automatisch angewendet.",
-      "es": "Si tu cuenta tiene 2FA, vincula su secreto TOTP en el gestor de claves SSH / TOTP y se aplicará automáticamente.",
-      "fr": "Si votre compte utilise l\\'authentification à deux facteurs, liez son secret TOTP dans le gestionnaire de clés SSH / TOTP et il sera appliqué automatiquement.",
-      "hi": "यदि आपके खाते में 2FA है, तो उसका TOTP secret SSH कुंजी / TOTP प्रबंधक में लिंक करें और वह स्वतः लागू हो जाएगा।",
-      "ja": "アカウントに 2FA がある場合は、SSH 鍵 / TOTP マネージャーでその TOTP シークレットを紐付けると自動的に適用されます。",
-      "ko": "계정에 2FA가 설정되어 있으면 SSH 키 / TOTP 관리자에서 해당 TOTP 시크릿을 연결하면 자동으로 적용됩니다.",
-      "pt": "Se sua conta tiver 2FA, vincule o segredo TOTP no gerenciador de chaves SSH / TOTP e ele será aplicado automaticamente.",
-      "ru": "Если у учётной записи включена 2FA, привяжите её секрет TOTP в менеджере SSH-ключей / TOTP — он будет применяться автоматически.",
-      "sr": "Ако ваш налог користи 2FA, повежите његову TOTP тајну у SSH кључ / TOTP менаџер и аутоматски ће се применити.",
-      "zh": "如果您的账户启用了双重验证，请在 SSH 密钥 / TOTP 管理器中关联其 TOTP 密钥，系统将自动应用。"
-     }
-    },
-    {
-     "name": "connections_email_provider_proton_short",
-     "en": "ProtonMail",
-     "comment": "Import rclone.conf (#251)",
-     "args": [],
-     "t": {
-      "ar": "ProtonMail",
-      "bn": "ProtonMail",
-      "de": "ProtonMail",
-      "es": "ProtonMail",
-      "fr": "ProtonMail",
-      "hi": "ProtonMail",
-      "ja": "ProtonMail",
-      "ko": "ProtonMail",
-      "pt": "ProtonMail",
-      "ru": "ProtonMail",
-      "sr": "ProtonMail",
-      "zh": "ProtonMail"
-     }
-    },
-    {
-     "name": "connections_email_provider_imap_short",
-     "en": "IMAP/SMTP",
-     "comment": "Import rclone.conf (#251)",
-     "args": [],
-     "t": {
-      "ar": "IMAP/SMTP",
-      "bn": "IMAP/SMTP",
-      "de": "IMAP/SMTP",
-      "es": "IMAP/SMTP",
-      "fr": "IMAP/SMTP",
-      "hi": "IMAP/SMTP",
-      "ja": "IMAP/SMTP",
-      "ko": "IMAP/SMTP",
-      "pt": "IMAP/SMTP",
-      "ru": "IMAP/SMTP",
-      "sr": "IMAP/SMTP",
-      "zh": "IMAP/SMTP"
      }
     },
     {
@@ -31029,26 +30869,6 @@
       "ru": "Сменить учётную запись",
       "sr": "Пребаци налог",
       "zh": "切换账户"
-     }
-    },
-    {
-     "name": "mail_engine_proton",
-     "en": "Proton",
-     "comment": "Compose / reply / forward (CP-7)",
-     "args": [],
-     "t": {
-      "ar": "Proton",
-      "bn": "Proton",
-      "de": "Proton",
-      "es": "Proton",
-      "fr": "Proton",
-      "hi": "Proton",
-      "ja": "Proton",
-      "ko": "Proton",
-      "pt": "Proton",
-      "ru": "Proton",
-      "sr": "Proton",
-      "zh": "Proton"
      }
     },
     {

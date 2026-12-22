@@ -18,8 +18,7 @@ private const val TAG = "MailSessionMgr"
 /**
  * Tracks live mail sessions across engines, mirroring `RcloneSessionManager` but
  * far simpler. Each session names a [MailEngine]; [connectSession] and the
- * revoke path route to that engine's [MailClient] via the injected registry, so
- * a Proton (Go bridge) and an IMAP (JVM) session coexist behind one manager. The
+ * revoke path route to that engine's [MailClient] via the injected registry. The
  * engine owns the actual session; this holds the per-profile [SessionState] the
  * UI observes and the [SessionManagerRegistry] reports.
  */
@@ -124,7 +123,7 @@ class MailSessionManager @Inject constructor(
             it.profileId == profileId && it.status == SessionState.Status.CONNECTED
         }
 
-    /** The opaque Go-bridge session id of [profileId]'s connected session, if any. */
+    /** The opaque session id of [profileId]'s connected session, if any. */
     fun getSessionIdForProfile(profileId: String): String? =
         _sessions.value.values
             .firstOrNull { it.profileId == profileId && it.status == SessionState.Status.CONNECTED }
@@ -149,9 +148,8 @@ class MailSessionManager @Inject constructor(
 
     /**
      * Best-effort revoke the session(s) in their engine so a disconnect actually
-     * tears down the server-side session (the Go bridge's in-process entry for
-     * Proton, the JVM Store for IMAP) — not just the local [SessionState]. Fire-
-     * and-forget on [scope]; the local map is already cleared.
+     * tears down the server-side session (the JVM Store for IMAP) — not just the
+     * local [SessionState]. Fire-and-forget on [scope]; the local map is already cleared.
      */
     private fun revoke(sessions: List<Pair<String, MailEngine>>) {
         if (sessions.isEmpty()) return

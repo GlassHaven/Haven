@@ -10,14 +10,11 @@ automation that runs against new mail.
 
 ## Email
 
-Two engines sit behind one `MailClient` abstraction (`Map<MailEngine, MailClient>`), so a new provider drops in without touching the UI:
+Built behind a `MailClient` abstraction (`Map<MailEngine, MailClient>`), backed by a standard **IMAP/SMTP** engine for reading and sending mail across any standard mailbox.
 
-- **ProtonMail** — read mail via the Proton bridge protocol (the path the desktop Proton Bridge speaks), decrypted in the Go mailbridge.
-- **Generic IMAP/SMTP** — any standard mailbox: read **and** send.
+A folder and message list, a reader, and **compose / reply / forward** over IMAP/SMTP. **Multi-account** — a From-row account picker, with the message list and reader showing the active account. **Attachments** — save an attachment to, or attach a file from, any filesystem Haven already browses (local, SFTP, SMB, rclone) plus the Android document picker (SAF).
 
-A folder and message list, a reader, and **compose / reply / forward** over IMAP/SMTP. **Multi-account** — a From-row account picker, with the message list and reader showing the active account. **Attachments** — save an attachment to, or attach a file from, any filesystem Haven already browses (local, SFTP, SMB, rclone) plus the Android document picker (SAF). Proton *send* is a follow-up; Proton is read-only today.
-
-**Supported providers.** The generic engine works with any mailbox reachable over standard IMAP + SMTP with a username and password — Gmail, Outlook / Microsoft 365, Fastmail, Yahoo, iCloud, and self-hosted servers (Dovecot, etc.). Providers that require an app-specific password when 2-factor is on (e.g. Gmail, Yahoo, iCloud) work once you generate one. Authentication is username/password only — there is no OAuth / SSO sign-in flow yet, so mailboxes that *only* allow OAuth (some corporate/Google-Workspace tenants) aren't reachable. ProtonMail is the one non-IMAP engine, spoken over the Proton bridge protocol (read-only for now).
+**Supported providers.** Works with any mailbox reachable over standard IMAP + SMTP with a username and password — Gmail, Outlook / Microsoft 365, Fastmail, Yahoo, iCloud, and self-hosted servers (Dovecot, etc.). Providers that require an app-specific password when 2-factor is on (e.g. Gmail, Yahoo, iCloud) work once you generate one. Authentication is username/password only — there is no OAuth / SSO sign-in flow yet, so mailboxes that *only* allow OAuth (some corporate/Google-Workspace tenants) aren't reachable.
 
 ## Mail Rules — inbound automation
 

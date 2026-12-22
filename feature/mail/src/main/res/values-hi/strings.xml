@@ -13,7 +13,6 @@
 
     <string name="mail_from">प्रेषक</string>
     <string name="mail_switch_account">खाता बदलें</string>
-    <string name="mail_engine_proton">Proton</string>
     <string name="mail_engine_imap">IMAP</string>
     <string name="mail_to">प्रति</string>
     <string name="mail_cc">Cc</string>

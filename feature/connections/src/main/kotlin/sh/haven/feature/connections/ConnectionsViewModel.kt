@@ -3738,12 +3738,10 @@ class ConnectionsViewModel @Inject constructor(
     }
 
     /**
-     * Connect a Proton EMAIL profile. Mirrors [connectRclone] but adds the
-     * pre-connect SPA/knock layer (which [connectRclone] lacks): SRP login +
-     * keyring unlock happen in the Go mailbridge, routed through the per-profile
-     * tunnel's SOCKS5 endpoint. Stored mailbox password + a linked TOTP secret
-     * satisfy two-password / 2FA accounts without a live prompt in v1; if the
-     * bridge still demands a missing factor, surface an actionable error.
+     * Connect an EMAIL (IMAP/SMTP) profile. Mirrors [connectRclone] with the
+     * pre-connect SPA/knock layer: IMAP/SMTP runs over the JVM Jakarta Mail
+     * engine routed through the per-profile tunnel's [javax.net.SocketFactory]
+     * when configured (failing closed if a tunnel yields no factory).
      */
     private fun connectEmail(profile: ConnectionProfile) {
         viewModelScope.launch {
@@ -3764,38 +3762,23 @@ class ConnectionsViewModel @Inject constructor(
                     throw IllegalStateException("Email username and password are required.")
                 }
 
-                // Provider selects the engine + transport: Proton rides the
-                // tunnel's SOCKS5 listener (FFI consumer); IMAP rides a JVM
-                // SocketFactory. Both fail closed when a tunnel is configured but
-                // yields no transport (R7) rather than leaking onto the clearnet.
-                val isImap = profile.emailProvider?.equals("imap", ignoreCase = true) == true
-                val engine = if (isImap) MailEngine.IMAP else MailEngine.PROTON
-                val params = if (isImap) {
-                    buildImapParams(profile, username, password)
-                } else {
-                    buildProtonParams(profile, username, password)
-                }
-
-                val sessionId = mailSessionManager.registerSession(profile.id, profile.label, engine)
-
-                try {
-                    mailSessionManager.connectSession(sessionId, params)
-                } catch (e: MailException.MailboxPasswordRequired) {
+                if (profile.emailProvider?.equals("proton", ignoreCase = true) == true) {
                     throw IllegalStateException(
-                        "This Proton account uses a separate mailbox password — add it in Edit → Email.",
-                    )
-                } catch (e: MailException.TwoFaRequired) {
-                    throw IllegalStateException(
-                        "This Proton account has 2FA enabled — link its TOTP secret in Edit → Email.",
+                        "Proton Mail support has been removed — edit this profile to use IMAP/SMTP instead.",
                     )
                 }
+                val params = buildImapParams(profile, username, password)
+
+                val sessionId = mailSessionManager.registerSession(profile.id, profile.label, MailEngine.IMAP)
+
+                mailSessionManager.connectSession(sessionId, params)
 
                 _navigateToEmail.value = profile.id
                 connectionLogRepository.logEvent(
                     profileId = profile.id,
                     status = ConnectionLog.Status.CONNECTED,
                     durationMs = System.currentTimeMillis() - startedAt,
-                    details = if (isImap) "IMAP mail connected" else "Proton mail connected",
+                    details = "IMAP mail connected",
                     verboseLog = verbose.drain(),
                 )
             } catch (e: Exception) {
@@ -4179,33 +4162,6 @@ class ConnectionsViewModel @Inject constructor(
     }
 
     /**
-     * Proton transport: route HTTPS through the per-profile tunnel's SOCKS5
-     * listener. MailBridge wants a bare `host:port` (it prepends `socks5://`
-     * itself) — NOT a URL. Fail closed (R7) when a tunnel is configured but
-     * yields no SOCKS endpoint (e.g. Cloudflare Access).
-     */
-    private suspend fun buildProtonParams(
-        profile: ConnectionProfile,
-        username: String,
-        password: String,
-    ): MailConnectParams.Proton {
-        val socks = tunnelResolver.socksEndpoint(profile)
-            ?.let { "${it.hostString}:${it.port}" }
-        if (profile.tunnelConfigId != null && socks == null) {
-            throw IllegalStateException(
-                "Tunnel configured but provides no SOCKS endpoint — refusing to connect Proton directly.",
-            )
-        }
-        return MailConnectParams.Proton(
-            username = username,
-            password = password,
-            mailboxPassword = profile.emailMailboxPassword?.ifBlank { null },
-            twoFA = resolveEmailTotp(profile),
-            socks = socks,
-        )
-    }
-
-    /**
      * IMAP transport: route IMAP/SMTP through the per-profile tunnel via a JVM
      * [javax.net.SocketFactory]. Fail closed (R7) when a tunnel is configured
      * but yields no factory; a null factory with no tunnel is a normal direct
@@ -4235,22 +4191,6 @@ class ConnectionsViewModel @Inject constructor(
             smtpServer = profile.emailSmtpServer?.trim()?.ifBlank { null },
             socketFactory = factory,
         )
-    }
-
-    /**
-     * Generate the current TOTP code from a TOTP secret linked via the profile's
-     * [ConnectionProfile.emailAuthMethods] (`TOTP[:<secretId>]`), or null when no
-     * TOTP factor is configured. Proton uses standard TOTP (SHA1/6/30).
-     */
-    private suspend fun resolveEmailTotp(profile: ConnectionProfile): String? {
-        val spec = ConnectionProfile.AuthMethodSpec.parseList(profile.emailAuthMethods)
-            .filterIsInstance<ConnectionProfile.AuthMethodSpec.Totp>()
-            .firstOrNull() ?: return null
-        val secretId = spec.secretId
-            ?: totpSecretRepository.observeAll().first().firstOrNull()?.id
-            ?: return null
-        val secret = totpSecretRepository.getDecryptedSecret(secretId) ?: return null
-        return runCatching { Totp.generate(secret) }.getOrNull()
     }
 
     val desktopSetupState: StateFlow<sh.haven.core.local.ProotManager.DesktopSetupState> =
@@ -6848,9 +6788,6 @@ class ConnectionsViewModel @Inject constructor(
                 // TOTP is auto-filled into the live keyboard-interactive
                 // round (#178), not registered as a JSch credential.
                 is ConnectionProfile.AuthMethodSpec.Totp -> null
-                // ProtonSrp is an EMAIL-only method handled by the Go mailbridge,
-                // never part of a JSch/SSH auth chain.
-                ConnectionProfile.AuthMethodSpec.ProtonSrp -> null
             }
         }.toMutableList()
         // #892: when a multi-factor profile includes TOTP or KeyboardInteractive

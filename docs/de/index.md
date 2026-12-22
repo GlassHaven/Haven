@@ -74,7 +74,7 @@ Sideloads folgen dem GitHub-Releases-Schlüssel.
 - **[Desktops](../features/desktops.md)** — VNC (RFB 3.8 / VeNCrypt), RDP (IronRDP + EGFX), SPICE (QEMU/KVM, GLZ/QUIC), ein GPU-beschleunigter nativer Wayland-Compositor und ein Multi-Distro-Manager für lokale Desktops.
 - **[Dateien & Cloud](../features/files-and-cloud.md)** — SFTP/SCP, SMB, 60+ Cloud-Anbieter (rclone), dateisystemübergreifendes Kopieren/Verschieben; dazu FFmpeg-Transcodierung, HLS und DLNA.
 - **[Verbindungen](../features/connections.md)** — Portweiterleitung (-L/-R/-D/-J), SOCKS/HTTP/Tor-Proxys, App-spezifische WireGuard- & Tailscale-Tunnel, Port-Knocking + fwknop SPA, SSH-Schlüssel & FIDO2.
-- **[E-Mail](../features/email.md)** — ProtonMail + IMAP/SMTP, Verfassen/Antworten/Weiterleiten, mehrere Konten, Automatisierung mit Mail-Regeln.
+- **[E-Mail](../features/email.md)** — IMAP/SMTP, Verfassen/Antworten/Weiterleiten, mehrere Konten, Automatisierung mit Mail-Regeln.
 - **[Lokales Linux](../features/local-linux.md)** — Alpine / Debian / Ubuntu / Arch / Void über PRoot, nebeneinander, kein Root erforderlich.
 - **[Linux-Gast (UML)](../features/uml-guest.md)** — ein vollständiger Linux-Kernel (User-Mode Linux), der als App-Prozess auf jedem arm64-Gerät ohne Root startet: Alpine mit `apk`, eigenem ext4-Laufwerk und Netzwerk-Stack, wenn die Syscall-Emulation von PRoot nicht ausreicht.
 - **[USB-Karten-Rettungskonsole](../features/usb-recovery-live.md)** — das Rohgerät einer ausfallenden SD-Karte erreicht in Sekunden einen Linux-Gast, bereit für `ddrescue`.

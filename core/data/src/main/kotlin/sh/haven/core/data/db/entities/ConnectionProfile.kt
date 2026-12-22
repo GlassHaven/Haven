@@ -223,39 +223,35 @@ data class ConnectionProfile @Ignore constructor(
     /** rclone provider type (e.g. "drive", "s3", "dropbox"). */
     val rcloneProvider: String? = null,
     /**
-     * Embedded email (#EMAIL). Selects engine + auth chain: "proton" (Go
-     * mailbridge, SRP + native PGP) for v1, or "imap"/"gmail"/"outlook" (JVM
-     * Jakarta Mail, stage 2). Only meaningful when [connectionType] == "EMAIL".
+     * Embedded email (#EMAIL). Currently `"imap"` (JVM Jakarta Mail). Only
+     * meaningful when [connectionType] == "EMAIL".
      */
     val emailProvider: String? = null,
-    /** IMAP/host server for non-Proton providers (Proton ignores this). */
+    /** IMAP server hostname. */
     val emailServer: String? = null,
     /**
-     * SMTP submission host for non-Proton providers. Null = reuse [emailServer]
-     * (self-hosted where IMAP and SMTP share a host). Real providers split them —
-     * e.g. Gmail is imap.gmail.com / smtp.gmail.com — so a send must target this.
+     * SMTP submission host. Null = reuse [emailServer] (self-hosted where IMAP
+     * and SMTP share a host). Real providers split them — e.g. Gmail is
+     * imap.gmail.com / smtp.gmail.com — so a send must target this.
      */
     val emailSmtpServer: String? = null,
-    /** IMAP port (non-Proton). Default 993 (implicit TLS). */
+    /** IMAP port. Default 993 (implicit TLS). */
     val emailPort: Int = 993,
-    /** SMTP submission port (non-Proton). Default 465 (implicit TLS). */
+    /** SMTP submission port. Default 465 (implicit TLS). */
     val emailSmtpPort: Int = 465,
-    /** Use implicit TLS for IMAP/SMTP (non-Proton). Default true. */
+    /** Use implicit TLS for IMAP/SMTP. Default true. */
     val emailTls: Boolean = true,
     /** Account username / email address. */
     val emailUsername: String? = null,
-    /** Login password (Proton SRP password / IMAP password). Encrypted at rest. */
+    /** IMAP/SMTP password or app password. Encrypted at rest. */
     val emailPassword: String? = null,
     /**
-     * Proton mailbox (second) password for two-password-mode accounts — unlocks
-     * the PGP keyrings, distinct from [emailPassword]. Encrypted at rest.
-     * Null/empty for single-password Proton and all non-Proton accounts.
+     * Legacy column retained for Room schema and backup compatibility; unused
+     * since Proton Mail support was removed.
      */
     val emailMailboxPassword: String? = null,
     /**
-     * Ordered email auth methods (mirrors [authMethods]); tokens include
-     * `PROTON_SRP`, `PASSWORD`, `TOTP[:<secretId>]`, and (stage 2b)
-     * `XOAUTH2:<tokenId>`. Empty = derive from [emailProvider].
+     * Ordered email auth methods (mirrors [authMethods]). Empty = derive from [emailProvider].
      */
     @ColumnInfo(defaultValue = "")
     val emailAuthMethods: String = "",
@@ -826,7 +822,7 @@ data class ConnectionProfile @Ignore constructor(
             CredentialField("spaHmacKey", "SPA HMAC key", { it.spaHmacKey }, { p, v -> p.copy(spaHmacKey = v) }),
             CredentialField("reticulumPassphrase", "Reticulum passphrase", { it.reticulumPassphrase }, { p, v -> p.copy(reticulumPassphrase = v) }),
             CredentialField("emailPassword", "email password", { it.emailPassword }, { p, v -> p.copy(emailPassword = v) }),
-            CredentialField("emailMailboxPassword", "Proton mailbox password", { it.emailMailboxPassword }, { p, v -> p.copy(emailMailboxPassword = v) }),
+            CredentialField("emailMailboxPassword", "legacy email mailbox password", { it.emailMailboxPassword }, { p, v -> p.copy(emailMailboxPassword = v) }),
             CredentialField("openaiApiKey", "OpenAI API key", { it.openaiApiKey }, { p, v -> p.copy(openaiApiKey = v) }),
         )
     }
@@ -896,16 +892,6 @@ data class ConnectionProfile @Ignore constructor(
             override fun serialize() = if (secretId.isNullOrEmpty()) "TOTP" else "TOTP:$secretId"
         }
 
-        /**
-         * ProtonMail SRP login, handled by the Go mailbridge rather than JSch.
-         * Carries no JSch credential — the actual secrets live in
-         * [ConnectionProfile.emailPassword] / [emailMailboxPassword] — so like
-         * [Totp] it contributes no entry to a resolved JSch auth list. (#EMAIL)
-         */
-        data object ProtonSrp : AuthMethodSpec {
-            override fun serialize() = "PROTON_SRP"
-        }
-
         companion object {
             fun parseList(text: String?): List<AuthMethodSpec> =
                 text?.lineSequence()
@@ -926,7 +912,6 @@ data class ConnectionProfile @Ignore constructor(
                 token.startsWith("KEY:") -> Key(token.removePrefix("KEY:").ifEmpty { null })
                 token == "TOTP" -> Totp(null)
                 token.startsWith("TOTP:") -> Totp(token.removePrefix("TOTP:").ifEmpty { null })
-                token == "PROTON_SRP" -> ProtonSrp
                 else -> null
             }
         }

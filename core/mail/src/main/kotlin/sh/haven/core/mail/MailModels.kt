@@ -1,14 +1,14 @@
 package sh.haven.core.mail
 
 /**
- * Mail domain models shared across the engine (Proton Go bridge in v1; JVM
- * Jakarta Mail in stage 2) and the UI. Kept deliberately small — message
- * bodies are parsed from RFC822 in the feature layer, not here.
+ * Mail domain models shared across the IMAP/SMTP engine and the UI. Kept
+ * deliberately small — message bodies are parsed from RFC822 in the feature
+ * layer, not here.
  */
 
 /**
  * Engine-neutral special-use classification for a mailbox, derived from IMAP RFC 6154
- * attributes (`\Sent`, `\Trash`, …) or Proton's system-folder ids. The UI uses it to pick
+ * attributes (`\Sent`, `\Trash`, …). The UI uses it to pick
  * an icon and to order the folder list (Inbox first, user labels last). [sortOrder] is the
  * list position; lower sorts earlier.
  */
@@ -25,10 +25,9 @@ enum class MailFolderRole(val sortOrder: Int) {
 }
 
 /**
- * A mailbox folder / Proton label. [type] is Proton's LabelType (1=label, 2=folder, 3=system).
- * [role] is the engine-neutral special-use class (for UI icons + ordering). [selectable] is
- * false for IMAP `\Noselect` container mailboxes (e.g. Gmail's `[Gmail]` parent) that hold no
- * messages and must not be opened.
+ * A mailbox folder / label. [role] is the engine-neutral special-use class (for UI icons +
+ * ordering). [selectable] is false for IMAP `\Noselect` container mailboxes (e.g. Gmail's
+ * `[Gmail]` parent) that hold no messages and must not be opened.
  */
 data class MailFolder(
     val id: String,
@@ -39,7 +38,7 @@ data class MailFolder(
     val role: MailFolderRole = MailFolderRole.NONE,
     val selectable: Boolean = true,
 ) {
-    /** Proton system folders carry well-known stable ids ("0"); IMAP's inbox is the fullName "INBOX". */
+    /** IMAP's inbox is the fullName "INBOX"; [INBOX_ID] ("0") is kept as a legacy sentinel. */
     val isInbox: Boolean get() = role == MailFolderRole.INBOX || id == INBOX_ID || id.equals("INBOX", ignoreCase = true)
 
     companion object {
@@ -161,13 +160,7 @@ data class MailSearchCriteria(
 }
 
 /**
- * Result of a successful Proton SRP login + keyring unlock.
- *
- * SECURITY (R3): [saltedKeyPass] is the derived passphrase that unlocks the
- * account's PGP keyrings — as sensitive as the mailbox password. In v1 it is
- * held only for the lifetime of the in-memory session and is NOT persisted; on
- * process death the user re-authenticates. If silent resume is ever added it
- * must be encrypted via core/security CredentialEncryption, never stored raw.
+ * Result of a successful mail engine login.
  */
 data class MailLoginResult(
     val uid: String,
@@ -199,28 +192,14 @@ sealed class MailException(message: String) : Exception(message) {
 }
 
 /** Which engine backs a mail session — selects the [MailClient] in the registry. */
-enum class MailEngine { PROTON, IMAP }
+enum class MailEngine { IMAP }
 
 /**
- * Engine-specific connect parameters. The sealed type lets the single
- * [MailClient.login] carry both Proton (SRP + a SOCKS5 listener) and IMAP
- * (server coordinates + a JVM [javax.net.SocketFactory]) without an FFI-shaped
- * `socks: String?` signature leaking into the JVM engine, or vice-versa. Each
- * [MailClient] handles exactly one variant and rejects the other.
+ * Engine-specific connect parameters for [MailClient.login].
  */
 sealed interface MailConnectParams {
     val username: String
     val password: String
-
-    /** Proton SRP login (+ optional 2FA / mailbox password), routed via SOCKS5. */
-    data class Proton(
-        override val username: String,
-        override val password: String,
-        val mailboxPassword: String? = null,
-        val twoFA: String? = null,
-        /** Bare `host:port` of a SOCKS5 listener (the per-profile tunnel), or null. NOT a URL. */
-        val socks: String? = null,
-    ) : MailConnectParams
 
     /** Generic IMAP/SMTP with password / app-password, routed via a JVM SocketFactory. */
     data class Imap(

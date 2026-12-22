@@ -8,9 +8,8 @@ import sh.haven.core.mail.SendResult
 
 /**
  * The feature-layer view of a connected mail account: folders, message lists,
- * a fully-parsed (decrypted + MIME-parsed) message ready to render, and
- * outbound send. Backed by the engine-neutral [RfcMailBackend] (Proton and IMAP
- * both feed RFC822; send routes to IMAP/SMTP, Proton returns a 501 for now).
+ * a fully-parsed MIME message ready to render, and outbound send. Backed by
+ * [RfcMailBackend] over IMAP/SMTP.
  */
 interface MailBackend {
     suspend fun listFolders(): List<MailFolder>

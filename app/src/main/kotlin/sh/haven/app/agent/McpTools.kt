@@ -1388,7 +1388,7 @@ class McpTools private constructor(
         sh.haven.core.data.agent.McpToolCategory.KEYS ->
             "SSH keys (software & StrongBox/TEE hardware-backed), known_hosts, Step-CA certificates, TOTP codes, and age encryption."
         sh.haven.core.data.agent.McpToolCategory.MAIL ->
-            "ProtonMail & IMAP/SMTP mailboxes, message search/compose, and inbound Mail Rules automation."
+            "IMAP/SMTP mailboxes, message search/compose, and inbound Mail Rules automation."
         sh.haven.core.data.agent.McpToolCategory.RCLONE ->
             "60+ cloud storage providers via rclone remotes, directory listing, and sync profiles."
         sh.haven.core.data.agent.McpToolCategory.SENSES ->

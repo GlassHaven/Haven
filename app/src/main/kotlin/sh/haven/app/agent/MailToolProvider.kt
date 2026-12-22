@@ -21,7 +21,7 @@ import sh.haven.feature.sftp.transport.TransportSelector
  * automation (mail rules CRUD + status/poke over MailRuleRepository /
  * MailWatchManager) and the read/write mail verbs — folders, messages,
  * read/search/modify, send, drafts, folder CRUD, attachment save — over
- * MailSessionManager's per-profile IMAP/Proton engines. Attachment save
+ * MailSessionManager's per-profile IMAP engine. Attachment save
  * writes to any connected filesystem via TransportSelector. The mail-only
  * helpers travel with it; ctx supplies profileLabel for consent summaries.
  */
@@ -97,7 +97,7 @@ internal class MailToolProvider(
         },
 
         "list_mail_folders" to ToolHandler(
-            description = "List folders/labels for a connected EMAIL profile (IMAP/Gmail or Proton). Pass profileId (from list_connections). The profile must already be connected (connect_profile first). Returns each folder's id, name, type, and role (inbox/sent/trash/…). Read-only.",
+            description = "List folders/labels for a connected EMAIL profile (IMAP/SMTP). Pass profileId (from list_connections). The profile must already be connected (connect_profile first). Returns each folder's id, name, type, and role (inbox/sent/trash/…). Read-only.",
             inputSchema = objectSchema {
                 string("profileId", "EMAIL connection profile id.", required = true)
             },
@@ -116,7 +116,7 @@ internal class MailToolProvider(
         ) { args -> listMailMessages(args) },
 
         "read_mail_message" to ToolHandler(
-            description = "Fetch one message from a connected EMAIL profile (IMAP/Gmail or Proton; Proton messages are decrypted), returning parsed headers (from, to[], cc[] — cc enables reply-all) and plain-text body (HTML is stripped; remote content is never loaded). Pass profileId and messageId (from list_mail_messages). Each attachment carries an { index, filename, mimeType, sizeBytes, isInline } — pass the index to save_mail_attachment to write its bytes to any connected filesystem. Read-only.",
+            description = "Fetch one message from a connected EMAIL profile (IMAP/SMTP), returning parsed headers (from, to[], cc[] — cc enables reply-all) and plain-text body (HTML is stripped; remote content is never loaded). Pass profileId and messageId (from list_mail_messages). Each attachment carries an { index, filename, mimeType, sizeBytes, isInline } — pass the index to save_mail_attachment to write its bytes to any connected filesystem. Read-only.",
             inputSchema = objectSchema {
                 string("profileId", "EMAIL connection profile id.", required = true)
                 string("messageId", "Message id from list_mail_messages.", required = true)
@@ -125,7 +125,7 @@ internal class MailToolProvider(
         ) { args -> readMailMessage(args) },
 
         "send_mail" to ToolHandler(
-            description = "Send a plain-text email from a connected EMAIL profile. Pass profileId (from list_connections; connect_profile first), to (array of recipient addresses, at least one), subject, and body (plain text). Optional cc/bcc arrays. Optional attachments: an array of { profileId, path } files on any connected backend (\"local\" or a connected profile id) to attach. To reply in-thread, pass inReplyToMessageId (a messageId from list_mail_messages) — the engine sets In-Reply-To/References from that message so the reply threads (set your own \"Re: …\" subject). Returns { sent, messageId, appendedToSent }. IMAP/SMTP only — Proton send is not yet implemented and returns an error. Side-effectful: prompts for consent on every call and is recorded in the connection log.",
+            description = "Send a plain-text email from a connected EMAIL profile. Pass profileId (from list_connections; connect_profile first), to (array of recipient addresses, at least one), subject, and body (plain text). Optional cc/bcc arrays. Optional attachments: an array of { profileId, path } files on any connected backend (\"local\" or a connected profile id) to attach. To reply in-thread, pass inReplyToMessageId (a messageId from list_mail_messages) — the engine sets In-Reply-To/References from that message so the reply threads (set your own \"Re: …\" subject). Returns { sent, messageId, appendedToSent }. Side-effectful: prompts for consent on every call and is recorded in the connection log.",
             inputSchema = objectSchema {
                 string("profileId", "EMAIL connection profile id.", required = true)
                 stringArray("to", "Recipient email addresses (at least one).", required = true)
@@ -150,7 +150,7 @@ internal class MailToolProvider(
         ) { args -> sendMail(args) },
 
         "save_mail_attachment" to ToolHandler(
-            description = "Save one attachment from a message on a connected EMAIL profile to any connected filesystem (local, SFTP, SMB, rclone, Reticulum). Pass profileId + messageId + attachmentIndex (the index from read_mail_message), and the destination as destProfileId (\"local\" or any connected profile id) + destPath (a directory). Optional destFilename overrides the saved name. The file is named after the attachment (sanitised); a collision gets \" (1)\", \" (2)\", … Returns { saved, destProfileId, backend, destPath, filename, bytes }. Works for both IMAP and Proton. Writes a file — prompts for consent on every call.",
+            description = "Save one attachment from a message on a connected EMAIL profile to any connected filesystem (local, SFTP, SMB, rclone, Reticulum). Pass profileId + messageId + attachmentIndex (the index from read_mail_message), and the destination as destProfileId (\"local\" or any connected profile id) + destPath (a directory). Optional destFilename overrides the saved name. The file is named after the attachment (sanitised); a collision gets \" (1)\", \" (2)\", … Returns { saved, destProfileId, backend, destPath, filename, bytes }. Writes a file — prompts for consent on every call.",
             inputSchema = objectSchema {
                 string("profileId", "Source EMAIL connection profile id.", required = true)
                 string("messageId", "Message id from list_mail_messages.", required = true)
@@ -167,7 +167,7 @@ internal class MailToolProvider(
         ) { args -> saveMailAttachment(args) },
 
         "modify_mail_message" to ToolHandler(
-            description = "Mutate one message on a connected EMAIL profile: mark read/unread, flag/unflag (star), move to another folder, copy/apply-a-label, or delete. Pass profileId + messageId (from list_mail_messages) + op (mark_read | mark_unread | flag | unflag | move | copy | delete). op=move and op=copy also require destFolderId (a folder id from list_mail_folders). IMAP/Gmail only — the Proton engine returns 501. On Gmail: move relabels (removes the source label, adds dest); copy is additive — it applies the dest label and KEEPS the message in its current folders (use copy to label without archiving from Inbox); delete moves to Trash. Returns { ok, op, messageId }. Side-effectful — prompts for consent on every call.",
+            description = "Mutate one message on a connected EMAIL profile: mark read/unread, flag/unflag (star), move to another folder, copy/apply-a-label, or delete. Pass profileId + messageId (from list_mail_messages) + op (mark_read | mark_unread | flag | unflag | move | copy | delete). op=move and op=copy also require destFolderId (a folder id from list_mail_folders). On Gmail: move relabels (removes the source label, adds dest); copy is additive — it applies the dest label and KEEPS the message in its current folders (use copy to label without archiving from Inbox); delete moves to Trash. Returns { ok, op, messageId }. Side-effectful — prompts for consent on every call.",
             inputSchema = objectSchema {
                 string("profileId", "EMAIL connection profile id.", required = true)
                 string("messageId", "Message id from list_mail_messages.", required = true)
@@ -184,7 +184,7 @@ internal class MailToolProvider(
         ) { args -> modifyMailMessage(args) },
 
         "search_mail" to ToolHandler(
-            description = "Server-side search of a folder on a connected EMAIL profile. Pass profileId, optional folderId (default INBOX; see list_mail_folders), and one or more criteria: from, to, subject, body (substring matches), unreadOnly (bool), sinceEpochSec / beforeEpochSec (Unix seconds, day granularity). Criteria are ANDed; at least one is required. Optional limit (default 100, 1..500). Returns the same envelope shape as list_mail_messages (newest first) — feed ids into read_mail_message / modify_mail_message. IMAP/Gmail only — Proton returns 501. Read-only.",
+            description = "Server-side search of a folder on a connected EMAIL profile. Pass profileId, optional folderId (default INBOX; see list_mail_folders), and one or more criteria: from, to, subject, body (substring matches), unreadOnly (bool), sinceEpochSec / beforeEpochSec (Unix seconds, day granularity). Criteria are ANDed; at least one is required. Optional limit (default 100, 1..500). Returns the same envelope shape as list_mail_messages (newest first) — feed ids into read_mail_message / modify_mail_message. Read-only.",
             inputSchema = objectSchema {
                 string("profileId", "EMAIL connection profile id.", required = true)
                 string("folderId", "Folder/label id to search (default INBOX).")
@@ -201,7 +201,7 @@ internal class MailToolProvider(
         ) { args -> searchMail(args) },
 
         "save_mail_draft" to ToolHandler(
-            description = "Save a draft (NOT sent) to the account's Drafts folder on a connected EMAIL profile — use to compose a message for the user to review/send later. Same fields as send_mail (to/cc/bcc/subject/body, optional attachments, optional inReplyToMessageId to thread) but all are optional — a draft may be incomplete. Returns { saved, draftFolderId }. IMAP/Gmail only — Proton returns 501. Writes to the mailbox — prompts for consent on every call.",
+            description = "Save a draft (NOT sent) to the account's Drafts folder on a connected EMAIL profile — use to compose a message for the user to review/send later. Same fields as send_mail (to/cc/bcc/subject/body, optional attachments, optional inReplyToMessageId to thread) but all are optional — a draft may be incomplete. Returns { saved, draftFolderId }. Writes to the mailbox — prompts for consent on every call.",
             inputSchema = objectSchema {
                 string("profileId", "EMAIL connection profile id.", required = true)
                 stringArray("to", "Recipient addresses (optional for a draft).")
@@ -220,7 +220,7 @@ internal class MailToolProvider(
         ) { args -> saveMailDraft(args) },
 
         "create_mail_folder" to ToolHandler(
-            description = "Create a new folder/label on a connected EMAIL profile (IMAP CREATE; on Gmail this is a new label). Pass profileId + name (use the server's hierarchy separator for nesting, e.g. \"Work/2026\"). Returns { created, folderId } — use folderId as a destination for modify_mail_message move/copy. Fails if it already exists. IMAP/Gmail only — Proton returns 501. Changes the mailbox — prompts for consent on every call.",
+            description = "Create a new folder/label on a connected EMAIL profile (IMAP CREATE; on Gmail this is a new label). Pass profileId + name (use the server's hierarchy separator for nesting, e.g. \"Work/2026\"). Returns { created, folderId } — use folderId as a destination for modify_mail_message move/copy. Fails if it already exists. Changes the mailbox — prompts for consent on every call.",
             inputSchema = objectSchema {
                 string("profileId", "EMAIL connection profile id.", required = true)
                 string("name", "New folder/label name (e.g. \"Receipts\" or \"Work/2026\").", required = true)
@@ -230,7 +230,7 @@ internal class MailToolProvider(
         ) { args -> createMailFolder(args) },
 
         "delete_mail_folder" to ToolHandler(
-            description = "Delete a folder/label on a connected EMAIL profile (IMAP DELETE). Pass profileId + folderId (from list_mail_folders). On Gmail this removes the LABEL — messages survive in All Mail; on a plain IMAP server it deletes the mailbox AND its messages (destructive). System folders (Inbox/Sent/Drafts/Trash/Spam/All Mail/…) are refused. Returns { deleted, folderId }. IMAP/Gmail only — Proton returns 501. Destructive — prompts for consent on every call.",
+            description = "Delete a folder/label on a connected EMAIL profile (IMAP DELETE). Pass profileId + folderId (from list_mail_folders). On Gmail this removes the LABEL — messages survive in All Mail; on a plain IMAP server it deletes the mailbox AND its messages (destructive). System folders (Inbox/Sent/Drafts/Trash/Spam/All Mail/…) are refused. Returns { deleted, folderId }. Destructive — prompts for consent on every call.",
             inputSchema = objectSchema {
                 string("profileId", "EMAIL connection profile id.", required = true)
                 string("folderId", "Folder/label id to delete (from list_mail_folders). System folders are refused.", required = true)
@@ -249,7 +249,7 @@ internal class MailToolProvider(
         mailSessionManager.getSessionIdForProfile(profileId)
             ?: throw McpError(-32603, "Profile $profileId is not a connected email account — call connect_profile first.")
 
-    /** The engine client backing [sessionId] (Proton or IMAP), routed by the session manager. */
+    /** The engine client backing [sessionId], routed by the session manager. */
     private fun mailClientFor(sessionId: String): sh.haven.core.mail.MailClient =
         mailSessionManager.clientForSession(sessionId)
             ?: throw McpError(-32603, "Session $sessionId has no registered mail engine.")

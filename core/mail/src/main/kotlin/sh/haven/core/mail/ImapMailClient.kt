@@ -33,12 +33,12 @@ import javax.mail.internet.MimeMessage
 import javax.mail.internet.MimeMultipart
 
 /**
- * [MailClient] over generic IMAP using the android-mail (JavaMail) build. The
- * read path mirrors [ProtonMailClient]: list folders, list envelopes, and fetch
- * a message as raw RFC822 bytes (`Message.writeTo`) so the feature layer parses
- * it with the same `MimeParser` both engines share. [send] (CP-6) builds a
- * `MimeMessage` and posts it over SMTP on the same tunneled [SocketFactory],
- * then best-effort files a copy in the account's Sent folder.
+ * [MailClient] over generic IMAP/SMTP using the android-mail (JavaMail) build.
+ * The read path lists folders, lists envelopes, and fetches a message as raw
+ * RFC822 bytes (`Message.writeTo`) so the feature layer parses it with
+ * `MimeParser`. [send] builds a `MimeMessage` and posts it over SMTP on the
+ * same tunneled [SocketFactory], then best-effort files a copy in the account's
+ * Sent folder.
  *
  * The JVM [Store] for each [sessionId] is held here; the transport rides the
  * per-profile tunnel via [MailConnectParams.Imap.socketFactory] (a plain
@@ -74,7 +74,7 @@ class ImapMailClient @Inject constructor() : MailClient {
             throw MailException.ProtocolError(0, e.message ?: "IMAP connection failed")
         }
         sessions[sessionId] = ImapSession(store, session, p)
-        // IMAP has no token/keyring; the result fields are Proton-shaped and unused here.
+        // IMAP has no token/keyring; only uid is populated here.
         MailLoginResult(uid = p.username, accessToken = "", refreshToken = "", saltedKeyPass = "")
     }
 
@@ -781,9 +781,9 @@ class ImapMailClient @Inject constructor() : MailClient {
          * MCP read path.
          */
         /**
-         * Map the cross-engine inbox sentinel ([MailFolder.INBOX_ID] = "0", Proton's id) to
-         * IMAP's "INBOX". The MCP/read layer is engine-neutral and may pass "0" (e.g. the
-         * list_mail_messages default), but IMAP has no folder named "0". Normalising here —
+         * Map the legacy inbox sentinel ([MailFolder.INBOX_ID] = "0") to
+         * IMAP's "INBOX". The MCP/read layer may pass "0" (e.g. the
+         * list_mail_messages default), while IMAP names its inbox "INBOX". Normalising here —
          * before envelope ids are minted from the folder — keeps every read/modify-by-id path
          * resolving to the real mailbox. Other folder ids (from listFolders) pass through.
          */

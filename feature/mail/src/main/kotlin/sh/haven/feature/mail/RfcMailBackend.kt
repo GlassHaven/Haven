@@ -9,11 +9,9 @@ import sh.haven.core.mail.OutgoingMail
 import sh.haven.core.mail.SendResult
 
 /**
- * Engine-neutral [MailBackend] over any connected [MailClient]: list calls
- * delegate straight through, and [readMessage] fetches the raw RFC822 bytes and
- * parses them with [MimeParser]. Both engines converge here — Proton decrypts to
- * RFC822 in the Go bridge, IMAP emits RFC822 via `message.writeTo` — so a single
- * backend (and a single parser) serves every provider.
+ * [MailBackend] over a connected [MailClient]: list calls delegate straight
+ * through, and [readMessage] fetches the raw RFC822 bytes and parses them with
+ * [MimeParser].
  */
 class RfcMailBackend(
     private val client: MailClient,

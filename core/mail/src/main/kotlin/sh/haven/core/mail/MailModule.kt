@@ -13,17 +13,11 @@ annotation class MailEngineKey(val value: MailEngine)
 
 /**
  * Binds the mail engines into a `Map<MailEngine, MailClient>` that
- * [MailSessionManager] routes by the session's engine. Proton is the v1 engine;
- * the JVM IMAP/SMTP engine (Stage 2a) adds one more `@IntoMap` binding here.
+ * [MailSessionManager] routes by the session's engine.
  */
 @Module
 @InstallIn(SingletonComponent::class)
 abstract class MailModule {
-    @Binds
-    @IntoMap
-    @MailEngineKey(MailEngine.PROTON)
-    abstract fun bindProtonClient(impl: ProtonMailClient): MailClient
-
     @Binds
     @IntoMap
     @MailEngineKey(MailEngine.IMAP)

@@ -27,6 +27,11 @@ dependencies {
 
     implementation(libs.activity.compose)
     implementation(libs.coroutines.android)
+    implementation(libs.lifecycle.runtime)
+
+    implementation(libs.media3.exoplayer)
+    implementation(libs.media3.exoplayer.hls)
+    implementation(libs.media3.ui)
 
     implementation(libs.commonmark)
     implementation(libs.commonmark.ext.gfm.tables)

@@ -1599,6 +1599,221 @@ class SftpViewModel @Inject constructor(
         markdownPreviewEntry?.let { openWithExternalApp(it) }
     }
 
+    // ── In-app media player (Media3 + automatic local HLS fallback, #961) ────
+
+    private val _videoPlayer =
+        MutableStateFlow<sh.haven.feature.preview.video.VideoPlayerUiState?>(null)
+    val videoPlayer: StateFlow<sh.haven.feature.preview.video.VideoPlayerUiState?> =
+        _videoPlayer.asStateFlow()
+
+    private var videoPlayerEntry: SftpEntry? = null
+    private var videoPlayerDirectInput: String? = null
+    private var videoPlayerPublishedUrlPath: String? = null
+    private var videoPlayerOwnsHls: Boolean = false
+    private var videoPlayerJob: Job? = null
+    private var videoPlayerSessionId: Long = 0L
+
+    /**
+     * Open a media file in the built-in Media3 player.
+     *
+     * Stage 1 streams the source directly (local `file://` or loopback HTTP
+     * Range bridge across Rclone / SMB / SFTP / Root / SAF) using Android's
+     * hardware `MediaCodec` stack with zero extra native binaries. If Media3
+     * reports a container/codec error and FFmpeg is available, [onVideoPlaybackError]
+     * automatically starts [hlsStreamServer] (`localOnly = true`) and switches
+     * the same player to `http://127.0.0.1:<port>/stream.m3u8`.
+     */
+    fun openInAppPlayer(entry: SftpEntry) {
+        if (entry.isDirectory) return
+        releaseVideoPlayerResources()
+        val sessionId = ++videoPlayerSessionId
+        videoPlayerEntry = entry
+        val hlsAvailable = ffmpegExecutor.isAvailable()
+        _videoPlayer.value = sh.haven.feature.preview.video.VideoPlayerUiState(
+            fileName = entry.name,
+            loading = true,
+            hlsFallbackAvailable = hlsAvailable,
+        )
+        videoPlayerJob = viewModelScope.launch {
+            try {
+                val resolved = resolveStreamInputWithCleanup(entry)
+                if (sessionId != videoPlayerSessionId) {
+                    resolved.publishedUrlPath?.let { sftpStreamServer.release(it) }
+                    return@launch
+                }
+                videoPlayerDirectInput = resolved.input
+                videoPlayerPublishedUrlPath = resolved.publishedUrlPath
+                _videoPlayer.value = sh.haven.feature.preview.video.VideoPlayerUiState(
+                    fileName = entry.name,
+                    sourceUri = sh.haven.feature.preview.video.MediaPlaybackPolicy.toPlayableUriString(
+                        resolved.input,
+                    ),
+                    loading = false,
+                    backend = sh.haven.feature.preview.video.PlaybackBackend.DIRECT,
+                    hlsFallbackAvailable = hlsAvailable,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (sessionId != videoPlayerSessionId) return@launch
+                Log.w(TAG, "openInAppPlayer failed: ${e.javaClass.simpleName}")
+                _videoPlayer.value = sh.haven.feature.preview.video.VideoPlayerUiState(
+                    fileName = entry.name,
+                    loading = false,
+                    hlsFallbackAvailable = hlsAvailable,
+                    errorMessage = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName,
+                )
+            }
+        }
+    }
+
+    /**
+     * Handles a Media3 playback error from the in-app player. Automatically
+     * escalates to local FFmpeg HLS when [MediaPlaybackPolicy.shouldFallbackToHls]
+     * permits; otherwise surfaces the error with Retry / Open with actions.
+     */
+    fun onVideoPlaybackError(errorCode: Int, message: String?) {
+        val current = _videoPlayer.value ?: return
+        if (current.preparingHls) return
+        val directInput = videoPlayerDirectInput
+        val shouldFallback = directInput != null &&
+            sh.haven.feature.preview.video.MediaPlaybackPolicy.shouldFallbackToHls(
+                errorCode = errorCode,
+                currentBackend = current.backend,
+                hlsAvailable = current.hlsFallbackAvailable,
+            )
+        if (shouldFallback) {
+            Log.i(TAG, "Direct playback failed (code=$errorCode); escalating to local HLS fallback")
+            startVideoHlsFallback(videoPlayerSessionId, directInput)
+        } else {
+            Log.w(TAG, "In-app playback failed (backend=${current.backend}, code=$errorCode)")
+            _videoPlayer.value = current.copy(
+                errorMessage = message?.takeIf { it.isNotBlank() } ?: "Playback error ($errorCode)",
+            )
+        }
+    }
+
+    private fun startVideoHlsFallback(sessionId: Long, directInput: String) {
+        _videoPlayer.value = _videoPlayer.value?.copy(
+            preparingHls = true,
+            errorMessage = null,
+        )
+        videoPlayerJob?.cancel()
+        videoPlayerJob = viewModelScope.launch {
+            try {
+                videoPlayerOwnsHls = true
+                val port = withContext(Dispatchers.IO) {
+                    hlsStreamServer.startFile(directInput, localOnly = true)
+                }
+                val m3u8 = java.io.File(appContext.cacheDir, "hls_stream/stream.m3u8")
+                var waitedMs = 0
+                while (!m3u8.exists() && waitedMs < 10_000) {
+                    if (sessionId != videoPlayerSessionId) {
+                        if (videoPlayerOwnsHls) {
+                            videoPlayerOwnsHls = false
+                            hlsStreamServer.stop()
+                        }
+                        return@launch
+                    }
+                    kotlinx.coroutines.delay(100)
+                    waitedMs += 100
+                }
+                if (sessionId != videoPlayerSessionId) {
+                    if (videoPlayerOwnsHls) {
+                        videoPlayerOwnsHls = false
+                        hlsStreamServer.stop()
+                    }
+                    return@launch
+                }
+                if (!m3u8.exists()) {
+                    if (videoPlayerOwnsHls) {
+                        videoPlayerOwnsHls = false
+                        hlsStreamServer.stop()
+                    }
+                    _videoPlayer.value = _videoPlayer.value?.copy(
+                        preparingHls = false,
+                        errorMessage = "FFmpeg fallback timed out before producing a stream",
+                    )
+                    return@launch
+                }
+                val current = _videoPlayer.value ?: return@launch
+                _videoPlayer.value = current.copy(
+                    sourceUri = "http://127.0.0.1:$port/stream.m3u8",
+                    backend = sh.haven.feature.preview.video.PlaybackBackend.HLS_FALLBACK,
+                    preparingHls = false,
+                    errorMessage = null,
+                    resumePositionMs = 0L,
+                    playWhenReady = true,
+                    reloadToken = current.reloadToken + 1,
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                if (videoPlayerOwnsHls) {
+                    videoPlayerOwnsHls = false
+                    hlsStreamServer.stop()
+                }
+                if (sessionId != videoPlayerSessionId) return@launch
+                Log.w(TAG, "HLS fallback failed: ${e.javaClass.simpleName}")
+                _videoPlayer.value = _videoPlayer.value?.copy(
+                    preparingHls = false,
+                    errorMessage = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName,
+                )
+            }
+        }
+    }
+
+    fun onVideoPlaybackSnapshot(positionMs: Long, playWhenReady: Boolean) {
+        _videoPlayer.value = _videoPlayer.value?.copy(
+            resumePositionMs = positionMs.coerceAtLeast(0L),
+            playWhenReady = playWhenReady,
+        )
+    }
+
+    fun retryVideoPlayback() {
+        val current = _videoPlayer.value ?: return
+        if (current.sourceUri.isBlank()) {
+            videoPlayerEntry?.let { openInAppPlayer(it) }
+        } else {
+            _videoPlayer.value = current.copy(
+                errorMessage = null,
+                reloadToken = current.reloadToken + 1,
+            )
+        }
+    }
+
+    /**
+     * Hand the active file to an external player ("Open with…"). Closes the
+     * in-app player first so audio focus, HLS transcoding, and our direct
+     * bridge entry are released cleanly before launching the chooser.
+     */
+    fun openVideoPlayerWithExternalApp() {
+        val entry = videoPlayerEntry ?: return
+        closeInAppPlayer()
+        openWithExternalApp(entry)
+    }
+
+    fun closeInAppPlayer() {
+        ++videoPlayerSessionId
+        releaseVideoPlayerResources()
+        videoPlayerEntry = null
+        _videoPlayer.value = null
+    }
+
+    private fun releaseVideoPlayerResources() {
+        videoPlayerJob?.cancel()
+        videoPlayerJob = null
+        videoPlayerDirectInput = null
+        if (videoPlayerOwnsHls) {
+            videoPlayerOwnsHls = false
+            hlsStreamServer.stop()
+        }
+        videoPlayerPublishedUrlPath?.let { urlPath ->
+            sftpStreamServer.release(urlPath)
+        }
+        videoPlayerPublishedUrlPath = null
+    }
+
     /** Bytes of an image the previewed document references, or null if missing or too large. */
     suspend fun readMarkdownPreviewImage(path: String): ByteArray? {
         val backend = currentFileBackend() ?: return null
@@ -1931,6 +2146,15 @@ class SftpViewModel @Inject constructor(
             }
         }
 
+    private fun safOpener(profileId: String, path: String): SftpStreamServer.Opener =
+        SftpStreamServer.Opener { offset ->
+            kotlinx.coroutines.runBlocking(Dispatchers.IO) {
+                val saf = safBackendFor(profileId)
+                    ?: throw java.io.IOException("SAF folder unavailable")
+                saf.openInputStream(path, if (offset > 0) offset else 0L)
+            }
+        }
+
     private suspend fun rootBackendOrNull(): sh.haven.feature.sftp.transport.RootFileBackend? {
         if (preferencesRepository.rootFilesEnabled.firstOrNull() != true) return null
         return sh.haven.feature.sftp.transport.RootFileBackend(rootFsClient)
@@ -2125,6 +2349,7 @@ class SftpViewModel @Inject constructor(
 
     override fun onCleared() {
         super.onCleared()
+        releaseVideoPlayerResources()
         releaseSharedDialogSource()
         rootFsClient.shutdownAsync()
     }
@@ -3392,9 +3617,17 @@ class SftpViewModel @Inject constructor(
      *  - SMB → loopback HTTP URL via sftpStreamServer (smbOpener) — VISION §2
      *  - Root → loopback HTTP URL via sftpStreamServer (rootOpener) — #799
      */
-    private suspend fun resolveStreamInput(entry: SftpEntry): String {
+    private data class ResolvedStreamInput(
+        val input: String,
+        val publishedUrlPath: String? = null,
+    )
+
+    private suspend fun resolveStreamInput(entry: SftpEntry): String =
+        resolveStreamInputWithCleanup(entry).input
+
+    private suspend fun resolveStreamInputWithCleanup(entry: SftpEntry): ResolvedStreamInput {
         return when {
-            _isLocalProfile.value -> entry.path
+            _isLocalProfile.value -> ResolvedStreamInput(entry.path)
             _isRootProfile.value -> {
                 val port = withContext(Dispatchers.IO) { sftpStreamServer.start() }
                 val urlPath = sftpStreamServer.publish(
@@ -3404,7 +3637,20 @@ class SftpViewModel @Inject constructor(
                     opener = rootOpener(entry.path),
                     concurrentSafe = true,
                 )
-                "http://127.0.0.1:$port$urlPath"
+                ResolvedStreamInput("http://127.0.0.1:$port$urlPath", urlPath)
+            }
+            _isSafProfile.value -> {
+                val profileId = _activeProfileId.value
+                    ?: throw IllegalStateException("No active profile")
+                val port = withContext(Dispatchers.IO) { sftpStreamServer.start() }
+                val urlPath = sftpStreamServer.publish(
+                    path = entry.path,
+                    size = entry.size,
+                    contentType = guessContentType(entry.name),
+                    opener = safOpener(profileId, entry.path),
+                    concurrentSafe = true,
+                )
+                ResolvedStreamInput("http://127.0.0.1:$port$urlPath", urlPath)
             }
             _isRcloneProfile.value -> {
                 val port = ensureMediaServer()
@@ -3412,7 +3658,7 @@ class SftpViewModel @Inject constructor(
                     .trimStart('/')
                     .split('/')
                     .joinToString("/") { java.net.URLEncoder.encode(it, "UTF-8").replace("+", "%20") }
-                "http://127.0.0.1:$port/$encodedPath"
+                ResolvedStreamInput("http://127.0.0.1:$port/$encodedPath")
             }
             _isSmbProfile.value -> {
                 val port = withContext(Dispatchers.IO) { sftpStreamServer.start() }
@@ -3423,7 +3669,7 @@ class SftpViewModel @Inject constructor(
                     opener = smbOpener(entry.path),
                     concurrentSafe = true,
                 )
-                "http://127.0.0.1:$port$urlPath"
+                ResolvedStreamInput("http://127.0.0.1:$port$urlPath", urlPath)
             }
             else -> {
                 val profileId = _activeProfileId.value
@@ -3435,7 +3681,7 @@ class SftpViewModel @Inject constructor(
                     contentType = guessContentType(entry.name),
                     opener = sftpOpener(profileId, entry.path),
                 )
-                "http://127.0.0.1:$port$urlPath"
+                ResolvedStreamInput("http://127.0.0.1:$port$urlPath", urlPath)
             }
         }
     }

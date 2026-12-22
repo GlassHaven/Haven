@@ -160,6 +160,7 @@ fun SftpScreen(
     onEditorOpenChanged: (Boolean) -> Unit = {},
     onImageToolOpenChanged: (Boolean) -> Unit = {},
     onMarkdownPreviewOpenChanged: (Boolean) -> Unit = {},
+    onVideoPlayerOpenChanged: (Boolean) -> Unit = {},
     /**
      * Applied to the screen's Scaffold. The NavHost uses this to install a
      * single pager-level gesture handler that both drives tab-swipe and
@@ -249,6 +250,10 @@ fun SftpScreen(
     val markdownPreviewNotice by viewModel.markdownPreviewNotice.collectAsState()
     val markdownPreviewOpen = markdownPreview !is SftpViewModel.MarkdownPreviewFileState.Closed
     LaunchedEffect(markdownPreviewOpen) { onMarkdownPreviewOpenChanged(markdownPreviewOpen) }
+
+    val videoPlayer by viewModel.videoPlayer.collectAsState()
+    val videoPlayerOpen = videoPlayer != null
+    LaunchedEffect(videoPlayerOpen) { onVideoPlayerOpenChanged(videoPlayerOpen) }
 
     val fileFilter by viewModel.fileFilter.collectAsState()
     val filterMode by viewModel.filterMode.collectAsState()
@@ -490,6 +495,22 @@ fun SftpScreen(
             onOpenWith = { viewModel.openMarkdownPreviewWith() },
             notice = markdownPreviewNotice,
             onNoticeShown = { viewModel.dismissMarkdownPreviewNotice() },
+        )
+        return
+    }
+
+    val activeVideoPlayer = videoPlayer
+    if (activeVideoPlayer != null) {
+        androidx.activity.compose.BackHandler { viewModel.closeInAppPlayer() }
+        sh.haven.feature.preview.video.VideoPlayerScreen(
+            state = activeVideoPlayer,
+            onBack = { viewModel.closeInAppPlayer() },
+            onPlaybackError = { code, msg -> viewModel.onVideoPlaybackError(code, msg) },
+            onPlaybackSnapshot = { pos, playWhenReady ->
+                viewModel.onVideoPlaybackSnapshot(pos, playWhenReady)
+            },
+            onRetry = { viewModel.retryVideoPlayback() },
+            onOpenWith = { viewModel.openVideoPlayerWithExternalApp() },
         )
         return
     }
@@ -1394,10 +1415,11 @@ fun SftpScreen(
                                         viewModel.openMarkdownPreview(entry)
                                     } else if (sh.haven.feature.editor.TextMateSupport.scopeForFileName(entry.name) != null) {
                                         viewModel.openInEditor(entry)
-                                    } else if ((isRclone || viewModel.isSmbProfile() || viewModel.isRootProfile()) && entry.isMediaFile(mediaExtensions)) {
-                                        // Rclone / SMB / Root media file: play via the loopback
-                                        // media bridge (Range-capable, no full download).
-                                        viewModel.playMediaFile(entry)
+                                    } else if (entry.isMediaFile(mediaExtensions)) {
+                                        // Media file across any backend (Local, Rclone, SMB, SFTP,
+                                        // Root, SAF): play in-app via Media3 with automatic local
+                                        // FFmpeg/HLS fallback (#961).
+                                        viewModel.openInAppPlayer(entry)
                                     } else if (viewModel.isLocalProfile()) {
                                         // Open local file with system app
                                         try {
@@ -1463,8 +1485,8 @@ fun SftpScreen(
                                 onOpenWith = if (!entry.isDirectory) {
                                     { viewModel.openWithExternalApp(entry) }
                                 } else null,
-                                onPlay = if ((isRclone || viewModel.isSmbProfile()) && entry.isMediaFile(mediaExtensions)) {
-                                    { viewModel.playMediaFile(entry) }
+                                onPlay = if (!entry.isDirectory && entry.isMediaFile(mediaExtensions)) {
+                                    { viewModel.openInAppPlayer(entry) }
                                 } else null,
                                 onSync = if (isRclone && entry.isDirectory) {
                                     { viewModel.showSyncDialog(entry.path) }

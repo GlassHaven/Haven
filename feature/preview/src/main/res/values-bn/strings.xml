@@ -18,4 +18,10 @@
     <string name="preview_markdown_alert_important">গুরুত্বপূর্ণ</string>
     <string name="preview_markdown_alert_warning">সতর্কতা</string>
     <string name="preview_markdown_alert_caution">সাবধান</string>
+    <string name="preview_video_close">প্লেয়ার বন্ধ করুন</string>
+    <string name="preview_video_hls_badge">FFmpeg HLS</string>
+    <string name="preview_video_loading">মিডিয়া লোড হচ্ছে…</string>
+    <string name="preview_video_preparing_hls">অসমর্থিত ফরম্যাট, FFmpeg স্ট্রিম চালু হচ্ছে…</string>
+    <string name="preview_video_error_title">মিডিয়া চালানো যাচ্ছে না</string>
+    <string name="preview_video_retry">আবার চেষ্টা করুন</string>
 </resources>

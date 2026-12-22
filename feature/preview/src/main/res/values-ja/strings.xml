@@ -18,4 +18,10 @@
     <string name="preview_markdown_alert_important">重要</string>
     <string name="preview_markdown_alert_warning">警告</string>
     <string name="preview_markdown_alert_caution">注意</string>
+    <string name="preview_video_close">プレーヤーを閉じる</string>
+    <string name="preview_video_hls_badge">FFmpeg HLS</string>
+    <string name="preview_video_loading">メディアを読み込み中…</string>
+    <string name="preview_video_preparing_hls">非対応形式のため FFmpeg ストリームを開始しています…</string>
+    <string name="preview_video_error_title">メディアを再生できません</string>
+    <string name="preview_video_retry">再試行</string>
 </resources>

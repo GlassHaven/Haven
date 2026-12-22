@@ -18,4 +18,10 @@
     <string name="preview_markdown_alert_important">Importante</string>
     <string name="preview_markdown_alert_warning">Advertencia</string>
     <string name="preview_markdown_alert_caution">Precaución</string>
+    <string name="preview_video_close">Cerrar reproductor</string>
+    <string name="preview_video_hls_badge">FFmpeg HLS</string>
+    <string name="preview_video_loading">Cargando archivo multimedia…</string>
+    <string name="preview_video_preparing_hls">Formato no compatible, iniciando transmisión FFmpeg…</string>
+    <string name="preview_video_error_title">No se puede reproducir el archivo</string>
+    <string name="preview_video_retry">Reintentar</string>
 </resources>

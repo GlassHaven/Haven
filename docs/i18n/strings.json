@@ -33736,6 +33736,126 @@
       "sr": "Опрез",
       "zh": "当心"
      }
+    },
+    {
+     "name": "preview_video_close",
+     "en": "Close player",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "إغلاق المشغل",
+      "bn": "প্লেয়ার বন্ধ করুন",
+      "de": "Player schließen",
+      "es": "Cerrar reproductor",
+      "fr": "Fermer le lecteur",
+      "hi": "प्लेयर बंद करें",
+      "ja": "プレーヤーを閉じる",
+      "ko": "플레이어 닫기",
+      "pt": "Fechar reprodutor",
+      "ru": "Закрыть плеер",
+      "sr": "Затвори плејер",
+      "zh": "关闭播放器"
+     }
+    },
+    {
+     "name": "preview_video_hls_badge",
+     "en": "FFmpeg HLS",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "FFmpeg HLS",
+      "bn": "FFmpeg HLS",
+      "de": "FFmpeg HLS",
+      "es": "FFmpeg HLS",
+      "fr": "FFmpeg HLS",
+      "hi": "FFmpeg HLS",
+      "ja": "FFmpeg HLS",
+      "ko": "FFmpeg HLS",
+      "pt": "FFmpeg HLS",
+      "ru": "FFmpeg HLS",
+      "sr": "FFmpeg HLS",
+      "zh": "FFmpeg HLS"
+     }
+    },
+    {
+     "name": "preview_video_loading",
+     "en": "Loading media…",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "جارٍ تحميل الوسائط…",
+      "bn": "মিডিয়া লোড হচ্ছে…",
+      "de": "Medium wird geladen…",
+      "es": "Cargando archivo multimedia…",
+      "fr": "Chargement du média…",
+      "hi": "मीडिया लोड हो रहा है…",
+      "ja": "メディアを読み込み中…",
+      "ko": "미디어 불러오는 중…",
+      "pt": "Carregando mídia…",
+      "ru": "Загрузка медиа…",
+      "sr": "Учитавање медија…",
+      "zh": "正在加载媒体…"
+     }
+    },
+    {
+     "name": "preview_video_preparing_hls",
+     "en": "Unsupported format, starting FFmpeg stream…",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "تنسيق غير مدعوم، جارٍ بدء بث FFmpeg…",
+      "bn": "অসমর্থিত ফরম্যাট, FFmpeg স্ট্রিম চালু হচ্ছে…",
+      "de": "Format nicht unterstützt, FFmpeg-Stream wird gestartet…",
+      "es": "Formato no compatible, iniciando transmisión FFmpeg…",
+      "fr": "Format non pris en charge, démarrage du flux FFmpeg…",
+      "hi": "असमर्थित फ़ॉर्मैट, FFmpeg स्ट्रीम शुरू हो रही है…",
+      "ja": "非対応形式のため FFmpeg ストリームを開始しています…",
+      "ko": "지원되지 않는 형식입니다. FFmpeg 스트림 시작 중…",
+      "pt": "Formato não suportado, iniciando transmissão FFmpeg…",
+      "ru": "Формат не поддерживается, запуск потока FFmpeg…",
+      "sr": "Неподржан формат, покретање FFmpeg стрима…",
+      "zh": "格式不支持，正在启动 FFmpeg 流…"
+     }
+    },
+    {
+     "name": "preview_video_error_title",
+     "en": "Unable to play media",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "تعذر تشغيل الوسائط",
+      "bn": "মিডিয়া চালানো যাচ্ছে না",
+      "de": "Wiedergabe nicht möglich",
+      "es": "No se puede reproducir el archivo",
+      "fr": "Impossible de lire le média",
+      "hi": "मीडिया चलाया नहीं जा सका",
+      "ja": "メディアを再生できません",
+      "ko": "미디어를 재생할 수 없습니다",
+      "pt": "Não foi possível reproduzir a mídia",
+      "ru": "Не удалось воспроизвести медиа",
+      "sr": "Није могуће пустити медиј",
+      "zh": "无法播放媒体"
+     }
+    },
+    {
+     "name": "preview_video_retry",
+     "en": "Retry",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "إعادة المحاولة",
+      "bn": "আবার চেষ্টা করুন",
+      "de": "Erneut versuchen",
+      "es": "Reintentar",
+      "fr": "Réessayer",
+      "hi": "पुनः प्रयास करें",
+      "ja": "再試行",
+      "ko": "다시 시도",
+      "pt": "Tentar novamente",
+      "ru": "Повторить",
+      "sr": "Покушај поново",
+      "zh": "重试"
+     }
     }
    ]
   },

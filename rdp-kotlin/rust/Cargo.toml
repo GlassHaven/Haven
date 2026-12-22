@@ -8,7 +8,7 @@ crate-type = ["cdylib", "rlib"]
 name = "rdp_transport"
 
 [dependencies]
-ironrdp-blocking = "0.13"
+ironrdp-blocking = "0.14"
 ironrdp-connector = "0.13"
 ironrdp-session = "0.14"
 ironrdp-input = "0.9"

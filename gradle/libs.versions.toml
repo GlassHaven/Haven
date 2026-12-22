@@ -51,7 +51,7 @@ onnxruntime = "1.32.0"
 usbSerial = "3.11.0"
 # Pure-Java XZ decoder, BSD-licensed. Needed to extract tar.xz rootfs
 # tarballs (Debian / Ubuntu / Arch from proot-distro). Tiny (~110KB).
-xz = "1.12"
+xz = "1.13"
 
 [libraries]
 # Compose BOM

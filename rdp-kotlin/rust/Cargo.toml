@@ -15,7 +15,7 @@ ironrdp-input = "0.9"
 ironrdp-cliprdr = "0.9"
 ironrdp-graphics = "0.11"
 ironrdp-tls = { version = "0.3", features = ["rustls"] }
-ironrdp-pdu = "0.11"
+ironrdp-pdu = "0.12"
 ironrdp-dvc = "0.10"
 ironrdp-displaycontrol = "0.11"
 ironrdp-svc = "0.10"

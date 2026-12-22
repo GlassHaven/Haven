@@ -68,6 +68,17 @@ sealed class AgentUiCommand {
         val container: String? = null,
         val videoEncoder: String? = null,
         val audioEncoder: String? = null,
+        val useGuestFfmpeg: Boolean? = null,
+    ) : AgentUiCommand()
+
+    /**
+     * Launch Haven's built-in Media3 player (`VideoPlayerScreen`) on [url]
+     * with automatic FFmpeg HLS fallback and `#790` external TV projection
+     * (#961). [fileName] is optional and falls back to the URL's basename.
+     */
+    data class PlayVideoInApp(
+        val url: String,
+        val fileName: String? = null,
     ) : AgentUiCommand()
 
     /**

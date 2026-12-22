@@ -124,7 +124,7 @@ internal class HavenUiAndPolicyToolProvider(
         ) { args -> revokeStandingPolicy(args) },
 
         "get_pending_consent" to ToolHandler(
-            description = "Return the consent/pairing prompts Haven is currently showing or holding, oldest first, or { pending: false } when none. Each entry: { id, toolName, clientHint, summary, isPairing, offerTimedAllow, requestedAt }. The consent sheet renders in its own window that capture_haven_ui / dump_haven_ui cannot see (#355), so this is the only way an agent can tell \"my call is waiting for the user\" from \"my call was denied\" — a backgrounded call now HOLDS for foreground rather than failing instantly (#337). toolName '_pairing' marks a pairing request. Read-only: this cannot answer a prompt, and no tool can — only the user can, on the device.",
+            description = "Return the consent/pairing prompts Haven is currently showing or holding, oldest first, or { pending: false } when none, plus read-only `suppressedEgressHosts` counts for hosts currently muted after repeated egress denials (#984). Each entry: { id, toolName, clientHint, summary, isPairing, offerTimedAllow, requestedAt }. The consent sheet renders in its own window that capture_haven_ui / dump_haven_ui cannot see (#355), so this is the only way an agent can tell \"my call is waiting for the user\" from \"my call was denied\" — a backgrounded call now HOLDS for foreground rather than failing instantly (#337). toolName '_pairing' marks a pairing request. Read-only: this cannot answer a prompt or unmute a host, and no tool can — only the user can, on the device.",
             inputSchema = emptyObjectSchema(),
             consentLevel = ConsentLevel.NEVER,
         ) { _ -> getPendingConsent() },
@@ -357,7 +357,18 @@ internal class HavenUiAndPolicyToolProvider(
 
     private fun getPendingConsent(): JSONObject {
         val pending = agentConsentManager.pending.value
-        if (pending.isEmpty()) return JSONObject().put("pending", false)
+        val suppressed = agentConsentManager.egressSuppressedCounts.value
+        val suppressedJson = JSONObject().apply {
+            suppressed.forEach { (host, count) -> put(host, count) }
+        }
+        if (pending.isEmpty()) {
+            return JSONObject().apply {
+                put("pending", false)
+                if (suppressed.isNotEmpty()) {
+                    put("suppressedEgressHosts", suppressedJson)
+                }
+            }
+        }
         return JSONObject().apply {
             put("pending", true)
             put("count", pending.size)
@@ -379,6 +390,9 @@ internal class HavenUiAndPolicyToolProvider(
                     }
                 },
             )
+            if (suppressed.isNotEmpty()) {
+                put("suppressedEgressHosts", suppressedJson)
+            }
         }
     }
 

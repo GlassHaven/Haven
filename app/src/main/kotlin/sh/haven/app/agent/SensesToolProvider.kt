@@ -38,6 +38,7 @@ import android.hardware.Sensor
 import android.hardware.SensorEvent
 import android.hardware.SensorEventListener
 import android.hardware.SensorManager
+import android.hardware.display.DisplayManager
 
 /**
  * The phone's own senses, brokered to the agent (VISION §1a "Sensor / IMU /
@@ -75,7 +76,7 @@ internal class SensesToolProvider(
 
     override fun tools(): Map<String, ToolHandler> = toolMapOf(
         "get_device_state" to ToolHandler(
-            description = "One-shot snapshot of the phone's own state: battery (percent, charging, plugged source, temperature, voltage), thermal status, memory (total/available/low-memory), storage (internal data partition total/free, plus the user-visible external dir when mounted), active network (transports, validated, metered), and device identity (model, Android version, uptime). Read-only, no Android permission needed. The natural first call when diagnosing 'the phone is slow / hot / about to die' before digging into sessions or logs.",
+            description = "One-shot snapshot of the phone's own state: battery (percent, charging, plugged source, temperature, voltage), thermal status, memory (total/available/low-memory), storage (internal data partition total/free, plus the user-visible external dir when mounted), active network (transports, validated, metered), attached external presentation displays (HDMI / USB-C DisplayPort / wireless TVs, #790), and device identity (model, Android version, uptime). Read-only, no Android permission needed. The natural first call when diagnosing 'the phone is slow / hot / about to die' before digging into sessions or logs.",
             inputSchema = emptyObjectSchema(),
         ) { _ -> getDeviceState() },
 
@@ -126,6 +127,7 @@ internal class SensesToolProvider(
         out.put("memory", memoryState())
         out.put("storage", storageState())
         out.put("network", networkState())
+        out.put("externalDisplays", externalDisplaysState())
         out.put("device", JSONObject().apply {
             put("model", Build.MODEL)
             put("manufacturer", Build.MANUFACTURER)
@@ -201,6 +203,33 @@ internal class SensesToolProvider(
                 put("sharedTotalBytes", es.totalBytes)
                 put("sharedFreeBytes", es.availableBytes)
             }
+        }
+    }
+
+    internal fun externalDisplaysState(): JSONObject {
+        val dm = context.getSystemService(Context.DISPLAY_SERVICE) as? DisplayManager
+        val displays = runCatching {
+            dm?.getDisplays(DisplayManager.DISPLAY_CATEGORY_PRESENTATION).orEmpty()
+        }.getOrDefault(emptyArray())
+        val arr = JSONArray()
+        for (d in displays) {
+            val mode = runCatching { d.mode }.getOrNull()
+            arr.put(
+                JSONObject().apply {
+                    put("displayId", d.displayId)
+                    put("name", runCatching { d.name }.getOrNull() ?: "")
+                    if (mode != null) {
+                        put("width", mode.physicalWidth)
+                        put("height", mode.physicalHeight)
+                        put("refreshRateHz", mode.refreshRate.toDouble())
+                    }
+                },
+            )
+        }
+        return JSONObject().apply {
+            put("connected", displays.isNotEmpty())
+            put("count", displays.size)
+            put("displays", arr)
         }
     }
 

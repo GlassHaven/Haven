@@ -278,4 +278,21 @@ class InAppVideoPlayerLifecycleTest {
         assertEquals("HTTP 404", state.errorMessage)
         verify(exactly = 0) { hlsStreamServer.startFile(any(), any(), any()) }
     }
+
+    @Test
+    fun `openInAppPlayerUrl opens loopback HTTP stream directly with HLS fallback armed`() = runTest(dispatcher) {
+        every { ffmpegExecutor.isAvailable() } returns true
+        val vm = newViewModel()
+
+        vm.openInAppPlayerUrl("http://127.0.0.1:41234/tok/clip.mkv?foo=bar", fileName = null)
+        advanceUntilIdle()
+
+        val state = vm.videoPlayer.value
+        assertNotNull(state)
+        assertEquals("clip.mkv", state!!.fileName)
+        assertEquals("http://127.0.0.1:41234/tok/clip.mkv?foo=bar", state.sourceUri)
+        assertEquals(PlaybackBackend.DIRECT, state.backend)
+        assertTrue(state.hlsFallbackAvailable)
+        assertFalse(state.loading)
+    }
 }

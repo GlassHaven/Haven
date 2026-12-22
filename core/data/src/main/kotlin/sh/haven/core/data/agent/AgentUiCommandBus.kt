@@ -81,6 +81,7 @@ class AgentUiCommandBus @Inject constructor() {
     private fun AgentUiCommand.isSftpTargeted(): Boolean = when (this) {
         is AgentUiCommand.NavigateToSftpPath,
         is AgentUiCommand.OpenConvertDialog,
+        is AgentUiCommand.PlayVideoInApp,
         is AgentUiCommand.OpenSharedVideoConvert,
         is AgentUiCommand.OpenInEditor,
         is AgentUiCommand.OpenArchiveExtraction,

@@ -714,10 +714,12 @@ class McpTools private constructor(
         ) { _ -> stopStream() },
 
         "play_file" to ToolHandler(
-            description = "Open a media URL in the system player (VLC, MX Player, Chrome, etc.) via Android's ACTION_VIEW intent. Typically the playerUrl/playlistUrl returned by stream_sftp_file, or any http/https/content URL the agent already knows. The user's preferred app picker (or default app) decides what handles it — Haven only kicks off the intent.",
+            description = "Play a media URL either in Haven's built-in Media3 player (`inApp: true`, with automatic FFmpeg HLS fallback and #790 external TV projection) or in the system player (VLC, MX Player, Chrome, etc.) via Android's ACTION_VIEW intent (`inApp: false`, default). Typically the playerUrl/playlistUrl returned by stream_sftp_file, or any http/https/content/file URL.",
             inputSchema = objectSchema {
-                string("url", "URL or content URI to open. http://, https://, file:// (rare; prefer FileProvider URIs) and content:// are accepted.", required = true)
-                string("mimeType", "Optional MIME hint, e.g. 'video/mp4', 'application/vnd.apple.mpegurl' for HLS. Auto-detected from URL extension when omitted.")
+                string("url", "URL or content URI to open. http://, https://, file:// (or local path when inApp=true) and content:// are accepted.", required = true)
+                string("mimeType", "Optional MIME hint for external player intents, e.g. 'video/mp4', 'application/vnd.apple.mpegurl' for HLS. Auto-detected from URL extension when omitted.")
+                boolean("inApp", "If true, launch Haven's built-in Media3 player (with automatic FFmpeg HLS fallback and #790 TV output) instead of an external Android ACTION_VIEW intent. Default false.")
+                string("fileName", "Optional display title for Haven's built-in player when inApp=true. Defaults to the URL basename.")
             },
             consentLevel = ConsentLevel.NEVER,
         ) { args -> playFile(args) },
@@ -760,13 +762,14 @@ class McpTools private constructor(
         ) { args -> setTerminalFontFromUrl(args) },
 
         "convert_file" to ToolHandler(
-            description = "Run ffmpeg to transcode a source URL (typically the playerUrl/playlistUrl from stream_sftp_file, or any URL ffmpeg can read) into a new file in Haven's app cache. Returns the cache path on success — use upload_file_to_sftp to put the result on a remote.",
+            description = "Run ffmpeg to transcode a source URL (typically the playerUrl/playlistUrl from stream_sftp_file, or any URL ffmpeg can read) into a new file. Uses bundled ffmpeg by default (output in app cache), or guest Linux ffmpeg inside PRoot when `useGuestFfmpeg: true` (or when bundled ffmpeg is absent; output written under shared Downloads/haven-agent-convert). Returns outputPath and backend ('bundled' or 'guest').",
             inputSchema = objectSchema {
                 string("sourceUrl", "URL ffmpeg should read from. http(s)://, file://, or any protocol ffmpeg supports.", required = true)
                 string("container", "Output container, e.g. 'mp4', 'mkv', 'webm'. Determines the file extension.", required = true)
                 string("videoEncoder", "Video codec, e.g. 'libx264', 'libx265', 'copy'. Default: copy.")
                 string("audioEncoder", "Audio codec, e.g. 'aac', 'libopus', 'copy'. Default: copy.")
                 string("outputName", "Optional output filename (without extension). Default: 'agent-convert-<timestamp>'.")
+                boolean("useGuestFfmpeg", "If true, prefer the PRoot Linux guest's installed ffmpeg (`ffmpeg-tools` pack, #961) instead of Haven's bundled ffmpeg. Requires shared storage enabled.")
             },
             consentLevel = ConsentLevel.EVERY_CALL,
             summarise = { args ->
@@ -810,6 +813,7 @@ class McpTools private constructor(
                 string("container", "Pre-selected container, e.g. 'mp4', 'mkv', 'webm', 'mp3'. Optional — defaults to source extension.")
                 string("videoEncoder", "Pre-selected video codec, e.g. 'libx264', 'libx265', 'copy'. Optional — defaults to 'copy'.")
                 string("audioEncoder", "Pre-selected audio codec, e.g. 'aac', 'libopus', 'copy'. Optional — defaults to 'copy'.")
+                boolean("useGuestFfmpeg", "Optional: pre-select the PRoot guest Linux FFmpeg backend when installed (#961).")
             },
             consentLevel = ConsentLevel.NEVER,
         ) { args -> openConvertDialogWithArgs(args) },
@@ -890,7 +894,7 @@ class McpTools private constructor(
         ) { _ -> readClipboard() },
 
         "get_preference" to ToolHandler(
-            description = "Read a Haven user preference by key. Whitelisted keys: terminal_scrollback_rows, terminal_tap_to_position_cursor, terminal_bell_notification (#753 bool, default true — post a notification naming the tab when a terminal rings BEL while Haven is backgrounded), terminal_font_size, terminal_horizontal_padding (#745: horizontal margin around the terminal grid in dp, 0..24 — the column count recalculates), terminal_color_scheme, terminal_auto_switch_scheme, terminal_light_color_scheme, terminal_dark_color_scheme, terminal_locale, terminal_inline_images (#583 inline-image consent: OFF / ASK (default) / ALWAYS — whether SSH programs' Kitty graphics / iTerm2 images render), terminal_shortcut_toolbar (#870 shortcut-toolbar visibility: SHOW (default) / AUTO (hide while a physical keyboard is attached) / HIDE), mouse_input_enabled, terminal_right_click, terminal_tab_titles_follow_session (bool — tabs attached to tmux/zellij/screen show the session name instead of titles set by running programs; default true), mcp_tunnel_endpoint_profile_id, mcp_wireguard_enabled, mcp_lan_bind_enabled, mcp_wireguard_tunnel_config_id, usb_guest_exposure_enabled, gps_guest_exposure_enabled, notify_guest_exposure_enabled, connection_logging_enabled, verbose_logging_enabled, remap_low_ports (#300 proot launch toggle), share_storage_with_guest (#301 proot launch toggle), bind_android_system (#304 proot launch toggle), proot_engine (#573 - proot|chroot-ng), proot_dns_mode (#446 - system|public|custom), proot_dns_servers (custom nameservers), toolbar_layout (string — the terminal keyboard toolbar layout as JSON; see set_preference for the shape), custom_desktop_command (string — the Custom (X11) desktop's session command), update_check_enabled (bool — #578 opt-in launch-time update check; off by default, and inert on a copy not signed with the GitHub-release key), update_check_last_run_ms (long — epoch ms of the last launch-time check; the once-a-day throttle is measured from it), update_check_last_notified_version (string — the version the user was last notified about; blank if never). Returns { key, value } where value's type follows the preference's type (int / boolean / string). Colour-scheme values are TerminalColorScheme enum names.",
+            description = "Read a Haven user preference by key. Whitelisted keys: terminal_scrollback_rows, terminal_tap_to_position_cursor, terminal_bell_notification (#753 bool, default true — post a notification naming the tab when a terminal rings BEL while Haven is backgrounded), terminal_font_size, terminal_horizontal_padding (#745: horizontal margin around the terminal grid in dp, 0..24 — the column count recalculates), terminal_color_scheme, terminal_auto_switch_scheme, terminal_light_color_scheme, terminal_dark_color_scheme, terminal_locale, terminal_inline_images (#583 inline-image consent: OFF / ASK (default) / ALWAYS — whether SSH programs' Kitty graphics / iTerm2 images render), terminal_shortcut_toolbar (#870 shortcut-toolbar visibility: SHOW (default) / AUTO (hide while a physical keyboard is attached) / HIDE), mouse_input_enabled, terminal_right_click, terminal_tab_titles_follow_session (bool — tabs attached to tmux/zellij/screen show the session name instead of titles set by running programs; default true), mcp_tunnel_endpoint_profile_id, mcp_wireguard_enabled, mcp_lan_bind_enabled, mcp_wireguard_tunnel_config_id, usb_guest_exposure_enabled, gps_guest_exposure_enabled, notify_guest_exposure_enabled, connection_logging_enabled, verbose_logging_enabled, remap_low_ports (#300 proot launch toggle), share_storage_with_guest (#301 proot launch toggle), bind_android_system (#304 proot launch toggle), proot_engine (#573 - proot|chroot-ng), proot_dns_mode (#446 - system|public|custom), proot_dns_servers (custom nameservers), toolbar_layout (string — the terminal keyboard toolbar layout as JSON; see set_preference for the shape), custom_desktop_command (string — the Custom (X11) desktop's session command), proxy_bypass_rules (string — #966 newline-separated IP, CIDR, hostname, wildcard, or host:port rules bypassing proxies/tunnels/SSH -D), update_check_enabled (bool — #578 opt-in launch-time update check; off by default, and inert on a copy not signed with the GitHub-release key), update_check_last_run_ms (long — epoch ms of the last launch-time check; the once-a-day throttle is measured from it), update_check_last_notified_version (string — the version the user was last notified about; blank if never). Returns { key, value } where value's type follows the preference's type (int / boolean / string). Colour-scheme values are TerminalColorScheme enum names.",
             inputSchema = objectSchema {
                 string("key", "Preference key (see whitelist in description).", required = true)
             },
@@ -1056,7 +1060,7 @@ class McpTools private constructor(
         ) { args -> writeClipboard(args) },
 
         "set_preference" to ToolHandler(
-            description = "Write a Haven user preference. Whitelisted keys (and their types): terminal_scrollback_rows (int 100..25000), terminal_tap_to_position_cursor (bool), terminal_bell_notification (bool — #753, default true: post a notification naming the tab when a terminal rings BEL while Haven is backgrounded), terminal_font_size (int 8..32), terminal_horizontal_padding (int 0..24 dp — #745 horizontal margin around the terminal grid; the column count recalculates), mouse_input_enabled (bool), terminal_right_click (bool), terminal_tab_titles_follow_session (bool — tabs attached to tmux/zellij/screen show the session name instead of titles set by running programs), terminal_color_scheme (string — a TerminalColorScheme enum name, e.g. HAVEN, DRACULA, NORD, GRUVBOX; case-insensitive), terminal_auto_switch_scheme (bool — when true the active scheme follows system light/dark via the light/dark keys), terminal_light_color_scheme (string scheme name), terminal_dark_color_scheme (string scheme name), terminal_background_opacity (float 0.0..1.0 — below 1.0 the terminal renders over the device wallpaper), terminal_inline_images (string — TerminalInlineImages enum name #583: \"OFF\" renders nothing, \"ASK\" (default) shows a consent dialog per image, \"ALWAYS\" renders directly), terminal_shortcut_toolbar (string — TerminalShortcutToolbar enum name #870: \"SHOW\" (default) always shows the extra key rows, \"AUTO\" hides them while a physical keyboard is attached, \"HIDE\" always hides them; a slim reveal handle brings them back per session), terminal_locale (string, e.g. zh_CN.UTF-8 — exported to local terminal sessions as LANG/LC_ALL; glibc distros need the locale generated first), mcp_tunnel_endpoint_profile_id (string SSH profile id, empty to clear), mcp_wireguard_enabled (bool), mcp_lan_bind_enabled (bool — also bind the device Wi-Fi/LAN address for direct same-network reach), mcp_wireguard_tunnel_config_id (string tunnel config id the MCP server keeps up as its WG carrier, empty to clear), usb_guest_exposure_enabled (bool — master gate for usb_attach_to_guest), gps_guest_exposure_enabled (bool — master gate for attach_gps_to_guest), notify_guest_exposure_enabled (bool — master gate for attach_notify_to_guest, the guest → Android notification bridge #851; off by default), connection_logging_enabled (bool — audit-log connection lifecycle events to Settings → View connection log; off by default; enable before reproducing a connection issue, then read get_connection_log), verbose_logging_enabled (bool - per-session transport tracing, captured into each ConnectionLog entry's verboseLog; off by default. Needed AS WELL AS connection_logging_enabled: the RDP decode breakdown, the negotiated graphics capabilities and the discarded-bitmap detail exist nowhere else), gpu_use_venus (bool — experimental venus+zink GPU stack for accelerated desktops; off = virgl/virpipe), remap_low_ports (bool — #300 proot launch toggle: remap guest privileged ports +2000), share_storage_with_guest (bool — #301 proot launch toggle: mount /storage + /sdcard into the local guest; default on), bind_android_system (bool — #304 proot launch toggle: bind Android's read-only /system, /vendor, /apex, /product, /system_ext, /odm into the guest so it can run Android native binaries like getprop/toybox; default off, exposes device internals), proot_engine (string - #573: container engine for arm64 local Linux sessions; \"proot\" (default) or \"chroot-ng\" (seccomp SIGSYS, ptrace-free; falls back to proot when foreign-arch qemu, remap_low_ports, or --net-policy is active)), proot_dns_mode (string - #446: which resolvers the local Linux guest gets in /etc/resolv.conf. \"system\" (default) uses the network's own resolvers, \"public\" uses Google 8.8.8.8 + Cloudflare 1.1.1.1 (the old hardcoded pair), \"custom\" uses proot_dns_servers. Networks that block outbound port 53 to anything but their own resolver make \"public\" fail silently - package installs just hang), proot_dns_servers (string - comma/space separated IP literals for \"custom\"; hostnames are rejected because resolv.conf has no way to resolve them), toolbar_layout (string — the terminal keyboard toolbar as JSON: a 2-element array of rows, each row an array whose elements are either a built-in key id string (\"esc\", \"paste\", \"text_input\", \"arrow_up\", \"ctrl\", \"home\", … — see ToolbarKey) or a custom-key object {\"label\":\"…\",\"send\":\"…\"}; set validates against ToolbarLayout and replaces the WHOLE layout, so get_preference it first, edit, and write it back — e.g. add \"text_input\" to a row to surface the floating-text-input key), custom_desktop_command (string — the Custom (X11) desktop session command run at its next start; the command IS the session: when it exits the desktop stops, and a command that dies at startup surfaces its output in the desktop row's error state), update_check_enabled (bool — #578: look for a newer GitHub release when Haven opens, at most once an hour. Off by default. Turning it ON is what arms the launch-time path; check_for_update runs a check right now regardless)), update_check_last_run_ms (long epoch ms — set to 0 to CLEAR the once-an-hour throttle), update_check_last_notified_version (string — set to \"\" to CLEAR the already-told-you dedup). Those two exist so the launch path can be exercised for real: clear whichever gate you are testing, restart Haven, and watch checkOnLaunch run. check_for_update deliberately cannot substitute — it runs the on-demand check, which posts no notification and touches neither gate. Takes effect on the next local session/command. Returns { key, value }.",
+            description = "Write a Haven user preference. Whitelisted keys (and their types): terminal_scrollback_rows (int 100..25000), terminal_tap_to_position_cursor (bool), terminal_bell_notification (bool — #753, default true: post a notification naming the tab when a terminal rings BEL while Haven is backgrounded), terminal_font_size (int 8..32), terminal_horizontal_padding (int 0..24 dp — #745 horizontal margin around the terminal grid; the column count recalculates), mouse_input_enabled (bool), terminal_right_click (bool), terminal_tab_titles_follow_session (bool — tabs attached to tmux/zellij/screen show the session name instead of titles set by running programs), terminal_color_scheme (string — a TerminalColorScheme enum name, e.g. HAVEN, DRACULA, NORD, GRUVBOX; case-insensitive), terminal_auto_switch_scheme (bool — when true the active scheme follows system light/dark via the light/dark keys), terminal_light_color_scheme (string scheme name), terminal_dark_color_scheme (string scheme name), terminal_background_opacity (float 0.0..1.0 — below 1.0 the terminal renders over the device wallpaper), terminal_inline_images (string — TerminalInlineImages enum name #583: \"OFF\" renders nothing, \"ASK\" (default) shows a consent dialog per image, \"ALWAYS\" renders directly), terminal_shortcut_toolbar (string — TerminalShortcutToolbar enum name #870: \"SHOW\" (default) always shows the extra key rows, \"AUTO\" hides them while a physical keyboard is attached, \"HIDE\" always hides them; a slim reveal handle brings them back per session), terminal_locale (string, e.g. zh_CN.UTF-8 — exported to local terminal sessions as LANG/LC_ALL; glibc distros need the locale generated first), mcp_tunnel_endpoint_profile_id (string SSH profile id, empty to clear), mcp_wireguard_enabled (bool), mcp_lan_bind_enabled (bool — also bind the device Wi-Fi/LAN address for direct same-network reach), mcp_wireguard_tunnel_config_id (string tunnel config id the MCP server keeps up as its WG carrier, empty to clear), usb_guest_exposure_enabled (bool — master gate for usb_attach_to_guest), gps_guest_exposure_enabled (bool — master gate for attach_gps_to_guest), notify_guest_exposure_enabled (bool — master gate for attach_notify_to_guest, the guest → Android notification bridge #851; off by default), connection_logging_enabled (bool — audit-log connection lifecycle events to Settings → View connection log; off by default; enable before reproducing a connection issue, then read get_connection_log), verbose_logging_enabled (bool - per-session transport tracing, captured into each ConnectionLog entry's verboseLog; off by default. Needed AS WELL AS connection_logging_enabled: the RDP decode breakdown, the negotiated graphics capabilities and the discarded-bitmap detail exist nowhere else), gpu_use_venus (bool — experimental venus+zink GPU stack for accelerated desktops; off = virgl/virpipe), remap_low_ports (bool — #300 proot launch toggle: remap guest privileged ports +2000), share_storage_with_guest (bool — #301 proot launch toggle: mount /storage + /sdcard into the local guest; default on), bind_android_system (bool — #304 proot launch toggle: bind Android's read-only /system, /vendor, /apex, /product, /system_ext, /odm into the guest so it can run Android native binaries like getprop/toybox; default off, exposes device internals), proot_engine (string - #573: container engine for arm64 local Linux sessions; \"proot\" (default) or \"chroot-ng\" (seccomp SIGSYS, ptrace-free; falls back to proot when foreign-arch qemu, remap_low_ports, or --net-policy is active)), proot_dns_mode (string - #446: which resolvers the local Linux guest gets in /etc/resolv.conf. \"system\" (default) uses the network's own resolvers, \"public\" uses Google 8.8.8.8 + Cloudflare 1.1.1.1 (the old hardcoded pair), \"custom\" uses proot_dns_servers. Networks that block outbound port 53 to anything but their own resolver make \"public\" fail silently - package installs just hang), proot_dns_servers (string - comma/space separated IP literals for \"custom\"; hostnames are rejected because resolv.conf has no way to resolve them), toolbar_layout (string — the terminal keyboard toolbar as JSON: a 2-element array of rows, each row an array whose elements are either a built-in key id string (\"esc\", \"paste\", \"text_input\", \"arrow_up\", \"ctrl\", \"home\", … — see ToolbarKey) or a custom-key object {\"label\":\"…\",\"send\":\"…\"}; set validates against ToolbarLayout and replaces the WHOLE layout, so get_preference it first, edit, and write it back — e.g. add \"text_input\" to a row to surface the floating-text-input key), custom_desktop_command (string — the Custom (X11) desktop session command run at its next start; the command IS the session: when it exits the desktop stops, and a command that dies at startup surfaces its output in the desktop row's error state), proxy_bypass_rules (string — #966 newline-separated IP, CIDR, hostname, wildcard `*.local`, or `host:port` rules that connect directly instead of through a profile proxy, tunnel, or SSH -D SOCKS5 forward), update_check_enabled (bool — #578: look for a newer GitHub release when Haven opens, at most once an hour. Off by default. Turning it ON is what arms the launch-time path; check_for_update runs a check right now regardless)), update_check_last_run_ms (long epoch ms — set to 0 to CLEAR the once-an-hour throttle), update_check_last_notified_version (string — set to \"\" to CLEAR the already-told-you dedup). Those two exist so the launch path can be exercised for real: clear whichever gate you are testing, restart Haven, and watch checkOnLaunch run. check_for_update deliberately cannot substitute — it runs the on-demand check, which posts no notification and touches neither gate. Takes effect on the next local session/command. Returns { key, value }.",
             inputSchema = objectSchema {
                 string("key", "Preference key (see whitelist).", required = true)
                 property("value", JSONObject().put("description", "New value. Type must match the key's type — int for the *_rows / *_size keys, bool for the rest."), required = true)
@@ -2284,6 +2288,7 @@ class McpTools private constructor(
             container = args.optString("container").ifEmpty { null },
             videoEncoder = args.optString("videoEncoder").ifEmpty { null },
             audioEncoder = args.optString("audioEncoder").ifEmpty { null },
+            useGuestFfmpeg = if (args.has("useGuestFfmpeg")) args.optBoolean("useGuestFfmpeg") else null,
         )
         val delivered = agentUiCommandBus.emit(command)
         return JSONObject().apply {
@@ -2293,6 +2298,7 @@ class McpTools private constructor(
             put("container", command.container ?: JSONObject.NULL)
             put("videoEncoder", command.videoEncoder ?: JSONObject.NULL)
             put("audioEncoder", command.audioEncoder ?: JSONObject.NULL)
+            put("useGuestFfmpeg", command.useGuestFfmpeg ?: JSONObject.NULL)
         }
     }
 
@@ -2356,6 +2362,21 @@ class McpTools private constructor(
     private fun playFile(args: JSONObject): JSONObject {
         val url = args.optString("url").ifEmpty {
             throw McpError(-32602, "Missing required argument: url")
+        }
+        val inApp = args.optBoolean("inApp", false)
+        if (inApp) {
+            val fileName = args.optString("fileName", "").ifEmpty { null }
+            val command = sh.haven.core.data.agent.AgentUiCommand.PlayVideoInApp(
+                url = url,
+                fileName = fileName,
+            )
+            val delivered = agentUiCommandBus.emit(command)
+            return JSONObject().apply {
+                put("dispatched", delivered)
+                put("inApp", true)
+                put("url", url)
+                put("fileName", fileName ?: JSONObject.NULL)
+            }
         }
         val explicitMime = args.optString("mimeType", "").ifEmpty { null }
         val resolvedMime = explicitMime ?: run {
@@ -3192,6 +3213,8 @@ class McpTools private constructor(
         // an agent can set a command and exercise the desktop lifecycle
         // (including crash-surfacing) without the GUI.
         "custom_desktop_command",
+        // #966: per-address proxy/tunnel/SSH -D bypass list.
+        "proxy_bypass_rules",
         // #578 opt-in update check. MCP-drivable because it was not: verifying
         // the launch-time path meant driving Settings by hand and reading
         // logcat, when the toggle is the one input the whole flow hangs off.
@@ -3289,6 +3312,7 @@ class McpTools private constructor(
             "proot_dns_mode" -> prootManager.dnsMode.id
             "proot_dns_servers" -> prootManager.dnsServers
             "custom_desktop_command" -> preferencesRepository.customDesktopCommand.first()
+            "proxy_bypass_rules" -> preferencesRepository.proxyBypassRules.first()
             "update_check_enabled" -> preferencesRepository.updateCheckEnabled.first()
             "update_check_last_run_ms" -> preferencesRepository.updateCheckLastRunMs.first()
             "update_check_last_notified_version" ->
@@ -3445,6 +3469,11 @@ class McpTools private constructor(
                 val raw = (rawValue as? String)
                     ?: throw McpError(-32602, "value must be a string for $key")
                 preferencesRepository.setCustomDesktopCommand(raw)
+            }
+            "proxy_bypass_rules" -> {
+                val raw = (rawValue as? String)
+                    ?: throw McpError(-32602, "value must be a newline-separated string for $key")
+                preferencesRepository.setProxyBypassRules(raw)
             }
         }
         return JSONObject().apply {
@@ -5359,43 +5388,7 @@ class McpTools private constructor(
     }
 
     private suspend fun convertFile(args: JSONObject): JSONObject = withContext(Dispatchers.IO) {
-        val sourceUrl = args.optString("sourceUrl").ifEmpty {
-            throw McpError(-32602, "Missing required argument: sourceUrl")
-        }
-        val container = args.optString("container").ifEmpty {
-            throw McpError(-32602, "Missing required argument: container")
-        }
-        val videoEncoder = args.optString("videoEncoder", "copy").ifEmpty { "copy" }
-        val audioEncoder = args.optString("audioEncoder", "copy").ifEmpty { "copy" }
-        if (!ffmpegExecutor.isAvailable()) {
-            throw McpError(-32603, "ffmpeg is not available in this build")
-        }
-        val outputDir = File(context.cacheDir, "agent-convert").apply { mkdirs() }
-        val outputName = args.optString("outputName", "").ifEmpty {
-            "agent-convert-${System.currentTimeMillis()}"
-        }
-        val outputFile = File(outputDir, "$outputName.$container")
-        val cmd = TranscodeCommand(input = sourceUrl, output = outputFile.absolutePath)
-            .videoCodec(videoEncoder)
-            .audioCodec(audioEncoder)
-            .build()
-        val started = System.currentTimeMillis()
-        val result = ffmpegExecutor.execute(cmd)
-        val elapsedMs = System.currentTimeMillis() - started
-        if (result.exitCode != 0) {
-            // Surface the last few stderr lines so the agent can react
-            // to common failures (codec missing, source unreachable).
-            val tail = result.stderr.lineSequence().toList().takeLast(8).joinToString("\n")
-            throw McpError(-32603, "ffmpeg exit ${result.exitCode}: $tail")
-        }
-        JSONObject().apply {
-            put("outputPath", outputFile.absolutePath)
-            put("sizeBytes", outputFile.length())
-            put("durationMs", elapsedMs)
-            put("container", container)
-            put("videoEncoder", videoEncoder)
-            put("audioEncoder", audioEncoder)
-        }
+        runAgentMediaConvert(context, ffmpegExecutor, prootManager, args)
     }
 
     companion object {

@@ -1879,8 +1879,15 @@ fun SftpScreen(
         }
         val guestFfmpegState by viewModel.guestFfmpegState.collectAsState()
         val bundledFfmpeg = viewModel.bundledFfmpegAvailable
-        var useGuestFfmpeg by remember(entry.path, bundledFfmpeg, guestFfmpegState.ready) {
-            mutableStateOf(!bundledFfmpeg && guestFfmpegState.ready)
+        var useGuestFfmpeg by remember(entry.path, bundledFfmpeg, guestFfmpegState.ready, agentPrefill?.useGuestFfmpeg) {
+            val requested = agentPrefill?.useGuestFfmpeg
+            mutableStateOf(
+                when {
+                    requested == true && guestFfmpegState.ready -> true
+                    requested == false && bundledFfmpeg -> false
+                    else -> !bundledFfmpeg && guestFfmpegState.ready
+                },
+            )
         }
 
         AlertDialog(

@@ -416,7 +416,14 @@ class SftpViewModel @Inject constructor(
                                 container = command.container,
                                 videoEncoder = command.videoEncoder,
                                 audioEncoder = command.audioEncoder,
+                                useGuestFfmpeg = command.useGuestFfmpeg,
                             ),
+                        )
+                    }
+                    is sh.haven.core.data.agent.AgentUiCommand.PlayVideoInApp -> {
+                        openInAppPlayerUrl(
+                            url = command.url,
+                            fileName = command.fileName,
                         )
                     }
                     is sh.haven.core.data.agent.AgentUiCommand.OpenSharedVideoConvert -> {
@@ -774,6 +781,7 @@ class SftpViewModel @Inject constructor(
         val container: String? = null,
         val videoEncoder: String? = null,
         val audioEncoder: String? = null,
+        val useGuestFfmpeg: Boolean? = null,
     )
     private val _convertDialogPrefill = MutableStateFlow<ConvertDialogPrefill?>(null)
     val convertDialogPrefill: StateFlow<ConvertDialogPrefill?> = _convertDialogPrefill.asStateFlow()
@@ -1698,6 +1706,25 @@ class SftpViewModel @Inject constructor(
      * automatically starts [hlsStreamServer] (`localOnly = true`) and switches
      * the same player to `http://127.0.0.1:<port>/stream.m3u8`.
      */
+    fun openInAppPlayerUrl(url: String, fileName: String? = null) {
+        val trimmed = url.trim()
+        if (trimmed.isEmpty()) return
+        releaseVideoPlayerResources()
+        ++videoPlayerSessionId
+        videoPlayerEntry = null
+        videoPlayerDirectInput = trimmed
+        videoPlayerPublishedUrlPath = null
+        val resolvedName = fileName?.takeIf { it.isNotBlank() }
+            ?: trimmed.substringBefore('?').substringAfterLast('/').ifBlank { trimmed }
+        _videoPlayer.value = sh.haven.feature.preview.video.VideoPlayerUiState(
+            fileName = resolvedName,
+            sourceUri = sh.haven.feature.preview.video.MediaPlaybackPolicy.toPlayableUriString(trimmed),
+            loading = false,
+            backend = sh.haven.feature.preview.video.PlaybackBackend.DIRECT,
+            hlsFallbackAvailable = ffmpegExecutor.isAvailable(),
+        )
+    }
+
     fun openInAppPlayer(entry: SftpEntry) {
         if (entry.isDirectory) return
         releaseVideoPlayerResources()

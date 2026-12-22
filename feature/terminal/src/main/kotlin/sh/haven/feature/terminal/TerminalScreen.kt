@@ -2867,14 +2867,18 @@ private fun TerminalPaneHost(
         onPauseOrDispose {}
     }
 
-    val doPaste: () -> Unit = {
+    val pasteFromClipboard: () -> String? = {
         val text = realClipboard.getText()?.text
-        if (!text.isNullOrEmpty()) {
+        if (text.isNullOrEmpty()) {
+            null
+        } else {
             tab.sendInput(
                 bracketPasteWrap(text, isBracketPaste).toByteArray(),
             )
+            text
         }
     }
+    val doPaste: () -> Unit = { pasteFromClipboard() }
     val pasteShortcut: (() -> Unit)? = if (interceptCtrlShiftV) doPaste else null
 
     val muxPaneState by tab.oscHandler.muxPaneState.collectAsState()
@@ -2909,7 +2913,7 @@ private fun TerminalPaneHost(
                 focusRequester = focusRequester,
                 modifierManager = modifierManager,
                 onPasteShortcut = pasteShortcut,
-                onPasteRequest = doPaste,
+                onPasteRequest = pasteFromClipboard,
                 onSelectionControllerAvailable = {
                     localSelectionController = it
                     selectionControllers[tab.sessionId] = it

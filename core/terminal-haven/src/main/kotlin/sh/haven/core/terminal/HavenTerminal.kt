@@ -58,7 +58,7 @@ fun HavenTerminal(
     /** See Terminal's scrollQuantumMultiplier — >1 = coarser swipe-to-key steps (#524). */
     scrollQuantumMultiplier: Float = 1f,
     onPasteShortcut: (() -> Unit)? = null,
-    onPasteRequest: (() -> Unit)? = null,
+    onPasteRequest: (() -> String?)? = null,
     keyboardMode: HavenKeyboardMode = HavenKeyboardMode.Secure,
     tapToPositionCursorOnPrompt: Boolean = false,
     onScrollControllerAvailable: ((org.connectbot.terminal.ScrollController) -> Unit)? = null,

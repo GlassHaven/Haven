@@ -679,4 +679,7 @@ Jeder bereits in Haven gespeicherte private Schlüssel muss erneut importiert od
     <string name="settings_proxy_bypass_subtitle_empty">Keine Ausnahmen — Datenverkehr nutzt den konfigurierten Proxy oder Tunnel</string>
     <string name="settings_proxy_bypass_subtitle_count">%1$d Regel(n) verbinden direkt</string>
     <string name="settings_proxy_bypass_help">Hier eingetragene Adressen (eine pro Zeile) verbinden direkt statt über Proxy, Tunnel oder SSH -D SOCKS5. Unterstützt IP, CIDR, Hostname, Wildcard (*.local) und optional :port.</string>
+    <string name="settings_agent_suppressed_egress_title">Unterdrückte Egress-Hosts</string>
+    <string name="settings_agent_suppressed_egress_count">%1$d unterdrückt</string>
+    <string name="settings_agent_suppressed_egress_unmute">Aufheben</string>
 </resources>

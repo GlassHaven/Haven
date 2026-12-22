@@ -683,4 +683,7 @@
     <string name="settings_proxy_bypass_subtitle_empty">لا توجد استثناءات — تمر حركة المرور عبر الوكيل أو النفق المحدد</string>
     <string name="settings_proxy_bypass_subtitle_count">تتصل %1$d قاعدة مباشرة</string>
     <string name="settings_proxy_bypass_help">تتصل العناوين المدرجة هنا (سطر لكل عنوان) مباشرة بدلاً من المرور عبر الوكيل أو النفق أو منفذ SOCKS5 (-D). يدعم IP وCIDR واسم المضيف و(*.local) والمنفذ الاختياري :port.</string>
+    <string name="settings_agent_suppressed_egress_title">مضيفو الخروج المكتومون</string>
+    <string name="settings_agent_suppressed_egress_count">تم كتم %1$d</string>
+    <string name="settings_agent_suppressed_egress_unmute">إلغاء الكتم</string>
 </resources>

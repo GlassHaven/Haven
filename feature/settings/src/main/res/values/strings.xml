@@ -724,4 +724,7 @@ Every private key already stored in Haven will need to be imported or generated 
     <string name="settings_proxy_bypass_subtitle_empty">No exclusions — routed traffic uses the configured proxy or tunnel</string>
     <string name="settings_proxy_bypass_subtitle_count">%1$d rule(s) connect directly</string>
     <string name="settings_proxy_bypass_help">Addresses listed here (one per line) connect directly instead of going through a profile proxy, tunnel, or SSH -D SOCKS5 forward. Supports IP, CIDR, hostname, wildcard (*.local), and optional :port.</string>
+    <string name="settings_agent_suppressed_egress_title">Suppressed egress hosts</string>
+    <string name="settings_agent_suppressed_egress_count">%1$d suppressed</string>
+    <string name="settings_agent_suppressed_egress_unmute">Unmute</string>
 </resources>

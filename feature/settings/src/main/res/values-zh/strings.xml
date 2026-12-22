@@ -677,4 +677,7 @@ Haven 中已存储的每一个私钥都需要重新导入或生成。它们已�
     <string name="settings_proxy_bypass_subtitle_empty">无排除规则 — 流量通过已配置的代理或隧道转发</string>
     <string name="settings_proxy_bypass_subtitle_count">%1$d 条规则直连</string>
     <string name="settings_proxy_bypass_help">此处列出的地址（每行一条）将直接连接，不经过代理、隧道或 SSH -D SOCKS5 转发。支持 IP、CIDR、主机名、通配符（*.local）以及可选的 :port。</string>
+    <string name="settings_agent_suppressed_egress_title">已静默的出站主机</string>
+    <string name="settings_agent_suppressed_egress_count">已抑制 %1$d 次</string>
+    <string name="settings_agent_suppressed_egress_unmute">取消静默</string>
 </resources>

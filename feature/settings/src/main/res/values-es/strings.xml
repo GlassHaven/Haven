@@ -679,4 +679,7 @@ Cada clave privada ya almacenada en Haven deberá importarse o generarse de nuev
     <string name="settings_proxy_bypass_subtitle_empty">Sin exclusiones — el tráfico usa el proxy o túnel configurado</string>
     <string name="settings_proxy_bypass_subtitle_count">%1$d regla(s) se conectan directamente</string>
     <string name="settings_proxy_bypass_help">Las direcciones indicadas aquí (una por línea) se conectan directamente en lugar de pasar por un proxy, túnel o reenvío SOCKS5 SSH -D. Admite IP, CIDR, nombre de host, comodín (*.local) y :port opcional.</string>
+    <string name="settings_agent_suppressed_egress_title">Hosts de salida silenciados</string>
+    <string name="settings_agent_suppressed_egress_count">%1$d silenciados</string>
+    <string name="settings_agent_suppressed_egress_unmute">Reactivar</string>
 </resources>

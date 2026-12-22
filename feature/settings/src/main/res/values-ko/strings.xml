@@ -678,4 +678,7 @@ Haven에 이미 저장된 모든 개인 키는 다시 가져오거나 생성해�
     <string name="settings_proxy_bypass_subtitle_empty">예외 없음 — 구성된 프록시 또는 터널 사용</string>
     <string name="settings_proxy_bypass_subtitle_count">%1$d개 규칙이 직접 연결됨</string>
     <string name="settings_proxy_bypass_help">여기에 나열된 주소(한 줄에 하나)는 프록시, 터널 또는 SSH -D SOCKS5 포워딩 대신 직접 연결됩니다. IP, CIDR, 호스트 이름, 와일드카드(*.local) 및 선택적 :port를 지원합니다.</string>
+    <string name="settings_agent_suppressed_egress_title">억제된 외부 호스트</string>
+    <string name="settings_agent_suppressed_egress_count">%1$d회 억제됨</string>
+    <string name="settings_agent_suppressed_egress_unmute">음소거 해제</string>
 </resources>

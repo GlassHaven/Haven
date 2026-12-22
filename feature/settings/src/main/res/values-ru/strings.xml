@@ -681,4 +681,7 @@
     <string name="settings_proxy_bypass_subtitle_empty">Без исключений — трафик идёт через настроенный прокси или туннель</string>
     <string name="settings_proxy_bypass_subtitle_count">Напрямую: %1$d правил(а)</string>
     <string name="settings_proxy_bypass_help">Указанные здесь адреса (по одному на строку) подключаются напрямую в обход прокси, туннеля и SSH -D SOCKS5. Поддерживаются IP, CIDR, домены, маски (*.local) и необязательный :port.</string>
+    <string name="settings_agent_suppressed_egress_title">Заглушённые внешние хосты</string>
+    <string name="settings_agent_suppressed_egress_count">Подавлено: %1$d</string>
+    <string name="settings_agent_suppressed_egress_unmute">Разблокировать</string>
 </resources>

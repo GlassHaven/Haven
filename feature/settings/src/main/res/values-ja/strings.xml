@@ -678,4 +678,7 @@ Haven にすでに保存されているすべての秘密鍶は、再びイン�
     <string name="settings_proxy_bypass_subtitle_empty">除外なし — 設定されたプロキシまたはトンネルを使用</string>
     <string name="settings_proxy_bypass_subtitle_count">%1$d 件のルールが直接接続</string>
     <string name="settings_proxy_bypass_help">ここに記載したアドレス（1行に1件）は、プロキシ・トンネル・SSH -D SOCKS5 を経由せず直接接続します。IP、CIDR、ホスト名、ワイルドカード（*.local）、任意の :port に対応します。</string>
+    <string name="settings_agent_suppressed_egress_title">抑制中の外部接続先</string>
+    <string name="settings_agent_suppressed_egress_count">%1$d 件を抑制</string>
+    <string name="settings_agent_suppressed_egress_unmute">解除</string>
 </resources>

@@ -333,6 +333,15 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
+    /** Live per-`host:port` count of cooldown- or flood-suppressed egress attempts (#984). */
+    val egressSuppressedCounts: StateFlow<Map<String, Int>> =
+        agentConsentManager.egressSuppressedCounts
+
+    /** Clear cooldown and flood mute for a single suppressed `host:port` (#984). */
+    fun unmuteEgressHost(hostKey: String) {
+        viewModelScope.launch { agentConsentManager.unmuteEgressHost(hostKey) }
+    }
+
     /** Paired MCP clients (clientInfo.name), sorted for stable display. */
     val mcpAllowedClients: StateFlow<List<String>> = preferencesRepository.mcpAllowedClients
         .map { it.sorted() }

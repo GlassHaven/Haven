@@ -585,5 +585,8 @@
     <string name="settings_proxy_bypass_subtitle_empty">Без изузетака — саобраћај користи подешени прокси или тунел</string>
     <string name="settings_proxy_bypass_subtitle_count">%1$d правила се повезују директно</string>
     <string name="settings_proxy_bypass_help">Адресе наведене овде (једна по реду) повезују се директно уместо преко проксија, тунела или SSH -D SOCKS5 прослеђивања. Подржава IP, CIDR, име домаћина, џокер (*.local) и опциони :port.</string>
+    <string name="settings_agent_suppressed_egress_title">Утишани излазни хостови</string>
+    <string name="settings_agent_suppressed_egress_count">Утишано: %1$d</string>
+    <string name="settings_agent_suppressed_egress_unmute">Укључи</string>
 </resources>
 

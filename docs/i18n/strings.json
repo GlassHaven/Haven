@@ -46931,6 +46931,68 @@
       "sr": "Адресе наведене овде (једна по реду) повезују се директно уместо преко проксија, тунела или SSH -D SOCKS5 прослеђивања. Подржава IP, CIDR, име домаћина, џокер (*.local) и опциони :port.",
       "zh": "此处列出的地址（每行一条）将直接连接，不经过代理、隧道或 SSH -D SOCKS5 转发。支持 IP、CIDR、主机名、通配符（*.local）以及可选的 :port。"
      }
+    },
+    {
+     "name": "settings_agent_suppressed_egress_title",
+     "en": "Suppressed egress hosts",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "مضيفو الخروج المكتومون",
+      "bn": "দমন করা ইগ্রেস হোস্ট",
+      "de": "Unterdrückte Egress-Hosts",
+      "es": "Hosts de salida silenciados",
+      "fr": "Hôtes sortants masqués",
+      "hi": "दबाए गए इग्रेस होस्ट",
+      "ja": "抑制中の外部接続先",
+      "ko": "억제된 외부 호스트",
+      "pt": "Hosts de saída silenciados",
+      "ru": "Заглушённые внешние хосты",
+      "sr": "Утишани излазни хостови",
+      "zh": "已静默的出站主机"
+     }
+    },
+    {
+     "name": "settings_agent_suppressed_egress_count",
+     "en": "%1$d suppressed",
+     "comment": "Offline user guide (#833)",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "تم كتم %1$d",
+      "bn": "%1$dটি দমন করা হয়েছে",
+      "de": "%1$d unterdrückt",
+      "es": "%1$d silenciados",
+      "fr": "%1$d masqués",
+      "hi": "%1$d दबाए गए",
+      "ja": "%1$d 件を抑制",
+      "ko": "%1$d회 억제됨",
+      "pt": "%1$d suprimidos",
+      "ru": "Подавлено: %1$d",
+      "sr": "Утишано: %1$d",
+      "zh": "已抑制 %1$d 次"
+     }
+    },
+    {
+     "name": "settings_agent_suppressed_egress_unmute",
+     "en": "Unmute",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "إلغاء الكتم",
+      "bn": "আনমিউট",
+      "de": "Aufheben",
+      "es": "Reactivar",
+      "fr": "Réactiver",
+      "hi": "अनम्यूट",
+      "ja": "解除",
+      "ko": "음소거 해제",
+      "pt": "Reativar",
+      "ru": "Разблокировать",
+      "sr": "Укључи",
+      "zh": "取消静默"
+     }
     }
    ]
   },

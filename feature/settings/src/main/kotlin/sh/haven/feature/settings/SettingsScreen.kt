@@ -205,6 +205,7 @@ fun SettingsScreen(
     val sessionManager by viewModel.sessionManager.collectAsState()
     val defaultAddressFamily by viewModel.defaultAddressFamily.collectAsState()
     val proxyBypassRules by viewModel.proxyBypassRules.collectAsState()
+    val egressSuppressedCounts by viewModel.egressSuppressedCounts.collectAsState()
     val colorScheme by viewModel.terminalColorScheme.collectAsState()
     val autoSwitchColorScheme by viewModel.terminalAutoSwitchScheme.collectAsState()
     val applySchemePalette by viewModel.terminalApplySchemePalette.collectAsState()
@@ -1832,6 +1833,60 @@ fun SettingsScreen(
                     Toast.makeText(context, agentAllowsClearedMsg, Toast.LENGTH_SHORT).show()
                 },
             )
+            if (egressSuppressedCounts.isNotEmpty()) {
+                val sortedSuppressed = remember(egressSuppressedCounts) {
+                    egressSuppressedCounts.entries.sortedWith(
+                        compareByDescending<Map.Entry<String, Int>> { it.value }.thenBy { it.key },
+                    )
+                }
+                androidx.compose.material3.Surface(
+                    color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f),
+                    shape = MaterialTheme.shapes.medium,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 6.dp),
+                ) {
+                    Column(
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                        modifier = Modifier.padding(12.dp),
+                    ) {
+                        Text(
+                            text = stringResource(R.string.settings_agent_suppressed_egress_title),
+                            style = MaterialTheme.typography.labelLarge,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        for ((hostKey, count) in sortedSuppressed) {
+                            Row(
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                                modifier = Modifier.fillMaxWidth(),
+                            ) {
+                                Column(modifier = Modifier.weight(1f)) {
+                                    Text(
+                                        text = hostKey,
+                                        style = MaterialTheme.typography.bodySmall.copy(
+                                            fontFamily = FontFamily.Monospace,
+                                        ),
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                    Text(
+                                        text = stringResource(
+                                            R.string.settings_agent_suppressed_egress_count,
+                                            count,
+                                        ),
+                                        style = MaterialTheme.typography.labelSmall,
+                                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                }
+                                TextButton(onClick = { viewModel.unmuteEgressHost(hostKey) }) {
+                                    Text(stringResource(R.string.settings_agent_suppressed_egress_unmute))
+                                }
+                            }
+                        }
+                    }
+                }
+            }
         }
 
         }

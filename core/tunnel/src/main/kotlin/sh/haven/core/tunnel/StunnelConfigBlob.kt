@@ -88,6 +88,47 @@ enum class StunnelTrustMode {
 }
 
 /**
+ * Client certificate (mTLS) authentication mode for a client-mode `stunnel`
+ * tunnel (#954).
+ */
+enum class StunnelClientAuthMode {
+    /** Do not present a client certificate (default). */
+    NONE,
+
+    /**
+     * Present a private key + certificate chain stored in the Android system
+     * `KeyChain` (selected via `KeyChain.choosePrivateKeyAlias` and referenced
+     * by [StunnelConfigBlob.clientKeyChainAlias]).
+     */
+    KEYCHAIN,
+
+    /**
+     * Present an imported PKCS#12 (`.p12` / `.pfx`) bundle stored inside this
+     * encrypted-at-rest [StunnelConfigBlob] ([StunnelConfigBlob.clientP12Base64]
+     * + optional [StunnelConfigBlob.clientP12Password]).
+     */
+    PKCS12,
+    ;
+
+    companion object {
+        fun fromStorage(raw: String?): StunnelClientAuthMode =
+            when (raw?.trim()?.uppercase()) {
+                "KEYCHAIN", "ANDROID_KEYCHAIN" -> KEYCHAIN
+                "PKCS12", "P12", "PFX" -> PKCS12
+                else -> NONE
+            }
+
+        fun parseStrict(raw: String?): StunnelClientAuthMode? =
+            when (raw?.trim()?.uppercase().orEmpty()) {
+                "", "NONE" -> NONE
+                "KEYCHAIN", "ANDROID_KEYCHAIN" -> KEYCHAIN
+                "PKCS12", "P12", "PFX" -> PKCS12
+                else -> null
+            }
+    }
+}
+
+/**
  * Encrypted-at-rest JSON payload stored in
  * [sh.haven.core.data.db.entities.TunnelConfig.configText] for
  * [sh.haven.core.data.db.entities.TunnelConfigType.STUNNEL] (#937).
@@ -125,6 +166,14 @@ data class StunnelConfigBlob(
     val underlayTunnelId: String = "",
     /** Optional physical Android network (`WIFI`, `CELLULAR`, `ETHERNET`) for direct outbound TLS sockets (#876). */
     val underlayNetwork: String = "",
+    /** Client certificate (mTLS) mode (#954). */
+    val clientAuthMode: StunnelClientAuthMode = StunnelClientAuthMode.NONE,
+    /** Selected Android `KeyChain` alias when [clientAuthMode] == [StunnelClientAuthMode.KEYCHAIN]. */
+    val clientKeyChainAlias: String = "",
+    /** Base64-encoded PKCS#12 (`.p12`/`.pfx`) bytes when [clientAuthMode] == [StunnelClientAuthMode.PKCS12]. */
+    val clientP12Base64: String = "",
+    /** Optional password for [clientP12Base64] (stored inside the Tink-encrypted tunnel blob). */
+    val clientP12Password: String = "",
 ) {
     /**
      * TLS `server_name` (SNI) value to send in `ClientHello`, or `""` when connecting
@@ -166,6 +215,18 @@ data class StunnelConfigBlob(
             if (proxyPassword.isNotEmpty()) put("proxyPassword", proxyPassword)
             if (underlayTunnelId.isNotBlank()) put("underlayTunnelId", underlayTunnelId.trim())
             if (underlayNetwork.isNotBlank()) put("underlayNetwork", underlayNetwork.trim())
+            if (clientAuthMode != StunnelClientAuthMode.NONE) {
+                put("clientAuthMode", clientAuthMode.name)
+                if (clientAuthMode == StunnelClientAuthMode.KEYCHAIN && clientKeyChainAlias.isNotBlank()) {
+                    put("clientKeyChainAlias", clientKeyChainAlias.trim())
+                }
+                if (clientAuthMode == StunnelClientAuthMode.PKCS12 && clientP12Base64.isNotBlank()) {
+                    put("clientP12Base64", clientP12Base64.trim())
+                    if (clientP12Password.isNotEmpty()) {
+                        put("clientP12Password", clientP12Password)
+                    }
+                }
+            }
         }
         return json.toString().toByteArray(Charsets.UTF_8)
     }
@@ -205,6 +266,12 @@ data class StunnelConfigBlob(
                     underlayNetwork = UnderlayNetworkPreference.fromStorage(
                         json.optString("underlayNetwork", ""),
                     ).storageValue,
+                    clientAuthMode = StunnelClientAuthMode.fromStorage(
+                        json.optString("clientAuthMode", "NONE"),
+                    ),
+                    clientKeyChainAlias = json.optString("clientKeyChainAlias", "").trim(),
+                    clientP12Base64 = json.optString("clientP12Base64", "").trim(),
+                    clientP12Password = json.optString("clientP12Password", ""),
                 )
             } catch (_: Throwable) {
                 null

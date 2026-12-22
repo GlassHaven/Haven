@@ -141,4 +141,17 @@
     <string name="tunnel_stunnel_testing">TLS পরীক্ষা হচ্ছে…</string>
     <string name="tunnel_stunnel_proxy_user_label">আপস্ট্রিম প্রক্সি ইউজারনেম (ঐচ্ছিক)</string>
     <string name="tunnel_stunnel_proxy_pass_label">আপস্ট্রিম প্রক্সি পাসওয়ার্ড (ঐচ্ছিক)</string>
+    <string name="tunnel_stunnel_client_auth_label">ক্লায়েন্ট সার্টিফিকেট (mTLS)</string>
+    <string name="tunnel_stunnel_client_auth_none">কোনোটিই নয়</string>
+    <string name="tunnel_stunnel_client_auth_keychain">Android KeyChain</string>
+    <string name="tunnel_stunnel_client_auth_pkcs12">.p12 / .pfx ফাইল আমদানি করুন</string>
+    <string name="tunnel_stunnel_client_keychain_pick">KeyChain থেকে সার্টিফিকেট বাছাই করুন…</string>
+    <string name="tunnel_stunnel_client_keychain_selected">নির্বাচিত অ্যালিয়াস: %1$s</string>
+    <string name="tunnel_stunnel_client_keychain_none">কোনো KeyChain সার্টিফিকেট নির্বাচিত নয়</string>
+    <string name="tunnel_stunnel_client_p12_import">.p12 / .pfx সার্টিফিকেট আমদানি করুন…</string>
+    <string name="tunnel_stunnel_client_p12_loaded">PKCS#12 লোড হয়েছে (%1$s)</string>
+    <string name="tunnel_stunnel_client_p12_locked">PKCS#12 লোড হয়েছে, আনলক করতে পাসওয়ার্ড দিন</string>
+    <string name="tunnel_stunnel_client_p12_none">কোনো .p12 / .pfx ফাইল আমদানি করা হয়নি</string>
+    <string name="tunnel_stunnel_client_p12_pass_label">PKCS#12 পাসওয়ার্ড (ঐচ্ছিক)</string>
+    <string name="tunnel_stunnel_client_p12_too_large">সার্টিফিকেট ফাইল ২৫৬ KiB সীমা অতিক্রম করেছে</string>
 </resources>

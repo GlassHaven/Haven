@@ -150,4 +150,17 @@
     <string name="tunnel_stunnel_testing">TLS जाँचा जा रहा है…</string>
     <string name="tunnel_stunnel_proxy_user_label">अपस्ट्रीम प्रॉक्सी यूज़रनेम (वैकल्पिक)</string>
     <string name="tunnel_stunnel_proxy_pass_label">अपस्ट्रीम प्रॉक्सी पासवर्ड (वैकल्पिक)</string>
+    <string name="tunnel_stunnel_client_auth_label">क्लाइंट प्रमाणपत्र (mTLS)</string>
+    <string name="tunnel_stunnel_client_auth_none">कोई नहीं</string>
+    <string name="tunnel_stunnel_client_auth_keychain">Android KeyChain</string>
+    <string name="tunnel_stunnel_client_auth_pkcs12">.p12 / .pfx फ़ाइल आयात करें</string>
+    <string name="tunnel_stunnel_client_keychain_pick">KeyChain से प्रमाणपत्र चुनें…</string>
+    <string name="tunnel_stunnel_client_keychain_selected">चयनित उपनाम: %1$s</string>
+    <string name="tunnel_stunnel_client_keychain_none">कोई KeyChain प्रमाणपत्र चयनित नहीं</string>
+    <string name="tunnel_stunnel_client_p12_import">.p12 / .pfx प्रमाणपत्र आयात करें…</string>
+    <string name="tunnel_stunnel_client_p12_loaded">PKCS#12 लोड हो गया (%1$s)</string>
+    <string name="tunnel_stunnel_client_p12_locked">PKCS#12 लोड हो गया, अनलॉक करने के लिए पासवर्ड दर्ज करें</string>
+    <string name="tunnel_stunnel_client_p12_none">कोई .p12 / .pfx फ़ाइल आयात नहीं की गई</string>
+    <string name="tunnel_stunnel_client_p12_pass_label">PKCS#12 पासवर्ड (वैकल्पिक)</string>
+    <string name="tunnel_stunnel_client_p12_too_large">प्रमाणपत्र फ़ाइल 256 KiB सीमा से अधिक है</string>
 </resources>

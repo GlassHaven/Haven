@@ -150,4 +150,17 @@
     <string name="tunnel_stunnel_testing">Проверка TLS…</string>
     <string name="tunnel_stunnel_proxy_user_label">Имя пользователя прокси (необязательно)</string>
     <string name="tunnel_stunnel_proxy_pass_label">Пароль прокси (необязательно)</string>
+    <string name="tunnel_stunnel_client_auth_label">Клиентский сертификат (mTLS)</string>
+    <string name="tunnel_stunnel_client_auth_none">Нет</string>
+    <string name="tunnel_stunnel_client_auth_keychain">Android KeyChain</string>
+    <string name="tunnel_stunnel_client_auth_pkcs12">Импорт файла .p12 / .pfx</string>
+    <string name="tunnel_stunnel_client_keychain_pick">Выбрать сертификат из KeyChain…</string>
+    <string name="tunnel_stunnel_client_keychain_selected">Выбранный псевдоним: %1$s</string>
+    <string name="tunnel_stunnel_client_keychain_none">Сертификат KeyChain не выбран</string>
+    <string name="tunnel_stunnel_client_p12_import">Импортировать сертификат .p12 / .pfx…</string>
+    <string name="tunnel_stunnel_client_p12_loaded">PKCS#12 загружен (%1$s)</string>
+    <string name="tunnel_stunnel_client_p12_locked">PKCS#12 загружен, введите пароль для расшифровки</string>
+    <string name="tunnel_stunnel_client_p12_none">Файл .p12 / .pfx не импортирован</string>
+    <string name="tunnel_stunnel_client_p12_pass_label">Пароль PKCS#12 (необязательно)</string>
+    <string name="tunnel_stunnel_client_p12_too_large">Размер файла сертификата превышает лимит 256 КиБ</string>
 </resources>

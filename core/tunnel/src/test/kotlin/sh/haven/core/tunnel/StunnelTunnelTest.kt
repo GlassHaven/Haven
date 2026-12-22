@@ -36,11 +36,15 @@ class StunnelTunnelTest {
     companion object {
         private lateinit var tempDir: File
         private lateinit var rootCaPem: String
+        private lateinit var rootCaKeyStore: KeyStore
         private lateinit var caSignedKeyStore: KeyStore
+        private lateinit var clientP12Base64: String
+        private lateinit var clientKeyStore: KeyStore
         private lateinit var selfSignedLeafPem: String
         private lateinit var selfSignedLeafKeyStore: KeyStore
         private lateinit var rogueKeyStore: KeyStore
         private const val KS_PASS = "changeit"
+        private const val CLIENT_P12_PASS = "client-pass-954"
 
         @JvmStatic
         @BeforeClass
@@ -71,6 +75,59 @@ class StunnelTunnelTest {
                 "-file", caPemFile.absolutePath,
             )
             rootCaPem = caPemFile.readText(Charsets.UTF_8)
+            rootCaKeyStore = loadPkcs12(caP12)
+
+            // ECDSA P-384 client certificate signed by the test Root CA (#954)
+            val clientP12 = File(tempDir, "client.p12")
+            val clientCsr = File(tempDir, "client.csr")
+            val clientPem = File(tempDir, "client.pem")
+            runCmd(
+                keytool, "-genkeypair",
+                "-alias", "client",
+                "-keystore", clientP12.absolutePath,
+                "-storetype", "PKCS12",
+                "-storepass", CLIENT_P12_PASS,
+                "-keyalg", "EC",
+                "-groupname", "secp384r1",
+                "-dname", "CN=haven-mtls-client, O=Haven",
+                "-validity", "3",
+            )
+            runCmd(
+                keytool, "-certreq",
+                "-alias", "client",
+                "-keystore", clientP12.absolutePath,
+                "-storepass", CLIENT_P12_PASS,
+                "-file", clientCsr.absolutePath,
+            )
+            runCmd(
+                keytool, "-gencert",
+                "-alias", "ca",
+                "-keystore", caP12.absolutePath,
+                "-storepass", KS_PASS,
+                "-infile", clientCsr.absolutePath,
+                "-outfile", clientPem.absolutePath,
+                "-rfc",
+                "-ext", "eku=clientAuth",
+                "-validity", "3",
+            )
+            runCmd(
+                keytool, "-importcert", "-noprompt",
+                "-alias", "ca",
+                "-keystore", clientP12.absolutePath,
+                "-storepass", CLIENT_P12_PASS,
+                "-file", caPemFile.absolutePath,
+            )
+            runCmd(
+                keytool, "-importcert", "-noprompt",
+                "-alias", "client",
+                "-keystore", clientP12.absolutePath,
+                "-storepass", CLIENT_P12_PASS,
+                "-file", clientPem.absolutePath,
+            )
+            clientP12Base64 = Base64.getEncoder().encodeToString(clientP12.readBytes())
+            clientKeyStore = KeyStore.getInstance("PKCS12").apply {
+                clientP12.inputStream().use { load(it, CLIENT_P12_PASS.toCharArray()) }
+            }
 
             // CA-signed server cert with SANs: dns:cdn.example.test, dns:*.wild.test
             val serverP12 = File(tempDir, "server.p12")
@@ -189,17 +246,25 @@ class StunnelTunnelTest {
     private class FakeStunnelServer(
         keyStore: KeyStore,
         private val protocols: Array<String>? = null,
+        clientTrustCaKeyStore: KeyStore? = null,
+        requireClientAuth: Boolean = false,
         private val handler: (SSLSocket) -> Unit,
     ) : Closeable {
         val observedSnis = CopyOnWriteArrayList<String>()
         val observedSessionIds = CopyOnWriteArrayList<String>()
         val sessionCreationTimes = CopyOnWriteArrayList<Long>()
+        val observedClientSubjects = CopyOnWriteArrayList<String>()
 
         private val sslContext: SSLContext = SSLContext.getInstance("TLS").apply {
             val kmf = KeyManagerFactory.getInstance(KeyManagerFactory.getDefaultAlgorithm()).apply {
                 init(keyStore, KS_PASS.toCharArray())
             }
-            init(kmf.keyManagers, null, SecureRandom())
+            val trustManagers = clientTrustCaKeyStore?.let { caKs ->
+                javax.net.ssl.TrustManagerFactory.getInstance(
+                    javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm(),
+                ).apply { init(caKs) }.trustManagers
+            }
+            init(kmf.keyManagers, trustManagers, SecureRandom())
             serverSessionContext?.let {
                 it.sessionCacheSize = 64
                 it.sessionTimeout = 3600
@@ -211,6 +276,9 @@ class StunnelTunnelTest {
                 bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), 0))
                 if (protocols != null) {
                     enabledProtocols = protocols
+                }
+                if (requireClientAuth) {
+                    needClientAuth = true
                 }
             }
         private val pool = Executors.newCachedThreadPool { r ->
@@ -243,6 +311,11 @@ class StunnelTunnelTest {
                                     s.session.id.joinToString("") { "%02x".format(it) },
                                 )
                                 sessionCreationTimes.add(s.session.creationTime)
+                                runCatching {
+                                    val peerCert = s.session.peerCertificates.firstOrNull()
+                                        as? java.security.cert.X509Certificate
+                                    peerCert?.subjectX500Principal?.name?.let { observedClientSubjects.add(it) }
+                                }
                                 handler(s)
                             }
                         }
@@ -633,6 +706,106 @@ class StunnelTunnelTest {
             } finally {
                 tunnel.close()
             }
+        }
+    }
+
+    @Test
+    fun `mTLS server rejects missing client cert and accepts PKCS12 and KeyChain ECDSA P-384 certs over RAW_TCP`() {
+        FakeStunnelServer(
+            keyStore = caSignedKeyStore,
+            clientTrustCaKeyStore = rootCaKeyStore,
+            requireClientAuth = true,
+        ) { ssl ->
+            val line = readLineAscii(ssl.inputStream)
+            ssl.outputStream.write("MTLS-OK:$line\n".toByteArray(Charsets.UTF_8))
+            ssl.outputStream.flush()
+        }.use { srv ->
+            // 1. Without a client cert, probing an mTLS server fails.
+            val noCertConfig = StunnelConfigBlob(
+                host = "127.0.0.1",
+                port = srv.port,
+                sni = "cdn.example.test",
+                upstreamMode = StunnelUpstreamMode.RAW_TCP,
+                trustMode = StunnelTrustMode.CUSTOM_CA,
+                caPem = rootCaPem,
+            )
+            var rejected = false
+            try {
+                StunnelTunnel.probeServer(noCertConfig, verifyTrust = true, checkResumption = false)
+            } catch (_: Throwable) {
+                rejected = true
+            }
+            assertTrue("Expected mTLS server to reject client without certificate", rejected)
+
+            // 2. PKCS12 client certificate succeeds for probe + RAW_TCP local loopback listener.
+            val subject = StunnelTunnel.validatePkcs12(clientP12Base64, CLIENT_P12_PASS)
+            assertTrue("Expected leaf subject CN=haven-mtls-client, got $subject", subject.contains("CN=haven-mtls-client"))
+
+            var badPassFailed = false
+            try {
+                StunnelTunnel.validatePkcs12(clientP12Base64, "wrong-password")
+            } catch (_: java.io.IOException) {
+                badPassFailed = true
+            }
+            assertTrue("Expected wrong PKCS#12 password to fail", badPassFailed)
+
+            val p12Config = noCertConfig.copy(
+                clientAuthMode = StunnelClientAuthMode.PKCS12,
+                clientP12Base64 = clientP12Base64,
+                clientP12Password = CLIENT_P12_PASS,
+            )
+            val probeP12 = StunnelTunnel.probeServer(p12Config, verifyTrust = true, checkResumption = false)
+            assertTrue("Expected clientCertRequested=true", probeP12.clientCertRequested)
+            assertTrue("Expected clientCertSent=true", probeP12.clientCertSent)
+
+            val tunnelP12 = StunnelTunnel(p12Config)
+            try {
+                tunnelP12.dial("unused", 5900, 5_000).useConn { conn ->
+                    conn.outputStream.write("vnc-hello\n".toByteArray(Charsets.UTF_8))
+                    conn.outputStream.flush()
+                    assertEquals("MTLS-OK:vnc-hello", readLineAscii(conn.inputStream))
+                }
+            } finally {
+                tunnelP12.close()
+            }
+
+            // 3. Android KeyChain mode via StunnelKeyChainResolver succeeds end-to-end.
+            val privateKey = clientKeyStore.getKey("client", CLIENT_P12_PASS.toCharArray()) as java.security.PrivateKey
+            val chain = clientKeyStore.getCertificateChain("client")
+                .filterIsInstance<java.security.cert.X509Certificate>()
+                .toTypedArray()
+            val resolver = StunnelKeyChainResolver { alias ->
+                assertEquals("s25-ecdsa-p384", alias)
+                privateKey to chain
+            }
+            val keyChainConfig = noCertConfig.copy(
+                clientAuthMode = StunnelClientAuthMode.KEYCHAIN,
+                clientKeyChainAlias = "s25-ecdsa-p384",
+            )
+            val probeKc = StunnelTunnel.probeServer(
+                config = keyChainConfig,
+                verifyTrust = true,
+                checkResumption = false,
+                keyChainResolver = resolver,
+            )
+            assertTrue(probeKc.clientCertRequested)
+            assertTrue(probeKc.clientCertSent)
+
+            val tunnelKc = StunnelTunnel(keyChainConfig, keyChainResolver = resolver)
+            try {
+                tunnelKc.dial("unused", 5900, 5_000).useConn { conn ->
+                    conn.outputStream.write("keychain-ok\n".toByteArray(Charsets.UTF_8))
+                    conn.outputStream.flush()
+                    assertEquals("MTLS-OK:keychain-ok", readLineAscii(conn.inputStream))
+                }
+            } finally {
+                tunnelKc.close()
+            }
+
+            assertTrue(
+                "Expected server to observe CN=haven-mtls-client",
+                srv.observedClientSubjects.any { it.contains("CN=haven-mtls-client") },
+            )
         }
     }
 

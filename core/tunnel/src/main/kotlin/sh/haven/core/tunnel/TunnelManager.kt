@@ -660,6 +660,7 @@ class DefaultTunnelFactory @Inject constructor(
                 config = parsed,
                 carrierSocksAddr = carrierSocksAddr,
                 underlayNetworkHandle = networkHandle,
+                keyChainResolver = StunnelTunnel.androidKeyChainResolver(context),
             )
         }
     }

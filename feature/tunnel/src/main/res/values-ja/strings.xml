@@ -150,4 +150,17 @@
     <string name="tunnel_stunnel_testing">TLS をテスト中…</string>
     <string name="tunnel_stunnel_proxy_user_label">上流プロキシのユーザー名（任意）</string>
     <string name="tunnel_stunnel_proxy_pass_label">上流プロキシのパスワード（任意）</string>
+    <string name="tunnel_stunnel_client_auth_label">クライアント証明書（mTLS）</string>
+    <string name="tunnel_stunnel_client_auth_none">なし</string>
+    <string name="tunnel_stunnel_client_auth_keychain">Android KeyChain</string>
+    <string name="tunnel_stunnel_client_auth_pkcs12">.p12 / .pfx ファイルをインポート</string>
+    <string name="tunnel_stunnel_client_keychain_pick">KeyChain から証明書を選択…</string>
+    <string name="tunnel_stunnel_client_keychain_selected">選択中のエイリアス: %1$s</string>
+    <string name="tunnel_stunnel_client_keychain_none">KeyChain 証明書が未選択です</string>
+    <string name="tunnel_stunnel_client_p12_import">.p12 / .pfx 証明書をインポート…</string>
+    <string name="tunnel_stunnel_client_p12_loaded">PKCS#12 を読み込みました（%1$s）</string>
+    <string name="tunnel_stunnel_client_p12_locked">PKCS#12 を読み込みました。解除するにはパスワードを入力してください</string>
+    <string name="tunnel_stunnel_client_p12_none">.p12 / .pfx ファイルが未インポートです</string>
+    <string name="tunnel_stunnel_client_p12_pass_label">PKCS#12 パスワード（任意）</string>
+    <string name="tunnel_stunnel_client_p12_too_large">証明書ファイルが 256 KiB の上限を超えています</string>
 </resources>

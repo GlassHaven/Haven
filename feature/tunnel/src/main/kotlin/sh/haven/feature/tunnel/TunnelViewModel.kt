@@ -1,8 +1,10 @@
 package sh.haven.feature.tunnel
 
+import android.content.Context
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
+import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -22,6 +24,7 @@ import sh.haven.core.data.repository.TunnelConfigRepository
 import sh.haven.core.tunnel.AnyConnectConfigBlob
 import sh.haven.core.tunnel.AnyConnectSessionController
 import sh.haven.core.tunnel.CloudflareAccessTunnel
+import sh.haven.core.tunnel.StunnelClientAuthMode
 import sh.haven.core.tunnel.StunnelConfigBlob
 import sh.haven.core.tunnel.StunnelTrustMode
 import sh.haven.core.tunnel.StunnelTunnel
@@ -58,6 +61,7 @@ class TunnelViewModel @Inject constructor(
     private val tunnelManager: TunnelManager,
     private val anyConnectSessions: AnyConnectSessionController,
     private val portForwardManager: TunnelPortForwardManager,
+    @ApplicationContext private val appContext: Context? = null,
 ) : ViewModel() {
 
     constructor(
@@ -73,6 +77,7 @@ class TunnelViewModel @Inject constructor(
         tunnelManager = tunnelManager,
         anyConnectSessions = anyConnectSessions,
         portForwardManager = TunnelPortForwardManager(tunnelManager = tunnelManager),
+        appContext = null,
     )
 
     /** Ids of tunnels that are up right now, for the list's "Connected" badge. */
@@ -299,11 +304,22 @@ class TunnelViewModel @Inject constructor(
         val blob = if (verifyTrust) {
             validateStunnel(label = "probe", form = form, reportToProbeState = true) ?: return
         } else {
+            val clientMode = when (form.clientAuthMode) {
+                StunnelClientAuthMode.KEYCHAIN ->
+                    if (form.clientKeyChainAlias.isNotBlank()) StunnelClientAuthMode.KEYCHAIN else StunnelClientAuthMode.NONE
+                StunnelClientAuthMode.PKCS12 ->
+                    if (form.clientP12Base64.isNotBlank()) StunnelClientAuthMode.PKCS12 else StunnelClientAuthMode.NONE
+                StunnelClientAuthMode.NONE -> StunnelClientAuthMode.NONE
+            }
             StunnelConfigBlob(
                 host = parsedEndpoint.first,
                 port = parsedEndpoint.second,
                 sni = form.sni.trim(),
                 verifyHost = form.verifyHost.trim().removeSurrounding("[", "]"),
+                clientAuthMode = clientMode,
+                clientKeyChainAlias = if (clientMode == StunnelClientAuthMode.KEYCHAIN) form.clientKeyChainAlias.trim() else "",
+                clientP12Base64 = if (clientMode == StunnelClientAuthMode.PKCS12) form.clientP12Base64.trim() else "",
+                clientP12Password = if (clientMode == StunnelClientAuthMode.PKCS12) form.clientP12Password else "",
             )
         }
         _stunnelProbeState.value = StunnelProbeUiState.Running
@@ -317,6 +333,7 @@ class TunnelViewModel @Inject constructor(
                         verifyTrust = verifyTrust,
                         checkResumption = verifyTrust,
                         timeoutMs = 8_000,
+                        keyChainResolver = appContext?.let { StunnelTunnel.androidKeyChainResolver(it) },
                     )
                 }
                 if (!verifyTrust) {
@@ -327,14 +344,20 @@ class TunnelViewModel @Inject constructor(
                 } else {
                     " · SHA-256 pinned"
                 }
+                val clientCertTag = when {
+                    result.clientCertSent -> " · mTLS client cert accepted"
+                    result.clientCertRequested -> " · server requested client cert (none configured)"
+                    blob.clientAuthMode != StunnelClientAuthMode.NONE -> " · client cert configured (server did not request)"
+                    else -> ""
+                }
                 val sniTag = result.sniSent.takeIf { it.isNotEmpty() }?.let { " · SNI $it" }.orEmpty()
-                val summary = "${result.protocol} (${result.cipherSuite})$sniTag$resumeTag\n${result.leafSubject}\nSHA-256: ${result.leafSha256}"
+                val summary = "${result.protocol} (${result.cipherSuite})$sniTag$resumeTag$clientCertTag\n${result.leafSubject}\nSHA-256: ${result.leafSha256}"
                 _stunnelProbeState.value = StunnelProbeUiState.Success(summary, result.leafSha256)
                 connectionLogRepository.logEvent(
                     profileId = syntheticId,
                     status = ConnectionLog.Status.CONNECTED,
                     durationMs = System.currentTimeMillis() - started,
-                    details = "stunnel TLS probe: ${result.protocol} ${result.cipherSuite}$resumeTag",
+                    details = "stunnel TLS probe: ${result.protocol} ${result.cipherSuite}$resumeTag$clientCertTag",
                 )
             } catch (e: Throwable) {
                 val msg = e.message?.takeIf { it.isNotBlank() } ?: e.javaClass.simpleName
@@ -1014,6 +1037,28 @@ class TunnelViewModel @Inject constructor(
         val underlayPref = sh.haven.core.tunnel.UnderlayNetworkPreference.parseStrict(form.underlayNetwork)
             ?: return fail("Underlay network must be DEFAULT, WIFI, CELLULAR, or ETHERNET")
 
+        val trimmedAlias = form.clientKeyChainAlias.trim()
+        val trimmedP12 = form.clientP12Base64.trim()
+        when (form.clientAuthMode) {
+            StunnelClientAuthMode.KEYCHAIN -> {
+                if (trimmedAlias.isEmpty()) {
+                    return fail("Choose a client certificate from Android KeyChain")
+                }
+            }
+            StunnelClientAuthMode.PKCS12 -> {
+                if (trimmedP12.isEmpty()) {
+                    return fail("Import a .p12 or .pfx client certificate file")
+                }
+                val p12Err = runCatching {
+                    StunnelTunnel.validatePkcs12(trimmedP12, form.clientP12Password)
+                }.exceptionOrNull()
+                if (p12Err != null) {
+                    return fail(p12Err.message ?: "Could not open PKCS#12 client certificate")
+                }
+            }
+            StunnelClientAuthMode.NONE -> Unit
+        }
+
         return StunnelConfigBlob(
             host = endpoint.first,
             port = endpoint.second,
@@ -1029,6 +1074,10 @@ class TunnelViewModel @Inject constructor(
             proxyPassword = form.proxyPassword,
             underlayTunnelId = trimmedUnderlay,
             underlayNetwork = underlayPref.storageValue,
+            clientAuthMode = form.clientAuthMode,
+            clientKeyChainAlias = if (form.clientAuthMode == StunnelClientAuthMode.KEYCHAIN) trimmedAlias else "",
+            clientP12Base64 = if (form.clientAuthMode == StunnelClientAuthMode.PKCS12) trimmedP12 else "",
+            clientP12Password = if (form.clientAuthMode == StunnelClientAuthMode.PKCS12) form.clientP12Password else "",
         )
     }
 
@@ -1139,6 +1188,10 @@ data class StunnelForm(
     val proxyPassword: String = "",
     val underlayTunnelId: String = "",
     val underlayNetwork: String = "",
+    val clientAuthMode: StunnelClientAuthMode = StunnelClientAuthMode.NONE,
+    val clientKeyChainAlias: String = "",
+    val clientP12Base64: String = "",
+    val clientP12Password: String = "",
 ) {
     companion object {
         fun from(blob: StunnelConfigBlob?): StunnelForm {
@@ -1162,6 +1215,10 @@ data class StunnelForm(
                 proxyPassword = blob.proxyPassword,
                 underlayTunnelId = blob.underlayTunnelId,
                 underlayNetwork = blob.underlayNetwork,
+                clientAuthMode = blob.clientAuthMode,
+                clientKeyChainAlias = blob.clientKeyChainAlias,
+                clientP12Base64 = blob.clientP12Base64,
+                clientP12Password = blob.clientP12Password,
             )
         }
     }
@@ -1206,6 +1263,28 @@ data class StunnelForm(
         val underlayPref = sh.haven.core.tunnel.UnderlayNetworkPreference.parseStrict(underlayNetwork)
             ?: return Result.failure(IllegalArgumentException("Underlay network must be DEFAULT, WIFI, CELLULAR, or ETHERNET"))
 
+        val trimmedAlias = clientKeyChainAlias.trim()
+        val trimmedP12 = clientP12Base64.trim()
+        when (clientAuthMode) {
+            StunnelClientAuthMode.KEYCHAIN -> {
+                if (trimmedAlias.isEmpty()) {
+                    return Result.failure(IllegalArgumentException("Choose a client certificate from Android KeyChain"))
+                }
+            }
+            StunnelClientAuthMode.PKCS12 -> {
+                if (trimmedP12.isEmpty()) {
+                    return Result.failure(IllegalArgumentException("Import a .p12 or .pfx client certificate file"))
+                }
+                val p12Err = runCatching {
+                    StunnelTunnel.validatePkcs12(trimmedP12, clientP12Password)
+                }.exceptionOrNull()
+                if (p12Err != null) {
+                    return Result.failure(IllegalArgumentException(p12Err.message ?: "Could not open PKCS#12 client certificate"))
+                }
+            }
+            StunnelClientAuthMode.NONE -> Unit
+        }
+
         return Result.success(
             StunnelConfigBlob(
                 host = endpoint.first,
@@ -1222,6 +1301,10 @@ data class StunnelForm(
                 proxyPassword = proxyPassword,
                 underlayTunnelId = trimmedUnderlay,
                 underlayNetwork = underlayPref.storageValue,
+                clientAuthMode = clientAuthMode,
+                clientKeyChainAlias = if (clientAuthMode == StunnelClientAuthMode.KEYCHAIN) trimmedAlias else "",
+                clientP12Base64 = if (clientAuthMode == StunnelClientAuthMode.PKCS12) trimmedP12 else "",
+                clientP12Password = if (clientAuthMode == StunnelClientAuthMode.PKCS12) clientP12Password else "",
             ),
         )
     }

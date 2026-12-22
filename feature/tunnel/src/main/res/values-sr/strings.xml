@@ -134,5 +134,18 @@
     <string name="tunnel_stunnel_testing">Тестирање TLS-а…</string>
     <string name="tunnel_stunnel_proxy_user_label">Корисничко име удаљеног проксија (опционо)</string>
     <string name="tunnel_stunnel_proxy_pass_label">Лозинка удаљеног проксија (опционо)</string>
+    <string name="tunnel_stunnel_client_auth_label">Клијентски сертификат (mTLS)</string>
+    <string name="tunnel_stunnel_client_auth_none">Нема</string>
+    <string name="tunnel_stunnel_client_auth_keychain">Android KeyChain</string>
+    <string name="tunnel_stunnel_client_auth_pkcs12">Увези .p12 / .pfx фајл</string>
+    <string name="tunnel_stunnel_client_keychain_pick">Изабери сертификат из KeyChain-а…</string>
+    <string name="tunnel_stunnel_client_keychain_selected">Изабрани алијас: %1$s</string>
+    <string name="tunnel_stunnel_client_keychain_none">Није изабран KeyChain сертификат</string>
+    <string name="tunnel_stunnel_client_p12_import">Увези .p12 / .pfx сертификат…</string>
+    <string name="tunnel_stunnel_client_p12_loaded">PKCS#12 учитан (%1$s)</string>
+    <string name="tunnel_stunnel_client_p12_locked">PKCS#12 учитан, унесите лозинку за откључавање</string>
+    <string name="tunnel_stunnel_client_p12_none">Није увезен .p12 / .pfx фајл</string>
+    <string name="tunnel_stunnel_client_p12_pass_label">PKCS#12 лозинка (опционо)</string>
+    <string name="tunnel_stunnel_client_p12_too_large">Фајл сертификата прелази ограничење од 256 KiB</string>
 </resources>
 

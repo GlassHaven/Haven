@@ -1433,7 +1433,9 @@ private fun AddTunnelDialog(
                     TunnelConfigType.STUNNEL ->
                         stunnel.server.isNotBlank() &&
                             (stunnel.trustMode != StunnelTrustMode.CUSTOM_CA || stunnel.caPem.isNotBlank()) &&
-                            (stunnel.trustMode != StunnelTrustMode.PINNED_CERT || stunnel.pinnedSha256.isNotBlank())
+                            (stunnel.trustMode != StunnelTrustMode.PINNED_CERT || stunnel.pinnedSha256.isNotBlank()) &&
+                            (stunnel.clientAuthMode != sh.haven.core.tunnel.StunnelClientAuthMode.KEYCHAIN || stunnel.clientKeyChainAlias.isNotBlank()) &&
+                            (stunnel.clientAuthMode != sh.haven.core.tunnel.StunnelClientAuthMode.PKCS12 || stunnel.clientP12Base64.isNotBlank())
                     TunnelConfigType.CLOUDFLARE_ACCESS -> false
                 }
                 Button(
@@ -1840,8 +1842,41 @@ fun StunnelFields(
     showLocalPortField: Boolean = true,
 ) {
     val mono = MaterialTheme.typography.bodyMedium.copy(fontFamily = FontFamily.Monospace)
+    val context = LocalContext.current
     var upstreamExpanded by remember { mutableStateOf(false) }
     var trustExpanded by remember { mutableStateOf(false) }
+    var clientAuthExpanded by remember { mutableStateOf(false) }
+    var p12ImportError by remember { mutableStateOf<String?>(null) }
+
+    val p12TooLargeMsg = stringResource(R.string.tunnel_stunnel_client_p12_too_large)
+    val p12PickerLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.OpenDocument(),
+    ) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        try {
+            context.contentResolver.openInputStream(uri)?.use { ins ->
+                val bytes = ins.readBytes()
+                if (bytes.size > sh.haven.core.tunnel.StunnelTunnel.MAX_PKCS12_BYTES) {
+                    p12ImportError = p12TooLargeMsg
+                } else if (bytes.isNotEmpty()) {
+                    p12ImportError = null
+                    val b64 = java.util.Base64.getEncoder().encodeToString(bytes)
+                    onChange(form.copy(clientP12Base64 = b64))
+                }
+            }
+        } catch (_: Exception) {
+            // Unreadable document URI; keep current form state.
+        }
+    }
+
+    val clientAuthNoneLabel = stringResource(R.string.tunnel_stunnel_client_auth_none)
+    val clientAuthKeyChainLabel = stringResource(R.string.tunnel_stunnel_client_auth_keychain)
+    val clientAuthPkcs12Label = stringResource(R.string.tunnel_stunnel_client_auth_pkcs12)
+    val currentClientAuthLabel = when (form.clientAuthMode) {
+        sh.haven.core.tunnel.StunnelClientAuthMode.NONE -> clientAuthNoneLabel
+        sh.haven.core.tunnel.StunnelClientAuthMode.KEYCHAIN -> clientAuthKeyChainLabel
+        sh.haven.core.tunnel.StunnelClientAuthMode.PKCS12 -> clientAuthPkcs12Label
+    }
 
     val socksLabel = stringResource(R.string.tunnel_stunnel_upstream_socks5)
     val httpLabel = stringResource(R.string.tunnel_stunnel_upstream_http)
@@ -2065,6 +2100,136 @@ fun StunnelFields(
             modifier = Modifier.fillMaxWidth(),
             textStyle = mono,
         )
+        ExposedDropdownMenuBox(
+            expanded = clientAuthExpanded,
+            onExpandedChange = { clientAuthExpanded = it },
+            modifier = Modifier.fillMaxWidth(),
+        ) {
+            OutlinedTextField(
+                value = currentClientAuthLabel,
+                onValueChange = {},
+                readOnly = true,
+                label = { Text(stringResource(R.string.tunnel_stunnel_client_auth_label)) },
+                trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(clientAuthExpanded) },
+                singleLine = true,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .menuAnchor(ExposedDropdownMenuAnchorType.PrimaryNotEditable),
+            )
+            ExposedDropdownMenu(
+                expanded = clientAuthExpanded,
+                onDismissRequest = { clientAuthExpanded = false },
+            ) {
+                listOf(
+                    sh.haven.core.tunnel.StunnelClientAuthMode.NONE to clientAuthNoneLabel,
+                    sh.haven.core.tunnel.StunnelClientAuthMode.KEYCHAIN to clientAuthKeyChainLabel,
+                    sh.haven.core.tunnel.StunnelClientAuthMode.PKCS12 to clientAuthPkcs12Label,
+                ).forEach { (mode, modeLabel) ->
+                    DropdownMenuItem(
+                        text = { Text(modeLabel) },
+                        onClick = {
+                            p12ImportError = null
+                            onChange(form.copy(clientAuthMode = mode))
+                            clientAuthExpanded = false
+                        },
+                    )
+                }
+            }
+        }
+        when (form.clientAuthMode) {
+            sh.haven.core.tunnel.StunnelClientAuthMode.KEYCHAIN -> {
+                OutlinedButton(
+                    onClick = {
+                        val activity = generateSequence(context) {
+                            (it as? android.content.ContextWrapper)?.baseContext
+                        }.filterIsInstance<android.app.Activity>().firstOrNull()
+                        if (activity != null) {
+                            val mainHandler = android.os.Handler(android.os.Looper.getMainLooper())
+                            android.security.KeyChain.choosePrivateKeyAlias(
+                                activity,
+                                { alias ->
+                                    if (!alias.isNullOrBlank()) {
+                                        mainHandler.post {
+                                            onChange(form.copy(clientKeyChainAlias = alias))
+                                        }
+                                    }
+                                },
+                                null,
+                                null,
+                                null,
+                                -1,
+                                form.clientKeyChainAlias.ifBlank { null },
+                            )
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Filled.FileOpen, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.tunnel_stunnel_client_keychain_pick))
+                }
+                Text(
+                    text = if (form.clientKeyChainAlias.isNotBlank()) {
+                        stringResource(
+                            R.string.tunnel_stunnel_client_keychain_selected,
+                            form.clientKeyChainAlias,
+                        )
+                    } else {
+                        stringResource(R.string.tunnel_stunnel_client_keychain_none)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            }
+            sh.haven.core.tunnel.StunnelClientAuthMode.PKCS12 -> {
+                OutlinedButton(
+                    onClick = {
+                        p12PickerLauncher.launch(
+                            arrayOf("application/x-pkcs12", "application/pkcs12", "*/*"),
+                        )
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                ) {
+                    Icon(Icons.Filled.FileOpen, contentDescription = null)
+                    Spacer(Modifier.width(8.dp))
+                    Text(stringResource(R.string.tunnel_stunnel_client_p12_import))
+                }
+                val p12Subject = remember(form.clientP12Base64, form.clientP12Password) {
+                    if (form.clientP12Base64.isBlank()) {
+                        null
+                    } else {
+                        runCatching {
+                            sh.haven.core.tunnel.StunnelTunnel.validatePkcs12(
+                                form.clientP12Base64,
+                                form.clientP12Password,
+                            )
+                        }.getOrNull()
+                    }
+                }
+                val p12StatusText = when {
+                    p12ImportError != null -> p12ImportError!!
+                    form.clientP12Base64.isBlank() -> stringResource(R.string.tunnel_stunnel_client_p12_none)
+                    p12Subject != null -> stringResource(R.string.tunnel_stunnel_client_p12_loaded, p12Subject)
+                    else -> stringResource(R.string.tunnel_stunnel_client_p12_locked)
+                }
+                Text(
+                    text = p12StatusText,
+                    style = MaterialTheme.typography.bodySmall,
+                    color = if (p12ImportError != null) {
+                        MaterialTheme.colorScheme.error
+                    } else {
+                        MaterialTheme.colorScheme.onSurfaceVariant
+                    },
+                )
+                sh.haven.core.ui.PasswordField(
+                    value = form.clientP12Password,
+                    onValueChange = { onChange(form.copy(clientP12Password = it)) },
+                    label = stringResource(R.string.tunnel_stunnel_client_p12_pass_label),
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+            sh.haven.core.tunnel.StunnelClientAuthMode.NONE -> Unit
+        }
         Row(
             horizontalArrangement = Arrangement.spacedBy(8.dp),
             modifier = Modifier.fillMaxWidth(),

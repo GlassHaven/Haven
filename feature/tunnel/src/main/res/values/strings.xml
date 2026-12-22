@@ -153,4 +153,17 @@
     <string name="tunnel_stunnel_testing">Testing TLS…</string>
     <string name="tunnel_stunnel_proxy_user_label">Upstream proxy username (optional)</string>
     <string name="tunnel_stunnel_proxy_pass_label">Upstream proxy password (optional)</string>
+    <string name="tunnel_stunnel_client_auth_label">Client certificate (mTLS)</string>
+    <string name="tunnel_stunnel_client_auth_none">None</string>
+    <string name="tunnel_stunnel_client_auth_keychain">Android KeyChain</string>
+    <string name="tunnel_stunnel_client_auth_pkcs12">Import .p12 / .pfx file</string>
+    <string name="tunnel_stunnel_client_keychain_pick">Choose certificate from KeyChain…</string>
+    <string name="tunnel_stunnel_client_keychain_selected">Selected alias: %1$s</string>
+    <string name="tunnel_stunnel_client_keychain_none">No KeyChain certificate selected</string>
+    <string name="tunnel_stunnel_client_p12_import">Import .p12 / .pfx certificate…</string>
+    <string name="tunnel_stunnel_client_p12_loaded">PKCS#12 loaded (%1$s)</string>
+    <string name="tunnel_stunnel_client_p12_locked">PKCS#12 loaded, enter password to unlock</string>
+    <string name="tunnel_stunnel_client_p12_none">No .p12 / .pfx file imported</string>
+    <string name="tunnel_stunnel_client_p12_pass_label">PKCS#12 password (optional)</string>
+    <string name="tunnel_stunnel_client_p12_too_large">Certificate file exceeds 256 KiB limit</string>
 </resources>

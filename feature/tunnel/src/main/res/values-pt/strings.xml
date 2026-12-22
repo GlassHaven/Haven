@@ -143,4 +143,17 @@
     <string name="tunnel_stunnel_testing">Testando TLS…</string>
     <string name="tunnel_stunnel_proxy_user_label">Usuário do proxy remoto (opcional)</string>
     <string name="tunnel_stunnel_proxy_pass_label">Senha do proxy remoto (opcional)</string>
+    <string name="tunnel_stunnel_client_auth_label">Certificado de cliente (mTLS)</string>
+    <string name="tunnel_stunnel_client_auth_none">Nenhum</string>
+    <string name="tunnel_stunnel_client_auth_keychain">Android KeyChain</string>
+    <string name="tunnel_stunnel_client_auth_pkcs12">Importar arquivo .p12 / .pfx</string>
+    <string name="tunnel_stunnel_client_keychain_pick">Escolher certificado do KeyChain…</string>
+    <string name="tunnel_stunnel_client_keychain_selected">Alias selecionado: %1$s</string>
+    <string name="tunnel_stunnel_client_keychain_none">Nenhum certificado KeyChain selecionado</string>
+    <string name="tunnel_stunnel_client_p12_import">Importar certificado .p12 / .pfx…</string>
+    <string name="tunnel_stunnel_client_p12_loaded">PKCS#12 carregado (%1$s)</string>
+    <string name="tunnel_stunnel_client_p12_locked">PKCS#12 carregado, informe a senha para desbloquear</string>
+    <string name="tunnel_stunnel_client_p12_none">Nenhum arquivo .p12 / .pfx importado</string>
+    <string name="tunnel_stunnel_client_p12_pass_label">Senha do PKCS#12 (opcional)</string>
+    <string name="tunnel_stunnel_client_p12_too_large">O arquivo do certificado excede o limite de 256 KiB</string>
 </resources>

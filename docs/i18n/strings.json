@@ -59473,6 +59473,270 @@
       "sr": "Лозинка удаљеног проксија (опционо)",
       "zh": "上游代理密码（可选）"
      }
+    },
+    {
+     "name": "tunnel_stunnel_client_auth_label",
+     "en": "Client certificate (mTLS)",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "شهادة العميل (mTLS)",
+      "bn": "ক্লায়েন্ট সার্টিফিকেট (mTLS)",
+      "de": "Client-Zertifikat (mTLS)",
+      "es": "Certificado de cliente (mTLS)",
+      "fr": "Certificat client (mTLS)",
+      "hi": "क्लाइंट प्रमाणपत्र (mTLS)",
+      "ja": "クライアント証明書（mTLS）",
+      "ko": "클라이언트 인증서 (mTLS)",
+      "pt": "Certificado de cliente (mTLS)",
+      "ru": "Клиентский сертификат (mTLS)",
+      "sr": "Клијентски сертификат (mTLS)",
+      "zh": "客户端证书（mTLS）"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_client_auth_none",
+     "en": "None",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "بلا",
+      "bn": "কোনোটিই নয়",
+      "de": "Keines",
+      "es": "Ninguno",
+      "fr": "Aucun",
+      "hi": "कोई नहीं",
+      "ja": "なし",
+      "ko": "없음",
+      "pt": "Nenhum",
+      "ru": "Нет",
+      "sr": "Нема",
+      "zh": "无"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_client_auth_keychain",
+     "en": "Android KeyChain",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "سلسلة مفاتيح Android",
+      "bn": "Android KeyChain",
+      "de": "Android KeyChain",
+      "es": "Android KeyChain",
+      "fr": "KeyChain Android",
+      "hi": "Android KeyChain",
+      "ja": "Android KeyChain",
+      "ko": "Android KeyChain",
+      "pt": "Android KeyChain",
+      "ru": "Android KeyChain",
+      "sr": "Android KeyChain",
+      "zh": "Android KeyChain"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_client_auth_pkcs12",
+     "en": "Import .p12 / .pfx file",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "استيراد ملف .p12 / .pfx",
+      "bn": ".p12 / .pfx ফাইল আমদানি করুন",
+      "de": ".p12 / .pfx-Datei importieren",
+      "es": "Importar archivo .p12 / .pfx",
+      "fr": "Importer un fichier .p12 / .pfx",
+      "hi": ".p12 / .pfx फ़ाइल आयात करें",
+      "ja": ".p12 / .pfx ファイルをインポート",
+      "ko": ".p12 / .pfx 파일 가져오기",
+      "pt": "Importar arquivo .p12 / .pfx",
+      "ru": "Импорт файла .p12 / .pfx",
+      "sr": "Увези .p12 / .pfx фајл",
+      "zh": "导入 .p12 / .pfx 文件"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_client_keychain_pick",
+     "en": "Choose certificate from KeyChain…",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "اختيار شهادة من KeyChain…",
+      "bn": "KeyChain থেকে সার্টিফিকেট বাছাই করুন…",
+      "de": "Zertifikat aus KeyChain wählen…",
+      "es": "Elegir certificado de KeyChain…",
+      "fr": "Choisir un certificat dans KeyChain…",
+      "hi": "KeyChain से प्रमाणपत्र चुनें…",
+      "ja": "KeyChain から証明書を選択…",
+      "ko": "KeyChain에서 인증서 선택…",
+      "pt": "Escolher certificado do KeyChain…",
+      "ru": "Выбрать сертификат из KeyChain…",
+      "sr": "Изабери сертификат из KeyChain-а…",
+      "zh": "从 KeyChain 选择证书…"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_client_keychain_selected",
+     "en": "Selected alias: %1$s",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "الاسم المستعار المحدد: %1$s",
+      "bn": "নির্বাচিত অ্যালিয়াস: %1$s",
+      "de": "Gewählter Alias: %1$s",
+      "es": "Alias seleccionado: %1$s",
+      "fr": "Alias sélectionné : %1$s",
+      "hi": "चयनित उपनाम: %1$s",
+      "ja": "選択中のエイリアス: %1$s",
+      "ko": "선택된 별칭: %1$s",
+      "pt": "Alias selecionado: %1$s",
+      "ru": "Выбранный псевдоним: %1$s",
+      "sr": "Изабрани алијас: %1$s",
+      "zh": "已选别名：%1$s"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_client_keychain_none",
+     "en": "No KeyChain certificate selected",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "لم يتم اختيار شهادة KeyChain",
+      "bn": "কোনো KeyChain সার্টিফিকেট নির্বাচিত নয়",
+      "de": "Kein KeyChain-Zertifikat gewählt",
+      "es": "Ningún certificado de KeyChain seleccionado",
+      "fr": "Aucun certificat KeyChain sélectionné",
+      "hi": "कोई KeyChain प्रमाणपत्र चयनित नहीं",
+      "ja": "KeyChain 証明書が未選択です",
+      "ko": "선택된 KeyChain 인증서 없음",
+      "pt": "Nenhum certificado KeyChain selecionado",
+      "ru": "Сертификат KeyChain не выбран",
+      "sr": "Није изабран KeyChain сертификат",
+      "zh": "未选择 KeyChain 证书"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_client_p12_import",
+     "en": "Import .p12 / .pfx certificate…",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "استيراد شهادة .p12 / .pfx…",
+      "bn": ".p12 / .pfx সার্টিফিকেট আমদানি করুন…",
+      "de": ".p12 / .pfx-Zertifikat importieren…",
+      "es": "Importar certificado .p12 / .pfx…",
+      "fr": "Importer un certificat .p12 / .pfx…",
+      "hi": ".p12 / .pfx प्रमाणपत्र आयात करें…",
+      "ja": ".p12 / .pfx 証明書をインポート…",
+      "ko": ".p12 / .pfx 인증서 가져오기…",
+      "pt": "Importar certificado .p12 / .pfx…",
+      "ru": "Импортировать сертификат .p12 / .pfx…",
+      "sr": "Увези .p12 / .pfx сертификат…",
+      "zh": "导入 .p12 / .pfx 证书…"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_client_p12_loaded",
+     "en": "PKCS#12 loaded (%1$s)",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "تم تحميل PKCS#12 (%1$s)",
+      "bn": "PKCS#12 লোড হয়েছে (%1$s)",
+      "de": "PKCS#12 geladen (%1$s)",
+      "es": "PKCS#12 cargado (%1$s)",
+      "fr": "PKCS#12 chargé (%1$s)",
+      "hi": "PKCS#12 लोड हो गया (%1$s)",
+      "ja": "PKCS#12 を読み込みました（%1$s）",
+      "ko": "PKCS#12 불러옴 (%1$s)",
+      "pt": "PKCS#12 carregado (%1$s)",
+      "ru": "PKCS#12 загружен (%1$s)",
+      "sr": "PKCS#12 учитан (%1$s)",
+      "zh": "已加载 PKCS#12（%1$s）"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_client_p12_locked",
+     "en": "PKCS#12 loaded, enter password to unlock",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "تم تحميل PKCS#12، أدخل كلمة المرور لفتحه",
+      "bn": "PKCS#12 লোড হয়েছে, আনলক করতে পাসওয়ার্ড দিন",
+      "de": "PKCS#12 geladen, Passwort zum Entsperren eingeben",
+      "es": "PKCS#12 cargado, ingresa la contraseña para desbloquear",
+      "fr": "PKCS#12 chargé, saisissez le mot de passe pour déverrouiller",
+      "hi": "PKCS#12 लोड हो गया, अनलॉक करने के लिए पासवर्ड दर्ज करें",
+      "ja": "PKCS#12 を読み込みました。解除するにはパスワードを入力してください",
+      "ko": "PKCS#12 불러옴, 잠금 해제 비밀번호를 입력하세요",
+      "pt": "PKCS#12 carregado, informe a senha para desbloquear",
+      "ru": "PKCS#12 загружен, введите пароль для расшифровки",
+      "sr": "PKCS#12 учитан, унесите лозинку за откључавање",
+      "zh": "已加载 PKCS#12，请输入密码解锁"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_client_p12_none",
+     "en": "No .p12 / .pfx file imported",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "لم يتم استيراد ملف .p12 / .pfx",
+      "bn": "কোনো .p12 / .pfx ফাইল আমদানি করা হয়নি",
+      "de": "Keine .p12 / .pfx-Datei importiert",
+      "es": "Ningún archivo .p12 / .pfx importado",
+      "fr": "Aucun fichier .p12 / .pfx importé",
+      "hi": "कोई .p12 / .pfx फ़ाइल आयात नहीं की गई",
+      "ja": ".p12 / .pfx ファイルが未インポートです",
+      "ko": "가져온 .p12 / .pfx 파일 없음",
+      "pt": "Nenhum arquivo .p12 / .pfx importado",
+      "ru": "Файл .p12 / .pfx не импортирован",
+      "sr": "Није увезен .p12 / .pfx фајл",
+      "zh": "未导入 .p12 / .pfx 文件"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_client_p12_pass_label",
+     "en": "PKCS#12 password (optional)",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "كلمة مرور PKCS#12 (اختياري)",
+      "bn": "PKCS#12 পাসওয়ার্ড (ঐচ্ছিক)",
+      "de": "PKCS#12-Passwort (optional)",
+      "es": "Contraseña de PKCS#12 (opcional)",
+      "fr": "Mot de passe PKCS#12 (optionnel)",
+      "hi": "PKCS#12 पासवर्ड (वैकल्पिक)",
+      "ja": "PKCS#12 パスワード（任意）",
+      "ko": "PKCS#12 비밀번호 (선택)",
+      "pt": "Senha do PKCS#12 (opcional)",
+      "ru": "Пароль PKCS#12 (необязательно)",
+      "sr": "PKCS#12 лозинка (опционо)",
+      "zh": "PKCS#12 密码（可选）"
+     }
+    },
+    {
+     "name": "tunnel_stunnel_client_p12_too_large",
+     "en": "Certificate file exceeds 256 KiB limit",
+     "comment": "stunnel (TLS) client tunnel (#937)",
+     "args": [],
+     "t": {
+      "ar": "حجم ملف الشهادة يتجاوز حد 256 كيلوبايت",
+      "bn": "সার্টিফিকেট ফাইল ২৫৬ KiB সীমা অতিক্রম করেছে",
+      "de": "Zertifikatsdatei überschreitet das Limit von 256 KiB",
+      "es": "El archivo del certificado supera el límite de 256 KiB",
+      "fr": "Le fichier du certificat dépasse la limite de 256 Kio",
+      "hi": "प्रमाणपत्र फ़ाइल 256 KiB सीमा से अधिक है",
+      "ja": "証明書ファイルが 256 KiB の上限を超えています",
+      "ko": "인증서 파일이 256 KiB 제한을 초과합니다",
+      "pt": "O arquivo do certificado excede o limite de 256 KiB",
+      "ru": "Размер файла сертификата превышает лимит 256 КиБ",
+      "sr": "Фајл сертификата прелази ограничење од 256 KiB",
+      "zh": "证书文件超过 256 KiB 限制"
+     }
     }
    ]
   },

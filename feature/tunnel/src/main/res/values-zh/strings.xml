@@ -143,4 +143,17 @@
     <string name="tunnel_stunnel_testing">正在测试 TLS…</string>
     <string name="tunnel_stunnel_proxy_user_label">上游代理用户名（可选）</string>
     <string name="tunnel_stunnel_proxy_pass_label">上游代理密码（可选）</string>
+    <string name="tunnel_stunnel_client_auth_label">客户端证书（mTLS）</string>
+    <string name="tunnel_stunnel_client_auth_none">无</string>
+    <string name="tunnel_stunnel_client_auth_keychain">Android KeyChain</string>
+    <string name="tunnel_stunnel_client_auth_pkcs12">导入 .p12 / .pfx 文件</string>
+    <string name="tunnel_stunnel_client_keychain_pick">从 KeyChain 选择证书…</string>
+    <string name="tunnel_stunnel_client_keychain_selected">已选别名：%1$s</string>
+    <string name="tunnel_stunnel_client_keychain_none">未选择 KeyChain 证书</string>
+    <string name="tunnel_stunnel_client_p12_import">导入 .p12 / .pfx 证书…</string>
+    <string name="tunnel_stunnel_client_p12_loaded">已加载 PKCS#12（%1$s）</string>
+    <string name="tunnel_stunnel_client_p12_locked">已加载 PKCS#12，请输入密码解锁</string>
+    <string name="tunnel_stunnel_client_p12_none">未导入 .p12 / .pfx 文件</string>
+    <string name="tunnel_stunnel_client_p12_pass_label">PKCS#12 密码（可选）</string>
+    <string name="tunnel_stunnel_client_p12_too_large">证书文件超过 256 KiB 限制</string>
 </resources>

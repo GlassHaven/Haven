@@ -143,4 +143,17 @@
     <string name="tunnel_stunnel_testing">جارٍ اختبار TLS…</string>
     <string name="tunnel_stunnel_proxy_user_label">اسم مستخدم الوكيل الخلفي (اختياري)</string>
     <string name="tunnel_stunnel_proxy_pass_label">كلمة مرور الوكيل الخلفي (اختياري)</string>
+    <string name="tunnel_stunnel_client_auth_label">شهادة العميل (mTLS)</string>
+    <string name="tunnel_stunnel_client_auth_none">بلا</string>
+    <string name="tunnel_stunnel_client_auth_keychain">سلسلة مفاتيح Android</string>
+    <string name="tunnel_stunnel_client_auth_pkcs12">استيراد ملف .p12 / .pfx</string>
+    <string name="tunnel_stunnel_client_keychain_pick">اختيار شهادة من KeyChain…</string>
+    <string name="tunnel_stunnel_client_keychain_selected">الاسم المستعار المحدد: %1$s</string>
+    <string name="tunnel_stunnel_client_keychain_none">لم يتم اختيار شهادة KeyChain</string>
+    <string name="tunnel_stunnel_client_p12_import">استيراد شهادة .p12 / .pfx…</string>
+    <string name="tunnel_stunnel_client_p12_loaded">تم تحميل PKCS#12 (%1$s)</string>
+    <string name="tunnel_stunnel_client_p12_locked">تم تحميل PKCS#12، أدخل كلمة المرور لفتحه</string>
+    <string name="tunnel_stunnel_client_p12_none">لم يتم استيراد ملف .p12 / .pfx</string>
+    <string name="tunnel_stunnel_client_p12_pass_label">كلمة مرور PKCS#12 (اختياري)</string>
+    <string name="tunnel_stunnel_client_p12_too_large">حجم ملف الشهادة يتجاوز حد 256 كيلوبايت</string>
 </resources>

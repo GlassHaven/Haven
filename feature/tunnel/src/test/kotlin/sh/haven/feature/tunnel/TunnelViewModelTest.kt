@@ -19,6 +19,7 @@ import okhttp3.OkHttpClient
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Test
 import sh.haven.core.data.db.entities.TunnelConfig
@@ -573,5 +574,30 @@ class TunnelViewModelTest {
         )
         advanceUntilIdle()
         assertEquals("A tunnel cannot route its underlay through itself", viewModel.error.value)
+    }
+
+    @Test
+    fun stunnelForm_validatesClientCertAuthModes() {
+        val missingAlias = StunnelForm(
+            server = "mtls.example.com:443",
+            clientAuthMode = sh.haven.core.tunnel.StunnelClientAuthMode.KEYCHAIN,
+            clientKeyChainAlias = "",
+        ).toValidatedBlob()
+        assertTrue(missingAlias.isFailure)
+
+        val validAlias = StunnelForm(
+            server = "mtls.example.com:443",
+            clientAuthMode = sh.haven.core.tunnel.StunnelClientAuthMode.KEYCHAIN,
+            clientKeyChainAlias = "galaxy-client-cert",
+        ).toValidatedBlob().getOrThrow()
+        assertEquals(sh.haven.core.tunnel.StunnelClientAuthMode.KEYCHAIN, validAlias.clientAuthMode)
+        assertEquals("galaxy-client-cert", validAlias.clientKeyChainAlias)
+
+        val badPkcs12 = StunnelForm(
+            server = "mtls.example.com:443",
+            clientAuthMode = sh.haven.core.tunnel.StunnelClientAuthMode.PKCS12,
+            clientP12Base64 = "bm90LWEtcDEy",
+        ).toValidatedBlob()
+        assertTrue(badPkcs12.isFailure)
     }
 }

@@ -150,4 +150,17 @@
     <string name="tunnel_stunnel_testing">Teste TLS…</string>
     <string name="tunnel_stunnel_proxy_user_label">Upstream-Proxy-Benutzername (optional)</string>
     <string name="tunnel_stunnel_proxy_pass_label">Upstream-Proxy-Passwort (optional)</string>
+    <string name="tunnel_stunnel_client_auth_label">Client-Zertifikat (mTLS)</string>
+    <string name="tunnel_stunnel_client_auth_none">Keines</string>
+    <string name="tunnel_stunnel_client_auth_keychain">Android KeyChain</string>
+    <string name="tunnel_stunnel_client_auth_pkcs12">.p12 / .pfx-Datei importieren</string>
+    <string name="tunnel_stunnel_client_keychain_pick">Zertifikat aus KeyChain wählen…</string>
+    <string name="tunnel_stunnel_client_keychain_selected">Gewählter Alias: %1$s</string>
+    <string name="tunnel_stunnel_client_keychain_none">Kein KeyChain-Zertifikat gewählt</string>
+    <string name="tunnel_stunnel_client_p12_import">.p12 / .pfx-Zertifikat importieren…</string>
+    <string name="tunnel_stunnel_client_p12_loaded">PKCS#12 geladen (%1$s)</string>
+    <string name="tunnel_stunnel_client_p12_locked">PKCS#12 geladen, Passwort zum Entsperren eingeben</string>
+    <string name="tunnel_stunnel_client_p12_none">Keine .p12 / .pfx-Datei importiert</string>
+    <string name="tunnel_stunnel_client_p12_pass_label">PKCS#12-Passwort (optional)</string>
+    <string name="tunnel_stunnel_client_p12_too_large">Zertifikatsdatei überschreitet das Limit von 256 KiB</string>
 </resources>

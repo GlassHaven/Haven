@@ -98,4 +98,31 @@ class StunnelConfigBlobTest {
         assertFalse(StunnelConfigBlob.isIpLiteral("stunnel.example.com"))
         assertNotNull(StunnelConfigBlob.parse(dnsNoSni.encode()))
     }
+
+    @Test
+    fun `round-trip encode and parse preserves client auth keychain and pkcs12 fields`() {
+        val none = StunnelConfigBlob(host = "proxy.example.com", port = 443)
+        val noneJson = String(none.encode(), Charsets.UTF_8)
+        assertFalse(noneJson.contains("clientAuthMode"))
+        assertEquals(StunnelClientAuthMode.NONE, StunnelConfigBlob.parse(none.encode())!!.clientAuthMode)
+
+        val keychain = StunnelConfigBlob(
+            host = "mtls.example.com",
+            port = 443,
+            upstreamMode = StunnelUpstreamMode.RAW_TCP,
+            localPort = 5900,
+            clientAuthMode = StunnelClientAuthMode.KEYCHAIN,
+            clientKeyChainAlias = "galaxy-s25-client",
+        )
+        assertEquals(keychain, StunnelConfigBlob.parse(keychain.encode()))
+
+        val pkcs12 = StunnelConfigBlob(
+            host = "mtls.example.com",
+            port = 443,
+            clientAuthMode = StunnelClientAuthMode.PKCS12,
+            clientP12Base64 = "MIIKAA==",
+            clientP12Password = "p12-secret!",
+        )
+        assertEquals(pkcs12, StunnelConfigBlob.parse(pkcs12.encode()))
+    }
 }

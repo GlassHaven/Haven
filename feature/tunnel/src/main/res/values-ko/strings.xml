@@ -141,4 +141,17 @@
     <string name="tunnel_stunnel_testing">TLS 테스트 중…</string>
     <string name="tunnel_stunnel_proxy_user_label">업스트림 프록시 사용자 이름 (선택)</string>
     <string name="tunnel_stunnel_proxy_pass_label">업스트림 프록시 비밀번호 (선택)</string>
+    <string name="tunnel_stunnel_client_auth_label">클라이언트 인증서 (mTLS)</string>
+    <string name="tunnel_stunnel_client_auth_none">없음</string>
+    <string name="tunnel_stunnel_client_auth_keychain">Android KeyChain</string>
+    <string name="tunnel_stunnel_client_auth_pkcs12">.p12 / .pfx 파일 가져오기</string>
+    <string name="tunnel_stunnel_client_keychain_pick">KeyChain에서 인증서 선택…</string>
+    <string name="tunnel_stunnel_client_keychain_selected">선택된 별칭: %1$s</string>
+    <string name="tunnel_stunnel_client_keychain_none">선택된 KeyChain 인증서 없음</string>
+    <string name="tunnel_stunnel_client_p12_import">.p12 / .pfx 인증서 가져오기…</string>
+    <string name="tunnel_stunnel_client_p12_loaded">PKCS#12 불러옴 (%1$s)</string>
+    <string name="tunnel_stunnel_client_p12_locked">PKCS#12 불러옴, 잠금 해제 비밀번호를 입력하세요</string>
+    <string name="tunnel_stunnel_client_p12_none">가져온 .p12 / .pfx 파일 없음</string>
+    <string name="tunnel_stunnel_client_p12_pass_label">PKCS#12 비밀번호 (선택)</string>
+    <string name="tunnel_stunnel_client_p12_too_large">인증서 파일이 256 KiB 제한을 초과합니다</string>
 </resources>

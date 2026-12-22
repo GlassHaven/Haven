@@ -1,8 +1,10 @@
 package sh.haven.core.tunnel
 
+import android.content.Context
 import android.net.Network
 import android.net.ssl.SSLSockets
 import android.os.Build
+import android.security.KeyChain
 import android.util.Log
 import org.bouncycastle.jce.provider.BouncyCastleProvider
 import org.bouncycastle.jsse.BCSNIHostName
@@ -11,6 +13,7 @@ import org.bouncycastle.jsse.provider.BouncyCastleJsseProvider
 import org.bouncycastle.tls.TlsFatalAlert
 import sh.haven.core.redact.LogRedact
 import java.io.BufferedInputStream
+import java.io.ByteArrayInputStream
 import java.io.ByteArrayOutputStream
 import java.io.Closeable
 import java.io.IOException
@@ -25,6 +28,8 @@ import java.net.SocketTimeoutException
 import java.net.URI
 import java.security.KeyStore
 import java.security.MessageDigest
+import java.security.Principal
+import java.security.PrivateKey
 import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.CertificateFactory
@@ -34,17 +39,29 @@ import java.util.Locale
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import javax.net.ssl.KeyManager
 import javax.net.ssl.SNIHostName
 import javax.net.ssl.SSLContext
+import javax.net.ssl.SSLEngine
 import javax.net.ssl.SSLException
 import javax.net.ssl.SSLHandshakeException
 import javax.net.ssl.SSLSocket
 import javax.net.ssl.TrustManager
 import javax.net.ssl.TrustManagerFactory
+import javax.net.ssl.X509ExtendedKeyManager
 import javax.net.ssl.X509TrustManager
 import javax.security.auth.x500.X500Principal
 
 private const val TAG = "StunnelTunnel"
+
+/**
+ * Resolves a client private key and certificate chain from Android's system
+ * `KeyChain` (or a test double in JVM unit tests) for mTLS stunnel auth (#954).
+ */
+fun interface StunnelKeyChainResolver {
+    @Throws(Exception::class)
+    fun resolve(alias: String): Pair<PrivateKey, Array<X509Certificate>>
+}
 
 /**
  * Result of probing a remote `stunnel` TLS endpoint from the tunnel editor (#937).
@@ -60,6 +77,10 @@ data class StunnelProbeResult(
     val spkiPin: String,
     /** True when a follow-up TLS handshake resumed the cached TLS session. */
     val sessionResumed: Boolean,
+    /** True when the server sent a TLS CertificateRequest during the probe handshake (#954). */
+    val clientCertRequested: Boolean = false,
+    /** True when Haven presented a configured client certificate in response (#954). */
+    val clientCertSent: Boolean = false,
 )
 
 /**
@@ -95,10 +116,17 @@ class StunnelTunnel(
     private val systemTrustManagerOverride: X509TrustManager? = null,
     /** Optional JVM unit-test hook to restrict primary `SSLSocket` signature schemes to Android BoringSSL's set. */
     private val primarySocketCustomizer: ((SSLSocket) -> Unit)? = null,
+    /** Resolver for Android `KeyChain` mTLS client certificates (#954). */
+    private val keyChainResolver: StunnelKeyChainResolver? = null,
 ) : Tunnel {
 
     private val closed = AtomicBoolean(false)
-    private val sslContext: SSLContext = buildSslContext(config, systemTrustManagerOverride, useBcJsse = false)
+    private val sslContext: SSLContext = buildSslContext(
+        config = config,
+        systemTrustManagerOverride = systemTrustManagerOverride,
+        useBcJsse = false,
+        keyChainResolver = keyChainResolver,
+    )
     private val preferBcJsse = AtomicBoolean(false)
 
     @Volatile
@@ -635,7 +663,12 @@ class StunnelTunnel(
         bcSslContext?.let { return it }
         synchronized(bcSslContextLock) {
             bcSslContext?.let { return it }
-            return buildSslContext(config, systemTrustManagerOverride, useBcJsse = true).also {
+            return buildSslContext(
+                config = config,
+                systemTrustManagerOverride = systemTrustManagerOverride,
+                useBcJsse = true,
+                keyChainResolver = keyChainResolver,
+            ).also {
                 bcSslContext = it
             }
         }
@@ -664,11 +697,21 @@ class StunnelTunnel(
                 TAG,
                 "Primary TLS handshake rejected (${e.message}); retrying with BouncyCastle JSSE fallback for ${LogRedact.host(config.host, config.port)}",
             )
-            val fallbackSocket = openTlsSocketWithContext(
-                ctx = ensureBcSslContext(),
-                isPrimary = false,
-                timeoutMs = timeoutMs,
-            )
+            val fallbackSocket = try {
+                openTlsSocketWithContext(
+                    ctx = ensureBcSslContext(),
+                    isPrimary = false,
+                    timeoutMs = timeoutMs,
+                )
+            } catch (fallbackErr: Throwable) {
+                // Android KeyChain keys are often opaque hardware-backed keys that
+                // BouncyCastle JSSE cannot sign with directly; surface the primary
+                // Conscrypt TLS error rather than masking it with a provider error.
+                if (config.clientAuthMode == StunnelClientAuthMode.KEYCHAIN) {
+                    throw e
+                }
+                throw fallbackErr
+            }
             preferBcJsse.set(true)
             return fallbackSocket
         } finally {
@@ -806,14 +849,236 @@ class StunnelTunnel(
             }
         }
 
+        /** Maximum accepted decoded PKCS#12 bundle size (256 KiB). */
+        const val MAX_PKCS12_BYTES = 256 * 1024
+
+        /**
+         * Build a [StunnelKeyChainResolver] backed by Android's [KeyChain] API.
+         * Must be invoked off the main thread (Android's `KeyChain.getPrivateKey`
+         * and `getCertificateChain` bind to the KeyChain service synchronously).
+         */
+        fun androidKeyChainResolver(context: Context): StunnelKeyChainResolver =
+            StunnelKeyChainResolver { alias ->
+                val trimmed = alias.trim()
+                if (trimmed.isEmpty()) {
+                    throw IOException("Android KeyChain client certificate alias is blank")
+                }
+                val privateKey = KeyChain.getPrivateKey(context, trimmed)
+                    ?: throw IOException(
+                        "Android KeyChain private key '$trimmed' is unavailable — re-select the certificate in tunnel settings",
+                    )
+                val chain = KeyChain.getCertificateChain(context, trimmed)
+                if (chain.isNullOrEmpty()) {
+                    throw IOException(
+                        "Android KeyChain certificate chain for '$trimmed' is empty — re-select the certificate",
+                    )
+                }
+                privateKey to chain
+            }
+
+        /**
+         * Parse and validate a Base64-encoded PKCS#12 (`.p12`/`.pfx`) bundle and
+         * return the leaf X.509 certificate subject string (RFC 2253), throwing
+         * [IOException] if the bundle is malformed, too large, missing a private
+         * key, or the password is wrong (#954).
+         */
+        fun validatePkcs12(p12Base64: String, password: String): String {
+            val (_, chain) = loadPkcs12Identity(p12Base64, password)
+            return chain[0].subjectX500Principal.getName(X500Principal.RFC2253)
+        }
+
+        internal fun loadPkcs12Identity(
+            p12Base64: String,
+            password: String,
+        ): Pair<PrivateKey, Array<X509Certificate>> {
+            val trimmed = p12Base64.trim()
+            if (trimmed.isEmpty()) {
+                throw IOException("PKCS#12 client certificate bundle is empty")
+            }
+            val rawBytes = try {
+                Base64.getDecoder().decode(trimmed)
+            } catch (e: IllegalArgumentException) {
+                throw IOException("Invalid Base64 in PKCS#12 client certificate: ${e.message}", e)
+            }
+            if (rawBytes.isEmpty()) {
+                throw IOException("PKCS#12 client certificate bundle is empty")
+            }
+            if (rawBytes.size > MAX_PKCS12_BYTES) {
+                throw IOException("PKCS#12 client certificate exceeds ${MAX_PKCS12_BYTES / 1024} KiB limit")
+            }
+            val pwdChars = password.toCharArray()
+            val keyStore = try {
+                // Prefer BouncyCastle's PKCS12 implementation so modern OpenSSL 3
+                // PBES2 / AES-256-CBC .p12 files load cleanly on all Android APIs.
+                KeyStore.getInstance("PKCS12", bcCryptoProvider).apply {
+                    load(ByteArrayInputStream(rawBytes), pwdChars)
+                }
+            } catch (bcErr: Exception) {
+                try {
+                    KeyStore.getInstance("PKCS12").apply {
+                        load(ByteArrayInputStream(rawBytes), pwdChars)
+                    }
+                } catch (platformErr: Exception) {
+                    throw IOException(
+                        "Could not open PKCS#12 client certificate (check password or file): ${bcErr.message ?: platformErr.message}",
+                        bcErr,
+                    )
+                }
+            }
+
+            val aliases = keyStore.aliases()
+            while (aliases.hasMoreElements()) {
+                val alias = aliases.nextElement()
+                if (!keyStore.isKeyEntry(alias)) continue
+                val key = try {
+                    keyStore.getKey(alias, pwdChars) as? PrivateKey
+                } catch (e: Exception) {
+                    throw IOException("Could not unlock private key in PKCS#12 bundle: ${e.message}", e)
+                } ?: continue
+                val chain = keyStore.getCertificateChain(alias)
+                    ?.filterIsInstance<X509Certificate>()
+                    ?.toTypedArray()
+                if (!chain.isNullOrEmpty()) {
+                    return key to chain
+                }
+            }
+            throw IOException("PKCS#12 bundle does not contain a private key and X.509 certificate chain")
+        }
+
+        private class SingleIdentityKeyManager(
+            private val alias: String,
+            private val privateKey: PrivateKey,
+            private val chain: Array<X509Certificate>,
+        ) : X509ExtendedKeyManager() {
+            override fun getClientAliases(keyType: String?, issuers: Array<out Principal>?): Array<String> =
+                arrayOf(alias)
+
+            override fun chooseClientAlias(
+                keyType: Array<out String>?,
+                issuers: Array<out Principal>?,
+                socket: Socket?,
+            ): String = alias
+
+            override fun chooseEngineClientAlias(
+                keyType: Array<out String>?,
+                issuers: Array<out Principal>?,
+                engine: SSLEngine?,
+            ): String = alias
+
+            override fun getServerAliases(keyType: String?, issuers: Array<out Principal>?): Array<String>? = null
+
+            override fun chooseServerAlias(
+                keyType: String?,
+                issuers: Array<out Principal>?,
+                socket: Socket?,
+            ): String? = null
+
+            override fun getCertificateChain(alias: String?): Array<X509Certificate>? =
+                if (alias == this.alias) chain else null
+
+            override fun getPrivateKey(alias: String?): PrivateKey? =
+                if (alias == this.alias) privateKey else null
+        }
+
+        private class ObservingKeyManager(
+            private val delegate: X509ExtendedKeyManager?,
+            private val certRequested: AtomicBoolean,
+            private val certSent: AtomicBoolean,
+        ) : X509ExtendedKeyManager() {
+            override fun getClientAliases(keyType: String?, issuers: Array<out Principal>?): Array<String>? =
+                delegate?.getClientAliases(keyType, issuers)
+
+            override fun chooseClientAlias(
+                keyType: Array<out String>?,
+                issuers: Array<out Principal>?,
+                socket: Socket?,
+            ): String? {
+                certRequested.set(true)
+                val chosen = delegate?.chooseClientAlias(keyType, issuers, socket)
+                if (chosen != null) certSent.set(true)
+                return chosen
+            }
+
+            override fun chooseEngineClientAlias(
+                keyType: Array<out String>?,
+                issuers: Array<out Principal>?,
+                engine: SSLEngine?,
+            ): String? {
+                certRequested.set(true)
+                val chosen = delegate?.chooseEngineClientAlias(keyType, issuers, engine)
+                if (chosen != null) certSent.set(true)
+                return chosen
+            }
+
+            override fun getServerAliases(keyType: String?, issuers: Array<out Principal>?): Array<String>? = null
+
+            override fun chooseServerAlias(
+                keyType: String?,
+                issuers: Array<out Principal>?,
+                socket: Socket?,
+            ): String? = null
+
+            override fun getCertificateChain(alias: String?): Array<X509Certificate>? =
+                delegate?.getCertificateChain(alias)
+
+            override fun getPrivateKey(alias: String?): PrivateKey? =
+                delegate?.getPrivateKey(alias)
+        }
+
+        internal fun buildClientKeyManager(
+            config: StunnelConfigBlob,
+            keyChainResolver: StunnelKeyChainResolver? = null,
+        ): X509ExtendedKeyManager? = when (config.clientAuthMode) {
+            StunnelClientAuthMode.NONE -> null
+            StunnelClientAuthMode.KEYCHAIN -> {
+                val alias = config.clientKeyChainAlias.trim()
+                if (alias.isEmpty()) {
+                    throw IOException("Android KeyChain client certificate mode requires a selected certificate alias")
+                }
+                val resolver = keyChainResolver
+                    ?: throw IOException("Android KeyChain client certificate '$alias' is unavailable in this environment")
+                val (privateKey, chain) = try {
+                    resolver.resolve(alias)
+                } catch (e: IOException) {
+                    throw e
+                } catch (e: Exception) {
+                    throw IOException("Failed to load Android KeyChain certificate '$alias': ${e.message}", e)
+                }
+                SingleIdentityKeyManager(alias, privateKey, chain)
+            }
+            StunnelClientAuthMode.PKCS12 -> {
+                val (privateKey, chain) = loadPkcs12Identity(config.clientP12Base64, config.clientP12Password)
+                SingleIdentityKeyManager("pkcs12-client", privateKey, chain)
+            }
+        }
+
         private fun createProbeSslContext(
             config: StunnelConfigBlob,
             verifyTrust: Boolean,
             systemTrustManagerOverride: X509TrustManager?,
             useBcJsse: Boolean,
+            keyChainResolver: StunnelKeyChainResolver?,
+            certRequested: AtomicBoolean,
+            certSent: AtomicBoolean,
         ): SSLContext {
+            val baseKm = buildClientKeyManager(config, keyChainResolver)
+            val observingKm: Array<KeyManager> = arrayOf(
+                ObservingKeyManager(baseKm, certRequested, certSent),
+            )
             if (verifyTrust) {
-                return buildSslContext(config, systemTrustManagerOverride, useBcJsse = useBcJsse)
+                val tm = buildTrustManager(config, systemTrustManagerOverride, useBcJsse = useBcJsse)
+                val ctx = if (useBcJsse) {
+                    SSLContext.getInstance("TLS", bcJsseProvider)
+                } else {
+                    SSLContext.getInstance("TLS")
+                }
+                return ctx.apply {
+                    init(observingKm, arrayOf<TrustManager>(tm), SecureRandom())
+                    clientSessionContext?.let { sc ->
+                        sc.sessionCacheSize = SESSION_CACHE_SIZE
+                        sc.sessionTimeout = SESSION_TIMEOUT_SECONDS
+                    }
+                }
             }
             val ctx = if (useBcJsse) {
                 SSLContext.getInstance("TLS", bcJsseProvider)
@@ -822,7 +1087,7 @@ class StunnelTunnel(
             }
             return ctx.apply {
                 init(
-                    null,
+                    observingKm,
                     arrayOf<TrustManager>(
                         object : X509TrustManager {
                             override fun checkClientTrusted(chain: Array<out X509Certificate>?, authType: String?) = Unit
@@ -862,13 +1127,19 @@ class StunnelTunnel(
             carrierSocksAddr: InetSocketAddress? = null,
             systemTrustManagerOverride: X509TrustManager? = null,
             primarySocketCustomizer: ((SSLSocket) -> Unit)? = null,
+            keyChainResolver: StunnelKeyChainResolver? = null,
         ): StunnelProbeResult {
             var usingBcJsse = false
+            val certRequested = AtomicBoolean(false)
+            val certSent = AtomicBoolean(false)
             var probeSslContext = createProbeSslContext(
                 config = config,
                 verifyTrust = verifyTrust,
                 systemTrustManagerOverride = systemTrustManagerOverride,
                 useBcJsse = false,
+                keyChainResolver = keyChainResolver,
+                certRequested = certRequested,
+                certSent = certSent,
             )
 
             fun dialWithContext(ctx: SSLContext, isPrimary: Boolean): SSLSocket {
@@ -933,13 +1204,27 @@ class StunnelTunnel(
                     val rejectedByPolicy = policyRejectedOnCurrentThread.get() == true
                     policyRejectedOnCurrentThread.remove()
                     if (rejectedByPolicy) throw e
-                    val bcCtx = createProbeSslContext(
-                        config = config,
-                        verifyTrust = verifyTrust,
-                        systemTrustManagerOverride = systemTrustManagerOverride,
-                        useBcJsse = true,
-                    )
-                    val fallback = dialWithContext(bcCtx, isPrimary = false)
+                    val bcCtx = try {
+                        createProbeSslContext(
+                            config = config,
+                            verifyTrust = verifyTrust,
+                            systemTrustManagerOverride = systemTrustManagerOverride,
+                            useBcJsse = true,
+                            keyChainResolver = keyChainResolver,
+                            certRequested = certRequested,
+                            certSent = certSent,
+                        )
+                    } catch (_: Throwable) {
+                        throw e
+                    }
+                    val fallback = try {
+                        dialWithContext(bcCtx, isPrimary = false)
+                    } catch (fallbackErr: Throwable) {
+                        if (config.clientAuthMode == StunnelClientAuthMode.KEYCHAIN) {
+                            throw e
+                        }
+                        throw fallbackErr
+                    }
                     probeSslContext = bcCtx
                     usingBcJsse = true
                     return fallback
@@ -962,13 +1247,21 @@ class StunnelTunnel(
                     ?: throw SSLHandshakeException("stunnel peer did not present an X.509 certificate")
                 firstId = sess.id ?: ByteArray(0)
                 firstCreationTime = sess.creationTime
-                // In TLS 1.3, NewSessionTicket arrives post-handshake on the first read
-                // opportunity; briefly peek with a short timeout so the ticket lands in
-                // clientSessionContext before closing if the server sends one immediately.
-                if (checkResumption && protocol == "TLSv1.3") {
-                    runCatching {
-                        first.soTimeout = 150
+                // In TLS 1.3, both NewSessionTicket and server-side client-cert
+                // rejection alerts (certificate_required / bad_certificate) arrive
+                // post-handshake on the first read opportunity. Briefly peek so
+                // tickets land in clientSessionContext and mTLS fatal alerts surface
+                // instead of falsely succeeding (#954).
+                if (protocol == "TLSv1.3") {
+                    try {
+                        first.soTimeout = 250
                         first.inputStream.read()
+                    } catch (_: SocketTimeoutException) {
+                        // Server accepted the TLS 1.3 handshake and is idle.
+                    } catch (sslErr: SSLException) {
+                        throw sslErr
+                    } catch (_: IOException) {
+                        // Non-TLS disconnect from an upstream that closes idle probes.
                     }
                 }
             } finally {
@@ -995,6 +1288,8 @@ class StunnelTunnel(
                 leafSha256 = sha256Hex(leafCert.encoded),
                 spkiPin = spkiPinOf(leafCert),
                 sessionResumed = resumed,
+                clientCertRequested = certRequested.get(),
+                clientCertSent = certSent.get(),
             )
         }
 
@@ -1002,15 +1297,17 @@ class StunnelTunnel(
             config: StunnelConfigBlob,
             systemTrustManagerOverride: X509TrustManager? = null,
             useBcJsse: Boolean = false,
+            keyChainResolver: StunnelKeyChainResolver? = null,
         ): SSLContext {
             val tm = buildTrustManager(config, systemTrustManagerOverride, useBcJsse = useBcJsse)
+            val km = buildClientKeyManager(config, keyChainResolver)?.let { arrayOf<KeyManager>(it) }
             val ctx = if (useBcJsse) {
                 SSLContext.getInstance("TLS", bcJsseProvider)
             } else {
                 SSLContext.getInstance("TLS")
             }
             return ctx.apply {
-                init(null, arrayOf<TrustManager>(tm), SecureRandom())
+                init(km, arrayOf<TrustManager>(tm), SecureRandom())
                 clientSessionContext?.let { sc ->
                     sc.sessionCacheSize = SESSION_CACHE_SIZE
                     sc.sessionTimeout = SESSION_TIMEOUT_SECONDS

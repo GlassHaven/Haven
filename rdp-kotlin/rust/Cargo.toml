@@ -20,7 +20,7 @@ ironrdp-dvc = "0.10"
 ironrdp-displaycontrol = "0.11"
 ironrdp-svc = "0.10"
 ironrdp-core = "0.3"
-ironrdp-egfx = "0.5"
+ironrdp-egfx = "0.6"
 x509-cert = { version = "0.3", default-features = false }
 bitflags = "2"
 smallvec = "1"

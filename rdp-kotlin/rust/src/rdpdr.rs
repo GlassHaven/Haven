@@ -986,7 +986,7 @@ impl HavenRdpdrBackend {
                         | FileSystemAttributes::FILE_CASE_PRESERVED_NAMES
                         | FileSystemAttributes::FILE_UNICODE_ON_DISK,
                     max_component_name_len: 255,
-                    file_system_name: "FAT32".to_owned(),
+                    file_system_name: "FAT32".to_owned().into(),
                 },
             ))
         } else if req.fs_info_class_lvl
@@ -997,7 +997,7 @@ impl HavenRdpdrBackend {
                     volume_creation_time: WINDOWS_EPOCH_100NS,
                     volume_serial_number: 0x4841_564E,
                     supports_objects: Boolean::False,
-                    volume_label: "HAVEN_SAF".to_owned(),
+                    volume_label: "HAVEN_SAF".to_owned().into(),
                 },
             ))
         } else {

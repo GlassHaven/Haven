@@ -1539,9 +1539,11 @@ fn build_config(config: &RdpConfig) -> ironrdp_connector::Config {
         // "play on the server console" mode.
         audio_playback_mode: None,
         enable_audio_capture: false,
+        redirect_multiple_audio_devices: false,
         performance_flags: ironrdp_pdu::rdp::client_info::PerformanceFlags::default(),
         license_cache: None,
         timezone_info: Default::default(),
+        dynamic_time_zone: None,
         // Request server-side pointer (cursor) updates so the RDP viewer can
         // draw a cursor like VNC does (#212). Keep software rendering off — we
         // composite the cursor client-side over the framebuffer rather than

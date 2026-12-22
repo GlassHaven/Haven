@@ -93,11 +93,11 @@ impl From<&ironrdp_pdu::rdp::server_redirection::ServerRedirectionPdu> for Redir
         Self {
             session_id: pdu.session_id,
             redir_flags: pdu.flags.bits(),
-            target_net_address: pdu.target_net_address.clone(),
-            target_fqdn: pdu.target_fqdn.clone(),
+            target_net_address: pdu.target_net_address.as_ref().map(|s| s.to_native_lossy().into_owned()),
+            target_fqdn: pdu.target_fqdn.as_ref().map(|s| s.to_native_lossy().into_owned()),
             load_balance_info: pdu.load_balance_info.clone(),
-            username: pdu.username.clone(),
-            domain: pdu.domain.clone(),
+            username: pdu.username.as_ref().map(|s| s.to_native_lossy().into_owned()),
+            domain: pdu.domain.as_ref().map(|s| s.to_native_lossy().into_owned()),
             password: pdu.password.clone(),
             no_redirect: pdu.is_informational(),
         }
@@ -650,7 +650,7 @@ mod tests {
                 | ServerRedirectionFlags::USERNAME
                 | ServerRedirectionFlags::PASSWORD,
             load_balance_info: Some(b"Cookie: msts=987654\r\n".to_vec()),
-            username: Some("grd-user".to_owned()),
+            username: Some("grd-user".to_owned().into()),
             password: Some(vec![b's', 0, b'3', 0, b'c', 0, 0, 0]),
             ..Default::default()
         };

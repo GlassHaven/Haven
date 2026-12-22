@@ -8,19 +8,19 @@ crate-type = ["cdylib", "rlib"]
 name = "rdp_transport"
 
 [dependencies]
-ironrdp-blocking = "0.13"
-ironrdp-connector = "0.13"
-ironrdp-session = "0.14"
-ironrdp-input = "0.9"
-ironrdp-cliprdr = "0.9"
-ironrdp-graphics = "0.11"
+ironrdp-blocking = "0.14"
+ironrdp-connector = "0.14"
+ironrdp-session = "0.15"
+ironrdp-input = "0.10"
+ironrdp-cliprdr = "0.10"
+ironrdp-graphics = "0.12"
 ironrdp-tls = { version = "0.3", features = ["rustls"] }
-ironrdp-pdu = "0.11"
-ironrdp-dvc = "0.10"
-ironrdp-displaycontrol = "0.11"
-ironrdp-svc = "0.10"
+ironrdp-pdu = "0.12"
+ironrdp-dvc = "0.11"
+ironrdp-displaycontrol = "0.12"
+ironrdp-svc = "0.11"
 ironrdp-core = "0.3"
-ironrdp-egfx = "0.5"
+ironrdp-egfx = "0.6"
 x509-cert = { version = "0.3", default-features = false }
 bitflags = "2"
 smallvec = "1"
@@ -40,11 +40,11 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "logg
 # one) — still pass our TOFU pin. See PinnedCertVerifier in lib.rs. (#422)
 webpki = { package = "rustls-webpki", version = "0.103", default-features = false, features = ["ring", "std"] }
 sha2 = "0.11"
-ironrdp-rdpsnd = "0.11"
-ironrdp-rdpdr = "0.9"
-ironrdp-rdpel = "0.0.2"
-ironrdp-rdpecam = "0.2.0"
-ironrdp-rdpeai = "0.2.0"
+ironrdp-rdpsnd = "0.12"
+ironrdp-rdpdr = "0.10"
+ironrdp-rdpel = "0.0.4"
+ironrdp-rdpecam = "0.3.0"
+ironrdp-rdpeai = "0.4.0"
 
 [[bin]]
 name = "uniffi-bindgen"

@@ -24,4 +24,6 @@
     <string name="preview_video_preparing_hls">지원되지 않는 형식입니다. FFmpeg 스트림 시작 중…</string>
     <string name="preview_video_error_title">미디어를 재생할 수 없습니다</string>
     <string name="preview_video_retry">다시 시도</string>
+    <string name="preview_video_external_playing">외부 디스플레이에서 재생 중</string>
+    <string name="preview_video_external_tap_to_blank">화면을 탭하여 컨트롤 숨기기</string>
 </resources>

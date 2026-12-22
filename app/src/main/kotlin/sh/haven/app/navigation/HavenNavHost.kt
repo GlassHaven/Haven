@@ -706,6 +706,8 @@ fun HavenNavHost(
     var sftpImageToolOpen by remember { mutableStateOf(false) }
     var sftpMarkdownPreviewOpen by remember { mutableStateOf(false) }
     var sftpVideoPlayerOpen by remember { mutableStateOf(false) }
+    val sftpViewModel: SftpViewModel = hiltViewModel()
+    val sftpVideoPlayerState by sftpViewModel.videoPlayer.collectAsState()
 
     // Nav bar drag-to-reorder state
     var navDragIndex by remember { mutableIntStateOf(-1) }
@@ -998,11 +1000,6 @@ fun HavenNavHost(
                     }
                 }
                 Screen.Sftp -> {
-                    // Share one SftpViewModel instance between the flick
-                    // handler (which needs to read currentPath + call
-                    // navigateUp) and the SftpScreen itself. hiltViewModel()
-                    // returns the same instance within a composition scope.
-                    val sftpViewModel: SftpViewModel = hiltViewModel()
                     val sftpCurrentPath by sftpViewModel.currentPath.collectAsState()
                     val sftpSelectedPaths by sftpViewModel.selectedPaths.collectAsState()
                     val sftpModifier = Modifier
@@ -1147,6 +1144,13 @@ fun HavenNavHost(
         navigationBarDarkIcons = sh.haven.core.ui.theme.isLightSystemBarSurface(appBarSurface),
     )
 
+    sh.haven.feature.preview.video.ProvideVideoPlaybackHost(
+        state = sftpVideoPlayerState,
+        onPlaybackError = { code, msg -> sftpViewModel.onVideoPlaybackError(code, msg) },
+        onPlaybackSnapshot = { pos, playWhenReady ->
+            sftpViewModel.onVideoPlaybackSnapshot(pos, playWhenReady)
+        },
+    ) {
     Scaffold(
         // This app Scaffold owns the single translucent background layer.
         // - A translucent terminal pane handles its own per-tab blend, so we
@@ -1358,6 +1362,7 @@ fun HavenNavHost(
                     .imePadding(),
             )
         }
+    }
     }
 
     // Agent-activity audit overlay — rendered above the pager when the

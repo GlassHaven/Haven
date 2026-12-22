@@ -24,4 +24,6 @@
     <string name="preview_video_preparing_hls">Формат не поддерживается, запуск потока FFmpeg…</string>
     <string name="preview_video_error_title">Не удалось воспроизвести медиа</string>
     <string name="preview_video_retry">Повторить</string>
+    <string name="preview_video_external_playing">Воспроизведение на внешнем экране</string>
+    <string name="preview_video_external_tap_to_blank">Нажмите на экран, чтобы скрыть элементы управления</string>
 </resources>

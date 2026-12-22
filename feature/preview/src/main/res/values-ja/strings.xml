@@ -24,4 +24,6 @@
     <string name="preview_video_preparing_hls">非対応形式のため FFmpeg ストリームを開始しています…</string>
     <string name="preview_video_error_title">メディアを再生できません</string>
     <string name="preview_video_retry">再試行</string>
+    <string name="preview_video_external_playing">外部ディスプレイで再生中</string>
+    <string name="preview_video_external_tap_to_blank">画面をタップしてコントロールを非表示</string>
 </resources>

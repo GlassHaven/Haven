@@ -158,4 +158,23 @@ class ExternalDisplayProjectionTest {
         assertNull(state.currentFrameState)
         assertTrue(tab1View.isProjecting)
     }
+
+    @Test
+    fun `exclusive presentation owner yields desktop projection and only matching owner can release`() {
+        val state = ExternalDisplayProjectionController()
+        state.onPresentationDisplaysChanged(listOf(2))
+        state.onViewerAttached("tab-1")
+        assertNull(state.exclusivePresentationOwner)
+
+        state.claimExclusivePresentation("video-player")
+        assertEquals("video-player", state.exclusivePresentationOwner)
+
+        // Wrong owner cannot release an active claim
+        state.releaseExclusivePresentation("other-owner")
+        assertEquals("video-player", state.exclusivePresentationOwner)
+
+        // Matching owner releases cleanly so desktop projection can resume
+        state.releaseExclusivePresentation("video-player")
+        assertNull(state.exclusivePresentationOwner)
+    }
 }

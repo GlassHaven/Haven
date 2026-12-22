@@ -132,6 +132,9 @@ class ExternalDisplayProjectionController(
     var mountedViewerSessions by mutableStateOf<Set<String>>(emptySet())
         private set
 
+    var exclusivePresentationOwner by mutableStateOf<String?>(null)
+        private set
+
     val hasExternalDisplay: Boolean
         get() = availableDisplayIds.isNotEmpty()
 
@@ -176,6 +179,21 @@ class ExternalDisplayProjectionController(
 
     fun onPresentationDisplaysChanged(displayIds: List<Int>) {
         availableDisplayIds = displayIds
+    }
+
+    /**
+     * Temporarily yields the bitmap desktop [Presentation] to another Haven
+     * surface (such as the in-app Media3 video player, #790 / #961) so two
+     * `Presentation` windows never fight over the same external display.
+     */
+    fun claimExclusivePresentation(ownerKey: String) {
+        exclusivePresentationOwner = ownerKey
+    }
+
+    fun releaseExclusivePresentation(ownerKey: String) {
+        if (exclusivePresentationOwner == ownerKey) {
+            exclusivePresentationOwner = null
+        }
     }
 
     fun toggleProjection(sessionKey: String? = null) {
@@ -304,7 +322,11 @@ private fun BindExternalDisplayPresentation(
 
     val frameState = controller.currentFrameState
     val hasValidFrame = frameState?.frame?.let { !it.isRecycled && it.width > 0 && it.height > 0 } == true
-    val targetDisplayId = if (hasValidFrame) controller.activeDisplayId else null
+    val targetDisplayId = if (hasValidFrame && controller.exclusivePresentationOwner == null) {
+        controller.activeDisplayId
+    } else {
+        null
+    }
 
     DisposableEffect(targetDisplayId, displayManager) {
         val current = presentation

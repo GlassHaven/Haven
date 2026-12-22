@@ -1,8 +1,11 @@
 package sh.haven.feature.preview.video
 
+import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -10,6 +13,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -18,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
@@ -29,7 +34,6 @@ import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -39,24 +43,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.compose.LocalLifecycleOwner
-import androidx.media3.common.AudioAttributes
-import androidx.media3.common.C
-import androidx.media3.common.MediaItem
-import androidx.media3.common.MimeTypes
-import androidx.media3.common.PlaybackException
-import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
-import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
+import sh.haven.core.ui.ExternalDisplayToggle
 import sh.haven.feature.preview.R
 
 /**
@@ -85,6 +80,13 @@ data class VideoPlayerUiState(
  * code to the host via [onPlaybackError] so the host can seamlessly escalate to
  * Haven's local `HlsStreamServer` (FFmpeg remux/transcode) and feed the
  * resulting `.m3u8` URL back into the same player.
+ *
+ * When an HDMI, USB-C DisplayPort, or wireless presentation display is
+ * attached (#790), projects full-screen video and subtitles directly onto the
+ * external display via `android.app.Presentation`, blanks the phone screen to
+ * pure `#000000` black with tap-to-dim remote controls, and keeps playback
+ * running on the TV across tab switches when hosted inside
+ * [ProvideVideoPlaybackHost].
  */
 @OptIn(UnstableApi::class)
 @Composable
@@ -97,149 +99,249 @@ fun VideoPlayerScreen(
     onOpenWith: (() -> Unit)? = null,
     modifier: Modifier = Modifier,
 ) {
-    val context = LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
+    val sharedSession = LocalVideoPlaybackSession.current
+    if (sharedSession != null) {
+        VideoPlayerScreenContent(
+            state = state,
+            session = sharedSession,
+            onBack = onBack,
+            onPlaybackSnapshot = onPlaybackSnapshot,
+            onRetry = onRetry,
+            onOpenWith = onOpenWith,
+            modifier = modifier,
+        )
+    } else {
+        ActiveVideoPlaybackHost(
+            state = state,
+            onPlaybackError = onPlaybackError,
+            onPlaybackSnapshot = onPlaybackSnapshot,
+        ) {
+            val localSession = LocalVideoPlaybackSession.current ?: return@ActiveVideoPlaybackHost
+            VideoPlayerScreenContent(
+                state = state,
+                session = localSession,
+                onBack = onBack,
+                onPlaybackSnapshot = onPlaybackSnapshot,
+                onRetry = onRetry,
+                onOpenWith = onOpenWith,
+                modifier = modifier,
+            )
+        }
+    }
+}
 
-    val currentOnError by rememberUpdatedState(onPlaybackError)
+@OptIn(UnstableApi::class)
+@Composable
+private fun VideoPlayerScreenContent(
+    state: VideoPlayerUiState,
+    session: VideoPlaybackSession,
+    onBack: () -> Unit,
+    onPlaybackSnapshot: (positionMs: Long, playWhenReady: Boolean) -> Unit,
+    onRetry: () -> Unit,
+    onOpenWith: (() -> Unit)?,
+    modifier: Modifier = Modifier,
+) {
     val currentOnSnapshot by rememberUpdatedState(onPlaybackSnapshot)
-    var isPlaying by remember { mutableStateOf(false) }
+    var remoteControlsVisible by remember { mutableStateOf(true) }
 
-    val player = remember(context) {
-        val audioAttributes = AudioAttributes.Builder()
-            .setUsage(C.USAGE_MEDIA)
-            .setContentType(C.AUDIO_CONTENT_TYPE_MOVIE)
-            .build()
-        ExoPlayer.Builder(context)
-            .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
-            .build()
-    }
-
-    DisposableEffect(player) {
-        val listener = object : Player.Listener {
-            override fun onIsPlayingChanged(playing: Boolean) {
-                isPlaying = playing
-            }
-
-            override fun onPlayerError(error: PlaybackException) {
-                currentOnError(error.errorCode, error.localizedMessage ?: error.message)
-            }
-        }
-        player.addListener(listener)
+    // Pause phone-only playback when navigating away to another tab, while
+    // allowing TV-projected playback (#790) to continue uninterrupted.
+    DisposableEffect(session) {
         onDispose {
-            currentOnSnapshot(player.currentPosition.coerceAtLeast(0L), player.playWhenReady)
-            player.removeListener(listener)
-            player.release()
-        }
-    }
-
-    DisposableEffect(lifecycleOwner, player) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_PAUSE) {
-                currentOnSnapshot(player.currentPosition.coerceAtLeast(0L), player.playWhenReady)
-                player.pause()
+            if (!session.isProjectingToExternal && session.player.isPlaying) {
+                currentOnSnapshot(
+                    session.player.currentPosition.coerceAtLeast(0L),
+                    session.player.playWhenReady,
+                )
+                session.player.pause()
             }
         }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(state.sourceUri, state.backend, state.reloadToken, state.loading, state.preparingHls, state.errorMessage) {
-        if (state.loading || state.preparingHls || state.errorMessage != null || state.sourceUri.isBlank()) {
-            player.stop()
-            return@LaunchedEffect
-        }
-        val itemBuilder = MediaItem.Builder().setUri(state.sourceUri)
-        if (state.backend == PlaybackBackend.HLS_FALLBACK) {
-            itemBuilder.setMimeType(MimeTypes.APPLICATION_M3U8)
-        }
-        val startPosition = if (state.backend == PlaybackBackend.DIRECT && state.resumePositionMs > 0L) {
-            state.resumePositionMs
-        } else {
-            C.TIME_UNSET
-        }
-        player.setMediaItem(itemBuilder.build(), startPosition)
-        player.playWhenReady = state.playWhenReady
-        player.prepare()
-    }
+    val isProjecting = session.isProjectingToExternal
+    val showTopBar = !isProjecting || remoteControlsVisible || state.loading || state.preparingHls || state.errorMessage != null
 
     Surface(
         modifier = modifier.fillMaxSize(),
         color = Color.Black,
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
-            AndroidView(
-                factory = { ctx ->
-                    PlayerView(ctx).apply {
-                        this.player = player
-                        useController = true
-                        controllerAutoShow = true
-                        setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
-                        layoutParams = ViewGroup.LayoutParams(
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                            ViewGroup.LayoutParams.MATCH_PARENT,
-                        )
+            if (isProjecting) {
+                // External display mode (#790): video surface renders directly
+                // on the TV Presentation while the phone blanks to pure OLED
+                // #000000 black and serves as a tap-to-dim remote control.
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .background(Color.Black)
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                        ) {
+                            remoteControlsVisible = !remoteControlsVisible
+                        },
+                ) {
+                    if (remoteControlsVisible && !state.loading && !state.preparingHls && state.errorMessage == null) {
+                        Column(
+                            modifier = Modifier
+                                .align(Alignment.Center)
+                                .padding(horizontal = 32.dp),
+                            horizontalAlignment = Alignment.CenterHorizontally,
+                            verticalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Tv,
+                                contentDescription = null,
+                                tint = Color.White.copy(alpha = 0.55f),
+                                modifier = Modifier.size(40.dp),
+                            )
+                            Text(
+                                text = stringResource(R.string.preview_video_external_playing),
+                                style = MaterialTheme.typography.titleSmall,
+                                color = Color.White.copy(alpha = 0.72f),
+                                textAlign = TextAlign.Center,
+                            )
+                            Text(
+                                text = stringResource(R.string.preview_video_external_tap_to_blank),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = Color.White.copy(alpha = 0.42f),
+                                textAlign = TextAlign.Center,
+                            )
+                        }
                     }
-                },
-                update = { view ->
-                    if (view.player !== player) {
-                        view.player = player
-                    }
-                    view.keepScreenOn = isPlaying
-                },
-                modifier = Modifier.fillMaxSize(),
-            )
+
+                    // Always-visible 1dp anchor keeps the phone Activity awake
+                    // while playing on TV even after tapping to blank the
+                    // controls to pure #000000 OLED black (View.GONE releases
+                    // keepScreenOn on Android).
+                    AndroidView(
+                        factory = { ctx -> View(ctx) },
+                        update = { view -> view.keepScreenOn = session.isPlaying },
+                        onRelease = { view -> view.keepScreenOn = false },
+                        modifier = Modifier.size(1.dp),
+                    )
+
+                    // PlayerControlView binds transport controls without
+                    // touching the TV Presentation's video surface.
+                    AndroidView(
+                        factory = { ctx ->
+                            PlayerControlView(ctx).apply {
+                                this.player = session.player
+                                showTimeoutMs = 0
+                                layoutParams = ViewGroup.LayoutParams(
+                                    ViewGroup.LayoutParams.MATCH_PARENT,
+                                    ViewGroup.LayoutParams.WRAP_CONTENT,
+                                )
+                            }
+                        },
+                        update = { view ->
+                            if (view.player !== session.player) {
+                                view.player = session.player
+                            }
+                            if (remoteControlsVisible) {
+                                if (!view.isVisible) view.show()
+                            } else {
+                                if (view.isVisible) view.hideImmediately()
+                            }
+                        },
+                        onRelease = { view ->
+                            view.player = null
+                        },
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding(),
+                    )
+                }
+            } else {
+                AndroidView(
+                    factory = { ctx ->
+                        PlayerView(ctx).apply {
+                            this.player = session.player
+                            useController = true
+                            controllerAutoShow = true
+                            setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                            layoutParams = ViewGroup.LayoutParams(
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                                ViewGroup.LayoutParams.MATCH_PARENT,
+                            )
+                        }
+                    },
+                    update = { view ->
+                        if (view.player !== session.player) {
+                            view.player = session.player
+                        }
+                        view.keepScreenOn = session.isPlaying
+                    },
+                    onRelease = { view ->
+                        view.keepScreenOn = false
+                        view.player = null
+                    },
+                    modifier = Modifier.fillMaxSize(),
+                )
+            }
 
             // Top overlay bar with gradient scrim so title and actions stay
-            // readable over bright frames.
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .align(Alignment.TopCenter)
-                    .background(
-                        Brush.verticalGradient(
-                            colors = listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent),
-                        ),
-                    )
-                    .statusBarsPadding()
-                    .padding(horizontal = 4.dp, vertical = 6.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                IconButton(onClick = onBack) {
-                    Icon(
-                        imageVector = Icons.AutoMirrored.Filled.ArrowBack,
-                        contentDescription = stringResource(R.string.preview_video_close),
-                        tint = Color.White,
-                    )
-                }
-                Text(
-                    text = state.fileName,
-                    style = MaterialTheme.typography.titleMedium,
-                    color = Color.White,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                    modifier = Modifier.weight(1f),
-                )
-                if (state.backend == PlaybackBackend.HLS_FALLBACK) {
-                    Spacer(modifier = Modifier.width(8.dp))
-                    Surface(
-                        color = Color.White.copy(alpha = 0.16f),
-                        shape = RoundedCornerShape(12.dp),
-                    ) {
-                        Text(
-                            text = stringResource(R.string.preview_video_hls_badge),
-                            style = MaterialTheme.typography.labelSmall,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            // readable over bright frames. Hidden when the user blanks the
+            // phone screen during TV projection.
+            if (showTopBar) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .align(Alignment.TopCenter)
+                        .background(
+                            Brush.verticalGradient(
+                                colors = listOf(Color.Black.copy(alpha = 0.72f), Color.Transparent),
+                            ),
                         )
-                    }
-                }
-                if (onOpenWith != null) {
-                    IconButton(onClick = onOpenWith) {
+                        .statusBarsPadding()
+                        .padding(horizontal = 4.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    IconButton(onClick = onBack) {
                         Icon(
-                            imageVector = Icons.AutoMirrored.Filled.OpenInNew,
-                            contentDescription = stringResource(R.string.preview_markdown_open_with),
+                            imageVector = Icons.AutoMirrored.Filled.ArrowBack,
+                            contentDescription = stringResource(R.string.preview_video_close),
                             tint = Color.White,
                         )
+                    }
+                    Text(
+                        text = state.fileName,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = Color.White,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    if (state.backend == PlaybackBackend.HLS_FALLBACK) {
+                        Spacer(modifier = Modifier.width(8.dp))
+                        Surface(
+                            color = Color.White.copy(alpha = 0.16f),
+                            shape = RoundedCornerShape(12.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.preview_video_hls_badge),
+                                style = MaterialTheme.typography.labelSmall,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                            )
+                        }
+                    }
+                    if (session.hasExternalDisplay) {
+                        Spacer(modifier = Modifier.width(4.dp))
+                        ExternalDisplayToggle(
+                            active = isProjecting,
+                            onToggle = { session.toggleExternalDisplay() },
+                        )
+                    }
+                    if (onOpenWith != null) {
+                        IconButton(onClick = onOpenWith) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Filled.OpenInNew,
+                                contentDescription = stringResource(R.string.preview_markdown_open_with),
+                                tint = Color.White,
+                            )
+                        }
                     }
                 }
             }

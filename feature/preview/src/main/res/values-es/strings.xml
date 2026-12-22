@@ -24,4 +24,6 @@
     <string name="preview_video_preparing_hls">Formato no compatible, iniciando transmisión FFmpeg…</string>
     <string name="preview_video_error_title">No se puede reproducir el archivo</string>
     <string name="preview_video_retry">Reintentar</string>
+    <string name="preview_video_external_playing">Reproduciendo en pantalla externa</string>
+    <string name="preview_video_external_tap_to_blank">Toca la pantalla para ocultar los controles</string>
 </resources>

@@ -3,6 +3,7 @@ package sh.haven.feature.preview.video
 import androidx.media3.common.PlaybackException
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -94,5 +95,38 @@ class MediaPlaybackPolicyTest {
             MediaPlaybackPolicy.toPlayableUriString("/storage/emulated/0/My Videos/clip #1?100%.mkv"),
         )
         assertEquals("", MediaPlaybackPolicy.toPlayableUriString("   "))
+    }
+
+    @Test
+    fun `resolveVideoExternalDisplayId selects first presentation display only when enabled and active`() {
+        assertEquals(
+            2,
+            resolveVideoExternalDisplayId(
+                availableDisplayIds = listOf(2, 5),
+                projectionEnabled = true,
+                hasActiveMedia = true,
+            ),
+        )
+        assertNull(
+            resolveVideoExternalDisplayId(
+                availableDisplayIds = emptyList(),
+                projectionEnabled = true,
+                hasActiveMedia = true,
+            ),
+        )
+        assertNull(
+            resolveVideoExternalDisplayId(
+                availableDisplayIds = listOf(2),
+                projectionEnabled = false,
+                hasActiveMedia = true,
+            ),
+        )
+        assertNull(
+            resolveVideoExternalDisplayId(
+                availableDisplayIds = listOf(2),
+                projectionEnabled = true,
+                hasActiveMedia = false,
+            ),
+        )
     }
 }

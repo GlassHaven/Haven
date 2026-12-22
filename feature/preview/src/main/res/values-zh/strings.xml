@@ -24,4 +24,6 @@
     <string name="preview_video_preparing_hls">格式不支持，正在启动 FFmpeg 流…</string>
     <string name="preview_video_error_title">无法播放媒体</string>
     <string name="preview_video_retry">重试</string>
+    <string name="preview_video_external_playing">正在外部显示器上播放</string>
+    <string name="preview_video_external_tap_to_blank">轻触屏幕隐藏控制栏</string>
 </resources>

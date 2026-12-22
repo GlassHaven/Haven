@@ -24,4 +24,6 @@
     <string name="preview_video_preparing_hls">Format non pris en charge, démarrage du flux FFmpeg…</string>
     <string name="preview_video_error_title">Impossible de lire le média</string>
     <string name="preview_video_retry">Réessayer</string>
+    <string name="preview_video_external_playing">Lecture sur l’écran externe</string>
+    <string name="preview_video_external_tap_to_blank">Touchez l’écran pour masquer les commandes</string>
 </resources>

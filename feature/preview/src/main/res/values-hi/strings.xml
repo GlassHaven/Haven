@@ -24,4 +24,6 @@
     <string name="preview_video_preparing_hls">असमर्थित फ़ॉर्मैट, FFmpeg स्ट्रीम शुरू हो रही है…</string>
     <string name="preview_video_error_title">मीडिया चलाया नहीं जा सका</string>
     <string name="preview_video_retry">पुनः प्रयास करें</string>
+    <string name="preview_video_external_playing">बाहरी डिस्प्ले पर चल रहा है</string>
+    <string name="preview_video_external_tap_to_blank">नियंत्रण छिपाने के लिए स्क्रीन पर टैप करें</string>
 </resources>

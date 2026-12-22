@@ -24,4 +24,6 @@
     <string name="preview_video_preparing_hls">Unsupported format, starting FFmpeg stream…</string>
     <string name="preview_video_error_title">Unable to play media</string>
     <string name="preview_video_retry">Retry</string>
+    <string name="preview_video_external_playing">Playing on external display</string>
+    <string name="preview_video_external_tap_to_blank">Tap screen to hide controls</string>
 </resources>

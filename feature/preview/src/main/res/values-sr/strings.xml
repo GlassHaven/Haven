@@ -24,4 +24,6 @@
     <string name="preview_video_preparing_hls">Неподржан формат, покретање FFmpeg стрима…</string>
     <string name="preview_video_error_title">Није могуће пустити медиј</string>
     <string name="preview_video_retry">Покушај поново</string>
+    <string name="preview_video_external_playing">Репродукција на спољном екрану</string>
+    <string name="preview_video_external_tap_to_blank">Додирните екран да сакријете контроле</string>
 </resources>

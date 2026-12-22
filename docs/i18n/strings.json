@@ -33856,6 +33856,46 @@
       "sr": "Покушај поново",
       "zh": "重试"
      }
+    },
+    {
+     "name": "preview_video_external_playing",
+     "en": "Playing on external display",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "قيد التشغيل على الشاشة الخارجية",
+      "bn": "বাহ্যিক ডিসপ্লেতে চলছে",
+      "de": "Wiedergabe auf externem Display",
+      "es": "Reproduciendo en pantalla externa",
+      "fr": "Lecture sur l’écran externe",
+      "hi": "बाहरी डिस्प्ले पर चल रहा है",
+      "ja": "外部ディスプレイで再生中",
+      "ko": "외부 디스플레이에서 재생 중",
+      "pt": "Reproduzindo na tela externa",
+      "ru": "Воспроизведение на внешнем экране",
+      "sr": "Репродукција на спољном екрану",
+      "zh": "正在外部显示器上播放"
+     }
+    },
+    {
+     "name": "preview_video_external_tap_to_blank",
+     "en": "Tap screen to hide controls",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "اضغط على الشاشة لإخفاء عناصر التحكم",
+      "bn": "নিয়ন্ত্রণ লুকাতে স্ক্রিনে ট্যাপ করুন",
+      "de": "Tippen, um Steuerung auszublenden",
+      "es": "Toca la pantalla para ocultar los controles",
+      "fr": "Touchez l’écran pour masquer les commandes",
+      "hi": "नियंत्रण छिपाने के लिए स्क्रीन पर टैप करें",
+      "ja": "画面をタップしてコントロールを非表示",
+      "ko": "화면을 탭하여 컨트롤 숨기기",
+      "pt": "Toque na tela para ocultar os controles",
+      "ru": "Нажмите на экран, чтобы скрыть элементы управления",
+      "sr": "Додирните екран да сакријете контроле",
+      "zh": "轻触屏幕隐藏控制栏"
+     }
     }
    ]
   },

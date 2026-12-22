@@ -24,4 +24,6 @@
     <string name="preview_video_preparing_hls">অসমর্থিত ফরম্যাট, FFmpeg স্ট্রিম চালু হচ্ছে…</string>
     <string name="preview_video_error_title">মিডিয়া চালানো যাচ্ছে না</string>
     <string name="preview_video_retry">আবার চেষ্টা করুন</string>
+    <string name="preview_video_external_playing">বাহ্যিক ডিসপ্লেতে চলছে</string>
+    <string name="preview_video_external_tap_to_blank">নিয়ন্ত্রণ লুকাতে স্ক্রিনে ট্যাপ করুন</string>
 </resources>

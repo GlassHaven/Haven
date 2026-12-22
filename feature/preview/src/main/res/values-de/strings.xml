@@ -24,4 +24,6 @@
     <string name="preview_video_preparing_hls">Format nicht unterstützt, FFmpeg-Stream wird gestartet…</string>
     <string name="preview_video_error_title">Wiedergabe nicht möglich</string>
     <string name="preview_video_retry">Erneut versuchen</string>
+    <string name="preview_video_external_playing">Wiedergabe auf externem Display</string>
+    <string name="preview_video_external_tap_to_blank">Tippen, um Steuerung auszublenden</string>
 </resources>

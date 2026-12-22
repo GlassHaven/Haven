@@ -24,4 +24,6 @@
     <string name="preview_video_preparing_hls">تنسيق غير مدعوم، جارٍ بدء بث FFmpeg…</string>
     <string name="preview_video_error_title">تعذر تشغيل الوسائط</string>
     <string name="preview_video_retry">إعادة المحاولة</string>
+    <string name="preview_video_external_playing">قيد التشغيل على الشاشة الخارجية</string>
+    <string name="preview_video_external_tap_to_blank">اضغط على الشاشة لإخفاء عناصر التحكم</string>
 </resources>

@@ -292,4 +292,49 @@ class SharedVideoConvertLifecycleTest {
         assertTrue(cmdSlot.captured.endsWith("< /dev/null"))
         verify(exactly = 0) { ffmpegExecutor.execute(any(), any()) }
     }
+
+    @Test
+    fun `installGuestFfmpegTools runs catalog script and flips guestFfmpegState ready`() = runTest(dispatcher) {
+        val rootfs = tmp.newFolder("rootfs-install")
+        val pm = mockk<ProotManager>(relaxed = true)
+        every { pm.isRootfsInstalled } returns true
+        every { pm.activeDistro } returns Distro(
+            id = "test-ubuntu",
+            label = "Test Ubuntu",
+            family = PackageFamily.APT,
+            rootfsSources = emptyMap(),
+            baselinePackages = emptyList(),
+            sizeEstimateMb = 100,
+        )
+        every { pm.activeRootfsDir } returns rootfs
+        val lsm = mockk<LocalSessionManager>(relaxed = true)
+        every { lsm.prootManager } returns pm
+
+        val scriptSlot = slot<String>()
+        coEvery { pm.runCommandInProot(capture(scriptSlot), any()) } answers {
+            val rel = GuestToolCatalog.FFMPEG_TOOLS.toolBinaries.getValue("ffmpeg")
+            File(rootfs, rel).apply {
+                parentFile!!.mkdirs()
+                writeText("#!/bin/sh\n")
+            }
+            "installed" to 0
+        }
+
+        val vm = newViewModel(lsm)
+        vm.refreshGuestFfmpegState()
+        assertFalse(vm.guestFfmpegState.value.ready)
+        assertTrue(vm.guestFfmpegState.value.canInstall)
+
+        vm.installGuestFfmpegTools()
+        val deadline = System.currentTimeMillis() + 3_000L
+        while (!vm.guestFfmpegState.value.ready && System.currentTimeMillis() < deadline) {
+            advanceUntilIdle()
+            if (!vm.guestFfmpegState.value.ready) Thread.sleep(10)
+        }
+
+        assertTrue(vm.guestFfmpegState.value.ready)
+        assertFalse(vm.guestFfmpegState.value.installing)
+        assertNull(vm.guestFfmpegState.value.error)
+        assertTrue(scriptSlot.captured.contains("ffmpeg"))
+    }
 }

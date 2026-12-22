@@ -309,4 +309,9 @@
     <string name="sftp_rename_not_supported">この場所は名前の変更に対応していません</string>
     <string name="sftp_file_too_large_for_preview">ファイルが大きすぎるためプレビューできません（%1$s）。「編集」でエディタで開けます。</string>
     <string name="sftp_preview_link_missing">リンク先のファイルが見つかりません: %1$s</string>
+    <string name="sftp_convert_use_guest_ffmpeg">ゲスト Linux の FFmpeg を使用</string>
+    <string name="sftp_convert_use_guest_ffmpeg_help">ループバックブリッジ経由でインストール済み Linux コンテナ内で変換を実行</string>
+    <string name="sftp_convert_install_guest_ffmpeg">Linux ゲストに FFmpeg をインストール</string>
+    <string name="sftp_convert_installing_guest_ffmpeg">Linux ゲストに FFmpeg をインストール中…</string>
+    <string name="sftp_convert_guest_ffmpeg_ready">ゲスト Linux の FFmpeg を使用中</string>
 </resources>

@@ -310,4 +310,9 @@
     <string name="sftp_rename_not_supported">Это расположение не поддерживает переименование</string>
     <string name="sftp_file_too_large_for_preview">Файл слишком большой для просмотра (%1$s). Нажмите «Изменить», чтобы открыть его в редакторе.</string>
     <string name="sftp_preview_link_missing">Связанный файл не найден: %1$s</string>
+    <string name="sftp_convert_use_guest_ffmpeg">Использовать FFmpeg из Linux-контейнера</string>
+    <string name="sftp_convert_use_guest_ffmpeg_help">Выполнять конвертацию в установленном Linux-контейнере через loopback-мост</string>
+    <string name="sftp_convert_install_guest_ffmpeg">Установить FFmpeg в Linux-контейнер</string>
+    <string name="sftp_convert_installing_guest_ffmpeg">Установка FFmpeg в Linux-контейнер…</string>
+    <string name="sftp_convert_guest_ffmpeg_ready">Используется FFmpeg из Linux-контейнера</string>
 </resources>

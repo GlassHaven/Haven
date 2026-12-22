@@ -309,4 +309,9 @@
     <string name="sftp_rename_not_supported">此位置不支持重命名</string>
     <string name="sftp_file_too_large_for_preview">文件太大，无法预览（%1$s）。可点“编辑”在编辑器中打开。</string>
     <string name="sftp_preview_link_missing">找不到链接的文件：%1$s</string>
+    <string name="sftp_convert_use_guest_ffmpeg">使用 Linux 容器中的 FFmpeg</string>
+    <string name="sftp_convert_use_guest_ffmpeg_help">通过回环桥接在已安装的 Linux 容器中运行转码</string>
+    <string name="sftp_convert_install_guest_ffmpeg">在 Linux 容器中安装 FFmpeg</string>
+    <string name="sftp_convert_installing_guest_ffmpeg">正在 Linux 容器中安装 FFmpeg…</string>
+    <string name="sftp_convert_guest_ffmpeg_ready">正在使用 Linux 容器中的 FFmpeg</string>
 </resources>

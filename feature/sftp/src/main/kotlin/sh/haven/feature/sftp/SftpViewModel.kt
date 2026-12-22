@@ -428,6 +428,7 @@ class SftpViewModel @Inject constructor(
                         )
                         _convertDialogIsSharedStream.value = true
                         _convertDialogPrefill.value = null
+                        refreshGuestFfmpegState()
                         _convertDialogEntry.value = SftpEntry(
                             name = command.name,
                             path = command.streamUrl,
@@ -618,11 +619,83 @@ class SftpViewModel @Inject constructor(
     @VisibleForTesting
     internal var downloadsDirOverride: String? = null
 
+    /** Whether the bundled in-APK ffmpeg binary is available (true on full flavor). */
+    val bundledFfmpegAvailable: Boolean get() = ffmpegExecutor.isAvailable()
+
     /** True when the installed guest rootfs carries the `ffmpeg-tools` binary. */
     val guestFfmpegReady: Boolean
         get() = prootManager.isRootfsInstalled &&
             GuestToolCatalog.FFMPEG_TOOLS.packages.containsKey(prootManager.activeDistro.family) &&
             GuestToolCatalog.FFMPEG_TOOLS.isToolPresent(prootManager.activeRootfsDir, "ffmpeg")
+
+    val guestFfmpegCanInstall: Boolean
+        get() = prootManager.isRootfsInstalled &&
+            GuestToolCatalog.FFMPEG_TOOLS.packages.containsKey(prootManager.activeDistro.family)
+
+    /** UI state for the ConvertDialog's guest-Linux FFmpeg toggle and installer (#961). */
+    data class GuestFfmpegUiState(
+        val ready: Boolean = false,
+        val canInstall: Boolean = false,
+        val installing: Boolean = false,
+        val error: String? = null,
+    )
+
+    private val _guestFfmpegState = MutableStateFlow(GuestFfmpegUiState())
+    val guestFfmpegState: StateFlow<GuestFfmpegUiState> = _guestFfmpegState.asStateFlow()
+
+    fun refreshGuestFfmpegState() {
+        val current = _guestFfmpegState.value
+        _guestFfmpegState.value = current.copy(
+            ready = guestFfmpegReady,
+            canInstall = guestFfmpegCanInstall,
+        )
+    }
+
+    /**
+     * Install the catalog's `ffmpeg-tools` pack into the active proot distro (#961).
+     * Mirrors [installGuestArchiveTools]: runs the distro-native install script,
+     * verifies the `ffmpeg` binary appears in the rootfs, and updates [guestFfmpegState].
+     */
+    fun installGuestFfmpegTools() {
+        val current = _guestFfmpegState.value
+        if (current.installing) return
+        if (!prootManager.isRootfsInstalled) return
+        val family = prootManager.activeDistro.family
+        if (!GuestToolCatalog.FFMPEG_TOOLS.packages.containsKey(family)) return
+        _guestFfmpegState.value = current.copy(installing = true, error = null)
+        viewModelScope.launch(archiveIoDispatcher) {
+            try {
+                val script = buildToolPackInstallScript(GuestToolCatalog.FFMPEG_TOOLS, family)
+                val (output, exitCode) =
+                    prootManager.runCommandInProot(script, timeoutMs = GUEST_TOOL_INSTALL_TIMEOUT_MS)
+                if (exitCode != 0) {
+                    _guestFfmpegState.value = _guestFfmpegState.value.copy(
+                        ready = guestFfmpegReady,
+                        canInstall = guestFfmpegCanInstall,
+                        installing = false,
+                        error = tailOf(output, "Install script exited with code $exitCode"),
+                    )
+                    return@launch
+                }
+                val readyNow = guestFfmpegReady
+                _guestFfmpegState.value = _guestFfmpegState.value.copy(
+                    ready = readyNow,
+                    canInstall = guestFfmpegCanInstall,
+                    installing = false,
+                    error = if (readyNow) null else "Install finished but ffmpeg was not found in guest rootfs",
+                )
+            } catch (e: CancellationException) {
+                throw e
+            } catch (e: Exception) {
+                _guestFfmpegState.value = _guestFfmpegState.value.copy(
+                    ready = guestFfmpegReady,
+                    canInstall = guestFfmpegCanInstall,
+                    installing = false,
+                    error = e.message ?: e.javaClass.simpleName,
+                )
+            }
+        }
+    }
 
     private fun guestFfprobeReady(): Boolean =
         guestFfmpegReady &&
@@ -723,6 +796,7 @@ class SftpViewModel @Inject constructor(
     fun openConvertDialog(entry: SftpEntry) {
         releaseSharedDialogSource()
         _convertDialogPrefill.value = null
+        refreshGuestFfmpegState()
         _convertDialogEntry.value = entry
     }
 
@@ -735,6 +809,7 @@ class SftpViewModel @Inject constructor(
     fun openConvertDialogPrefilled(entry: SftpEntry, prefill: ConvertDialogPrefill?) {
         releaseSharedDialogSource()
         _convertDialogPrefill.value = prefill
+        refreshGuestFfmpegState()
         _convertDialogEntry.value = entry
     }
 

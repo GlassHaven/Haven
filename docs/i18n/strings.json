@@ -52444,6 +52444,106 @@
       "sr": "Повезана датотека није пронађена: %1$s",
       "zh": "找不到链接的文件：%1$s"
      }
+    },
+    {
+     "name": "sftp_convert_use_guest_ffmpeg",
+     "en": "Use guest Linux FFmpeg",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "استخدام FFmpeg في حاوية Linux",
+      "bn": "গেস্ট Linux FFmpeg ব্যবহার করুন",
+      "de": "Linux-Gast-FFmpeg verwenden",
+      "es": "Usar FFmpeg del contenedor Linux",
+      "fr": "Utiliser FFmpeg du conteneur Linux",
+      "hi": "गेस्ट Linux FFmpeg उपयोग करें",
+      "ja": "ゲスト Linux の FFmpeg を使用",
+      "ko": "게스트 Linux FFmpeg 사용",
+      "pt": "Usar FFmpeg do contêiner Linux",
+      "ru": "Использовать FFmpeg из Linux-контейнера",
+      "sr": "Користи FFmpeg из Linux контејнера",
+      "zh": "使用 Linux 容器中的 FFmpeg"
+     }
+    },
+    {
+     "name": "sftp_convert_use_guest_ffmpeg_help",
+     "en": "Run conversion inside the installed Linux container over the loopback bridge",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "تشغيل التحويل داخل حاوية Linux المثبتة عبر جسر loopback",
+      "bn": "লুপব্যাক ব্রিজের মাধ্যমে ইনস্টল করা Linux কন্টেইনারে কনভার্সন চালান",
+      "de": "Konvertierung im installierten Linux-Container über die Loopback-Brücke ausführen",
+      "es": "Ejecutar la conversión dentro del contenedor Linux instalado mediante el puente loopback",
+      "fr": "Exécuter la conversion dans le conteneur Linux installé via le pont loopback",
+      "hi": "लूपबैक ब्रिज के ज़रिए इंस्टॉल किए गए Linux कंटेनर में रूपांतरण चलाएँ",
+      "ja": "ループバックブリッジ経由でインストール済み Linux コンテナ内で変換を実行",
+      "ko": "루프백 브리지를 통해 설치된 Linux 컨테이너 안에서 변환 실행",
+      "pt": "Executar a conversão no contêiner Linux instalado pela ponte loopback",
+      "ru": "Выполнять конвертацию в установленном Linux-контейнере через loopback-мост",
+      "sr": "Покрени конверзију у инсталираном Linux контејнеру преко loopback моста",
+      "zh": "通过回环桥接在已安装的 Linux 容器中运行转码"
+     }
+    },
+    {
+     "name": "sftp_convert_install_guest_ffmpeg",
+     "en": "Install FFmpeg in Linux guest",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "تثبيت FFmpeg في نظام Linux الضيف",
+      "bn": "Linux গেস্টে FFmpeg ইনস্টল করুন",
+      "de": "FFmpeg im Linux-Gast installieren",
+      "es": "Instalar FFmpeg en el contenedor Linux",
+      "fr": "Installer FFmpeg dans Linux",
+      "hi": "Linux गेस्ट में FFmpeg इंस्टॉल करें",
+      "ja": "Linux ゲストに FFmpeg をインストール",
+      "ko": "Linux 게스트에 FFmpeg 설치",
+      "pt": "Instalar FFmpeg no Linux convidado",
+      "ru": "Установить FFmpeg в Linux-контейнер",
+      "sr": "Инсталирај FFmpeg у Linux госту",
+      "zh": "在 Linux 容器中安装 FFmpeg"
+     }
+    },
+    {
+     "name": "sftp_convert_installing_guest_ffmpeg",
+     "en": "Installing FFmpeg in Linux guest…",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "جارٍ تثبيت FFmpeg في نظام Linux الضيف…",
+      "bn": "Linux গেস্টে FFmpeg ইনস্টল হচ্ছে…",
+      "de": "FFmpeg wird im Linux-Gast installiert…",
+      "es": "Instalando FFmpeg en el contenedor Linux…",
+      "fr": "Installation de FFmpeg dans Linux…",
+      "hi": "Linux गेस्ट में FFmpeg इंस्टॉल हो रहा है…",
+      "ja": "Linux ゲストに FFmpeg をインストール中…",
+      "ko": "Linux 게스트에 FFmpeg 설치 중…",
+      "pt": "Instalando FFmpeg no Linux convidado…",
+      "ru": "Установка FFmpeg в Linux-контейнер…",
+      "sr": "Инсталирање FFmpeg-а у Linux госту…",
+      "zh": "正在 Linux 容器中安装 FFmpeg…"
+     }
+    },
+    {
+     "name": "sftp_convert_guest_ffmpeg_ready",
+     "en": "Using guest Linux FFmpeg",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "جارٍ استخدام FFmpeg في نظام Linux الضيف",
+      "bn": "গেস্ট Linux FFmpeg ব্যবহৃত হচ্ছে",
+      "de": "Linux-Gast-FFmpeg aktiv",
+      "es": "Usando FFmpeg del contenedor Linux",
+      "fr": "Utilisation de FFmpeg du conteneur Linux",
+      "hi": "गेस्ट Linux FFmpeg का उपयोग हो रहा है",
+      "ja": "ゲスト Linux の FFmpeg を使用中",
+      "ko": "게스트 Linux FFmpeg 사용 중",
+      "pt": "Usando FFmpeg do Linux convidado",
+      "ru": "Используется FFmpeg из Linux-контейнера",
+      "sr": "Користи се FFmpeg из Linux госта",
+      "zh": "正在使用 Linux 容器中的 FFmpeg"
+     }
     }
    ]
   },

@@ -343,4 +343,9 @@
     <string name="sftp_filter_rotation">Rotation</string>
     <string name="sftp_file_too_large_for_preview">File is too large to preview (%1$s). Use Edit to open it in the editor.</string>
     <string name="sftp_preview_link_missing">Linked file not found: %1$s</string>
+    <string name="sftp_convert_use_guest_ffmpeg">Use guest Linux FFmpeg</string>
+    <string name="sftp_convert_use_guest_ffmpeg_help">Run conversion inside the installed Linux container over the loopback bridge</string>
+    <string name="sftp_convert_install_guest_ffmpeg">Install FFmpeg in Linux guest</string>
+    <string name="sftp_convert_installing_guest_ffmpeg">Installing FFmpeg in Linux guest…</string>
+    <string name="sftp_convert_guest_ffmpeg_ready">Using guest Linux FFmpeg</string>
 </resources>

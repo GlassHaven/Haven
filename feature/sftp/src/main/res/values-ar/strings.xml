@@ -309,4 +309,9 @@
     <string name="sftp_rename_not_supported">هذا الموقع لا يدعم إعادة التسمية</string>
     <string name="sftp_file_too_large_for_preview">الملف كبير جدًا للمعاينة (%1$s). استخدم «تعديل» لفتحه في المحرر.</string>
     <string name="sftp_preview_link_missing">لم يتم العثور على الملف المرتبط: %1$s</string>
+    <string name="sftp_convert_use_guest_ffmpeg">استخدام FFmpeg في حاوية Linux</string>
+    <string name="sftp_convert_use_guest_ffmpeg_help">تشغيل التحويل داخل حاوية Linux المثبتة عبر جسر loopback</string>
+    <string name="sftp_convert_install_guest_ffmpeg">تثبيت FFmpeg في نظام Linux الضيف</string>
+    <string name="sftp_convert_installing_guest_ffmpeg">جارٍ تثبيت FFmpeg في نظام Linux الضيف…</string>
+    <string name="sftp_convert_guest_ffmpeg_ready">جارٍ استخدام FFmpeg في نظام Linux الضيف</string>
 </resources>

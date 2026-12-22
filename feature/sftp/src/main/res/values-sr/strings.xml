@@ -272,4 +272,9 @@
     <string name="sftp_filter_rotation">Ротација</string>
     <string name="sftp_file_too_large_for_preview">Датотека је превелика за преглед (%1$s). Користите Измени да је отворите у уређивачу.</string>
     <string name="sftp_preview_link_missing">Повезана датотека није пронађена: %1$s</string>
+    <string name="sftp_convert_use_guest_ffmpeg">Користи FFmpeg из Linux контејнера</string>
+    <string name="sftp_convert_use_guest_ffmpeg_help">Покрени конверзију у инсталираном Linux контејнеру преко loopback моста</string>
+    <string name="sftp_convert_install_guest_ffmpeg">Инсталирај FFmpeg у Linux госту</string>
+    <string name="sftp_convert_installing_guest_ffmpeg">Инсталирање FFmpeg-а у Linux госту…</string>
+    <string name="sftp_convert_guest_ffmpeg_ready">Користи се FFmpeg из Linux госта</string>
 </resources>

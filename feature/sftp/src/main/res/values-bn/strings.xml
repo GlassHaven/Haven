@@ -309,5 +309,10 @@
     <string name="sftp_rename_not_supported">এই অবস্থানটি নাম পরিবর্তন সমর্থন করে না</string>
     <string name="sftp_file_too_large_for_preview">ফাইলটি প্রিভিউ করার জন্য খুব বড় (%1$s)। এডিটরে খুলতে সম্পাদনা ব্যবহার করুন।</string>
     <string name="sftp_preview_link_missing">লিঙ্ক করা ফাইল পাওয়া যায়নি: %1$s</string>
+    <string name="sftp_convert_use_guest_ffmpeg">গেস্ট Linux FFmpeg ব্যবহার করুন</string>
+    <string name="sftp_convert_use_guest_ffmpeg_help">লুপব্যাক ব্রিজের মাধ্যমে ইনস্টল করা Linux কন্টেইনারে কনভার্সন চালান</string>
+    <string name="sftp_convert_install_guest_ffmpeg">Linux গেস্টে FFmpeg ইনস্টল করুন</string>
+    <string name="sftp_convert_installing_guest_ffmpeg">Linux গেস্টে FFmpeg ইনস্টল হচ্ছে…</string>
+    <string name="sftp_convert_guest_ffmpeg_ready">গেস্ট Linux FFmpeg ব্যবহৃত হচ্ছে</string>
 </resources>
 

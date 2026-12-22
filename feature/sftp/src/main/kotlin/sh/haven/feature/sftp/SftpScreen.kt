@@ -1877,6 +1877,11 @@ fun SftpScreen(
         val onDismiss = {
             viewModel.dismissConvertDialog()
         }
+        val guestFfmpegState by viewModel.guestFfmpegState.collectAsState()
+        val bundledFfmpeg = viewModel.bundledFfmpegAvailable
+        var useGuestFfmpeg by remember(entry.path, bundledFfmpeg, guestFfmpegState.ready) {
+            mutableStateOf(!bundledFfmpeg && guestFfmpegState.ready)
+        }
 
         AlertDialog(
             onDismissRequest = onDismiss,
@@ -2172,6 +2177,65 @@ fun SftpScreen(
                         }
                     }
 
+                    // Guest Linux FFmpeg toggle / installer (#961)
+                    if (guestFfmpegState.ready && bundledFfmpeg) {
+                        Spacer(Modifier.height(10.dp))
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(
+                                    stringResource(R.string.sftp_convert_use_guest_ffmpeg),
+                                    style = MaterialTheme.typography.bodyMedium,
+                                )
+                                Text(
+                                    stringResource(R.string.sftp_convert_use_guest_ffmpeg_help),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                )
+                            }
+                            androidx.compose.material3.Switch(
+                                checked = useGuestFfmpeg,
+                                onCheckedChange = { useGuestFfmpeg = it },
+                            )
+                        }
+                    } else if (guestFfmpegState.ready && !bundledFfmpeg) {
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            stringResource(R.string.sftp_convert_guest_ffmpeg_ready),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.primary,
+                        )
+                    } else if (!guestFfmpegState.ready && guestFfmpegState.canInstall) {
+                        Spacer(Modifier.height(10.dp))
+                        androidx.compose.material3.OutlinedButton(
+                            onClick = { viewModel.installGuestFfmpegTools() },
+                            enabled = !guestFfmpegState.installing,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            if (guestFfmpegState.installing) {
+                                CircularProgressIndicator(
+                                    modifier = Modifier.size(16.dp),
+                                    strokeWidth = 2.dp,
+                                )
+                                Spacer(Modifier.width(8.dp))
+                                Text(stringResource(R.string.sftp_convert_installing_guest_ffmpeg))
+                            } else {
+                                Text(stringResource(R.string.sftp_convert_install_guest_ffmpeg))
+                            }
+                        }
+                        guestFfmpegState.error?.let { err ->
+                            Text(
+                                err,
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                                modifier = Modifier.padding(top = 4.dp),
+                            )
+                        }
+                    }
+
                     // Live CLI preview
                     Spacer(Modifier.height(12.dp))
                     val cliPreview = remember(
@@ -2230,28 +2294,33 @@ fun SftpScreen(
                 }
             },
             confirmButton = {
-                TextButton(onClick = {
-                    val isSharedStream = convertDialogIsSharedStream
-                    viewModel.dismissConvertDialog(releaseSharedSource = !isSharedStream)
-                    viewModel.convertFile(
-                        entry = entry,
-                        container = selectedContainer,
-                        videoEncoder = if (isAudioOnly) null else selectedVideoEnc,
-                        audioEncoder = selectedAudioEnc,
-                        videoFilters = filterState.buildVideoFilters(),
-                        audioFilters = filterState.buildAudioFilters(),
-                        downloadFirst = downloadFirst,
-                        destination = if (!isSharedStream && destinationKey == "source") {
-                            ConvertDestination.SOURCE_FOLDER
-                        } else {
-                            ConvertDestination.DOWNLOADS
-                        },
-                        crf = compressionState.crf,
-                        preset = compressionState.preset,
-                        scaleHeight = compressionState.scaleHeight,
-                        audioBitrate = compressionState.audioBitrate,
-                    )
-                }) { Text(stringResource(R.string.sftp_convert)) }
+                val canConvert = bundledFfmpeg || guestFfmpegState.ready
+                TextButton(
+                    enabled = canConvert,
+                    onClick = {
+                        val isSharedStream = convertDialogIsSharedStream
+                        viewModel.dismissConvertDialog(releaseSharedSource = !isSharedStream)
+                        viewModel.convertFile(
+                            entry = entry,
+                            container = selectedContainer,
+                            videoEncoder = if (isAudioOnly) null else selectedVideoEnc,
+                            audioEncoder = selectedAudioEnc,
+                            videoFilters = filterState.buildVideoFilters(),
+                            audioFilters = filterState.buildAudioFilters(),
+                            downloadFirst = downloadFirst,
+                            destination = if (!isSharedStream && destinationKey == "source") {
+                                ConvertDestination.SOURCE_FOLDER
+                            } else {
+                                ConvertDestination.DOWNLOADS
+                            },
+                            crf = compressionState.crf,
+                            preset = compressionState.preset,
+                            scaleHeight = compressionState.scaleHeight,
+                            audioBitrate = compressionState.audioBitrate,
+                            useGuestFfmpeg = useGuestFfmpeg,
+                        )
+                    },
+                ) { Text(stringResource(R.string.sftp_convert)) }
             },
             dismissButton = {
                 TextButton(onClick = onDismiss) { Text(stringResource(R.string.common_cancel)) }

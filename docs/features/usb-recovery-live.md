@@ -89,4 +89,4 @@ The "USB: … (live)" connection stays in your list for next time.
   is doing.
 
 ---
-[← All features](FEATURES.md)
+[← All features](../FEATURES.md)

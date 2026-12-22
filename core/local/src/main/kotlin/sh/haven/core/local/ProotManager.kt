@@ -5,6 +5,7 @@ import android.os.Build
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.CoroutineStart
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
@@ -1858,12 +1859,45 @@ class ProotManager constructor(
     @Volatile
     private var lastFailedDistroId: String? = null
 
+    private val installJobLock = Any()
+    @Volatile
+    private var activeInstallJob: Job? = null
+
     /**
      * Run a long-lived distro install/import/retry on [ProotManager]'s
      * singleton scope so navigating away from DesktopManagerScreen mid-install
      * (e.g. during a multi-minute QEMU `pacman -Syu`) does not cancel it (#840).
+     *
+     * Single-flight: double-tapping Download previously launched two concurrent
+     * coroutines writing and renaming the same `<slug>-import.tar.part` file,
+     * causing the second attempt to fail with a missing `.part` error (#840).
      */
-    fun launchInstall(block: suspend () -> Unit): Job = initScope.launch { block() }
+    fun launchInstall(block: suspend () -> Unit): Job {
+        val jobToStart: Job
+        synchronized(installJobLock) {
+            val existing = activeInstallJob
+            if (existing != null && existing.isActive) {
+                Log.d(TAG, "launchInstall: ignoring duplicate request while an install is active")
+                return existing
+            }
+            lateinit var job: Job
+            job = initScope.launch(start = CoroutineStart.LAZY) {
+                try {
+                    block()
+                } finally {
+                    synchronized(installJobLock) {
+                        if (activeInstallJob === job) {
+                            activeInstallJob = null
+                        }
+                    }
+                }
+            }
+            activeInstallJob = job
+            jobToStart = job
+        }
+        jobToStart.start()
+        return jobToStart
+    }
 
     // Register imported distros (#284) FIRST: reconcileActiveDistro and the
     // ready check below resolve the active distro through DistroCatalog, so a
@@ -2193,6 +2227,22 @@ class ProotManager constructor(
                 )
                 if (!runPostExtractSetup(distro, installStartedAt)) return
                 return
+            }
+
+            // Register foreign-arch catalog distros before downloading so the
+            // Desktop Manager header and foreground notification show e.g.
+            // "Arch Linux (x86_64)" instead of the previous/default distro
+            // (Alpine) during the download (#840). `installedDistros` still
+            // requires ROOTFS_READY_MARKER, so this does not mark it installed.
+            if (foreignSpec != null) {
+                val pending = DistroCatalog.customDistro(
+                    slug,
+                    label.ifBlank { slug },
+                    family,
+                    foreignSpec.first.sizeEstimateMb,
+                )
+                persistCustomDistros((customDistros.filter { it.id != slug }) + pending)
+                setActiveDistroId(slug)
             }
 
             _state.value = SetupState.Downloading(0)

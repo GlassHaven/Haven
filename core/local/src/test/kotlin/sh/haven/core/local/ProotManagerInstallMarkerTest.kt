@@ -513,4 +513,98 @@ class ProotManagerInstallMarkerTest {
             forceDeleteRecursively(tmpBase)
         }
     }
+
+    @Test
+    fun `launchInstall ignores duplicate concurrent call while an install is active (#840)`() = runBlocking {
+        val tmpBase = Files.createTempDirectory("proot-launch-single-flight").toFile()
+        val filesDir = File(tmpBase, "files").apply { mkdirs() }
+        val cacheDir = File(tmpBase, "cache").apply { mkdirs() }
+        val ctx = testContext(filesDir, cacheDir)
+        try {
+            val mgr = ProotManager(
+                context = ctx,
+                installLogRepository = noOpInstallLogRepo(),
+            )
+            mgr.startupInitJob.join()
+
+            val started = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val gate = kotlinx.coroutines.CompletableDeferred<Unit>()
+            val runs = java.util.concurrent.atomic.AtomicInteger(0)
+
+            val first = mgr.launchInstall {
+                runs.incrementAndGet()
+                started.complete(Unit)
+                gate.await()
+            }
+            started.await()
+            val second = mgr.launchInstall {
+                runs.incrementAndGet()
+            }
+            assertTrue("duplicate launchInstall must return the active job", first === second)
+            assertEquals(1, runs.get())
+
+            gate.complete(Unit)
+            first.join()
+
+            val third = mgr.launchInstall {
+                runs.incrementAndGet()
+            }
+            third.join()
+            assertEquals("a new install may start once the prior job completes", 2, runs.get())
+        } finally {
+            forceDeleteRecursively(tmpBase)
+        }
+    }
+
+    @Test
+    fun `importRootfs selects foreign catalog distro before download starts (#840)`() = runBlocking {
+        val tmpBase = Files.createTempDirectory("proot-foreign-active-dl").toFile()
+        val filesDir = File(tmpBase, "files").apply { mkdirs() }
+        val cacheDir = File(tmpBase, "cache").apply { mkdirs() }
+        val ctx = testContext(filesDir, cacheDir)
+        val observedActiveDuringDownload = java.util.concurrent.atomic.AtomicReference<String?>(null)
+        val observedLabelDuringDownload = java.util.concurrent.atomic.AtomicReference<String?>(null)
+        val observedInstalledDuringDownload = java.util.concurrent.atomic.AtomicBoolean(true)
+        lateinit var mgr: ProotManager
+        val server = HttpServer.create(InetSocketAddress("127.0.0.1", 0), 0).apply {
+            createContext("/archlinux-x86_64.tar.xz") { exchange ->
+                observedActiveDuringDownload.set(mgr.activeDistroId)
+                observedLabelDuringDownload.set(DistroCatalog.lookup(mgr.activeDistroId)?.label)
+                observedInstalledDuringDownload.set(mgr.installedDistros.any { it.id == "archlinux-x86_64" })
+                exchange.sendResponseHeaders(500, -1)
+                exchange.close()
+            }
+            start()
+        }
+        try {
+            mgr = ProotManager(
+                context = ctx,
+                installLogRepository = noOpInstallLogRepo(),
+            )
+            mgr.startupInitJob.join()
+            assertEquals(DistroCatalog.DEFAULT_ID, mgr.activeDistroId)
+
+            val url = "http://127.0.0.1:${server.address.port}/archlinux-x86_64.tar.xz"
+            mgr.importRootfs(
+                id = "archlinux-x86_64",
+                label = "Arch Linux (x86_64)",
+                family = PackageFamily.PACMAN,
+                source = url,
+                format = RootfsFormat.TAR_XZ,
+                stripComponents = 1,
+                expectedSha256 = "0".repeat(64),
+            )
+
+            assertEquals("archlinux-x86_64", observedActiveDuringDownload.get())
+            assertEquals("Arch Linux (x86_64)", observedLabelDuringDownload.get())
+            assertFalse(
+                "pending foreign catalog distro must not count as installed before extraction",
+                observedInstalledDuringDownload.get(),
+            )
+        } finally {
+            server.stop(0)
+            DistroCatalog.registerCustomDistros(emptyList())
+            forceDeleteRecursively(tmpBase)
+        }
+    }
 }

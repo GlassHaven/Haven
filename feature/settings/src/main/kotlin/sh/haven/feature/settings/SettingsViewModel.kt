@@ -626,6 +626,9 @@ class SettingsViewModel @Inject constructor(
     val connectionLoggingEnabled: StateFlow<Boolean> = preferencesRepository.connectionLoggingEnabled
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
+    val processKillBannerEnabled: StateFlow<Boolean> = preferencesRepository.processKillBannerEnabled
+        .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true)
+
     val excludeFromRecents: StateFlow<Boolean> = preferencesRepository.excludeFromRecents
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
@@ -1341,6 +1344,12 @@ class SettingsViewModel @Inject constructor(
     fun setConnectionLoggingEnabled(enabled: Boolean) {
         viewModelScope.launch {
             preferencesRepository.setConnectionLoggingEnabled(enabled)
+        }
+    }
+
+    fun setProcessKillBannerEnabled(enabled: Boolean) {
+        viewModelScope.launch {
+            preferencesRepository.setProcessKillBannerEnabled(enabled)
         }
     }
 

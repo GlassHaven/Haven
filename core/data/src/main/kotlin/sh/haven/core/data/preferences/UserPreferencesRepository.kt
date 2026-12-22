@@ -101,6 +101,7 @@ class UserPreferencesRepository @Inject constructor(
     private val defaultComposeModeKey = booleanPreferencesKey("default_compose_mode")
     private val hideNavBarInTerminalKey = booleanPreferencesKey("hide_nav_bar_in_terminal")
     private val connectionLoggingEnabledKey = booleanPreferencesKey("connection_logging_enabled")
+    private val processKillBannerEnabledKey = booleanPreferencesKey("process_kill_banner_enabled")
     private val excludeFromRecentsKey = booleanPreferencesKey("exclude_from_recents")
     private val rootFilesEnabledKey = booleanPreferencesKey("root_files_enabled")
     private val rootShellInitMountNamespaceKey = booleanPreferencesKey("root_shell_init_mount_namespace")
@@ -422,6 +423,17 @@ class UserPreferencesRepository @Inject constructor(
     suspend fun setConnectionLoggingEnabled(enabled: Boolean) {
         dataStore.edit { prefs ->
             prefs[connectionLoggingEnabledKey] = enabled
+        }
+    }
+
+    /** Show the Connections banner when Android kills Haven in the background (#494, #991). On by default. */
+    val processKillBannerEnabled: Flow<Boolean> = dataStore.data.map { prefs ->
+        prefs[processKillBannerEnabledKey] ?: true
+    }
+
+    suspend fun setProcessKillBannerEnabled(enabled: Boolean) {
+        dataStore.edit { prefs ->
+            prefs[processKillBannerEnabledKey] = enabled
         }
     }
 

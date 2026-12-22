@@ -624,9 +624,14 @@ class ConnectionsViewModel @Inject constructor(
                 Log.w(TAG, "process exit announce failed: ${e.message}")
                 return@launch
             }
+            val bannerEnabled = try {
+                preferencesRepository.processKillBannerEnabled.first()
+            } catch (_: Exception) {
+                true
+            }
             // Newest eligible kill only: after a kill-loop the count is the story,
-            // not each entry, and user-requested stops stay quiet (#991).
-            val latest = latestProcessExitToAnnounce(fresh) ?: return@launch
+            // not each entry, and user-requested stops (or a disabled setting) stay quiet (#991).
+            val latest = latestProcessExitToAnnounce(fresh, bannerEnabled = bannerEnabled) ?: return@launch
             val time = android.text.format.DateFormat.getTimeFormat(appContext)
                 .format(java.util.Date(latest.timestampMs))
             val cause = appContext.getString(processExitCauseRes(latest.kind))

@@ -17,9 +17,14 @@ import sh.haven.core.data.ProcessExitRecord
 internal fun shouldAnnounceProcessExit(kind: ProcessExitKind): Boolean =
     kind != ProcessExitKind.FORCE_STOPPED
 
-/** Newest unnotified kill eligible for the Connections banner. */
-internal fun latestProcessExitToAnnounce(fresh: List<ProcessExitRecord>): ProcessExitRecord? =
-    fresh.filter { shouldAnnounceProcessExit(it.kind) }.maxByOrNull { it.timestampMs }
+/** Newest unnotified kill eligible for the Connections banner, or null when the banner is disabled (#991). */
+internal fun latestProcessExitToAnnounce(
+    fresh: List<ProcessExitRecord>,
+    bannerEnabled: Boolean = true,
+): ProcessExitRecord? {
+    if (!bannerEnabled) return null
+    return fresh.filter { shouldAnnounceProcessExit(it.kind) }.maxByOrNull { it.timestampMs }
+}
 
 /**
  * User-facing cause for a recovered process kill (#494). Kinds that differ

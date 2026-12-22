@@ -47033,6 +47033,46 @@
       "sr": "Укључи",
       "zh": "取消静默"
      }
+    },
+    {
+     "name": "settings_process_kill_banner_title",
+     "en": "Background kill banner",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "شعار إيقاف الخلفية",
+      "bn": "ব্যাকগ্রাউন্ড কিল ব্যানার",
+      "de": "Hinweis bei Hintergrund-Beendigung",
+      "es": "Aviso de cierre en segundo plano",
+      "fr": "Bannière d’arrêt en arrière-plan",
+      "hi": "बैकग्राउंड किल बैनर",
+      "ja": "バックグラウンド終了バナー",
+      "ko": "백그라운드 종료 배너",
+      "pt": "Banner de encerramento em segundo plano",
+      "ru": "Баннер фонового завершения",
+      "sr": "Банер затварања у позадини",
+      "zh": "后台终止提示横幅"
+     }
+    },
+    {
+     "name": "settings_process_kill_banner_subtitle",
+     "en": "Show a banner on Connections when Android kills Haven in the background",
+     "comment": "Offline user guide (#833)",
+     "args": [],
+     "t": {
+      "ar": "عرض شعار في الاتصالات عندما يوقف Android تطبيق Haven في الخلفية",
+      "bn": "Android ব্যাকগ্রাউন্ডে Haven বন্ধ করলে Connections-এ ব্যানার দেখান",
+      "de": "Banner unter Verbindungen anzeigen, wenn Android Haven im Hintergrund beendet",
+      "es": "Mostrar un aviso en Conexiones cuando Android cierre Haven en segundo plano",
+      "fr": "Afficher une bannière dans Connexions lorsqu’Android ferme Haven en arrière-plan",
+      "hi": "Android द्वारा बैकग्राउंड में Haven बंद किए जाने पर कनेक्शन पर बैनर दिखाएं",
+      "ja": "Android がバックグラウンドで Haven を終了したときに接続画面にバナーを表示",
+      "ko": "Android가 백그라운드에서 Haven을 종료하면 연결 화면에 배너 표시",
+      "pt": "Mostrar um banner em Conexões quando o Android encerrar o Haven em segundo plano",
+      "ru": "Показывать баннер в «Подключениях», когда Android завершает Haven в фоне",
+      "sr": "Прикажи банер у Везама када Android затвори Haven у позадини",
+      "zh": "当 Android 在后台终止 Haven 时在连接页显示提示横幅"
+     }
     }
    ]
   },

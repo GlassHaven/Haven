@@ -682,4 +682,6 @@ Haven में पहले से संग्रहीत प्रत्य�
     <string name="settings_agent_suppressed_egress_title">दबाए गए इग्रेस होस्ट</string>
     <string name="settings_agent_suppressed_egress_count">%1$d दबाए गए</string>
     <string name="settings_agent_suppressed_egress_unmute">अनम्यूट</string>
+    <string name="settings_process_kill_banner_title">बैकग्राउंड किल बैनर</string>
+    <string name="settings_process_kill_banner_subtitle">Android द्वारा बैकग्राउंड में Haven बंद किए जाने पर कनेक्शन पर बैनर दिखाएं</string>
 </resources>

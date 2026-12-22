@@ -682,4 +682,6 @@ Chaque clé privée déjà stockée dans Haven devra être importée ou génér�
     <string name="settings_agent_suppressed_egress_title">Hôtes sortants masqués</string>
     <string name="settings_agent_suppressed_egress_count">%1$d masqués</string>
     <string name="settings_agent_suppressed_egress_unmute">Réactiver</string>
+    <string name="settings_process_kill_banner_title">Bannière d’arrêt en arrière-plan</string>
+    <string name="settings_process_kill_banner_subtitle">Afficher une bannière dans Connexions lorsqu’Android ferme Haven en arrière-plan</string>
 </resources>

@@ -686,4 +686,6 @@
     <string name="settings_agent_suppressed_egress_title">مضيفو الخروج المكتومون</string>
     <string name="settings_agent_suppressed_egress_count">تم كتم %1$d</string>
     <string name="settings_agent_suppressed_egress_unmute">إلغاء الكتم</string>
+    <string name="settings_process_kill_banner_title">شعار إيقاف الخلفية</string>
+    <string name="settings_process_kill_banner_subtitle">عرض شعار في الاتصالات عندما يوقف Android تطبيق Haven في الخلفية</string>
 </resources>

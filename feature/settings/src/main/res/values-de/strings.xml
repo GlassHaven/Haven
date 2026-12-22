@@ -682,4 +682,6 @@ Jeder bereits in Haven gespeicherte private Schlüssel muss erneut importiert od
     <string name="settings_agent_suppressed_egress_title">Unterdrückte Egress-Hosts</string>
     <string name="settings_agent_suppressed_egress_count">%1$d unterdrückt</string>
     <string name="settings_agent_suppressed_egress_unmute">Aufheben</string>
+    <string name="settings_process_kill_banner_title">Hinweis bei Hintergrund-Beendigung</string>
+    <string name="settings_process_kill_banner_subtitle">Banner unter Verbindungen anzeigen, wenn Android Haven im Hintergrund beendet</string>
 </resources>

@@ -46,4 +46,14 @@ class ProcessExitPresentationTest {
         val forceStop = record(400L, ProcessExitKind.FORCE_STOPPED)
         assertEquals(anr, latestProcessExitToAnnounce(listOf(frozen, anr, forceStop)))
     }
+
+    @Test
+    fun `banner disabled suppresses system and debug-app kills too`() {
+        val kills = listOf(
+            record(100L, ProcessExitKind.LOW_MEMORY),
+            record(200L, ProcessExitKind.FROZEN),
+            record(300L, ProcessExitKind.DEBUG_APP_FORCE_STOP),
+        )
+        assertNull(latestProcessExitToAnnounce(kills, bannerEnabled = false))
+    }
 }

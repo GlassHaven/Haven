@@ -229,6 +229,7 @@ fun SettingsScreen(
     val defaultComposeMode by viewModel.defaultComposeMode.collectAsState()
     val hideNavBarInTerminal by viewModel.hideNavBarInTerminal.collectAsState()
     val connectionLoggingEnabled by viewModel.connectionLoggingEnabled.collectAsState()
+    val processKillBannerEnabled by viewModel.processKillBannerEnabled.collectAsState()
     val excludeFromRecents by viewModel.excludeFromRecents.collectAsState()
     val rootFilesEnabled by viewModel.rootFilesEnabled.collectAsState()
     val rootShellInitMountNamespace by viewModel.rootShellInitMountNamespace.collectAsState()
@@ -1255,6 +1256,13 @@ fun SettingsScreen(
             subtitle = stringResource(R.string.settings_connection_logging_subtitle),
             checked = connectionLoggingEnabled,
             onCheckedChange = viewModel::setConnectionLoggingEnabled,
+        )
+        SettingsToggleItem(
+            icon = Icons.Filled.Notifications,
+            title = stringResource(R.string.settings_process_kill_banner_title),
+            subtitle = stringResource(R.string.settings_process_kill_banner_subtitle),
+            checked = processKillBannerEnabled,
+            onCheckedChange = viewModel::setProcessKillBannerEnabled,
         )
         // RDP-only decode tuning.
         if (nativeFeatures.rdp) {

@@ -39,7 +39,7 @@ okhttp = "5.5.1"
 # Real org.json for JVM unit tests: the mockable android.jar stub (returnDefaultValues)
 # makes JSONObject every method return defaults — clients parsing server JSON in tests
 # need the real artifact. Runtime code keeps android.jar's org.json.
-orgjson = "20260814"
+orgjson = "20261213"
 # QR / barcode + on-device RapidOCR (PP-OCRv4 via ONNX Runtime) for the
 # terminal's Scan/Recognize attach options and remote-desktop MCP OCR.
 # ZXing core is pure Java (Apache 2.0). ONNX Runtime is MIT-licensed on Central.
@@ -51,7 +51,7 @@ onnxruntime = "1.32.0"
 usbSerial = "3.11.0"
 # Pure-Java XZ decoder, BSD-licensed. Needed to extract tar.xz rootfs
 # tarballs (Debian / Ubuntu / Arch from proot-distro). Tiny (~110KB).
-xz = "1.12"
+xz = "1.13"
 
 [libraries]
 # Compose BOM
@@ -166,10 +166,10 @@ androidx-test-core = { group = "androidx.test", name = "core-ktx", version = "1.
 compose-ui-test = { group = "androidx.compose.ui", name = "ui-test-junit4" }
 compose-ui-test-manifest = { group = "androidx.compose.ui", name = "ui-test-manifest" }
 # Embedded SSH server for SshClient unit tests (Apache MINA sshd, host JVM only)
-sshd-core = { group = "org.apache.sshd", name = "sshd-core", version = "2.20.1" }
+sshd-core = { group = "org.apache.sshd", name = "sshd-core", version = "2.21.0" }
 # MINA's SFTP subsystem lives outside sshd-core — test-only, for the
 # SftpSession contract suite that runs against both SSH engines (#58).
-sshd-sftp = { group = "org.apache.sshd", name = "sshd-sftp", version = "2.20.1" }
+sshd-sftp = { group = "org.apache.sshd", name = "sshd-sftp", version = "2.21.0" }
 sshlib = { group = "org.connectbot.sshlib", name = "sshlib", version.ref = "sshlib" }
 slf4j-simple = { group = "org.slf4j", name = "slf4j-simple", version = "2.0.9" }
 

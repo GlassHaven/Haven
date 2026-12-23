@@ -1,10 +1,13 @@
 package sh.haven.feature.terminal
 
 import androidx.compose.ui.text.AnnotatedString
+import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.slot
 import io.mockk.verify
+import kotlinx.coroutines.runBlocking
 import org.connectbot.terminal.SelectionController
 import org.connectbot.terminal.SelectionRange
 import org.connectbot.terminal.TerminalDimensions
@@ -703,6 +706,77 @@ class SmartCopyTest {
             assertEquals("tapRow=$tapRow end", 15 to 46, currentRange.endRow to currentRange.endCol)
             assertEquals("tapRow=$tapRow smartCopy", expectedUrl, smartCopy(ctrl, emu, scrollbackPosition = 0))
         }
+    }
+
+    @Test
+    fun `expandSelectionToWord unwraps Claude Code ⎿-decorated wrapped URL and excludes trailing single quote (#791)`() {
+        val rows = listOf(
+            "● Bash(curl 'https://example.com/api/v1/projects/very-long-name",
+            "  ⎿  /subpath/result.json')",
+        )
+        val span = expandAcrossUrlWrap(
+            lines = rows,
+            row = 0,
+            wordStartCol = 12, // starts at `'https://...`
+            wordEndCol = 62,
+            columns = 64,
+        )
+        assertNotNull("expected decorated wrapped URL to expand across ⎿ continuation", span)
+        assertEquals(0 to 13, span!!.startRow to span.startCol) // after opening `'`
+        assertEquals(1 to 24, span.endRow to span.endCol) // before closing `')`
+    }
+
+    @Test
+    fun `expandSelectionToWord uses termlib unified getDetectedUrlSpanAt when available`() {
+        val visible = listOf(
+            "                    https://login.example.com/device/authorize?client_id=haven99                    ",
+            "                    &code_challenge=HWzHe69nhm5Y6jykHKMAY4PBt4v7pqoXBazmIdEY8Dc1                    ",
+        )
+        val ctrl = mockk<SelectionController>(relaxed = true) {
+            every { getSelectionRange() } returns SelectionRange(1, 30, 1, 30)
+            every { scrollbackPosition } returns 0
+            every { getVisibleLineTexts() } returns visible
+            every { isRowSoftWrapped(any()) } returns false
+            every { getDetectedUrlSpanAt(1, 30) } returns SelectionRange(0, 20, 1, 79)
+        }
+        expandSelectionToWord(ctrl, emulator(visible, columns = 100))
+        verify { ctrl.updateSelectionStart(0, 20) }
+        verify { ctrl.updateSelectionEnd(1, 79) }
+    }
+
+    @Test
+    fun `SmartTerminalClipboard resolveUrlWithProbe skips PTY resize when unclipped and probes when clipped (#1006)`() = runBlocking {
+        val shortUrl = "https://example.com/open/?vault=demo&file=Projects%2FShort%20note.md"
+        val fullClippedUrl = shortUrl + "&extra=unwrapped"
+
+        val unclippedEmu = mockk<TerminalEmulator>(relaxed = true) {
+            every { isAltScreenActive() } returns true
+            every { isAltScreenUrlPotentiallyClipped(shortUrl) } returns false
+            coEvery { probeUnwrappedUrlViaTemporaryResize(any()) } returns "https://wrong.example/longer"
+        }
+        val delegate = mockk<androidx.compose.ui.platform.ClipboardManager>(relaxed = true)
+        val unclippedSmart = SmartTerminalClipboard(
+            delegate = delegate,
+            getEmulator = { unclippedEmu },
+            getController = { null },
+            getScrollbackPosition = { 0 },
+        )
+        assertEquals(shortUrl, unclippedSmart.resolveUrlWithProbe(shortUrl))
+        coVerify(exactly = 0) { unclippedEmu.probeUnwrappedUrlViaTemporaryResize(any()) }
+
+        val clippedEmu = mockk<TerminalEmulator>(relaxed = true) {
+            every { isAltScreenActive() } returns true
+            every { isAltScreenUrlPotentiallyClipped(shortUrl) } returns true
+            coEvery { probeUnwrappedUrlViaTemporaryResize(shortUrl) } returns fullClippedUrl
+        }
+        val clippedSmart = SmartTerminalClipboard(
+            delegate = delegate,
+            getEmulator = { clippedEmu },
+            getController = { null },
+            getScrollbackPosition = { 0 },
+        )
+        assertEquals(fullClippedUrl, clippedSmart.resolveUrlWithProbe(shortUrl))
+        coVerify(exactly = 1) { clippedEmu.probeUnwrappedUrlViaTemporaryResize(shortUrl) }
     }
 }
 

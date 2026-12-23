@@ -137,8 +137,25 @@ fun expandSelectionToWord(
             return
         }
 
-        // Fallback: try to extend across hard/indented URL wrap boundaries when the
-        // token reaches a row edge and joins into a URL-looking string on neighbouring rows.
+        // Consult termlib's unified 2D URL resolver first so long-press selection
+        // matches visual underlines and tap-to-open link boundaries across wrapped
+        // panes, boxes, and CLI continuation prefixes. Validate that the returned
+        // span actually covers (row, col) and is at least 4 cells wide (rejecting
+        // relaxed test-mock defaults like SelectionRange(0, 0, 0, 0)).
+        val detectedUrlSpan = controller.getDetectedUrlSpanAt(row, col)?.takeIf { span ->
+            row in span.startRow..span.endRow &&
+                (row > span.startRow || col >= span.startCol) &&
+                (row < span.endRow || col <= span.endCol) &&
+                (span.endRow > span.startRow || span.endCol - span.startCol >= 3)
+        }
+        if (detectedUrlSpan != null && (detectedUrlSpan.startRow != detectedUrlSpan.endRow || detectedUrlSpan.startCol != startCol || detectedUrlSpan.endCol != endCol)) {
+            controller.updateSelectionStart(detectedUrlSpan.startRow, detectedUrlSpan.startCol)
+            controller.updateSelectionEnd(detectedUrlSpan.endRow, detectedUrlSpan.endCol)
+            return
+        }
+
+        // Fallback for standalone / mocked SelectionControllers: extend across
+        // hard/indented URL wrap boundaries when neighbouring rows join into a URL.
         val columns = try { emulator.dimensions.columns } catch (_: Exception) { 0 }
         val urlRange = expandAcrossUrlWrap(lines, row, startCol, endCol, columns)
         if (urlRange != null) {
@@ -184,23 +201,28 @@ internal fun expandAcrossUrlWrap(
     columns: Int = 0,
 ): UrlSpan? {
     val currentText = lines[row]
-    val trimmedLen = currentText.trimTerminalPadding().length
 
+    // Trim leading/trailing quote or wrapper delimiters (`'https://...'`, `"https://..."`,
+    // `(https://...`) from the initial single-row word token (#791).
     var startRow = row
     var startCol = wordStartCol
+    while (startCol <= wordEndCol && startCol < currentText.length && !currentText[startCol].isUrlSafe()) {
+        startCol++
+    }
     var endRow = row
     var endCol = wordEndCol
+    while (endCol >= startCol && endCol < currentText.length && !currentText[endCol].isUrlSafe()) {
+        endCol--
+    }
+    if (startCol > endCol) return null
 
     // Walk backward into previous rows while the word we're tracking is the
-    // first non-whitespace run on its row (column-0 soft-wrap, or a
-    // hanging-indent continuation) and the previous row's last non-padding
-    // character is URL-safe.
+    // first URL-safe run after prefix decorations on its row and the previous
+    // row's last non-padding character is URL-safe.
     while (startRow > 0) {
-        if (lines[startRow].indexOfFirst { !it.isWhitespace() } != startCol) break
+        if (lines[startRow].firstUrlSafeColAfterPrefix() != startCol) break
         val prev = lines[startRow - 1].trimTerminalPadding()
         if (prev.isEmpty() || !prev.last().isUrlSafe()) break
-        // Find where the URL-safe run starts on `prev` (last whitespace
-        // boundary before end). That's our new start column.
         var s = prev.length
         while (s > 0 && !prev[s - 1].isWhitespace() && prev[s - 1].isUrlSafe()) s--
         startRow -= 1
@@ -208,47 +230,42 @@ internal fun expandAcrossUrlWrap(
     }
 
     // Walk forward into next rows while we're at this row's trimmed edge and
-    // the next row contributes a URL-safe run. A column-0 run is a classic
-    // soft-wrap. An *indented* run is only treated as a wrap tail when it's a
-    // single short run on an otherwise-blank line — the shape of a
-    // hanging-indent wrap, as opposed to indented prose (a line full of
-    // words) or a table cell (owned by the border/panel path).
+    // the next row contributes a URL-safe run (either at col 0, behind a CLI
+    // continuation decoration like `⎿` / `│`, or as a short / column-aligned
+    // hanging-indent tail).
     val wrapEdge = lines[startRow].trimTerminalPadding().length
     while (endRow < lines.size - 1) {
-        val curTrimmedLen = lines[endRow].trimTerminalPadding().length
+        val curTrimmed = lines[endRow].trimTerminalPadding()
+        val curTrimmedLen = curTrimmed.length
         if (endCol < curTrimmedLen - 1 || (endRow != row && curTrimmedLen < wrapEdge)) break
         val next = lines[endRow + 1]
-        val t0 = next.indexOfFirst { !it.isWhitespace() && it != '\u0000' }
+        val hasPrefixDecoration = next.hasLeadingUrlDecoration()
+        val t0 = next.firstUrlSafeColAfterPrefix()
         if (t0 < 0 || !next[t0].isUrlSafe()) break
-        // Find where the URL-safe run ends on `next`.
         var e = t0
         while (e < next.length && !next[e].isWhitespace() && next[e] != '\u0000' && next[e].isUrlSafe()) e++
-        if (t0 > 0) {
+        val trimmedNextRun = next.substring(t0, e).trimTrailingUrlWrappers()
+        if (trimmedNextRun.isEmpty()) break
+        val effectiveEnd = t0 + trimmedNextRun.length
+        if (t0 > 0 && !hasPrefixDecoration) {
             val afterRun = next.substring(e).trimTerminalPadding()
-            val runLen = e - t0
+            val runLen = effectiveEnd - t0
             val width = if (columns > 0) columns else next.length
-            // More content after the run means indented prose. A single unbroken
-            // URL-safe run alone on the line is valid either when column-aligned
-            // with `startCol` (TUI margin box wrap, e.g. cols 1..47) or when
-            // short (`<= width / 2`, hanging-indent tail).
-            if (afterRun.isNotEmpty() || (t0 != startCol && runLen > (width / 2).coerceAtLeast(1))) break
+            val hasStructuralSignal = trimmedNextRun.any { it in "/#?&=" }
+            if (!hasStructuralSignal && (afterRun.isNotEmpty() || (t0 != startCol && runLen > (width / 2).coerceAtLeast(1)))) {
+                break
+            }
         }
         endRow += 1
-        endCol = (e - 1).coerceAtLeast(t0)
+        endCol = (effectiveEnd - 1).coerceAtLeast(t0)
     }
 
-    // No continuation found → fall back to single-row word.
     if (startRow == row && endRow == row) return null
 
-    // Verify the joined text actually looks like a URL before using the
-    // expanded bounds. "iss" + "ues/89" can form a URL continuation, but we
-    // only want to override the word walk when the result is definitely a
-    // URL and not just adjacent prose. Continuation rows contribute from
-    // their first non-whitespace column so a hanging indent never leaks in.
     val joined = buildString {
         for (r in startRow..endRow) {
             val line = lines[r]
-            val from = if (r == startRow) startCol else line.indexOfFirst { !it.isWhitespace() }.coerceAtLeast(0)
+            val from = if (r == startRow) startCol else line.firstUrlSafeColAfterPrefix().coerceAtLeast(0)
             val toExclusive = if (r == endRow) {
                 (endCol + 1).coerceAtMost(line.length)
             } else {
@@ -256,7 +273,7 @@ internal fun expandAcrossUrlWrap(
             }
             if (from < toExclusive) append(line.substring(from, toExclusive))
         }
-    }
+    }.trimTrailingUrlWrappers()
     if (!looksLikeFullUrl(joined)) return null
 
     return UrlSpan(startRow, startCol, endRow, endCol)
@@ -266,13 +283,44 @@ internal fun expandAcrossUrlWrap(
 private fun String.trimTerminalPadding(): String =
     trimEnd { it.isWhitespace() || it == '\u0000' }
 
+private fun Char.isUrlPrefixDecoration(): Boolean = this in "|│├└┌┬┼`>•●⎿\""
+
+private fun String.hasLeadingUrlDecoration(): Boolean {
+    for (ch in this) {
+        if (ch == '\u0000' || ch.isWhitespace()) continue
+        return ch.isUrlPrefixDecoration()
+    }
+    return false
+}
+
+private fun String.firstUrlSafeColAfterPrefix(): Int {
+    for (i in indices) {
+        val ch = this[i]
+        if (ch == '\u0000' || ch.isWhitespace() || ch.isUrlPrefixDecoration()) continue
+        return if (ch.isUrlSafe()) i else -1
+    }
+    return -1
+}
+
+private fun String.trimTrailingUrlWrappers(): String {
+    var end = length
+    while (end > 0) {
+        val ch = this[end - 1]
+        val trim = ch in ".,;:!" ||
+            (ch == ')' && count { it == '(' } < substring(0, end).count { it == ')' }) ||
+            (ch == ']' && count { it == '[' } < substring(0, end).count { it == ']' })
+        if (!trim) break
+        end--
+    }
+    return substring(0, end)
+}
+
 /**
  * Whether a character commonly appears inside URLs. Mirrors termlib's internal
- * helper; duplicated here because termlib marks it `internal` and Haven lives
- * in a different Gradle module.
+ * helper; single and double quotes are excluded (#791).
  */
 private fun Char.isUrlSafe(): Boolean =
-    isLetterOrDigit() || this in "/:@!$&'()*+,;=-._~%?#[]"
+    isLetterOrDigit() || this in "/:@!$&()*+,;=-._~%?#[]"
 
 /**
  * Whether a whitespace-free string looks like a *complete* URL token (scheme- or
@@ -283,7 +331,7 @@ private fun Char.isUrlSafe(): Boolean =
  * single-run / mostly-blank-line shape test in [expandAcrossUrlWrap]).
  */
 private val URL_TOKEN_RE = Regex(
-    "^(?:https?://|www\\.)[\\w-]+(?:\\.[\\w-]+)+(?:[/:?#@!\$&'()*+,;=._~%\\[\\]-]\\S*)?$",
+    "^(?:(?:https?|ftp)://|www\\.)[\\w-]+(?:\\.[\\w-]+)+(?:[/:?#@!\$&()*+,;=._~%\\[\\]-]\\S*)?$",
     RegexOption.IGNORE_CASE,
 )
 
@@ -297,7 +345,7 @@ internal fun looksLikeFullUrl(s: String): Boolean = URL_TOKEN_RE.matches(s)
  * controller's verbatim (newline-preserving) text. Mirrors the "Open URL"
  * button's existing `\s*\n\s*`-strip, applied to the Copy path.
  */
-private fun rebuildWrappedUrl(
+    private fun rebuildWrappedUrl(
     lines: List<String>,
     startRow: Int,
     startCol: Int,
@@ -309,9 +357,12 @@ private fun rebuildWrappedUrl(
         val line = lines.getOrNull(r) ?: return null
         val from = if (r == startRow) startCol.coerceIn(0, line.length) else 0
         val to = if (r == endRow) (endCol + 1).coerceIn(0, line.length) else line.length
-        if (from < to) sb.append(line.substring(from, to).trim())
+        if (from < to) {
+            val slice = line.substring(from, to).trim { it.isWhitespace() || it == '\u0000' || it.isUrlPrefixDecoration() }
+            sb.append(slice)
+        }
     }
-    val joined = sb.toString()
+    val joined = sb.toString().trimTrailingUrlWrappers()
     return if (looksLikeFullUrl(joined)) joined else null
 }
 
@@ -516,15 +567,15 @@ class SmartTerminalClipboard(
     }
 
     /**
-     * Resolves [candidateUrl] via a brief alternate-screen wide resize when it
-     * spans or approaches the viewport width (catching TUI-clipped URLs like
-     * `(1-20 of 30 lines)` when the keyboard shrinks height).
+     * Resolves [candidateUrl] via a brief alternate-screen wide resize only when
+     * the live screen shows evidence that [candidateUrl] may be cut off by a TUI
+     * scrollbox or viewport boundary (e.g. `(1-20 of 30 lines)`), skipping the
+     * resize for multi-row links that already finished mid-line (#1006).
      */
     suspend fun resolveUrlWithProbe(candidateUrl: String): String {
         val emulator = getEmulator()
         if (!emulator.isAltScreenActive() || getScrollbackPosition() != 0) return candidateUrl
-        val cols = emulator.dimensions.columns
-        if (candidateUrl.length < (cols - 8).coerceAtLeast(16)) return candidateUrl
+        if (!emulator.isAltScreenUrlPotentiallyClipped(candidateUrl)) return candidateUrl
         return emulator.probeUnwrappedUrlViaTemporaryResize(candidateUrl)
     }
 

@@ -282,56 +282,56 @@ class OscHandlerTest {
     }
 
     // ========================================================================
-    // OSC 8 — hyperlinks
+    // OSC 8 — hyperlinks (#1006: observed AND forwarded intact to termlib)
     // ========================================================================
 
     @Test
-    fun `OSC 8 opens hyperlink`() {
+    fun `OSC 8 opens hyperlink and forwards sequence to terminal`() {
         val input = "\u001b]8;;https://example.com\u0007"
         val output = process(input)
 
-        assertEquals(0, output.size)
+        assertEquals(input, String(output))
         assertEquals(1, hyperlinkResults.size)
         assertEquals("https://example.com", hyperlinkResults[0])
     }
 
     @Test
-    fun `OSC 8 closes hyperlink with empty URI`() {
+    fun `OSC 8 closes hyperlink with empty URI and forwards sequence`() {
         val input = "\u001b]8;;\u0007"
         val output = process(input)
 
-        assertEquals(0, output.size)
+        assertEquals(input, String(output))
         assertEquals(1, hyperlinkResults.size)
         assertNull(hyperlinkResults[0])
     }
 
     @Test
-    fun `OSC 8 open and close hyperlink with text between`() {
+    fun `OSC 8 open and close hyperlink with text between preserves sequences`() {
         val input = "\u001b]8;;https://example.com\u0007Click here\u001b]8;;\u0007"
         val output = process(input)
 
-        assertEquals("Click here", String(output))
+        assertEquals(input, String(output))
         assertEquals(2, hyperlinkResults.size)
         assertEquals("https://example.com", hyperlinkResults[0])
         assertNull(hyperlinkResults[1])
     }
 
     @Test
-    fun `OSC 8 with params field`() {
+    fun `OSC 8 with params field forwards id and URI intact`() {
         val input = "\u001b]8;id=link1;https://example.com\u0007"
         val output = process(input)
 
-        assertEquals(0, output.size)
+        assertEquals(input, String(output))
         assertEquals(1, hyperlinkResults.size)
         assertEquals("https://example.com", hyperlinkResults[0])
     }
 
     @Test
-    fun `OSC 8 with ST terminator`() {
+    fun `OSC 8 with ST terminator preserves ST terminator`() {
         val input = "\u001b]8;;https://example.com\u001b\\"
         val output = process(input)
 
-        assertEquals(0, output.size)
+        assertEquals(input, String(output))
         assertEquals(1, hyperlinkResults.size)
         assertEquals("https://example.com", hyperlinkResults[0])
     }
@@ -491,11 +491,11 @@ class OscHandlerTest {
     }
 
     @Test
-    fun `OSC 8 hyperlink with visible text and surrounding content`() {
+    fun `OSC 8 hyperlink with visible text and surrounding content forwards OSC 8`() {
         val input = "Visit \u001b]8;;https://example.com\u0007here\u001b]8;;\u0007 for info"
         val output = process(input)
 
-        assertEquals("Visit here for info", String(output))
+        assertEquals(input, String(output))
         assertEquals(2, hyperlinkResults.size)
         assertEquals("https://example.com", hyperlinkResults[0])
         assertNull(hyperlinkResults[1])

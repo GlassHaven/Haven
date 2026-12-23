@@ -78,6 +78,8 @@ class OscHandler(
          * OSC numbers we parse. OSC 0 and 2 (window title) are inspected to strip
          * Haven's `[haven-mux:alt=...,panes=...]` suffix (#936) and then re-emitted
          * with the cleaned title so libvterm still receives normal title updates.
+         * OSC 8 (hyperlinks) is observed for [onHyperlink] and re-emitted intact so
+         * termlib's `OscParser.handleOsc8` records cell-level hyperlink segments (#1006).
          */
         private val HANDLED_OSC = setOf(0, 2, 7, 8, 9, 10, 11, 52, 777)
 
@@ -346,7 +348,7 @@ class OscHandler(
             0, 2 -> dispatchOscTitle(oscNumber, payloadStr, terminator)
             52 -> dispatchOsc52(payloadStr)
             7 -> dispatchOsc7(payloadStr)
-            8 -> dispatchOsc8(payloadStr)
+            8 -> dispatchOsc8(payload, payloadStr, terminator)
             9 -> dispatchOsc9(payloadStr)
             777 -> dispatchOsc777(payloadStr)
             // OSC 10/11 with a "?" payload is a foreground/background color
@@ -402,7 +404,20 @@ class OscHandler(
         }
     }
 
-    private fun dispatchOsc8(payload: String) {
+    private fun dispatchOsc8(rawPayload: ByteArray, payload: String, terminator: String) {
+        // Forward OSC 8 intact to termlib so libvterm + OscParser record
+        // cell-level SemanticType.HYPERLINK segments (#1006).
+        val prefix = "\u001B]8;".toByteArray(Charsets.US_ASCII)
+        val termBytes = terminator.toByteArray(Charsets.US_ASCII)
+        val totalLen = prefix.size + rawPayload.size + termBytes.size
+        ensureOutputCapacity(totalLen)
+        System.arraycopy(prefix, 0, outputBuf, outputLen, prefix.size)
+        outputLen += prefix.size
+        System.arraycopy(rawPayload, 0, outputBuf, outputLen, rawPayload.size)
+        outputLen += rawPayload.size
+        System.arraycopy(termBytes, 0, outputBuf, outputLen, termBytes.size)
+        outputLen += termBytes.size
+
         // Format: <params>;<uri>
         val semi = payload.indexOf(';')
         if (semi < 0) return

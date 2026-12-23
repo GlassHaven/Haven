@@ -1,6 +1,8 @@
 package sh.haven.core.data.preferences
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -77,5 +79,15 @@ class ToolbarEditorOpsTest {
         val (row1, row2) = ToolbarEditorOps.rebuildRows(previous, builtinRows, emptyList())
         assertEquals(listOf(bi(ToolbarKey.ESC_KEY)), row1)
         assertEquals(listOf(bi(ToolbarKey.SHIFT), bi(ToolbarKey.CTRL)), row2)
+    }
+
+    @Test
+    fun `FN toggle key round-trips through JSON and is present in default row 2`() {
+        assertEquals(ToolbarKey.FN, ToolbarKey.fromId("fn"))
+        assertTrue(ToolbarKey.FN in ToolbarKey.DEFAULT_ROW2)
+        val json = """[["esc","tab"],["ctrl","alt","fn"]]"""
+        assertNull(ToolbarLayout.validate(json))
+        val parsed = ToolbarLayout.fromJson(json)
+        assertEquals(listOf(bi(ToolbarKey.CTRL), bi(ToolbarKey.ALT), bi(ToolbarKey.FN)), parsed.row2)
     }
 }

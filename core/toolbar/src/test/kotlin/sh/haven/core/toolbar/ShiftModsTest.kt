@@ -137,4 +137,56 @@ class ShiftModsTest {
         assertTrue(step.transferFocusToCanvas)
         assertFalse(step.restoreSoftKeyboard)
     }
+
+    /** #1005: Fn layer is a symmetric 2x8 strip with F1..F6 aligned directly over F7..F12. */
+    @Test
+    fun `fnLayerToolbarLayout builds symmetric 2x8 strip with modifiers and F1 through F12`() {
+        val fnLayout = fnLayerToolbarLayout()
+        assertEquals(2, fnLayout.rows.size)
+        assertEquals(
+            listOf(
+                ToolbarKey.FN, ToolbarKey.SHIFT,
+                ToolbarKey.F1, ToolbarKey.F2, ToolbarKey.F3, ToolbarKey.F4, ToolbarKey.F5, ToolbarKey.F6,
+            ),
+            fnLayout.row1.filterIsInstance<ToolbarItem.BuiltIn>().map { it.key },
+        )
+        assertEquals(
+            listOf(
+                ToolbarKey.CTRL, ToolbarKey.ALT,
+                ToolbarKey.F7, ToolbarKey.F8, ToolbarKey.F9, ToolbarKey.F10, ToolbarKey.F11, ToolbarKey.F12,
+            ),
+            fnLayout.row2.filterIsInstance<ToolbarItem.BuiltIn>().map { it.key },
+        )
+    }
+
+    /** #1005: Reorder mode and text selection always take precedence over the Fn overlay. */
+    @Test
+    fun `resolveActiveFnLayer yields to reorder mode and selection`() {
+        assertTrue(resolveActiveFnLayer(fnLayerActive = true, reorderMode = false, selectionActive = false))
+        assertFalse(resolveActiveFnLayer(fnLayerActive = false, reorderMode = false, selectionActive = false))
+        assertFalse(resolveActiveFnLayer(fnLayerActive = true, reorderMode = true, selectionActive = false))
+        assertFalse(resolveActiveFnLayer(fnLayerActive = true, reorderMode = false, selectionActive = true))
+    }
+
+    /** #1005 + #772: Default layout keeps FN on both Terminal and Desktop sessions. */
+    @Test
+    fun `effectiveToolbarLayout keeps FN on both Terminal and Desktop default layouts`() {
+        val terminalKeys = effectiveToolbarLayout(ToolbarLayout.DEFAULT, hasWinKey = false)
+            .row2.filterIsInstance<ToolbarItem.BuiltIn>().map { it.key }
+        val desktopKeys = effectiveToolbarLayout(ToolbarLayout.DEFAULT, hasWinKey = true)
+            .row2.filterIsInstance<ToolbarItem.BuiltIn>().map { it.key }
+        assertTrue(ToolbarKey.FN in terminalKeys)
+        assertTrue(ToolbarKey.FN in desktopKeys)
+    }
+
+    @Test
+    fun `functionKeyNumber maps F1 through F12 explicitly`() {
+        val fKeys = listOf(
+            ToolbarKey.F1, ToolbarKey.F2, ToolbarKey.F3, ToolbarKey.F4,
+            ToolbarKey.F5, ToolbarKey.F6, ToolbarKey.F7, ToolbarKey.F8,
+            ToolbarKey.F9, ToolbarKey.F10, ToolbarKey.F11, ToolbarKey.F12,
+        )
+        assertEquals((1..12).toList(), fKeys.map { functionKeyNumber(it) })
+        assertEquals(null, functionKeyNumber(ToolbarKey.FN))
+    }
 }

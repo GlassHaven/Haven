@@ -195,6 +195,13 @@ data class ToolbarCallbacks(
     /** Flip [swipeArrowsActive]. Persisted to preferences by the host. */
     val onToggleSwipeArrows: () -> Unit = {},
     /**
+     * Latched Fn layer toggle (#1005): when true, the toolbar swaps to the
+     * compact 2x8 F1-F12 + modifier strip until toggled off.
+     */
+    val fnLayerActive: Boolean = false,
+    /** Flip [fnLayerActive]. */
+    val onToggleFnLayer: () -> Unit = {},
+    /**
      * Raw keyboard mode — when true the terminal returns no InputConnection
      * at all, so Gboard has nothing to decorate and its mic, suggestion
      * strip and AI Core writing assist cannot appear. Drives the Raw
@@ -359,6 +366,11 @@ fun KeyboardToolbar(
     var showTextInputDialog by remember { mutableStateOf(false) }
     var textInputDraft by remember { mutableStateOf("") }
     var reorderAddKeyDialogOpen by remember { mutableStateOf(false) }
+    var fnLayerActive by remember { mutableStateOf(false) }
+
+    LaunchedEffect(reorderMode, selectionActive) {
+        if (reorderMode || selectionActive) fnLayerActive = false
+    }
 
     val popupOpen = showAddKeyDialog || showSnippetsSheet || showTextInputDialog || reorderAddKeyDialogOpen
     LaunchedEffect(popupOpen) {
@@ -428,6 +440,8 @@ fun KeyboardToolbar(
         onToggleComposeMode = onToggleComposeMode,
         swipeArrowsActive = swipeArrowsActive,
         onToggleSwipeArrows = onToggleSwipeArrows,
+        fnLayerActive = fnLayerActive,
+        onToggleFnLayer = { fnLayerActive = !fnLayerActive },
         onAddSnippet = { snippet ->
             // Adding from the scissors sheet creates a library entry (no toolbar
             // button) — the user pins it as a button via toolbar settings if they
@@ -605,6 +619,16 @@ fun KeyboardToolbar(
                     }
                     selectionContent?.invoke()
                 }
+            } else if (resolveActiveFnLayer(fnLayerActive, reorderMode, selectionActive)) {
+                FnLayerToolbarContent(
+                    uniformGrid = uniformGrid,
+                    focusRequester = focusRequester,
+                    ctrlActive = ctrlActive,
+                    altActive = altActive,
+                    shiftActive = shiftActive,
+                    imeVisible = imeVisible,
+                    view = view,
+                )
             } else if (uniformGrid) {
                 // #372: Termux-style fixed grid — overrides the nav-block mode
                 // (nav keys become ordinary grid cells).
@@ -693,6 +717,124 @@ internal fun effectiveToolbarLayout(layout: ToolbarLayout, hasWinKey: Boolean): 
     val newRows = layout.rows.toMutableList()
     newRows[targetRowIdx] = targetRow
     return ToolbarLayout(newRows)
+}
+
+/**
+ * Compact 2x8 function-key overlay layout shown while the toolbar's `Fn`
+ * toggle is active (#1005): `Fn` + `Shift`/`Ctrl`/`Alt` on the left two
+ * columns, followed by `F1`–`F6` stacked directly over `F7`–`F12`.
+ */
+internal fun fnLayerToolbarLayout(): ToolbarLayout = ToolbarLayout(
+    listOf(
+        listOf(
+            ToolbarItem.BuiltIn(ToolbarKey.FN),
+            ToolbarItem.BuiltIn(ToolbarKey.SHIFT),
+            ToolbarItem.BuiltIn(ToolbarKey.F1),
+            ToolbarItem.BuiltIn(ToolbarKey.F2),
+            ToolbarItem.BuiltIn(ToolbarKey.F3),
+            ToolbarItem.BuiltIn(ToolbarKey.F4),
+            ToolbarItem.BuiltIn(ToolbarKey.F5),
+            ToolbarItem.BuiltIn(ToolbarKey.F6),
+        ),
+        listOf(
+            ToolbarItem.BuiltIn(ToolbarKey.CTRL),
+            ToolbarItem.BuiltIn(ToolbarKey.ALT),
+            ToolbarItem.BuiltIn(ToolbarKey.F7),
+            ToolbarItem.BuiltIn(ToolbarKey.F8),
+            ToolbarItem.BuiltIn(ToolbarKey.F9),
+            ToolbarItem.BuiltIn(ToolbarKey.F10),
+            ToolbarItem.BuiltIn(ToolbarKey.F11),
+            ToolbarItem.BuiltIn(ToolbarKey.F12),
+        ),
+    ),
+)
+
+/**
+ * Effective Fn-layer visibility (#1005): edit/reorder mode and text selection
+ * always take precedence over the temporary function-key overlay.
+ */
+internal fun resolveActiveFnLayer(
+    fnLayerActive: Boolean,
+    reorderMode: Boolean,
+    selectionActive: Boolean,
+): Boolean = fnLayerActive && !reorderMode && !selectionActive
+
+/** Maps [ToolbarKey.F1]..[ToolbarKey.F12] to 1..12 without relying on enum ordinals. */
+internal fun functionKeyNumber(key: ToolbarKey): Int? = when (key) {
+    ToolbarKey.F1 -> 1
+    ToolbarKey.F2 -> 2
+    ToolbarKey.F3 -> 3
+    ToolbarKey.F4 -> 4
+    ToolbarKey.F5 -> 5
+    ToolbarKey.F6 -> 6
+    ToolbarKey.F7 -> 7
+    ToolbarKey.F8 -> 8
+    ToolbarKey.F9 -> 9
+    ToolbarKey.F10 -> 10
+    ToolbarKey.F11 -> 11
+    ToolbarKey.F12 -> 12
+    else -> null
+}
+
+/**
+ * Renders the temporary 2x8 function-key strip while `Fn` is latched (#1005).
+ * Omits the trailing add/reorder controls and desktop icon so all 8 columns
+ * fit cleanly on small mobile screens.
+ */
+@Composable
+private fun FnLayerToolbarContent(
+    uniformGrid: Boolean,
+    focusRequester: FocusRequester,
+    ctrlActive: Boolean,
+    altActive: Boolean,
+    shiftActive: Boolean,
+    imeVisible: Boolean,
+    view: android.view.View,
+) {
+    val fnLayout = remember { fnLayerToolbarLayout() }
+    if (uniformGrid) {
+        CompositionLocalProvider(LocalToolbarFillCell provides true) {
+            Column {
+                for (row in fnLayout.rows) {
+                    Row(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 4.dp, vertical = 1.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        for (item in row) {
+                            Box(
+                                modifier = Modifier.weight(1f),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                RenderItem(item, focusRequester, ctrlActive, altActive, shiftActive, imeVisible, view)
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    } else {
+        Row(
+            modifier = Modifier
+                .horizontalScroll(rememberScrollState())
+                .padding(horizontal = 4.dp),
+        ) {
+            val cols = maxOf(fnLayout.row1.size, fnLayout.row2.size)
+            for (i in 0 until cols) {
+                val topItem = fnLayout.row1.getOrNull(i)
+                val botItem = fnLayout.row2.getOrNull(i)
+                KeyColumn(
+                    top = topItem?.let {
+                        { RenderItem(it, focusRequester, ctrlActive, altActive, shiftActive, imeVisible, view) }
+                    },
+                    bottom = botItem?.let {
+                        { RenderItem(it, focusRequester, ctrlActive, altActive, shiftActive, imeVisible, view) }
+                    },
+                )
+            }
+        }
+    }
 }
 
 /**
@@ -1460,6 +1602,11 @@ private fun BuiltInKey(
             cb.swipeArrowsActive,
             onClick = cb.onToggleSwipeArrows,
         )
+        ToolbarKey.FN -> ToolbarToggleButton(
+            "Fn",
+            cb.fnLayerActive,
+            onClick = cb.onToggleFnLayer,
+        )
         ToolbarKey.ALTGR -> {
             val altGrActive = ctrlActive && altActive
             ToolbarToggleButton("AltGr", altGrActive) {
@@ -1487,18 +1634,17 @@ private fun BuiltInKey(
         ToolbarKey.INSERT -> ToolbarTextButton("Ins") { cb.onDispatchKey(shiftMods(shiftActive), VTERM_KEY_INS) }
         ToolbarKey.DELETE -> ToolbarTextButton("Del") { cb.onDispatchKey(shiftMods(shiftActive), VTERM_KEY_DEL) }
         // F-keys — routed through dispatchKey so libvterm generates correct sequences
-        ToolbarKey.F1 -> ToolbarTextButton("F1") { cb.onDispatchKey(shiftMods(shiftActive), VTERM_KEY_FUNCTION_0 + 1) }
-        ToolbarKey.F2 -> ToolbarTextButton("F2") { cb.onDispatchKey(shiftMods(shiftActive), VTERM_KEY_FUNCTION_0 + 2) }
-        ToolbarKey.F3 -> ToolbarTextButton("F3") { cb.onDispatchKey(shiftMods(shiftActive), VTERM_KEY_FUNCTION_0 + 3) }
-        ToolbarKey.F4 -> ToolbarTextButton("F4") { cb.onDispatchKey(shiftMods(shiftActive), VTERM_KEY_FUNCTION_0 + 4) }
-        ToolbarKey.F5 -> ToolbarTextButton("F5") { cb.onDispatchKey(shiftMods(shiftActive), VTERM_KEY_FUNCTION_0 + 5) }
-        ToolbarKey.F6 -> ToolbarTextButton("F6") { cb.onDispatchKey(shiftMods(shiftActive), VTERM_KEY_FUNCTION_0 + 6) }
-        ToolbarKey.F7 -> ToolbarTextButton("F7") { cb.onDispatchKey(shiftMods(shiftActive), VTERM_KEY_FUNCTION_0 + 7) }
-        ToolbarKey.F8 -> ToolbarTextButton("F8") { cb.onDispatchKey(shiftMods(shiftActive), VTERM_KEY_FUNCTION_0 + 8) }
-        ToolbarKey.F9 -> ToolbarTextButton("F9") { cb.onDispatchKey(shiftMods(shiftActive), VTERM_KEY_FUNCTION_0 + 9) }
-        ToolbarKey.F10 -> ToolbarTextButton("F10") { cb.onDispatchKey(shiftMods(shiftActive), VTERM_KEY_FUNCTION_0 + 10) }
-        ToolbarKey.F11 -> ToolbarTextButton("F11") { cb.onDispatchKey(shiftMods(shiftActive), VTERM_KEY_FUNCTION_0 + 11) }
-        ToolbarKey.F12 -> ToolbarTextButton("F12") { cb.onDispatchKey(shiftMods(shiftActive), VTERM_KEY_FUNCTION_0 + 12) }
+        // (and consume one-shot Shift so Shift+F5 in mc doesn't leave Shift latched).
+        ToolbarKey.F1, ToolbarKey.F2, ToolbarKey.F3, ToolbarKey.F4,
+        ToolbarKey.F5, ToolbarKey.F6, ToolbarKey.F7, ToolbarKey.F8,
+        ToolbarKey.F9, ToolbarKey.F10, ToolbarKey.F11, ToolbarKey.F12,
+        -> {
+            val fnNumber = functionKeyNumber(key) ?: return
+            ToolbarTextButton(key.label) {
+                cb.onDispatchKey(shiftMods(shiftActive), VTERM_KEY_FUNCTION_0 + fnNumber)
+                if (shiftActive) cb.onShiftUsed()
+            }
+        }
         else -> {
             val ch = key.char ?: return
             SymbolButton(key.label) {

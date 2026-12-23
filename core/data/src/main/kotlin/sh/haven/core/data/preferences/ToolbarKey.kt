@@ -32,6 +32,10 @@ enum class ToolbarKey(val id: String, val label: String, val isModifier: Boolean
     // sends ↑/↓ even at a plain shell prompt (command history without arrow
     // keys on the bar), instead of only on the alternate screen.
     SWIPE_ARROWS("swipe_arrows", "Swipe", isModifier = true),
+    // #1005: latched toolbar toggle that temporarily swaps the toolbar to a
+    // compact 2x8 F1-F12 + modifier strip on demand (like JuiceSSH), keeping
+    // the normal bar uncluttered on small mobile screens.
+    FN("fn", "Fn", isModifier = true),
     ARROW_LEFT("arrow_left", "Left", isAction = true),
     ARROW_UP("arrow_up", "Up", isAction = true),
     ARROW_DOWN("arrow_down", "Down", isAction = true),
@@ -112,7 +116,7 @@ enum class ToolbarKey(val id: String, val label: String, val isModifier: Boolean
          *  Voice/secure-keyboard toggle sits at column index 2 so it
          *  stacks under the Attach key in row 1. */
         val DEFAULT_ROW2 = listOf(
-            SHIFT, CTRL, VOICE_KEYBOARD, ALT, ARROW_LEFT, ARROW_DOWN, ARROW_RIGHT, PGDN,
+            SHIFT, CTRL, VOICE_KEYBOARD, ALT, FN, ARROW_LEFT, ARROW_DOWN, ARROW_RIGHT, PGDN,
             SYM_PIPE, SYM_TILDE, SYM_SLASH, SYM_BACKSLASH, SYM_BACKTICK,
         )
 

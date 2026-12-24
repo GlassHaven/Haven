@@ -174,6 +174,24 @@ internal fun classifyRemoteTwoFingerIntent(
     else -> RemoteTwoFingerIntent.SCROLL
 }
 
+/**
+ * Whether multi-finger touch motion has moved past [touchSlopPx] and should
+ * commit to viewport pan, pinch-zoom, or two-finger scroll.
+ *
+ * Holding transforms back below [touchSlopPx] stops sub-slop capacitive finger
+ * jitter while zoomed in from setting `viewportTransformed` and swallowing two-
+ * or three-finger taps (#989).
+ */
+internal fun hasMultiFingerMotionPassedSlop(
+    centroidTravelPx: Float,
+    spanChangePx: Float,
+    multiFingerMovement: Float,
+    touchSlopPx: Float,
+): Boolean =
+    centroidTravelPx >= touchSlopPx ||
+        spanChangePx >= touchSlopPx ||
+        multiFingerMovement >= touchSlopPx
+
 fun resolveRemoteMultiFingerTapAction(
     isMouseDevice: Boolean,
     totalFingers: Int,
@@ -1063,6 +1081,7 @@ fun RemoteDesktopViewport(
                     var scrolledThisGesture = false
                     var totalMovement = 0f
                     var twoFingerMovement = 0f
+                    var multiFingerSlopPassed = false
                     var lastSinglePos = firstDown.position
                     var dragging = false
                     var everDragged = false
@@ -1195,90 +1214,105 @@ fun RemoteDesktopViewport(
                                 val spanDelta = if (prevSpan > 0f) abs(span - prevSpan) else 0f
                                 val pointerMoveMax = pointers.maxOfOrNull { it.positionChange().getDistance() } ?: 0f
                                 twoFingerMovement += maxOf(abs(dx) + abs(dy) + spanDelta, pointerMoveMax)
-                                val threeFingerCallback = currentThreeFingerPinch
-                                if (threeFingerCallback != null && totalFingers >= 3) {
-                                    if (prevSpan > 0f && span > 0f) {
-                                        threeFingerCallback(span / prevSpan)
-                                        viewportTransformed = true
-                                    }
-                                } else {
-                                    if (lockIntent && twoFingerIntent == RemoteTwoFingerIntent.UNDECIDED) {
-                                        twoFingerIntent = classifyRemoteTwoFingerIntent(
-                                            centroidTravelPx = (centroid - intentStartCentroid).getDistance(),
-                                            spanChangePx = abs(span - intentStartSpan),
-                                            slopPx = touchSlopPx,
-                                        )
-                                    }
-                                    val pinching = if (lockIntent) {
-                                        twoFingerIntent == RemoteTwoFingerIntent.PINCH
-                                    } else {
-                                        spanDelta > 2f && spanDelta >= abs(dx) + abs(dy)
-                                    }
-                                    val scrolling = if (lockIntent) {
-                                        twoFingerIntent == RemoteTwoFingerIntent.SCROLL
-                                    } else {
-                                        currentTwoFingerScroll || (currentScrollWhenUnzoomed && state.zoom <= 1.01f)
-                                    }
-                                    if (pinching && prevSpan > 0f && span > 0f) {
-                                        viewportTransformed = true
-                                        state.applyTransform(
-                                            applyRemoteViewportPinch(
-                                                zoom = state.zoom,
-                                                panX = state.panX,
-                                                panY = state.panY,
-                                                prevSpan = prevSpan,
-                                                span = span,
-                                                centroid = centroid,
-                                                viewWidth = state.viewSize.width.toFloat(),
-                                                viewHeight = state.viewSize.height.toFloat(),
-                                                fbWidth = frame.width,
-                                                fbHeight = frame.height,
-                                                coverFill = currentCoverFill,
-                                                minZoom = currentMinZoom,
-                                                maxZoom = currentMaxZoom,
-                                            ),
-                                        )
-                                    } else if (scrolling) {
-                                        if (!scrolledThisGesture && !isMouseDevice && inputMode != "TOUCHPAD") {
-                                            // The remote scrolls whatever is under its pointer, so
-                                            // put it under the fingers first — as the hardware wheel
-                                            // path above does. Touchpad mode keeps its cursor where
-                                            // it is, as a laptop trackpad does.
-                                            val pos = screenToRemoteDesktop(
-                                                offset = centroid,
-                                                viewSize = state.viewSize,
-                                                fbWidth = frame.width,
-                                                fbHeight = frame.height,
-                                                zoom = state.zoom,
-                                                panX = state.panX,
-                                                panY = state.panY,
-                                                coverFill = currentCoverFill,
-                                            )
-                                            state.setVirtualCursorPosition(pos)
-                                            currentOnDrag(pos.first, pos.second)
+                                val centroidTravelPx = (centroid - intentStartCentroid).getDistance()
+                                val spanChangePx = abs(span - intentStartSpan)
+                                if (
+                                    !multiFingerSlopPassed &&
+                                    hasMultiFingerMotionPassedSlop(
+                                        centroidTravelPx = centroidTravelPx,
+                                        spanChangePx = spanChangePx,
+                                        multiFingerMovement = twoFingerMovement,
+                                        touchSlopPx = touchSlopPx,
+                                    )
+                                ) {
+                                    multiFingerSlopPassed = true
+                                }
+                                if (multiFingerSlopPassed) {
+                                    val threeFingerCallback = currentThreeFingerPinch
+                                    if (threeFingerCallback != null && totalFingers >= 3) {
+                                        if (prevSpan > 0f && span > 0f) {
+                                            threeFingerCallback(span / prevSpan)
+                                            viewportTransformed = true
                                         }
-                                        val notches = scrollTracker.drag(
-                                            remoteDy = dy / remoteDesktopScreenScale(state, frame, currentCoverFill),
-                                            uptimeMs = event.changes.first().uptimeMillis,
-                                        )
-                                        scrolledThisGesture = true
-                                        sendWheelNotches(notches, currentOnScrollUp, currentOnScrollDown)
-                                    } else if (!lockIntent && state.zoom > 1f) {
-                                        viewportTransformed = true
-                                        state.applyTransform(
-                                            applyRemoteViewportPan(
-                                                zoom = state.zoom,
-                                                panX = state.panX,
-                                                panY = state.panY,
-                                                dx = dx,
-                                                dy = dy,
-                                                viewWidth = state.viewSize.width.toFloat(),
-                                                viewHeight = state.viewSize.height.toFloat(),
-                                                fbWidth = frame.width,
-                                                fbHeight = frame.height,
-                                                coverFill = currentCoverFill,
-                                            ),
-                                        )
+                                    } else {
+                                        if (lockIntent && twoFingerIntent == RemoteTwoFingerIntent.UNDECIDED) {
+                                            twoFingerIntent = classifyRemoteTwoFingerIntent(
+                                                centroidTravelPx = centroidTravelPx,
+                                                spanChangePx = spanChangePx,
+                                                slopPx = touchSlopPx,
+                                            )
+                                        }
+                                        val pinching = if (lockIntent) {
+                                            twoFingerIntent == RemoteTwoFingerIntent.PINCH
+                                        } else {
+                                            spanDelta > 2f && spanDelta >= abs(dx) + abs(dy)
+                                        }
+                                        val scrolling = if (lockIntent) {
+                                            twoFingerIntent == RemoteTwoFingerIntent.SCROLL
+                                        } else {
+                                            currentTwoFingerScroll || (currentScrollWhenUnzoomed && state.zoom <= 1.01f)
+                                        }
+                                        if (pinching && prevSpan > 0f && span > 0f) {
+                                            viewportTransformed = true
+                                            state.applyTransform(
+                                                applyRemoteViewportPinch(
+                                                    zoom = state.zoom,
+                                                    panX = state.panX,
+                                                    panY = state.panY,
+                                                    prevSpan = prevSpan,
+                                                    span = span,
+                                                    centroid = centroid,
+                                                    viewWidth = state.viewSize.width.toFloat(),
+                                                    viewHeight = state.viewSize.height.toFloat(),
+                                                    fbWidth = frame.width,
+                                                    fbHeight = frame.height,
+                                                    coverFill = currentCoverFill,
+                                                    minZoom = currentMinZoom,
+                                                    maxZoom = currentMaxZoom,
+                                                ),
+                                            )
+                                        } else if (scrolling) {
+                                            if (!scrolledThisGesture && !isMouseDevice && inputMode != "TOUCHPAD") {
+                                                // The remote scrolls whatever is under its pointer, so
+                                                // put it under the fingers first — as the hardware wheel
+                                                // path above does. Touchpad mode keeps its cursor where
+                                                // it is, as a laptop trackpad does.
+                                                val pos = screenToRemoteDesktop(
+                                                    offset = centroid,
+                                                    viewSize = state.viewSize,
+                                                    fbWidth = frame.width,
+                                                    fbHeight = frame.height,
+                                                    zoom = state.zoom,
+                                                    panX = state.panX,
+                                                    panY = state.panY,
+                                                    coverFill = currentCoverFill,
+                                                )
+                                                state.setVirtualCursorPosition(pos)
+                                                currentOnDrag(pos.first, pos.second)
+                                            }
+                                            val notches = scrollTracker.drag(
+                                                remoteDy = dy / remoteDesktopScreenScale(state, frame, currentCoverFill),
+                                                uptimeMs = event.changes.first().uptimeMillis,
+                                            )
+                                            scrolledThisGesture = true
+                                            sendWheelNotches(notches, currentOnScrollUp, currentOnScrollDown)
+                                        } else if (!lockIntent && state.zoom > 1f) {
+                                            viewportTransformed = true
+                                            state.applyTransform(
+                                                applyRemoteViewportPan(
+                                                    zoom = state.zoom,
+                                                    panX = state.panX,
+                                                    panY = state.panY,
+                                                    dx = dx,
+                                                    dy = dy,
+                                                    viewWidth = state.viewSize.width.toFloat(),
+                                                    viewHeight = state.viewSize.height.toFloat(),
+                                                    fbWidth = frame.width,
+                                                    fbHeight = frame.height,
+                                                    coverFill = currentCoverFill,
+                                                ),
+                                            )
+                                        }
                                     }
                                 }
                             } else {

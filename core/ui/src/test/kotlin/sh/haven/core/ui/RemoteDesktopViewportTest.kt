@@ -690,4 +690,74 @@ class RemoteDesktopViewportTest {
         // The same, about 30 degrees off the line between the fingers.
         assertEquals(RemoteTwoFingerIntent.PINCH, classifyRemoteTwoFingerIntent(30f, 26f, 24f))
     }
+
+    @Test
+    fun `hasMultiFingerMotionPassedSlop holds back sub-slop jitter so zoomed multi-finger taps fire (#989)`() {
+        val touchSlopPx = 24f
+        // Sub-slop capacitive jitter during a 2- or 3-finger tap while zoomed in must NOT commit pan/pinch:
+        assertFalse(
+            hasMultiFingerMotionPassedSlop(
+                centroidTravelPx = 1.5f,
+                spanChangePx = 2.5f,
+                multiFingerMovement = 6f,
+                touchSlopPx = touchSlopPx,
+            ),
+        )
+        // Crossing touchSlopPx on centroid pan, pinch span, or cumulative movement commits transform:
+        assertTrue(
+            hasMultiFingerMotionPassedSlop(
+                centroidTravelPx = 24f,
+                spanChangePx = 0f,
+                multiFingerMovement = 10f,
+                touchSlopPx = touchSlopPx,
+            ),
+        )
+        assertTrue(
+            hasMultiFingerMotionPassedSlop(
+                centroidTravelPx = 2f,
+                spanChangePx = 24f,
+                multiFingerMovement = 10f,
+                touchSlopPx = touchSlopPx,
+            ),
+        )
+        assertTrue(
+            hasMultiFingerMotionPassedSlop(
+                centroidTravelPx = 4f,
+                spanChangePx = 3f,
+                multiFingerMovement = 24f,
+                touchSlopPx = touchSlopPx,
+            ),
+        )
+
+        // End-to-end decision check: with sub-slop jitter while zoomed in, viewportTransformed stays
+        // false, so both 2-finger and 3-finger right-click gestures resolve on lift.
+        val rightClickGestures = DesktopMouseGestureConfig(
+            twoFingerTapAction = DesktopGestureAction.RIGHT_CLICK,
+            threeFingerTapAction = DesktopGestureAction.RIGHT_CLICK,
+        )
+        val committed = hasMultiFingerMotionPassedSlop(
+            centroidTravelPx = 1.2f,
+            spanChangePx = 0.8f,
+            multiFingerMovement = 4f,
+            touchSlopPx = touchSlopPx,
+        )
+        assertFalse(committed)
+        for (fingers in listOf(2, 3)) {
+            assertEquals(
+                DesktopGestureAction.RIGHT_CLICK,
+                resolveRemoteMultiFingerTapAction(
+                    isMouseDevice = false,
+                    totalFingers = fingers,
+                    multiFingerMovement = 4f,
+                    touchSlopPx = touchSlopPx,
+                    longPressFired = false,
+                    heldButton = null,
+                    gestures = rightClickGestures,
+                    viewportTransformed = committed,
+                    gestureDurationMs = 70L,
+                    longPressMs = 400L,
+                ),
+            )
+        }
+    }
 }

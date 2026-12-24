@@ -96,9 +96,11 @@ jobs:
         # fixed upstream and the suite passes on a fixed sshlib pin.
         run: >-
           ./gradlew testDebugUnitTest :app:testArm64FullDebugUnitTest
+          -PtargetAbi=arm64
           -PskipWaylandNatives=true
           -PskipFfmpegNatives=true
           -PskipUml=true
+          -Pkotlin.compiler.execution.strategy=in-process
         env:
           GH_TOKEN: ${{ github.token }}
           KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}

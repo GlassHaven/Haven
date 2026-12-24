@@ -246,6 +246,7 @@ jobs:
         # the 083faf102 non-gating carve-out is retired.
         run: >-
           ./gradlew testDebugUnitTest :app:testArm64FullDebugUnitTest
+          -PtargetAbi=arm64
           -PskipWaylandNatives=true
           -PskipFfmpegNatives=true
           -PskipUml=true
@@ -475,7 +476,7 @@ jobs:
         # inside clang++). A job killed by a timeout reports `cancelled`, which
         # reads as "superseded" — so the nightly lint gate stopped producing a
         # verdict and nothing said so.
-        run: ./gradlew lintDebug :app:lintArm64FullDebug -PskipWaylandNatives=true -PskipFfmpegNatives=true -PskipUml=true
+        run: ./gradlew lintDebug :app:lintArm64FullDebug -PtargetAbi=arm64 -PskipWaylandNatives=true -PskipFfmpegNatives=true -PskipUml=true -Pkotlin.compiler.execution.strategy=in-process
         # Bare lintDebug only matches the modules whose debug variant is not
         # flavor-split — the app module has ABI+features dimensions, so its
         # tasks are lintArm64FullDebug etc and lintDebug silently skips it.
@@ -595,6 +596,6 @@ jobs:
         # only unmerged .dat mapping partitions; the l8 task merges them into
         # the real mapping.txt the assertion reads. Verified locally: the
         # standalone minify produces no mapping.txt under AGP 9.4.1.
-        run: ./gradlew :app:minifyArm64FullReleaseWithR8 :app:l8DexDesugarLibArm64FullRelease -PskipWaylandNatives=true -PskipFfmpegNatives=true -PskipUml=true
+        run: ./gradlew :app:minifyArm64FullReleaseWithR8 :app:l8DexDesugarLibArm64FullRelease -PtargetAbi=arm64 -PskipWaylandNatives=true -PskipFfmpegNatives=true -PskipUml=true -Pkotlin.compiler.execution.strategy=in-process
       - name: Assert reflectively-loaded classes survived R8
         run: ./scripts/check-r8-kept-classes.sh

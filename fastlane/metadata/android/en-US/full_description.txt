@@ -57,4 +57,7 @@ Security:
 - Connection audit log
 - No ads, no tracking, no data collection
 
+Variants:
+- F-Droid distributes the full edition. Lighter storage (terminal + rclone, without Wayland, media, or UML) and terminal-only APKs are available on GitHub Releases under the same sh.haven.app package ID; switching between F-Droid and GitHub Release builds requires a reinstall because their signing keys differ.
+
 Haven is free and open source (AGPLv3).

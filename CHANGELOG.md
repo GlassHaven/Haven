@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.45
+
+- Fix two- and three-finger taps (such as right-click) being suppressed whenever zoomed in on VNC, RDP, SPICE, and GLKVM remote desktop sessions: `RemoteDesktopViewport` now gates multi-finger pan, pinch, three-finger pinch, and two-finger scroll behind `hasMultiFingerMotionPassedSlop(..., touchSlopPx)` so sub-slop finger jitter during a multi-finger tap no longer marks the viewport transformed before lift (#989, thanks onatio22).
+- Halve the `terminal` variant APK download size (`80.21 MB -> 40.41 MB`, `-49.6%`; unpacked `lib/arm64-v8a/` `136.91 MB -> 59.71 MB`) and shrink `full` and `storage` release binaries: strip static `.symtab`/`.strtab` symbol tables from release `.so` outputs with NDK `llvm-strip --strip-unneeded` (preserving `.dynsym` and Go `.gopclntab`, while skipping `libvmlinux.so` and `libproot_loader.so`), gate on-device RapidOCR on `NativeFeatures.ocr` and exclude ONNX Runtime, RapidOCR `.onnx` models, foreign-arch `libqemu_*` loaders, and foreign-ABI `haven-usb` helpers from `terminal`, exclude unused `libc++_shared.so` and orphaned `:core:wayland` assets from `terminal` and `storage`, exclude unused `jcodings` `tables/Transcoder_*.bin` tables across variants, and note the lighter `storage` and `terminal` GitHub Release variants in the F-Droid listing metadata (#834, thanks mpeter50, ich0x).
+
 ## v6.0.44
 
 - Add live H.264 video streaming (`/streamer/stream` decoded in hardware up to 30 fps with byte-exact YUV static-frame deduplication and automatic snapshot-polling fallback), per-connection and in-session relative mouse mode (`Auto`, `Absolute`, `Relative` over binary `/api/ws` frames or HTTP fallback, plus MCP `glkvmMouseMode`), `TCP_NODELAY` input sockets, and unzoomed two-finger drag scrolling to GLKVM desktop sessions (#1008, thanks Nathan-D-R).

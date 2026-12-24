@@ -271,11 +271,14 @@ jobs:
     container:
       image: archlinux:base-devel
     steps:
-      - name: Install GTK, Rust, Xvfb, and host build tools
+      - name: Install GTK, JDK 21, Rust, Xvfb, and host build tools
         run: |
           set -eu
           pacman -Sy --noconfirm archlinux-keyring
-          pacman -Syu --noconfirm --needed git glib-networking gtk4 python rustup xorg-server-xvfb xorg-xauth tmux zstd go curl wget unzip sudo ca-certificates noto-fonts
+          pacman -Syu --noconfirm --needed git glib-networking gtk4 jdk21-openjdk python rustup xorg-server-xvfb xorg-xauth tmux zstd go curl wget unzip sudo ca-certificates noto-fonts
+          echo "JAVA_HOME=/usr/lib/jvm/java-21-openjdk" >> "$GITHUB_ENV"
+          echo "/usr/lib/jvm/java-21-openjdk/bin" >> "$GITHUB_PATH"
+          /usr/lib/jvm/java-21-openjdk/bin/java -version
           rustup default 1.94.1
           rustup target add aarch64-linux-android x86_64-linux-android armv7-linux-androideabi
           gtk_version=$(pkg-config --modversion gtk4)
@@ -304,12 +307,6 @@ jobs:
       - name: Build the pinned Mutiny binary
         working-directory: mutiny
         run: cargo build --locked
-
-      - name: Set up JDK 21
-        uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880  # v6.3.0
-        with:
-          java-version: '21'
-          distribution: 'temurin'
 
       - name: Set up Android SDK
         uses: android-actions/setup-android@be39fa834029ff78f1a44aa3bb0819b8fc2bd8fd  # v4.0.4

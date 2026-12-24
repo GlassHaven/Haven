@@ -122,6 +122,17 @@
     <fields>;
     <init>(...);
 }
+
+# Keep JNA Library and Callback interfaces (#1009) — JNA synthesizes a dynamic
+# Proxy implementing the interface at runtime via Native.load(...) and resolves
+# native C symbols by Java method name. Because no concrete class implements a
+# JNA Library interface at compile time, R8 renames the interface, strips its
+# methods, and turns the proxy cast into an unconditional ClassCastException in
+# release builds only (verified on UsbfsUrbDispatcher$LibC and
+# UsbfsIsoStreamer$LibC).
+-keep interface * extends com.sun.jna.Library { *; }
+-keep interface * extends com.sun.jna.Callback { *; }
+
 -keep class sh.haven.rdp.** { *; }
 
 # Keep the SPICE bindings (UniFFI-generated sh.haven.spice.**) for the same

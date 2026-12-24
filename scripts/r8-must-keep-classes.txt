@@ -52,3 +52,11 @@ org.connectbot.sshlib.crypto.ed25519.Ed25519Provider
 # by literal class name (`sh.haven.feature.sftp.root.RootFsDaemon`) with
 # `CLASSPATH=<apk>`. Renaming breaks `Root (/)` in release builds only.
 sh.haven.feature.sftp.root.RootFsDaemon
+
+# JNA Library interfaces for direct usbfs ioctls (#1009) — JNA synthesizes a
+# runtime Proxy and resolves native C symbols by Java method name. Without
+# keeping the interfaces and their members, R8 renames them, strips ioctl/poll,
+# and turns the proxy cast into an unconditional ClassCastException in release
+# builds only.
+sh.haven.core.usb.UsbfsUrbDispatcher$LibC
+sh.haven.core.usb.UsbfsIsoStreamer$LibC

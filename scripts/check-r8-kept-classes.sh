@@ -74,6 +74,7 @@ failures=()
 for fqn in "${fqns[@]}"; do
   [ -n "$fqn" ] || continue
   esc=${fqn//./\\.}
+  esc=${esc//\$/\\$}
   if grep -qE "^${esc} -> ${esc}:" "$MAP"; then
     continue  # identity-mapped == kept
   fi

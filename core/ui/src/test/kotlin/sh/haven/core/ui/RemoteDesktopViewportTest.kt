@@ -679,4 +679,15 @@ class RemoteDesktopViewportTest {
         assertEquals(10 to 20, state.stageFirstTap(30, 40, upUptimeMs = 3_500L))
         assertEquals(30 to 40, state.takePendingTap())
     }
+
+    @Test
+    fun `two finger intent waits for slop then separates scroll from pinch`() {
+        assertEquals(RemoteTwoFingerIntent.UNDECIDED, classifyRemoteTwoFingerIntent(6f, 5f, 24f))
+        assertEquals(RemoteTwoFingerIntent.SCROLL, classifyRemoteTwoFingerIntent(30f, 8f, 24f))
+        assertEquals(RemoteTwoFingerIntent.PINCH, classifyRemoteTwoFingerIntent(4f, 30f, 24f))
+        // One finger still, the other moving: centroid and span change alike.
+        assertEquals(RemoteTwoFingerIntent.PINCH, classifyRemoteTwoFingerIntent(30f, 30f, 24f))
+        // The same, about 30 degrees off the line between the fingers.
+        assertEquals(RemoteTwoFingerIntent.PINCH, classifyRemoteTwoFingerIntent(30f, 26f, 24f))
+    }
 }

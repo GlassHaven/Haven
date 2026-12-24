@@ -205,6 +205,11 @@ fun RdpSessionContent(
      * offer both). Null hides the switch.
      */
     onToggleMouseMode: (() -> Unit)? = null,
+    /**
+     * Two-finger drag scrolls the remote while the view is not zoomed, without
+     * the toolbar toggle. Zoomed, the toggle still chooses pan or scroll.
+     */
+    scrollWhenUnzoomed: Boolean = false,
 ) {
     val connectedState by connected.collectAsState()
     val frameState by frame.collectAsState()
@@ -301,6 +306,7 @@ fun RdpSessionContent(
             relativeMouseOnly = relativeOnlyState,
             relativeMouseOn = relativeMouseOn,
             onToggleMouseMode = onToggleMouseMode,
+            scrollWhenUnzoomed = scrollWhenUnzoomed,
         )
     } else {
         DesktopPlaceholder(
@@ -513,6 +519,7 @@ private fun RdpViewer(
     relativeMouseOnly: Boolean = false,
     relativeMouseOn: Boolean = false,
     onToggleMouseMode: (() -> Unit)? = null,
+    scrollWhenUnzoomed: Boolean = false,
 ) {
     // SPICE and GLKVM reuse RdpViewer without MS-RDPEI; treat TOUCHSCREEN as
     // DIRECT when no multi-touch channel is attached (#778). When a SPICE
@@ -800,6 +807,8 @@ private fun RdpViewer(
             touchpadSensitivity = touchpadSensitivity,
             mouseGestures = mouseGestures,
             twoFingerScroll = twoFingerScroll,
+            scrollWhenUnzoomed = scrollWhenUnzoomed,
+            lockTwoFingerIntent = scrollWhenUnzoomed,
             minZoom = 1f,
             maxZoom = DEFAULT_REMOTE_DESKTOP_MAX_ZOOM,
             frameSeq = frameSeq,

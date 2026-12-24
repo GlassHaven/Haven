@@ -4493,6 +4493,11 @@ class DesktopViewModel @Inject constructor(
                     var remote: java.net.Socket? = null
                     try {
                         remote = routeFactory.createSocket(targetHost, targetPort)
+                        // Relayed input is tiny frames; don't let Nagle batch them.
+                        runCatching {
+                            local.tcpNoDelay = true
+                            remote.tcpNoDelay = true
+                        }
                         lastDialError.set(null)
                         activeSockets.add(remote)
                         val r = remote

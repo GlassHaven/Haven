@@ -1,5 +1,7 @@
 package sh.haven.core.glkvm
 
+import java.net.InetAddress
+import java.net.Socket
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -215,7 +217,11 @@ class GlkvmClient private constructor(
             val videoClient = coreHttp.newBuilder()
                 .readTimeout(videoReadTimeoutMs.coerceAtLeast(50L), TimeUnit.MILLISECONDS)
                 .build()
+            // Input goes out as tiny frames on this socket. OkHttp leaves Nagle
+            // on, which holds each one until the last is ACKed, so pointer
+            // motion reaches the device in bursts.
             val wsClient = coreHttp.newBuilder()
+                .socketFactory(NoDelaySocketFactory(plainSocketFactory ?: javax.net.SocketFactory.getDefault()))
                 .readTimeout(0, TimeUnit.MILLISECONDS)
                 .pingInterval(15, TimeUnit.SECONDS)
                 .build()
@@ -1335,4 +1341,25 @@ object GlkvmTrust {
         }
         return ctx.socketFactory to tm
     }
+}
+
+/** Turns off Nagle's algorithm on every socket [delegate] creates. */
+private class NoDelaySocketFactory(
+    private val delegate: javax.net.SocketFactory,
+) : javax.net.SocketFactory() {
+    private fun Socket.noDelay() = apply { tcpNoDelay = true }
+
+    override fun createSocket(): Socket = delegate.createSocket().noDelay()
+
+    override fun createSocket(host: String, port: Int): Socket =
+        delegate.createSocket(host, port).noDelay()
+
+    override fun createSocket(host: String, port: Int, localHost: InetAddress, localPort: Int): Socket =
+        delegate.createSocket(host, port, localHost, localPort).noDelay()
+
+    override fun createSocket(host: InetAddress, port: Int): Socket =
+        delegate.createSocket(host, port).noDelay()
+
+    override fun createSocket(address: InetAddress, port: Int, localAddress: InetAddress, localPort: Int): Socket =
+        delegate.createSocket(address, port, localAddress, localPort).noDelay()
 }

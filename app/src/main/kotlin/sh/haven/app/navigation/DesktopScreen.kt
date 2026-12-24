@@ -595,6 +595,8 @@ fun DesktopScreen(
                         // in core/glkvm). kvmd pushes no cursor shape, so no
                         // cursor flow.
                         is DesktopTab.Glkvm -> RdpSessionContent(
+                            // As in the GLKVM web page, scrolling needs no mode switch.
+                            scrollWhenUnzoomed = true,
                             relativeMouseOn = tab.session.relativeMouse.collectAsState().value,
                             // Units with both mouse outputs get a toolbar switch.
                             onToggleMouseMode = if (tab.session.mouseSwitchable.collectAsState().value) {

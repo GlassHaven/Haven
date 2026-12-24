@@ -523,6 +523,43 @@ class GlkvmClientTest {
         password = "p"
     }.build()
 
+    @Test(timeout = 10_000)
+    fun `the input websocket is opened with Nagle off`() {
+        val srv = MockWebServer()
+        srv.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                when (request.requestUrl?.encodedPath) {
+                    "/api/auth/login" -> MockResponse().setBody("""{"ok":true,"result":{"token":"t"}}""")
+                    "/api/ws" -> MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {})
+                    else -> MockResponse().setResponseCode(404)
+                }
+        }
+        srv.start()
+        val sockets = java.util.Collections.synchronizedList(mutableListOf<java.net.Socket>())
+        val recording = object : javax.net.SocketFactory() {
+            override fun createSocket() = java.net.Socket().also { sockets.add(it) }
+            override fun createSocket(host: String?, port: Int) = throw UnsupportedOperationException()
+            override fun createSocket(host: String?, port: Int, lh: java.net.InetAddress?, lp: Int) =
+                throw UnsupportedOperationException()
+            override fun createSocket(host: java.net.InetAddress?, port: Int) = throw UnsupportedOperationException()
+            override fun createSocket(a: java.net.InetAddress?, port: Int, la: java.net.InetAddress?, lp: Int) =
+                throw UnsupportedOperationException()
+        }
+        val client = GlkvmClient.Builder().apply {
+            baseUrlOverride = "http://127.0.0.1:${srv.port}"
+            user = "u"
+            password = "p"
+            plainSocketFactory = recording
+        }.build()
+        try {
+            assertTrue(client.ensureStreamSession())
+            assertTrue("websocket socket must have TCP_NODELAY", sockets.last().tcpNoDelay)
+        } finally {
+            client.close()
+            srv.shutdown()
+        }
+    }
+
     @Test
     fun `content type check accepts video h264 and nothing else`() {
         assertTrue(GlkvmClient.isH264ContentType("video/h264"))

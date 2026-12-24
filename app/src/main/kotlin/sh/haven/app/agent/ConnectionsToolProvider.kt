@@ -144,7 +144,7 @@ internal class ConnectionsToolProvider(
         ) { args -> setProfileRouting(args) },
 
         "create_connection" to ToolHandler(
-            description = "Create a saved connection profile. Supports connectionType=SSH, SMB, VNC, RDP, SPICE, EMAIL, RETICULUM. SSH-family fields: username (required), password (optional, stored), keyId (optional — references list_ssh_keys), ignoreSavedKeys (force password-only auth, never offer saved keys), useMosh (turn an SSH profile into a Mosh profile), sessionManager (optional: TMUX | ZELLIJ | SCREEN | BYOBU | HERDR | PSMUX | RMUX — attach through that multiplexer; omit for a plain shell), remoteCommand (run a command via an SSH exec request instead of a login shell — e.g. 'tmux new -A -s work' to attach-or-create that session before shell startup files run) + requestPty (PTY for it, default true), bindAddress (local address the outgoing SSH socket binds to, ssh -b — direct connections only). SMB: smbShare (required), username + password, smbDomain. VNC: vncUsername, vncPassword, vncPort, and vncSshForward + vncSshProfileId to tunnel VNC through a saved SSH profile. RDP: rdpUsername (required), rdpPassword, rdpDomain, rdpPort. SPICE: spicePassword (optional ticket — no username/domain), spicePort (default 5900), and spiceSshForward + spiceSshProfileId to tunnel SPICE through a saved SSH profile. GLKVM (PiKVM-style KVM over HTTPS — kvmd API): username = the web-UI user (default admin when omitted), glkvmPassword = the web-UI password, glkvmPort (default 443), glkvmTargetLayout (\"uk\"/\"us\" — target OS keyboard layout for typed text, default uk), and glkvmSshForward + glkvmSshProfileId to tunnel through a saved SSH profile. TLS to the device is trust-on-first-use (self-signed by default). EMAIL: IMAP/SMTP account; username = the email address; password = the account/app-password; set emailServer (required) + emailPort (993) + emailSmtpPort (465) + emailTls (true), plus emailSmtpServer when the SMTP host differs (e.g. smtp.gmail.com). EMAIL host is optional (the tunnel-ingress/bastion SPA/knock guards), not the mail server. OPENAI (OpenAI-compatible endpoint, e.g. llama-server or CLIProxyAPI): host = server IP/hostname (a full http:// URL also works), port = TCP port (default 80), optional password arg = the API key (sent as a Bearer token; omit for keyless servers), openaiPathPrefix = optional path inserted before /v1 (e.g. \"/api\"). Connect verifies via GET /v1/models; chat via the chat screen or openai_chat. BTSERIAL (Bluetooth-serial console, #406): host = the paired device's Bluetooth MAC (from list_bluetooth_devices); no other fields. The device must already be paired in Android Settings. BLESERIAL (Bluetooth-LE-serial console — Nordic UART Service / HM-10): host = the BLE peripheral's MAC; no other fields. It needn't be paired — scan-and-pick in the editor; the GATT service/characteristics are auto-detected (NUS 6E400001…, then HM-10 FFE0/FFE1). USBSERIAL (USB-serial console, #408 — Arduino / Duet3D G-code / ESP32 / USB-TTL): host = the device's vendorId:productId hex, e.g. 1a86:7523, from list_usb_devices; usbBaudRate = baud (default 115200); usbDataBits/usbParity/usbStopBits/usbFlowControl set the rest of the line format (default 8N1, no flow control). Plug the adapter in first; connect_profile pops the Android USB-permission prompt. Chipsets: CDC-ACM, CH34x, FTDI, CP21xx, Prolific. RETICULUM: destinationHash (required, 32 hex chars) is the address; reticulumHost + reticulumPort are only how this phone reaches the mesh, defaulting to 127.0.0.1:37428 which is a Sideband or Columba shared instance on this device — any other host is a TCP gateway. reticulumNetworkName + reticulumPassphrase set IFAC on an authenticated gateway. The new profile id is returned for follow-up calls (set_profile_routing, connect_profile). For rclone / local create the profile in the UI — those need an OAuth flow the agent can't drive.",
+            description = "Create a saved connection profile. Supports connectionType=SSH, SMB, VNC, RDP, SPICE, EMAIL, RETICULUM. SSH-family fields: username (required), password (optional, stored), keyId (optional — references list_ssh_keys), ignoreSavedKeys (force password-only auth, never offer saved keys), useMosh (turn an SSH profile into a Mosh profile), sessionManager (optional: TMUX | ZELLIJ | SCREEN | BYOBU | HERDR | PSMUX | RMUX — attach through that multiplexer; omit for a plain shell), remoteCommand (run a command via an SSH exec request instead of a login shell — e.g. 'tmux new -A -s work' to attach-or-create that session before shell startup files run) + requestPty (PTY for it, default true), bindAddress (local address the outgoing SSH socket binds to, ssh -b — direct connections only). SMB: smbShare (required), username + password, smbDomain. VNC: vncUsername, vncPassword, vncPort, and vncSshForward + vncSshProfileId to tunnel VNC through a saved SSH profile. RDP: rdpUsername (required), rdpPassword, rdpDomain, rdpPort. SPICE: spicePassword (optional ticket — no username/domain), spicePort (default 5900), and spiceSshForward + spiceSshProfileId to tunnel SPICE through a saved SSH profile. GLKVM (PiKVM-style KVM over HTTPS — kvmd API): username = the web-UI user (default admin when omitted), glkvmPassword = the web-UI password, glkvmPort (default 443), glkvmTargetLayout (\"uk\"/\"us\" — target OS keyboard layout for typed text, default uk), glkvmMouseMode (\"auto\"/\"absolute\"/\"relative\", default auto), and glkvmSshForward + glkvmSshProfileId to tunnel through a saved SSH profile. TLS to the device is trust-on-first-use (self-signed by default). EMAIL: IMAP/SMTP account; username = the email address; password = the account/app-password; set emailServer (required) + emailPort (993) + emailSmtpPort (465) + emailTls (true), plus emailSmtpServer when the SMTP host differs (e.g. smtp.gmail.com). EMAIL host is optional (the tunnel-ingress/bastion SPA/knock guards), not the mail server. OPENAI (OpenAI-compatible endpoint, e.g. llama-server or CLIProxyAPI): host = server IP/hostname (a full http:// URL also works), port = TCP port (default 80), optional password arg = the API key (sent as a Bearer token; omit for keyless servers), openaiPathPrefix = optional path inserted before /v1 (e.g. \"/api\"). Connect verifies via GET /v1/models; chat via the chat screen or openai_chat. BTSERIAL (Bluetooth-serial console, #406): host = the paired device's Bluetooth MAC (from list_bluetooth_devices); no other fields. The device must already be paired in Android Settings. BLESERIAL (Bluetooth-LE-serial console — Nordic UART Service / HM-10): host = the BLE peripheral's MAC; no other fields. It needn't be paired — scan-and-pick in the editor; the GATT service/characteristics are auto-detected (NUS 6E400001…, then HM-10 FFE0/FFE1). USBSERIAL (USB-serial console, #408 — Arduino / Duet3D G-code / ESP32 / USB-TTL): host = the device's vendorId:productId hex, e.g. 1a86:7523, from list_usb_devices; usbBaudRate = baud (default 115200); usbDataBits/usbParity/usbStopBits/usbFlowControl set the rest of the line format (default 8N1, no flow control). Plug the adapter in first; connect_profile pops the Android USB-permission prompt. Chipsets: CDC-ACM, CH34x, FTDI, CP21xx, Prolific. RETICULUM: destinationHash (required, 32 hex chars) is the address; reticulumHost + reticulumPort are only how this phone reaches the mesh, defaulting to 127.0.0.1:37428 which is a Sideband or Columba shared instance on this device — any other host is a TCP gateway. reticulumNetworkName + reticulumPassphrase set IFAC on an authenticated gateway. The new profile id is returned for follow-up calls (set_profile_routing, connect_profile). For rclone / local create the profile in the UI — those need an OAuth flow the agent can't drive.",
             inputSchema = objectSchema {
                 string("label", "User-facing label.", required = true)
                 string("connectionType", "SSH | SMB | VNC | RDP | SPICE | GLKVM | EMAIL | BTSERIAL | BLESERIAL | USBSERIAL | RETICULUM | GUEST | LOCAL.", required = true)
@@ -180,6 +180,7 @@ internal class ConnectionsToolProvider(
                 string("glkvmPassword", "GLKVM only: the device's web-UI password (stored encrypted).")
                 integer("glkvmPort", "GLKVM only: HTTPS port (default 443). Overrides the generic `port`.")
                 string("glkvmTargetLayout", "GLKVM only: target OS keyboard layout for typed text — \"uk\" (default) or \"us\".")
+                string("glkvmMouseMode", "GLKVM only: \"auto\" (default, follow the unit), \"absolute\" or \"relative\" (switch the unit on connect, if it offers both).")
                 boolean("glkvmSshForward", "GLKVM only: tunnel through a saved SSH profile (set glkvmSshProfileId). The GLKVM device is reached at 127.0.0.1:<port> from the SSH server. Default false.")
                 string("glkvmSshProfileId", "GLKVM only: id of the SSH profile (from list_connections) to tunnel through when glkvmSshForward is true.")
                 string("emailProvider", "EMAIL only: \"imap\" (IMAP/SMTP, default).")
@@ -270,6 +271,7 @@ internal class ConnectionsToolProvider(
                 string("glkvmPassword", "GLKVM only: web-UI password (stored encrypted). Empty string clears.")
                 integer("glkvmPort", "GLKVM only: HTTPS port (default 443).")
                 string("glkvmTargetLayout", "GLKVM only: target OS keyboard layout, \"uk\" or \"us\". Empty string clears.")
+                string("glkvmMouseMode", "GLKVM only: \"auto\", \"absolute\" or \"relative\", applied on the next connect. Empty string means auto.")
                 boolean("glkvmSshForward", "GLKVM only: tunnel through a saved SSH profile (set glkvmSshProfileId).")
                 string("glkvmSshProfileId", "GLKVM only: SSH profile id to tunnel through. Empty string clears.")
                 string("moshServerCommand", "Mosh only: override the command Haven runs over SSH to start mosh-server (default 'mosh-server new -s -c 256 …'). It must print a 'MOSH CONNECT <port> <key>' line, which Haven parses to find the session — so a wrapper can point Haven at a different port (e.g. scripts/mosh-fault-rig.py bootstrap, which puts a fault-injecting relay in front). Empty string restores the default.")
@@ -473,6 +475,7 @@ internal class ConnectionsToolProvider(
         }
         put("hasStoredPassword", !storedPw.isNullOrEmpty())
         put("hasKey", p.keyId != null)
+        if (p.connectionType == "GLKVM") put("glkvmMouseMode", p.resolvedGlkvmMouseMode.name.lowercase())
         if (p.ignoreSavedKeys) put("ignoreSavedKeys", true)
         if (p.forwardAgent) put("forwardAgent", true)
         if (p.authMethodSpecs.size > 1) {
@@ -1010,6 +1013,7 @@ internal class ConnectionsToolProvider(
             glkvmPort = if (portChanged && existing.connectionType == "GLKVM") newPort else existing.glkvmPort,
             glkvmPassword = if (existing.connectionType == "GLKVM") newPassword("glkvmPassword", existing.glkvmPassword) else existing.glkvmPassword,
             glkvmTargetLayout = str("glkvmTargetLayout", existing.glkvmTargetLayout),
+            glkvmMouseMode = if (args.has("glkvmMouseMode")) parseGlkvmMouseMode(args) else existing.glkvmMouseMode,
             glkvmSshForward = bool("glkvmSshForward", existing.glkvmSshForward),
             glkvmSshProfileId = str("glkvmSshProfileId", existing.glkvmSshProfileId),
             moshServerCommand = str("moshServerCommand", existing.moshServerCommand),
@@ -1081,6 +1085,15 @@ internal class ConnectionsToolProvider(
         }
         connectionRepository.save(updated)
         return profileToJson(updated)
+    }
+
+    /** The stored form of the `glkvmMouseMode` argument: null for auto, as the edit dialog saves it. */
+    private fun parseGlkvmMouseMode(args: JSONObject): String? {
+        val raw = args.optString("glkvmMouseMode").trim()
+        if (raw.isEmpty()) return null
+        val mode = ConnectionProfile.GlkvmMouseMode.entries.firstOrNull { it.name.equals(raw, ignoreCase = true) }
+            ?: throw IllegalArgumentException("glkvmMouseMode must be auto, absolute or relative")
+        return mode.name.takeUnless { mode == ConnectionProfile.GlkvmMouseMode.AUTO }
     }
 
     private suspend fun createConnection(args: JSONObject): JSONObject {
@@ -1431,6 +1444,7 @@ internal class ConnectionsToolProvider(
                     glkvmPort = port,
                     glkvmPassword = args.optString("glkvmPassword").ifBlank { args.optString("password") }.ifBlank { null },
                     glkvmTargetLayout = args.optString("glkvmTargetLayout").ifBlank { null },
+                    glkvmMouseMode = parseGlkvmMouseMode(args),
                     glkvmSshForward = glkvmSshForward,
                     glkvmSshProfileId = glkvmSshProfileId,
                     tunnelConfigId = tunnelConfigId,
@@ -1499,6 +1513,9 @@ internal class ConnectionsToolProvider(
             put("port", profile.port)
             put("tunnelConfigId", profile.tunnelConfigId ?: JSONObject.NULL)
             if (profile.isRdp) put("rdpUseNla", profile.rdpUseNla)
+            if (profile.connectionType == "GLKVM") {
+                put("glkvmMouseMode", profile.resolvedGlkvmMouseMode.name.lowercase())
+            }
             if (profile.tunnelOnly) put("tunnelOnly", true)
             if (knockSequence != null) {
                 put("portKnockSequence", knockSequence)

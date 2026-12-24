@@ -1,5 +1,6 @@
 package sh.haven.app.widget
 
+import android.annotation.SuppressLint
 import android.app.ActivityOptions
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
@@ -9,6 +10,7 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Build
+import android.os.Bundle
 import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
@@ -256,15 +258,29 @@ class ConnectionsAppWidgetProvider : AppWidgetProvider() {
             }
         }
 
-        private fun activityStartBundle() =
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
-                ActivityOptions.makeBasic()
-                    .setPendingIntentBackgroundActivityStartMode(
-                        ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
-                    )
-                    .toBundle()
-            } else {
-                null
+        private fun activityStartBundle(): Bundle? =
+            activityStartBundleForSdk(Build.VERSION.SDK_INT) { ActivityOptions.makeBasic() }
+
+        @SuppressLint("NewApi")
+        @Suppress("DEPRECATION")
+        internal fun activityStartBundleForSdk(
+            sdkInt: Int,
+            optionsFactory: () -> ActivityOptions = { ActivityOptions.makeBasic() },
+        ): Bundle? =
+            when {
+                sdkInt >= Build.VERSION_CODES.BAKLAVA ->
+                    optionsFactory()
+                        .setPendingIntentCreatorBackgroundActivityStartMode(
+                            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS,
+                        )
+                        .toBundle()
+                sdkInt >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE ->
+                    optionsFactory()
+                        .setPendingIntentCreatorBackgroundActivityStartMode(
+                            ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
+                        )
+                        .toBundle()
+                else -> null
             }
     }
 }

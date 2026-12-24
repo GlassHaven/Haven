@@ -1,7 +1,14 @@
 package sh.haven.app.widget
 
+import android.app.ActivityOptions
+import android.os.Bundle
+import io.mockk.every
+import io.mockk.mockk
+import io.mockk.verify
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import sh.haven.core.data.db.entities.ConnectionProfile
@@ -219,5 +226,62 @@ class ConnectionsWidgetModelTest {
             ),
         )
         assertTrue(ConnectionsWidgetModel.shouldUseInlineCollection(rowCount = 5, sdkInt = 37))
+    }
+
+    @Suppress("DEPRECATION")
+    @Test
+    fun `activityStartBundle uses creator BAL mode on API 34+ and null on API 33`() {
+        val opts34 = mockk<ActivityOptions>()
+        val bundle34 = mockk<Bundle>()
+        every {
+            opts34.setPendingIntentCreatorBackgroundActivityStartMode(
+                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
+            )
+        } returns opts34
+        every { opts34.toBundle() } returns bundle34
+
+        assertSame(
+            bundle34,
+            ConnectionsAppWidgetProvider.activityStartBundleForSdk(
+                sdkInt = 34,
+                optionsFactory = { opts34 },
+            ),
+        )
+        verify(exactly = 1) {
+            opts34.setPendingIntentCreatorBackgroundActivityStartMode(
+                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOWED,
+            )
+        }
+        verify(exactly = 0) { opts34.setPendingIntentBackgroundActivityStartMode(any()) }
+
+        val opts37 = mockk<ActivityOptions>()
+        val bundle37 = mockk<Bundle>()
+        every {
+            opts37.setPendingIntentCreatorBackgroundActivityStartMode(
+                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS,
+            )
+        } returns opts37
+        every { opts37.toBundle() } returns bundle37
+
+        assertSame(
+            bundle37,
+            ConnectionsAppWidgetProvider.activityStartBundleForSdk(
+                sdkInt = 37,
+                optionsFactory = { opts37 },
+            ),
+        )
+        verify(exactly = 1) {
+            opts37.setPendingIntentCreatorBackgroundActivityStartMode(
+                ActivityOptions.MODE_BACKGROUND_ACTIVITY_START_ALLOW_ALWAYS,
+            )
+        }
+        verify(exactly = 0) { opts37.setPendingIntentBackgroundActivityStartMode(any()) }
+
+        assertNull(
+            ConnectionsAppWidgetProvider.activityStartBundleForSdk(
+                sdkInt = 33,
+                optionsFactory = { error("must not construct ActivityOptions below API 34") },
+            ),
+        )
     }
 }

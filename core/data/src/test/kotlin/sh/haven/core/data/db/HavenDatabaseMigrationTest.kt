@@ -73,6 +73,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_96_97,
                 HavenDatabase.MIGRATION_97_98,
                 HavenDatabase.MIGRATION_98_99,
+                HavenDatabase.MIGRATION_99_100,
             )
             .build()
 
@@ -116,6 +117,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_96_97,
                 HavenDatabase.MIGRATION_97_98,
                 HavenDatabase.MIGRATION_98_99,
+                HavenDatabase.MIGRATION_99_100,
             )
             .build()
 
@@ -174,6 +176,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_96_97,
                 HavenDatabase.MIGRATION_97_98,
                 HavenDatabase.MIGRATION_98_99,
+                HavenDatabase.MIGRATION_99_100,
             )
             .build()
 
@@ -229,6 +232,49 @@ class HavenDatabaseMigrationTest {
      * not at a user's next app update.
      */
     @Test
+    fun `migration 99 to 100 adds nullable glkvmMouseMode to connection_profiles`() {
+        val dbName = "migration-test-99.db"
+        helper.createDatabase(dbName, 99).close()
+
+        val db = Room.databaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            HavenDatabase::class.java,
+            dbName,
+        )
+            .addMigrations(HavenDatabase.MIGRATION_99_100)
+            .build()
+
+        db.openHelper.writableDatabase
+        try {
+            runBlocking {
+                val dao = db.connectionDao()
+                val profile = sh.haven.core.data.db.entities.ConnectionProfile(
+                    id = "glkvm-rel",
+                    label = "KVM",
+                    host = "kvm.lan",
+                    port = 443,
+                    username = "admin",
+                    connectionType = "GLKVM",
+                    glkvmMouseMode = "RELATIVE",
+                )
+                dao.upsert(profile)
+                assertEquals(
+                    sh.haven.core.data.db.entities.ConnectionProfile.GlkvmMouseMode.RELATIVE,
+                    dao.getById("glkvm-rel")?.resolvedGlkvmMouseMode,
+                )
+                // Rows saved before the column existed (null) mean Auto.
+                dao.upsert(profile.copy(id = "glkvm-legacy", glkvmMouseMode = null))
+                assertEquals(
+                    sh.haven.core.data.db.entities.ConnectionProfile.GlkvmMouseMode.AUTO,
+                    dao.getById("glkvm-legacy")?.resolvedGlkvmMouseMode,
+                )
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
     fun `migration chain 85 to 89 runs every step in order`() {
         val dbName = "migration-chain-85.db"
         helper.createDatabase(dbName, 85).apply {
@@ -268,6 +314,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_96_97,
                 HavenDatabase.MIGRATION_97_98,
                 HavenDatabase.MIGRATION_98_99,
+                HavenDatabase.MIGRATION_99_100,
             )
             .build()
 
@@ -323,6 +370,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_96_97,
                 HavenDatabase.MIGRATION_97_98,
                 HavenDatabase.MIGRATION_98_99,
+                HavenDatabase.MIGRATION_99_100,
             )
             .build()
 

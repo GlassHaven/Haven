@@ -320,6 +320,7 @@ class BackupServiceTest {
             keyboardLayout = "es-ES",
             glkvmSshForward = true,
             glkvmSshProfileId = "ssh-tunnel-1",
+            glkvmMouseMode = "RELATIVE",
             emailProvider = "imap",
             emailServer = "imap.gmail.com",
             aiRouteType = "SSH",
@@ -368,6 +369,7 @@ class BackupServiceTest {
         assertEquals("es-ES", imported.keyboardLayout)
         assertEquals(true, imported.glkvmSshForward)
         assertEquals("ssh-tunnel-1", imported.glkvmSshProfileId)
+        assertEquals("RELATIVE", imported.glkvmMouseMode)
         assertEquals("imap", imported.emailProvider)
         assertEquals("imap.gmail.com", imported.emailServer)
         assertEquals("SSH", imported.aiRouteType)
@@ -1239,6 +1241,7 @@ class BackupServiceTest {
             glkvmTargetLayout = "uk",
             glkvmSshForward = true,
             glkvmSshProfileId = "glkvm-ssh-99",
+            glkvmMouseMode = "RELATIVE",
             smbPort = 1445,
             smbShare = "backups",
             smbDomain = "WORKGROUP",
@@ -1319,7 +1322,7 @@ class BackupServiceTest {
         val defaults = ConnectionProfile(id = "default-id", label = "Default", host = "default.host", username = "default-user")
         val persistedFields = ConnectionProfile::class.java.declaredFields
             .filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) && !it.isSynthetic && it.name != "ephemeral" }
-        assertEquals(130, persistedFields.size)
+        assertEquals(131, persistedFields.size)
         for (field in persistedFields) {
             field.isAccessible = true
             org.junit.Assert.assertNotEquals(

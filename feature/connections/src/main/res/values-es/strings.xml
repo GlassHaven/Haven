@@ -604,6 +604,11 @@
     <string name="connections_section_glkvm">Ajustes de GLKVM</string>
     <string name="connections_field_glkvm_layout">Distribución de teclado del destino</string>
     <string name="connections_helper_glkvm">GLKVM (KVM estilo PiKVM sobre HTTPS) — controla el ratón y el teclado físicos del destino. TLS usa confianza en el primer uso; la distribución del teclado del destino determina los caracteres al teclear. Conéctalo a través de un túnel SSH o un perfil WireGuard/Tailscale para alcanzarlo fuera de la LAN.</string>
+    <string name="connections_field_glkvm_mouse_mode">Modo de ratón</string>
+    <string name="connections_glkvm_mouse_auto">Automático (seguir al dispositivo)</string>
+    <string name="connections_glkvm_mouse_absolute">Absoluto</string>
+    <string name="connections_glkvm_mouse_relative">Relativo</string>
+    <string name="connections_helper_glkvm_mouse_mode">El modo relativo sirve para la configuración de BIOS/UEFI, los instaladores de sistemas operativos y los destinos sin puntero absoluto. El cambio solo se aplica a unidades que ofrecen ambas salidas de ratón.</string>
     <string name="connections_toggle_forward_x11">Reenviar pantalla X11</string>
     <string name="connections_helper_forward_x11">Tuneliza el puerto remoto 6010 al servidor X11 del teléfono, inicia un escritorio X11 instalado si es necesario y exporta DISPLAY=localhost:10.0 en el shell SSH.</string>
     <string name="connections_toggle_forward_pulseaudio">Reenviar PulseAudio</string>

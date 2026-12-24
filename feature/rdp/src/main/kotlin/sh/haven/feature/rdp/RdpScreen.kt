@@ -34,6 +34,7 @@ import androidx.compose.material.icons.filled.FullscreenExit
 import androidx.compose.material.icons.filled.Keyboard
 import androidx.compose.material.icons.filled.KeyboardHide
 import androidx.compose.material.icons.filled.Menu
+import androidx.compose.material.icons.filled.Mouse
 import androidx.compose.material.icons.filled.OpenWith
 import androidx.compose.material.icons.filled.PanTool
 import androidx.compose.material.icons.filled.Speed
@@ -197,6 +198,18 @@ fun RdpSessionContent(
     sessionKey: String? = null,
     protocolLabel: String = "RDP",
     relativeMouseOnly: StateFlow<Boolean>? = null,
+    /** GLKVM mouse is in relative mode: shows the mouse-mode switch as on. */
+    relativeMouseOn: Boolean = false,
+    /**
+     * Switch the backend's mouse between relative and absolute (GLKVM units that
+     * offer both). Null hides the switch.
+     */
+    onToggleMouseMode: (() -> Unit)? = null,
+    /**
+     * Two-finger drag scrolls the remote while the view is not zoomed, without
+     * the toolbar toggle. Zoomed, the toggle still chooses pan or scroll.
+     */
+    scrollWhenUnzoomed: Boolean = false,
 ) {
     val connectedState by connected.collectAsState()
     val frameState by frame.collectAsState()
@@ -291,6 +304,9 @@ fun RdpSessionContent(
             isActive = isActive,
             sessionKey = sessionKey,
             relativeMouseOnly = relativeOnlyState,
+            relativeMouseOn = relativeMouseOn,
+            onToggleMouseMode = onToggleMouseMode,
+            scrollWhenUnzoomed = scrollWhenUnzoomed,
         )
     } else {
         DesktopPlaceholder(
@@ -501,6 +517,9 @@ private fun RdpViewer(
     isActive: Boolean = true,
     sessionKey: String? = null,
     relativeMouseOnly: Boolean = false,
+    relativeMouseOn: Boolean = false,
+    onToggleMouseMode: (() -> Unit)? = null,
+    scrollWhenUnzoomed: Boolean = false,
 ) {
     // SPICE and GLKVM reuse RdpViewer without MS-RDPEI; treat TOUCHSCREEN as
     // DIRECT when no multi-touch channel is attached (#778). When a SPICE
@@ -788,6 +807,8 @@ private fun RdpViewer(
             touchpadSensitivity = touchpadSensitivity,
             mouseGestures = mouseGestures,
             twoFingerScroll = twoFingerScroll,
+            scrollWhenUnzoomed = scrollWhenUnzoomed,
+            lockTwoFingerIntent = scrollWhenUnzoomed,
             minZoom = 1f,
             maxZoom = DEFAULT_REMOTE_DESKTOP_MAX_ZOOM,
             frameSeq = frameSeq,
@@ -1169,6 +1190,8 @@ private fun RdpViewer(
                     effectiveInputMode, onSetInputMode, onSetTouchpadSensitivity,
                     onOpenSensitivity = { showSensitivityDialog = true },
                     touchscreenCapable = touchscreenCapable,
+                    relativeMouseOn = relativeMouseOn,
+                    onToggleMouseMode = onToggleMouseMode,
                 )
                 // In TOUCHSCREEN mode (#778), toggle temporary local viewport
                 // navigation (pinch to zoom, drag to pan) vs forwarding all
@@ -1328,6 +1351,8 @@ private fun RdpViewer(
                         effectiveInputMode, onSetInputMode, onSetTouchpadSensitivity, vertical = true,
                         onOpenSensitivity = { showSensitivityDialog = true },
                         touchscreenCapable = touchscreenCapable,
+                        relativeMouseOn = relativeMouseOn,
+                        onToggleMouseMode = onToggleMouseMode,
                     )
                     // In TOUCHSCREEN mode (#778), toggle temporary local viewport
                     // navigation vs remote touch passthrough; otherwise two-finger scroll/pan (#286).
@@ -1547,8 +1572,12 @@ private fun InputModeToggle(
     onOpenSensitivity: () -> Unit,
     vertical: Boolean = false,
     touchscreenCapable: Boolean = false,
+    /** GLKVM relative mouse: the input mode is fixed, so no mode button. */
+    relativeMouseOn: Boolean = false,
+    /** GLKVM mouse mode switch; null hides it. */
+    onToggleMouseMode: (() -> Unit)? = null,
 ) {
-    if (onSetInputMode == null) return
+    if (onSetInputMode == null && !relativeMouseOn && onToggleMouseMode == null) return
     val touchpad = inputMode == "TOUCHPAD"
     val touchscreen = touchscreenCapable && inputMode == "TOUCHSCREEN"
     val nextMode = nextRdpInputMode(inputMode, touchscreenCapable)
@@ -1556,19 +1585,36 @@ private fun InputModeToggle(
     // toggle sits inside a vertical panel — stacking here keeps the strip's
     // width at one button instead of widening it for a horizontal row.
     val content: @Composable () -> Unit = {
-        FilledIconToggleButton(
-            checked = touchpad || touchscreen,
-            onCheckedChange = { onSetInputMode(nextMode) },
-            modifier = Modifier.size(40.dp),
-        ) {
-            Icon(
-                if (touchscreen) Icons.Default.PanTool else Icons.Default.TouchApp,
-                contentDescription = when {
-                    touchscreen -> stringResource(R.string.rdp_cd_input_mode_touchscreen_on)
-                    touchpad -> stringResource(R.string.rdp_cd_input_mode_trackpad_on)
-                    else -> stringResource(R.string.rdp_cd_input_mode_direct)
-                },
-            )
+        if (onSetInputMode != null && !relativeMouseOn) {
+            FilledIconToggleButton(
+                checked = touchpad || touchscreen,
+                onCheckedChange = { onSetInputMode?.invoke(nextMode) },
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    if (touchscreen) Icons.Default.PanTool else Icons.Default.TouchApp,
+                    contentDescription = when {
+                        touchscreen -> stringResource(R.string.rdp_cd_input_mode_touchscreen_on)
+                        touchpad -> stringResource(R.string.rdp_cd_input_mode_trackpad_on)
+                        else -> stringResource(R.string.rdp_cd_input_mode_direct)
+                    },
+                )
+            }
+        }
+        // GLKVM units that offer both mouse outputs: relative (highlighted) or absolute.
+        if (onToggleMouseMode != null) {
+            FilledIconToggleButton(
+                checked = relativeMouseOn,
+                onCheckedChange = { onToggleMouseMode() },
+                modifier = Modifier.size(40.dp),
+            ) {
+                Icon(
+                    Icons.Default.Mouse,
+                    contentDescription = stringResource(
+                        if (relativeMouseOn) R.string.rdp_cd_mouse_mode_relative else R.string.rdp_cd_mouse_mode_absolute,
+                    ),
+                )
+            }
         }
         // Speed control (#696): only while trackpad mode is on — direct touch
         // and native touchscreen have no speed to tune. Opens the sensitivity dialog.

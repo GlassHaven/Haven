@@ -205,6 +205,7 @@ class BackupService @Inject constructor(
                 put("glkvmTargetLayout", p.glkvmTargetLayout ?: JSONObject.NULL)
                 put("glkvmSshForward", p.glkvmSshForward)
                 put("glkvmSshProfileId", p.glkvmSshProfileId ?: JSONObject.NULL)
+                put("glkvmMouseMode", p.glkvmMouseMode ?: JSONObject.NULL)
                 put("emailProvider", p.emailProvider ?: JSONObject.NULL)
                 put("emailServer", p.emailServer ?: JSONObject.NULL)
                 put("emailSmtpServer", p.emailSmtpServer ?: JSONObject.NULL)
@@ -873,6 +874,9 @@ class BackupService @Inject constructor(
                             glkvmTargetLayout = c.optStringOrNull("glkvmTargetLayout"),
                             glkvmSshForward = c.optBoolean("glkvmSshForward", false),
                             glkvmSshProfileId = c.optStringOrNull("glkvmSshProfileId"),
+                            glkvmMouseMode = c.optStringOrNull("glkvmMouseMode")?.takeIf { raw ->
+                                ConnectionProfile.GlkvmMouseMode.entries.any { it.name == raw }
+                            },
                             emailProvider = c.optStringOrNull("emailProvider"),
                             emailServer = c.optStringOrNull("emailServer"),
                             emailSmtpServer = c.optStringOrNull("emailSmtpServer"),

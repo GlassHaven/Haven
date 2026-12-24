@@ -32,6 +32,14 @@ class GlkvmClientTest {
     /** Recorded requests: path -> queries, in call order (HID + video API only). */
     private val reqs = mutableListOf<Pair<String, Map<String, String>>>()
 
+    /** Body served for `GET /api/hid` (null = 404, like a device without the route). */
+    @Volatile
+    private var hidStateBody: String? = null
+
+    /** Called for `POST /api/hid/set_params` with the `mouse_output` value; return false to answer 500. */
+    @Volatile
+    private var onSetMouseOutput: (String?) -> Boolean = { true }
+
     @Before
     fun setUp() {
         server = MockWebServer()
@@ -67,6 +75,11 @@ class GlkvmClientTest {
             synchronized(reqs) { reqs.add(path to query) }
             return when {
                 path.startsWith("/api/hid/events/") -> MockResponse().setBody("""{"ok":true}""")
+                path == "/api/hid/set_params" ->
+                    if (onSetMouseOutput(query["mouse_output"])) MockResponse().setBody("""{"ok":true,"result":{}}""")
+                    else MockResponse().setResponseCode(500).setBody("boom")
+                path == "/api/hid" -> hidStateBody?.let { MockResponse().setBody(it) }
+                    ?: MockResponse().setResponseCode(404).setBody("nope")
                 path == "/streamer/snapshot" -> onSnapshot?.invoke(this, loginCount)
                     ?: MockResponse().setBody(Buffer().write(byteArrayOf(0xFF.toByte(), 0xD8.toByte(), 0xFF.toByte(), 0x42.toByte())))
                         .setHeader("Content-Type", "image/jpeg")
@@ -223,6 +236,197 @@ class GlkvmClientTest {
         assertEquals("/api/hid/events/send_mouse_button", calls[5].first)
     }
 
+    private fun hidBody(mouse: String) =
+        """{"ok":true,"result":{"enabled":true,"online":true,"mouse":$mouse}}"""
+
+    @Test
+    fun `detectMouseMode reads a relative mouse from api hid`() {
+        hidStateBody = hidBody("""{"online":true,"absolute":false,"outputs":{"available":["usb_rel"],"active":"usb_rel"}}""")
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.mouseMode) // default before detection
+        assertEquals(GlkvmClient.MouseMode.RELATIVE, client.detectMouseMode())
+        assertEquals(GlkvmClient.MouseMode.RELATIVE, client.mouseMode)
+        assertEquals("/api/hid", synchronized(reqs) { reqs.last().first })
+    }
+
+    @Test
+    fun `detectMouseMode keeps absolute for absolute and hybrid mice`() {
+        hidStateBody = hidBody("""{"online":true,"absolute":true,"outputs":{"available":["usb","usb_rel"],"active":"usb"}}""")
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.detectMouseMode())
+        hidStateBody = hidBody("""{"online":true,"absolute":true,"outputs":{"available":["usb","usb_hybrid"],"active":"usb_hybrid"}}""")
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.detectMouseMode())
+    }
+
+    @Test
+    fun `detectMouseMode falls back to absolute when api hid is missing or malformed`() {
+        hidStateBody = null // 404
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.detectMouseMode())
+        hidStateBody = "not json"
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.detectMouseMode())
+        hidStateBody = """{"ok":true,"result":{}}"""
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.detectMouseMode())
+    }
+
+    @Test
+    fun `detectMouseMode resets to absolute when the device switches back`() {
+        hidStateBody = hidBody("""{"absolute":false,"outputs":{"active":"usb_rel"}}""")
+        client.detectMouseMode()
+        hidStateBody = hidBody("""{"absolute":true,"outputs":{"active":"usb"}}""")
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.detectMouseMode())
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.mouseMode)
+    }
+
+    private val bothOutputsAbsolute =
+        hidBody("""{"online":true,"absolute":true,"outputs":{"available":["usb","usb_rel"],"active":"usb"}}""")
+    private val bothOutputsRelative =
+        hidBody("""{"online":true,"absolute":false,"outputs":{"available":["usb","usb_rel"],"active":"usb_rel"}}""")
+
+    /** A device that really switches when asked, like kvmd's otg HID. */
+    private fun switchingDevice() {
+        onSetMouseOutput = { out ->
+            hidStateBody = if (out == "usb_rel") bothOutputsRelative else bothOutputsAbsolute
+            true
+        }
+    }
+
+    @Test
+    fun `readMouseState is switchable only when both usb and usb_rel are available`() {
+        hidStateBody = bothOutputsAbsolute
+        assertEquals(GlkvmClient.MouseState(GlkvmClient.MouseMode.ABSOLUTE, true), client.readMouseState())
+        assertTrue(client.mouseSwitchable)
+        hidStateBody = bothOutputsRelative
+        assertEquals(GlkvmClient.MouseState(GlkvmClient.MouseMode.RELATIVE, true), client.readMouseState())
+        hidStateBody = hidBody("""{"absolute":true,"outputs":{"available":["usb"],"active":"usb"}}""")
+        assertEquals(GlkvmClient.MouseState(GlkvmClient.MouseMode.ABSOLUTE, false), client.readMouseState())
+        assertFalse(client.mouseSwitchable)
+        hidStateBody = hidBody("""{"absolute":false,"outputs":{"available":[],"active":""}}""")
+        assertEquals(GlkvmClient.MouseState(GlkvmClient.MouseMode.RELATIVE, false), client.readMouseState())
+        hidStateBody = hidBody("""{"absolute":true,"outputs":{"available":["usb","usb_win98"],"active":"usb"}}""")
+        assertFalse(client.readMouseState().switchable)
+        hidStateBody = null // unreadable: absolute, locked
+        assertEquals(GlkvmClient.MouseState(GlkvmClient.MouseMode.ABSOLUTE, false), client.readMouseState())
+        assertFalse(client.mouseSwitchable)
+    }
+
+    @Test
+    fun `setMouseMode posts set_params with the output name and confirms with api hid`() {
+        switchingDevice()
+        hidStateBody = bothOutputsAbsolute
+        client.readMouseState()
+        clearRecordings()
+
+        assertEquals(GlkvmClient.MouseMode.RELATIVE, client.setMouseMode(GlkvmClient.MouseMode.RELATIVE))
+        assertEquals(GlkvmClient.MouseMode.RELATIVE, client.mouseMode)
+        assertEquals(listOf("/api/hid/set_params", "/api/hid"), paths())
+        assertEquals(mapOf("mouse_output" to "usb_rel"), synchronized(reqs) { reqs.first().second.filterKeys { it != "auth_token" } })
+
+        clearRecordings()
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.setMouseMode(GlkvmClient.MouseMode.ABSOLUTE))
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.mouseMode)
+        assertEquals(mapOf("mouse_output" to "usb"), synchronized(reqs) { reqs.first().second.filterKeys { it != "auth_token" } })
+        assertTrue(client.mouseSwitchable)
+    }
+
+    @Test
+    fun `setMouseMode does nothing when already in the wanted mode`() {
+        switchingDevice()
+        hidStateBody = bothOutputsRelative
+        client.readMouseState()
+        clearRecordings()
+        assertEquals(GlkvmClient.MouseMode.RELATIVE, client.setMouseMode(GlkvmClient.MouseMode.RELATIVE))
+        assertEquals(emptyList<String>(), paths())
+    }
+
+    @Test
+    fun `setMouseMode is locked to the only output a device offers`() {
+        onSetMouseOutput = { error("a single-output device must not be asked to switch") }
+        hidStateBody = hidBody("""{"absolute":false,"outputs":{"available":["usb_rel"],"active":"usb_rel"}}""")
+        client.readMouseState()
+        clearRecordings()
+        assertEquals(GlkvmClient.MouseMode.RELATIVE, client.setMouseMode(GlkvmClient.MouseMode.ABSOLUTE))
+        assertEquals(GlkvmClient.MouseMode.RELATIVE, client.mouseMode)
+
+        hidStateBody = hidBody("""{"absolute":true,"outputs":{"available":["usb"],"active":"usb"}}""")
+        client.readMouseState()
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.setMouseMode(GlkvmClient.MouseMode.RELATIVE))
+        assertTrue(paths().none { it == "/api/hid/set_params" })
+    }
+
+    @Test
+    fun `setMouseMode returns what the device reports when it refuses or fails`() {
+        hidStateBody = bothOutputsAbsolute
+        client.readMouseState()
+
+        onSetMouseOutput = { true } // accepted but the output does not change
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.setMouseMode(GlkvmClient.MouseMode.RELATIVE))
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.mouseMode)
+
+        onSetMouseOutput = { false } // HTTP 500
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.setMouseMode(GlkvmClient.MouseMode.RELATIVE))
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, client.mouseMode)
+    }
+
+    @Test
+    fun `parseMouseMode handles output-only and missing fields`() {
+        fun mode(json: String?) = GlkvmClient.parseMouseMode(json?.let { org.json.JSONObject(it) })
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, mode(null))
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, mode("""{"mouse":{}}"""))
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, mode("""{"mouse":{"absolute":null}}"""))
+        assertEquals(GlkvmClient.MouseMode.RELATIVE, mode("""{"mouse":{"absolute":false}}"""))
+        assertEquals(GlkvmClient.MouseMode.RELATIVE, mode("""{"mouse":{"outputs":{"active":"usb_rel"}}}"""))
+        assertEquals(GlkvmClient.MouseMode.ABSOLUTE, mode("""{"mouse":{"outputs":{"active":"usb"}}}"""))
+    }
+
+    @Test
+    fun `a failed hid read keeps the last known mouse state`() {
+        val kvmd = MockWebServer()
+        var fail = false
+        kvmd.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse = when {
+                request.requestUrl?.encodedPath == "/api/auth/login" ->
+                    MockResponse().setBody("""{"ok":true,"result":{"token":"t"}}""")
+                fail -> MockResponse().setResponseCode(500)
+                else -> MockResponse().setBody("""{"ok":true,"result":{"mouse":{"absolute":false}}}""")
+            }
+        }
+        kvmd.start()
+        val c = GlkvmClient.Builder().apply {
+            baseUrlOverride = "http://127.0.0.1:${kvmd.port}"
+            user = "admin"
+            password = "secret"
+        }.build()
+        try {
+            assertEquals(GlkvmClient.MouseMode.RELATIVE, c.readMouseState().mode)
+            fail = true
+            assertEquals(GlkvmClient.MouseMode.RELATIVE, c.readMouseState().mode)
+        } finally {
+            c.close()
+            kvmd.shutdown()
+        }
+    }
+
+    @Test
+    fun `relative move posts delta_x delta_y and splits beyond the kvmd range`() {
+        client.sendMouseRelative(10, -20)
+        client.sendMouseRelative(300, -5)
+        client.sendMouseRelative(0, 0) // nothing to send
+
+        val rel = synchronized(reqs) { reqs.filter { it.first == "/api/hid/events/send_mouse_relative" } }
+        assertEquals(listOf("10" to "-20", "127" to "-5", "127" to "0", "46" to "0"),
+            rel.map { it.second["delta_x"]!! to it.second["delta_y"]!! })
+        assertTrue("no absolute move in relative path",
+            synchronized(reqs) { reqs.none { it.first == "/api/hid/events/send_mouse_move" } })
+    }
+
+    @Test
+    fun `relative click presses in place without a move`() {
+        client.sendMouseButtonClick("right")
+        val calls = synchronized(reqs) { reqs.toList() }
+        assertEquals(1, calls.size)
+        assertEquals("/api/hid/events/send_mouse_button", calls[0].first)
+        assertEquals("right", calls[0].second["button"])
+        assertFalse(calls[0].second.containsKey("state"))
+    }
+
     @Test
     fun `wheel sends one post per notch with device delta`() {
         client.sendWheel(2)   // down×2 → delta_y = -3 each
@@ -287,6 +491,217 @@ class GlkvmClientTest {
         } finally {
             c4.close()
             s4.shutdown()
+        }
+    }
+
+    // -- live video ------------------------------------------------------------
+
+    private fun videoServer(contentType: String?, body: ByteArray, onRequest: (RecordedRequest) -> Unit = {}): MockWebServer {
+        val srv = MockWebServer()
+        srv.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.requestUrl?.encodedPath ?: return MockResponse().setResponseCode(400)
+                if (path == "/api/auth/login") {
+                    return MockResponse().setBody("""{"ok":true,"result":{"token":"vtok"}}""")
+                }
+                if (path == "/streamer/stream") {
+                    onRequest(request)
+                    return MockResponse().setBody(Buffer().write(body)).also { r ->
+                        if (contentType != null) r.setHeader("Content-Type", contentType)
+                    }
+                }
+                return MockResponse().setResponseCode(404)
+            }
+        }
+        srv.start()
+        return srv
+    }
+
+    private fun clientFor(srv: MockWebServer) = GlkvmClient.Builder().apply {
+        baseUrlOverride = "http://127.0.0.1:${srv.port}"
+        user = "u"
+        password = "p"
+    }.build()
+
+    @Test(timeout = 10_000)
+    fun `the input websocket is opened with Nagle off`() {
+        val srv = MockWebServer()
+        srv.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                when (request.requestUrl?.encodedPath) {
+                    "/api/auth/login" -> MockResponse().setBody("""{"ok":true,"result":{"token":"t"}}""")
+                    "/api/ws" -> MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {})
+                    else -> MockResponse().setResponseCode(404)
+                }
+        }
+        srv.start()
+        val sockets = java.util.Collections.synchronizedList(mutableListOf<java.net.Socket>())
+        val recording = object : javax.net.SocketFactory() {
+            override fun createSocket() = java.net.Socket().also { sockets.add(it) }
+            override fun createSocket(host: String?, port: Int) = throw UnsupportedOperationException()
+            override fun createSocket(host: String?, port: Int, lh: java.net.InetAddress?, lp: Int) =
+                throw UnsupportedOperationException()
+            override fun createSocket(host: java.net.InetAddress?, port: Int) = throw UnsupportedOperationException()
+            override fun createSocket(a: java.net.InetAddress?, port: Int, la: java.net.InetAddress?, lp: Int) =
+                throw UnsupportedOperationException()
+        }
+        val client = GlkvmClient.Builder().apply {
+            baseUrlOverride = "http://127.0.0.1:${srv.port}"
+            user = "u"
+            password = "p"
+            plainSocketFactory = recording
+        }.build()
+        try {
+            assertTrue(client.ensureStreamSession())
+            assertTrue("websocket socket must have TCP_NODELAY", sockets.last().tcpNoDelay)
+        } finally {
+            client.close()
+            srv.shutdown()
+        }
+    }
+
+    @Test
+    fun `content type check accepts video h264 and nothing else`() {
+        assertTrue(GlkvmClient.isH264ContentType("video/h264"))
+        assertTrue(GlkvmClient.isH264ContentType("Video/H264; profile=high"))
+        assertTrue(GlkvmClient.isH264ContentType("video/x-h264"))
+        assertFalse(GlkvmClient.isH264ContentType("multipart/x-mixed-replace;boundary=boundarydonotcross"))
+        assertFalse(GlkvmClient.isH264ContentType("image/jpeg"))
+        assertFalse(GlkvmClient.isH264ContentType("text/html"))
+        assertFalse(GlkvmClient.isH264ContentType(null))
+        assertFalse(GlkvmClient.isH264ContentType(""))
+    }
+
+    @Test
+    fun `openVideoStream returns the raw h264 body with the auth the snapshot uses`() {
+        val payload = byteArrayOf(0, 0, 0, 1, 0x67, 0x64, 0x00, 0x28)
+        var seen: RecordedRequest? = null
+        val srv = videoServer("video/h264", payload) { seen = it }
+        val c = clientFor(srv)
+        try {
+            c.openVideoStream().use { stream ->
+                assertTrue(stream.isH264)
+                assertEquals("video/h264", stream.contentType)
+                assertTrue(stream.input.readBytes().contentEquals(payload))
+            }
+            assertEquals("vtok", seen!!.getHeader("token"))
+            assertEquals("vtok", seen!!.requestUrl!!.queryParameter("auth_token"))
+        } finally {
+            c.close()
+            srv.shutdown()
+        }
+    }
+
+    @Test
+    fun `openVideoStream flags an MJPEG stream as not h264 so the caller can fall back`() {
+        val srv = videoServer("multipart/x-mixed-replace;boundary=boundarydonotcross", ByteArray(8))
+        val c = clientFor(srv)
+        try {
+            c.openVideoStream().use { assertFalse(it.isH264) }
+        } finally {
+            c.close()
+            srv.shutdown()
+        }
+    }
+
+    @Test
+    fun `openVideoStream without a content type is not h264`() {
+        val srv = videoServer(null, ByteArray(8))
+        val c = clientFor(srv)
+        try {
+            c.openVideoStream().use { assertFalse(it.isH264) }
+        } finally {
+            c.close()
+            srv.shutdown()
+        }
+    }
+
+    @Test
+    fun `openVideoStream surfaces an HTTP error`() {
+        val srv = MockWebServer()
+        srv.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse =
+                if (request.requestUrl?.encodedPath == "/api/auth/login") {
+                    MockResponse().setBody("""{"ok":true,"result":{"token":"vtok"}}""")
+                } else {
+                    MockResponse().setResponseCode(404).setBody("no stream")
+                }
+        }
+        srv.start()
+        val c = clientFor(srv)
+        try {
+            try {
+                c.openVideoStream()
+                fail("expected GlkvmException")
+            } catch (e: GlkvmException) {
+                assertTrue(e.message!!.contains("404"))
+            }
+        } finally {
+            c.close()
+            srv.shutdown()
+        }
+    }
+
+    @Test
+    fun `openVideoStream relogs in once on a stale-token 403`() {
+        val srv = MockWebServer()
+        var logins = 0
+        srv.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val path = request.requestUrl?.encodedPath
+                if (path == "/api/auth/login") {
+                    logins++
+                    return MockResponse().setBody("""{"ok":true,"result":{"token":"t$logins"}}""")
+                }
+                return if (request.requestUrl?.queryParameter("auth_token") == "t1") {
+                    MockResponse().setResponseCode(403).setBody("""{"ok":false,"message":"ForbiddenError"}""")
+                } else {
+                    MockResponse().setBody("x").setHeader("Content-Type", "video/h264")
+                }
+            }
+        }
+        srv.start()
+        val c = clientFor(srv)
+        try {
+            c.openVideoStream().use { assertTrue(it.isH264) }
+            assertEquals(2, logins)
+        } finally {
+            c.close()
+            srv.shutdown()
+        }
+    }
+
+    @Test
+    fun `closing a video stream aborts a blocked read`() {
+        val srv = MockWebServer()
+        srv.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                if (request.requestUrl?.encodedPath == "/api/auth/login") {
+                    return MockResponse().setBody("""{"ok":true,"result":{"token":"vtok"}}""")
+                }
+                // Headers, one byte, then silence.
+                return MockResponse().setHeader("Content-Type", "video/h264")
+                    .setBody(Buffer().write(byteArrayOf(1)))
+                    .setBodyDelay(30, TimeUnit.SECONDS)
+            }
+        }
+        srv.start()
+        val c = clientFor(srv)
+        try {
+            val stream = c.openVideoStream()
+            var result: Throwable? = null
+            val reader = Thread {
+                result = try { stream.input.read(ByteArray(16)); null } catch (t: Throwable) { t }
+            }
+            reader.start()
+            Thread.sleep(200)
+            stream.close()
+            reader.join(5_000)
+            assertFalse("read should have been unblocked", reader.isAlive)
+            assertNotNull(result)
+        } finally {
+            c.close()
+            srv.shutdown()
         }
     }
 
@@ -689,6 +1104,68 @@ class GlkvmClientTest {
         } finally {
             c.close()
             rm1.shutdown()
+        }
+    }
+
+    @Test(timeout = 15_000)
+    fun `relative moves ride the open stream ws as one frame, over http before it opens`() {
+        val kvmd = MockWebServer()
+        val wsMessages = java.util.Collections.synchronizedList(mutableListOf<List<Int>>())
+        val httpHid = java.util.Collections.synchronizedList(mutableListOf<Pair<String, Map<String, String>>>())
+        kvmd.dispatcher = object : Dispatcher() {
+            override fun dispatch(request: RecordedRequest): MockResponse {
+                val url = request.requestUrl ?: return MockResponse().setResponseCode(400)
+                return when {
+                    url.encodedPath == "/api/auth/login" ->
+                        MockResponse().setBody("""{"ok":true,"result":{"token":"tok-ws"}}""")
+                    url.encodedPath == "/api/ws" -> MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {
+                        override fun onMessage(webSocket: okhttp3.WebSocket, bytes: okio.ByteString) {
+                            wsMessages.add(bytes.toByteArray().map { it.toInt() })
+                        }
+
+                        override fun onClosing(webSocket: okhttp3.WebSocket, code: Int, reason: String) {
+                            webSocket.close(code, reason)
+                        }
+                    })
+                    url.encodedPath.startsWith("/api/hid/events/") -> {
+                        httpHid.add(url.encodedPath to url.queryParameterNames.filter { it != "auth_token" }.associateWith { url.queryParameter(it) ?: "" })
+                        MockResponse().setBody("""{"ok":true}""")
+                    }
+                    else -> MockResponse().setResponseCode(404)
+                }
+            }
+        }
+        kvmd.start()
+        val c = GlkvmClient.Builder().apply {
+            baseUrlOverride = "http://127.0.0.1:${kvmd.port}"
+            user = "admin"
+            password = "secret"
+        }.build()
+        try {
+            c.sendMouseRelative(5, 6)
+            assertEquals(listOf("/api/hid/events/send_mouse_relative"), httpHid.map { it.first })
+            httpHid.clear()
+
+            assertTrue(c.ensureStreamSession())
+            c.sendMouseRelative(300, -5)
+            c.sendMouseRelative(0, 0) // nothing
+            val deadline = System.currentTimeMillis() + 3_000
+            while (wsMessages.isEmpty() && System.currentTimeMillis() < deadline) Thread.sleep(10)
+            assertEquals(wsMessages.toString(), 1, wsMessages.size)
+            assertTrue("no HTTP hid call while the socket is open: $httpHid", httpHid.isEmpty())
+            // op 4, squash, then (dx, dy) signed byte pairs
+            assertEquals(listOf(4, 1, 127, -5, 127, 0, 46, 0), wsMessages[0])
+
+            // A socket that worked before is reopened rather than falling back.
+            c.closeStreamSession()
+            c.sendMouseRelative(-3, 4)
+            val reopened = System.currentTimeMillis() + 3_000
+            while (wsMessages.size < 2 && System.currentTimeMillis() < reopened) Thread.sleep(10)
+            assertEquals(listOf(4, 1, -3, 4), wsMessages[1])
+            assertTrue("no HTTP hid call once reopened: $httpHid", httpHid.isEmpty())
+        } finally {
+            c.close()
+            kvmd.shutdown()
         }
     }
 

@@ -3849,9 +3849,13 @@ class DesktopViewModel @Inject constructor(
                     baseUrlOverride = "https://$actualHost:$actualPort"
                 }.build()
 
+                val mouseMode = profileId?.let { connectionRepository.getById(it) }
+                    ?.resolvedGlkvmMouseMode
+                    ?: ConnectionProfile.GlkvmMouseMode.AUTO
                 val session = GlkvmDesktopSession(
                     client = client,
                     targetLayout = targetLayout,
+                    mouseMode = mouseMode,
                     onFrame = { bitmap ->
                         frame.value = bitmap
                         // Keep the tab's mirrored pointer inside bounds on a
@@ -3950,10 +3954,12 @@ class DesktopViewModel @Inject constructor(
                     DesktopInputHandle(
                         protocol = "GLKVM",
                         mouseMove = { x, y ->
+                            session.requireAbsoluteMouse()
                             pointerPos.value = x to y
                             tab.remoteDesktop.sendMouseMove(x, y)
                         },
                         mouseClick = { x, y, button ->
+                            session.requireAbsoluteMouse()
                             pointerPos.value = x to y
                             tab.remoteDesktop.sendMouseClick(x, y, button)
                         },
@@ -4076,6 +4082,16 @@ class DesktopViewModel @Inject constructor(
             detail = codes.joinToString("+"),
         )
         inputLane.submit { tab.session.sendShortcut(codes) }
+    }
+
+    /**
+     * Flip a GLKVM unit that offers both mouse outputs between relative and
+     * absolute from the session toolbar. Runs on the input lane (it is an HTTP
+     * call) and takes effect without reconnecting.
+     */
+    fun setGlkvmMouseMode(relative: Boolean) {
+        val tab = activeTab.value as? DesktopTab.Glkvm ?: return
+        inputLane.submit { tab.session.setMouseMode(relative) }
     }
 
     fun typeGlkvmChar(ch: Char, targetLayout: String?) {
@@ -4477,6 +4493,11 @@ class DesktopViewModel @Inject constructor(
                     var remote: java.net.Socket? = null
                     try {
                         remote = routeFactory.createSocket(targetHost, targetPort)
+                        // Relayed input is tiny frames; don't let Nagle batch them.
+                        runCatching {
+                            local.tcpNoDelay = true
+                            remote.tcpNoDelay = true
+                        }
                         lastDialError.set(null)
                         activeSockets.add(remote)
                         val r = remote

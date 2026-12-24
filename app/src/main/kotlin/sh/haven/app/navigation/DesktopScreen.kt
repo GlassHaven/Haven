@@ -595,6 +595,17 @@ fun DesktopScreen(
                         // in core/glkvm). kvmd pushes no cursor shape, so no
                         // cursor flow.
                         is DesktopTab.Glkvm -> RdpSessionContent(
+                            // As in the GLKVM web page, scrolling needs no mode switch.
+                            scrollWhenUnzoomed = true,
+                            relativeMouseOn = tab.session.relativeMouse.collectAsState().value,
+                            // Units with both mouse outputs get a toolbar switch.
+                            onToggleMouseMode = if (tab.session.mouseSwitchable.collectAsState().value) {
+                                {
+                                    desktopViewModel.setGlkvmMouseMode(!tab.session.relativeMouse.value)
+                                }
+                            } else {
+                                null
+                            },
                             protocolLabel = tab.protocol,
                             connected = tab.connected,
                             frame = tab.frame,
@@ -641,6 +652,9 @@ fun DesktopScreen(
                             onFullscreenChanged = onFullscreenChanged,
                             cursor = null,
                             pointerPos = tab.pointerPos,
+                            // A relative kvmd mouse can't take absolute warps:
+                            // same raw-delta touchpad path as SPICE server mode.
+                            relativeMouseOnly = tab.session.relativeMouse,
                             inputMode = inputMode,
                             onSetInputMode = onSetInputMode,
                             touchpadSensitivity = touchpadSensitivity,

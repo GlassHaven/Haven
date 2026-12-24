@@ -17,6 +17,8 @@
     <string name="rdp_cd_input_mode_direct">Modo de toque directo (toca para trackpad)</string>
     <string name="rdp_cd_input_mode_touchscreen_on">Modo pantalla táctil nativa activo (toca para ratón directo)</string>
     <string name="rdp_cd_trackpad_sensitivity">Sensibilidad del trackpad</string>
+    <string name="rdp_cd_mouse_mode_relative">Ratón relativo activado (toca para absoluto)</string>
+    <string name="rdp_cd_mouse_mode_absolute">Ratón absoluto activado (toca para relativo)</string>
     <string name="rdp_orientation_landscape_desc">Bloquear horizontal (toca para cambiar a vertical)</string>
     <string name="rdp_orientation_portrait_desc">Bloquear vertical (toca para cambiar a automático)</string>
     <string name="rdp_orientation_auto_desc">Rotación automática (toca para cambiar a horizontal)</string>

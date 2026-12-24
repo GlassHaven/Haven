@@ -102,4 +102,28 @@ class GlkvmGeometryTest {
         org.junit.Assert.assertFalse(GlkvmGeometry.isPillarboxBlackRgb(30, 30, 30))
         org.junit.Assert.assertFalse(GlkvmGeometry.isPillarboxBlackRgb(12, 18, 22))
     }
+
+    @Test
+    fun `splitRelativeDelta is empty for zero and a single step within range`() {
+        assertEquals(emptyList<Pair<Int, Int>>(), GlkvmGeometry.splitRelativeDelta(0, 0))
+        assertEquals(listOf(5 to -7), GlkvmGeometry.splitRelativeDelta(5, -7))
+        assertEquals(listOf(127 to -127), GlkvmGeometry.splitRelativeDelta(127, -127))
+    }
+
+    @Test
+    fun `splitRelativeDelta chunks to the kvmd range and preserves the total`() {
+        val steps = GlkvmGeometry.splitRelativeDelta(-300, 128)
+        assertEquals(listOf(-127 to 127, -127 to 1, -46 to 0), steps)
+        assertEquals(-300, steps.sumOf { it.first })
+        assertEquals(128, steps.sumOf { it.second })
+        assertTrue(steps.all { abs(it.first) <= 127 && abs(it.second) <= 127 })
+    }
+
+    @Test
+    fun `splitRelativeDelta handles a screen-sized home move`() {
+        val steps = GlkvmGeometry.splitRelativeDelta(-2560, -1440)
+        assertEquals(21, steps.size) // ceil(2560 / 127)
+        assertEquals(-2560, steps.sumOf { it.first })
+        assertEquals(-1440, steps.sumOf { it.second })
+    }
 }

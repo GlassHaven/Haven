@@ -21691,6 +21691,101 @@
      }
     },
     {
+     "name": "connections_field_glkvm_mouse_mode",
+     "en": "Mouse mode",
+     "comment": "Connection edit dialog: remaining field labels, toggles and helper text.",
+     "args": [],
+     "t": {
+      "ar": "وضع الفأرة",
+      "bn": "মাউস মোড",
+      "de": "Mausmodus",
+      "es": "Modo de ratón",
+      "fr": "Mode souris",
+      "hi": "माउस मोड",
+      "ja": "マウスモード",
+      "ko": "마우스 모드",
+      "pt": "Modo do mouse",
+      "ru": "Режим мыши",
+      "zh": "鼠标模式"
+     }
+    },
+    {
+     "name": "connections_glkvm_mouse_auto",
+     "en": "Auto (follow the device)",
+     "comment": "Connection edit dialog: remaining field labels, toggles and helper text.",
+     "args": [],
+     "t": {
+      "ar": "تلقائي (اتباع الجهاز)",
+      "bn": "অটো (ডিভাইস অনুসরণ করুন)",
+      "de": "Automatisch (dem Gerät folgen)",
+      "es": "Automático (seguir al dispositivo)",
+      "fr": "Automatique (suivre l\\'appareil)",
+      "hi": "ऑटो (डिवाइस के अनुसार)",
+      "ja": "自動（デバイスに従う）",
+      "ko": "자동 (장치를 따름)",
+      "pt": "Automático (seguir o dispositivo)",
+      "ru": "Авто (как на устройстве)",
+      "zh": "自动（跟随设备）"
+     }
+    },
+    {
+     "name": "connections_glkvm_mouse_absolute",
+     "en": "Absolute",
+     "comment": "Connection edit dialog: remaining field labels, toggles and helper text.",
+     "args": [],
+     "t": {
+      "ar": "مطلق",
+      "bn": "Absolute",
+      "de": "Absolut",
+      "es": "Absoluto",
+      "fr": "Absolu",
+      "hi": "Absolute",
+      "ja": "絶対",
+      "ko": "절대",
+      "pt": "Absoluto",
+      "ru": "Абсолютный",
+      "zh": "绝对"
+     }
+    },
+    {
+     "name": "connections_glkvm_mouse_relative",
+     "en": "Relative",
+     "comment": "Connection edit dialog: remaining field labels, toggles and helper text.",
+     "args": [],
+     "t": {
+      "ar": "نسبي",
+      "bn": "Relative",
+      "de": "Relativ",
+      "es": "Relativo",
+      "fr": "Relatif",
+      "hi": "Relative",
+      "ja": "相対",
+      "ko": "상대",
+      "pt": "Relativo",
+      "ru": "Относительный",
+      "zh": "相对"
+     }
+    },
+    {
+     "name": "connections_helper_glkvm_mouse_mode",
+     "en": "Relative mode suits BIOS/UEFI setup, OS installers and targets without absolute pointing. Switching only applies to units that offer both mouse outputs.",
+     "comment": "Connection edit dialog: remaining field labels, toggles and helper text.",
+     "args": [],
+     "t": {
+      "ar": "يناسب الوضع النسبي إعداد BIOS/UEFI ومثبّتات أنظمة التشغيل والأجهزة المستهدفة التي لا تدعم المؤشر المطلق. ينطبق التبديل فقط على الوحدات التي توفر مخرجَي الفأرة معًا.",
+      "bn": "Relative মোড BIOS/UEFI সেটআপ, OS ইনস্টলার এবং absolute পয়েন্টিং ছাড়া লক্ষ্যের জন্য উপযুক্ত। সুইচ শুধু সেই ইউনিটে প্রযোজ্য যেগুলো দুটি মাউস আউটপুটই দেয়।",
+      "de": "Der relative Modus eignet sich für BIOS/UEFI-Setup, Betriebssystem-Installer und Ziele ohne absolute Zeigerunterstützung. Das Umschalten gilt nur für Geräte mit beiden Mausausgängen.",
+      "es": "El modo relativo sirve para la configuración de BIOS/UEFI, los instaladores de sistemas operativos y los destinos sin puntero absoluto. El cambio solo se aplica a unidades que ofrecen ambas salidas de ratón.",
+      "fr": "Le mode relatif convient à la configuration BIOS/UEFI, aux installateurs de système et aux cibles sans pointage absolu. Le changement ne s\\'applique qu\\'aux appareils proposant les deux sorties souris.",
+      "hi": "Relative मोड BIOS/UEFI सेटअप, OS इंस्टॉलर और absolute पॉइंटिंग के बिना वाले लक्ष्यों के लिए उपयुक्त है। स्विचिंग केवल उन यूनिट पर लागू होती है जो दोनों माउस आउटपुट देती हैं।",
+      "ja": "相対モードは、BIOS/UEFI の設定、OS インストーラー、絶対ポインターに対応しないターゲットに向いています。切り替えは、両方のマウス出力を備えたユニットでのみ有効です。",
+      "ko": "상대 모드는 BIOS/UEFI 설정, OS 설치 프로그램, 절대 포인팅을 지원하지 않는 대상에 적합합니다. 전환은 두 가지 마우스 출력을 모두 제공하는 장치에서만 적용됩니다.",
+      "pt": "O modo relativo serve para a configuração de BIOS/UEFI, instaladores de sistemas operacionais e alvos sem ponteiro absoluto. A troca só vale para unidades que oferecem as duas saídas de mouse.",
+      "ru": "Относительный режим подходит для настройки BIOS/UEFI, установщиков ОС и целей без абсолютного указателя. Переключение работает только на устройствах с обоими выходами мыши.",
+      "zh": "相对模式适用于 BIOS/UEFI 设置、操作系统安装程序以及不支持绝对指针的目标机。切换仅对同时提供两种鼠标输出的设备生效。"
+     }
+    },
+    {
      "name": "connections_helper_rdp_host_via_ssh",
      "en": "Where the RDP server is reachable from the SSH server — usually 127.0.0.1 if they\\'re the same machine.",
      "comment": "Connection edit dialog: remaining field labels, toggles and helper text.",
@@ -34061,6 +34156,44 @@
       "ru": "Чувствительность трекпада",
       "sr": "Осетљивост трекпеда",
       "zh": "触控板灵敏度"
+     }
+    },
+    {
+     "name": "rdp_cd_mouse_mode_relative",
+     "en": "Relative mouse on (tap for absolute)",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "الفأرة النسبية مفعّلة (اضغط للمطلقة)",
+      "bn": "Relative মাউস চালু (absolute-এর জন্য ট্যাপ করুন)",
+      "de": "Relative Maus aktiv (Tippen für absolut)",
+      "es": "Ratón relativo activado (toca para absoluto)",
+      "fr": "Souris relative activée (appuyer pour absolue)",
+      "hi": "Relative माउस चालू (absolute के लिए टैप करें)",
+      "ja": "相対マウス オン（タップで絶対）",
+      "ko": "상대 마우스 켜짐 (절대로 전환하려면 탭)",
+      "pt": "Mouse relativo ativado (toque para absoluto)",
+      "ru": "Относительная мышь включена (нажмите для абсолютной)",
+      "zh": "相对鼠标已开启（点击切换为绝对）"
+     }
+    },
+    {
+     "name": "rdp_cd_mouse_mode_absolute",
+     "en": "Absolute mouse on (tap for relative)",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "الفأرة المطلقة مفعّلة (اضغط للنسبية)",
+      "bn": "Absolute মাউস চালু (relative-এর জন্য ট্যাপ করুন)",
+      "de": "Absolute Maus aktiv (Tippen für relativ)",
+      "es": "Ratón absoluto activado (toca para relativo)",
+      "fr": "Souris absolue activée (appuyer pour relative)",
+      "hi": "Absolute माउस चालू (relative के लिए टैप करें)",
+      "ja": "絶対マウス オン（タップで相対）",
+      "ko": "절대 마우스 켜짐 (상대로 전환하려면 탭)",
+      "pt": "Mouse absoluto ativado (toque para relativo)",
+      "ru": "Абсолютная мышь включена (нажмите для относительной)",
+      "zh": "绝对鼠标已开启（点击切换为相对）"
      }
     },
     {

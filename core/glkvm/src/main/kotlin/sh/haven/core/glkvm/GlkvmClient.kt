@@ -1,5 +1,7 @@
 package sh.haven.core.glkvm
 
+import java.net.InetAddress
+import java.net.Socket
 import okhttp3.FormBody
 import okhttp3.HttpUrl
 import okhttp3.HttpUrl.Companion.toHttpUrl
@@ -63,6 +65,7 @@ class GlkvmCertMismatch(message: String) : GlkvmException(message)
 class GlkvmClient private constructor(
     private val http: OkHttpClient,
     private val snapshotHttp: OkHttpClient,
+    private val videoHttp: OkHttpClient,
     private val wsHttp: OkHttpClient,
     private val baseUrl: HttpUrl,
     private val user: String,
@@ -90,6 +93,22 @@ class GlkvmClient private constructor(
      */
     @Volatile var activeLeftPx: Int = 0
     @Volatile var activeWidthPx: Int = 2560
+
+    /**
+     * Mouse mode of the target HID as last reported by the device
+     * ([readMouseState], [setMouseMode]). Defaults to [MouseMode.ABSOLUTE]
+     * (stock PiKVM and older GL firmware) until the device says otherwise.
+     */
+    @Volatile var mouseMode: MouseMode = MouseMode.ABSOLUTE
+        private set
+
+    /**
+     * True when the device offers both mouse outputs (`usb` and `usb_rel`), so
+     * [setMouseMode] can switch between them. False for a single-output device
+     * or before the first [readMouseState].
+     */
+    @Volatile var mouseSwitchable: Boolean = false
+        private set
 
     @Volatile
     private var authSession: AuthSession? = null
@@ -144,6 +163,12 @@ class GlkvmClient private constructor(
         /** Per-attempt read timeout on snapshot GETs so a sleeping/stalled streamer self-heals promptly. */
         var snapshotReadTimeoutMs: Long = 6_000L
 
+        /**
+         * Read timeout on the live `streamer/stream` body. A connected H.264 stream
+         * delivers data every frame, so a quiet socket this long means it stalled.
+         */
+        var videoReadTimeoutMs: Long = 8_000L
+
         /** Max handshake wait for `GET /api/ws?stream=1` HTTP 101 upgrade. */
         var streamWsOpenTimeoutMs: Long = 2_000L
 
@@ -189,13 +214,21 @@ class GlkvmClient private constructor(
             val snapHttp = coreHttp.newBuilder()
                 .readTimeout(snapshotReadTimeoutMs.coerceAtLeast(50L), TimeUnit.MILLISECONDS)
                 .build()
+            val videoClient = coreHttp.newBuilder()
+                .readTimeout(videoReadTimeoutMs.coerceAtLeast(50L), TimeUnit.MILLISECONDS)
+                .build()
+            // Input goes out as tiny frames on this socket. OkHttp leaves Nagle
+            // on, which holds each one until the last is ACKed, so pointer
+            // motion reaches the device in bursts.
             val wsClient = coreHttp.newBuilder()
+                .socketFactory(NoDelaySocketFactory(plainSocketFactory ?: javax.net.SocketFactory.getDefault()))
                 .readTimeout(0, TimeUnit.MILLISECONDS)
                 .pingInterval(15, TimeUnit.SECONDS)
                 .build()
             return GlkvmClient(
                 http = coreHttp,
                 snapshotHttp = snapHttp,
+                videoHttp = videoClient,
                 wsHttp = wsClient,
                 baseUrl = base.toHttpUrl(),
                 user = user,
@@ -542,10 +575,27 @@ class GlkvmClient private constructor(
         )
     }
 
-    /** Move to (x, y) then full press+release (device default when state omitted). */
-    fun sendMouseClick(x: Int, y: Int, button: String = "left") {
-        sendMouseMove(x, y)
-        Thread.sleep(35)
+    /**
+     * Relative mouse move: [dx]/[dy] are signed device units. kvmd accepts
+     * -127..127 per delta, so larger moves are split
+     * ([GlkvmGeometry.splitRelativeDelta]): into one binary `/api/ws` frame
+     * carrying the whole delta list when the socket is open, otherwise into
+     * one POST per step. A zero move sends nothing.
+     */
+    fun sendMouseRelative(dx: Int, dy: Int) {
+        val steps = GlkvmGeometry.splitRelativeDelta(dx, dy)
+        if (steps.isEmpty()) return
+        if (trySendWsFrames(listOf(encodeWsMouseRelativeFrame(steps)))) return
+        for ((sx, sy) in steps) {
+            postOk(
+                "/api/hid/events/send_mouse_relative",
+                mapOf("delta_x" to sx.toString(), "delta_y" to sy.toString()),
+            )
+        }
+    }
+
+    /** Full press+release at the current cursor position (no move). */
+    fun sendMouseButtonClick(button: String = "left") {
         val down = encodeWsMouseButtonFrame(button, pressed = true)
         val up = encodeWsMouseButtonFrame(button, pressed = false)
         if (down != null && up != null) {
@@ -557,6 +607,56 @@ class GlkvmClient private constructor(
             if (sentViaWs) return
         }
         postOk("/api/hid/events/send_mouse_button", mapOf("button" to button))
+    }
+    /**
+     * Read `GET /api/hid` and record the active mouse mode and whether the
+     * device can switch ([mouseSwitchable]). Relative when `result.mouse.absolute`
+     * is `false` or the active output is `usb_rel`; an unexpected reply, or a
+     * device that predates the field, is absolute and not switchable. A failed
+     * request leaves the last known state (initially absolute, not switchable).
+     */
+    fun readMouseState(): MouseState =
+        fetchMouseState() ?: MouseState(mouseMode, mouseSwitchable)
+
+    /** `GET /api/hid`, tried twice; null (nothing recorded) when both fail. */
+    private fun fetchMouseState(): MouseState? {
+        repeat(2) {
+            val state = runCatching { parseMouseState(callJson("/api/hid").optJSONObject("result")) }.getOrNull()
+            if (state != null) {
+                mouseMode = state.mode
+                mouseSwitchable = state.switchable
+                return state
+            }
+        }
+        return null
+    }
+
+    /** [readMouseState] reduced to the active mode. */
+    fun detectMouseMode(): MouseMode = readMouseState().mode
+
+    /**
+     * Ask the device for [wanted] with `POST /api/hid/set_params?mouse_output=usb|usb_rel`
+     * (the call the kvmd web UI's Mouse mode menu makes), then re-read
+     * `GET /api/hid` and return what the device reports, which is what
+     * [mouseMode] holds afterwards. Does nothing when the device is already in
+     * [wanted] or has only one output ([mouseSwitchable] false); a failed
+     * switch leaves the reported mode unchanged. The device keeps the mode
+     * until it is changed again, so nothing is restored on disconnect.
+     */
+    fun setMouseMode(wanted: MouseMode): MouseMode {
+        if (!mouseSwitchable || mouseMode == wanted) return mouseMode
+        val output = if (wanted == MouseMode.RELATIVE) "usb_rel" else "usb"
+        val accepted = runCatching { postOk("/api/hid/set_params", mapOf("mouse_output" to output)) }.isSuccess
+        // If the device took the switch but cannot be re-read, trust the switch.
+        if (fetchMouseState() == null && accepted) mouseMode = wanted
+        return mouseMode
+    }
+
+    /** Move to (x, y) then full press+release (device default when state omitted). */
+    fun sendMouseClick(x: Int, y: Int, button: String = "left") {
+        sendMouseMove(x, y)
+        Thread.sleep(35)
+        sendMouseButtonClick(button)
     }
 
     /**
@@ -874,6 +974,17 @@ class GlkvmClient private constructor(
         (vy and 0xFF).toByte(),
     ).toByteString()
 
+    private fun encodeWsMouseRelativeFrame(steps: List<Pair<Int, Int>>): ByteString {
+        val buf = ByteArray(2 + steps.size * 2)
+        buf[0] = WS_OP_MOUSE_RELATIVE
+        buf[1] = 1 // squash: kvmd merges steps only while they stay within +/-127
+        steps.forEachIndexed { i, (x, y) ->
+            buf[2 + i * 2] = x.toByte()
+            buf[3 + i * 2] = y.toByte()
+        }
+        return buf.toByteString()
+    }
+
     private fun encodeWsMouseWheelFrame(dx: Int, dy: Int): ByteString = byteArrayOf(
         WS_OP_MOUSE_WHEEL,
         0,
@@ -984,6 +1095,69 @@ class GlkvmClient private constructor(
         return snapshotHttp.newCall(rb.get().build()).execute()
     }
 
+    /**
+     * Open the live video stream (`GET streamer/stream`, the same ustreamer route
+     * as [snapshot]). GL.iNet firmware serves a raw Annex B H.264 elementary
+     * stream (`Content-Type: video/h264`); stock PiKVM serves MJPEG
+     * (`multipart/x-mixed-replace`) or nothing there, so the caller must check
+     * [VideoStream.isH264] and fall back to [snapshot] polling when it is false.
+     *
+     * Authenticates like every other call (one forced relogin on a stale
+     * session). Throws [GlkvmException] on any HTTP error, and lets IO errors
+     * propagate. The caller owns the returned stream and must [VideoStream.close]
+     * it; closing from another thread aborts a blocked read.
+     */
+    fun openVideoStream(): VideoStream {
+        keepStreamAliveIfNeeded()
+        var reloginUsed = false
+        while (true) {
+            val auth = login(force = false)
+            val (_, rb) = buildAuthedRequest(VIDEO_PATH, auth)
+            val call = videoHttp.newCall(rb.get().build())
+            val resp = call.execute()
+            val code = resp.code
+            if (code == 401 || code == 403) {
+                val errText = resp.use { it.body?.string().orEmpty() }
+                if (!reloginUsed && (code == 401 || errText.contains("ForbiddenError"))) {
+                    reloginUsed = true
+                    login(force = true)
+                    continue
+                }
+                throw GlkvmException("/$VIDEO_PATH -> HTTP $code: ${errText.take(200)}")
+            }
+            if (code >= 400) {
+                val errText = resp.use { it.body?.string().orEmpty() }
+                throw GlkvmException("/$VIDEO_PATH -> HTTP $code: ${errText.take(200)}")
+            }
+            val body = resp.body
+            if (body == null) {
+                resp.close()
+                throw GlkvmException("/$VIDEO_PATH: empty response")
+            }
+            return VideoStream(resp.header("Content-Type"), call, resp, body.byteStream())
+        }
+    }
+
+    /**
+     * An open `streamer/stream` response. [input] yields the raw body; [close]
+     * cancels the underlying call, so it is safe to call from another thread to
+     * unblock a pending read.
+     */
+    class VideoStream internal constructor(
+        val contentType: String?,
+        private val call: okhttp3.Call,
+        private val response: okhttp3.Response,
+        val input: java.io.InputStream,
+    ) : java.io.Closeable {
+        /** True when the server is sending a raw H.264 elementary stream. */
+        val isH264: Boolean get() = isH264ContentType(contentType)
+
+        override fun close() {
+            call.cancel()
+            runCatching { response.close() }
+        }
+    }
+
     /** HDMI/capture state: signal, resolution string, captured fps. */
     fun videoState(): VideoState {
         val result = callJson("/api/streamer").optJSONObject("result")
@@ -1075,12 +1249,50 @@ class GlkvmClient private constructor(
         http.dispatcher.executorService.shutdown()
     }
 
+    /** How the target's USB mouse interprets motion; see [detectMouseMode]. */
+    enum class MouseMode { ABSOLUTE, RELATIVE }
+
+    /** Active mouse mode plus whether the device offers both outputs to switch between. */
+    data class MouseState(val mode: MouseMode, val switchable: Boolean)
+
     companion object {
+        /** Pure parse of the `result` object of `GET /api/hid`: active mode, and switchable when `mouse.outputs.available` has both `usb` and `usb_rel`. */
+        fun parseMouseState(hidResult: JSONObject?): MouseState {
+            val available = hidResult?.optJSONObject("mouse")?.optJSONObject("outputs")?.optJSONArray("available")
+            val names = (0 until (available?.length() ?: 0)).map { available!!.optString(it) }
+            return MouseState(parseMouseMode(hidResult), switchable = "usb" in names && "usb_rel" in names)
+        }
+
+        /** Pure parse of the `result` object of `GET /api/hid`; null/unknown -> [MouseMode.ABSOLUTE]. */
+        fun parseMouseMode(hidResult: JSONObject?): MouseMode {
+            val mouse = hidResult?.optJSONObject("mouse") ?: return MouseMode.ABSOLUTE
+            if (mouse.has("absolute") && !mouse.isNull("absolute") && !mouse.optBoolean("absolute", true)) {
+                return MouseMode.RELATIVE
+            }
+            val active = mouse.optJSONObject("outputs")?.optString("active", "").orEmpty()
+            return if (active == "usb_rel") MouseMode.RELATIVE else MouseMode.ABSOLUTE
+        }
+
+        /** Live video route relative to the base URL; nginx proxies it to ustreamer next to `streamer/snapshot`. */
+        const val VIDEO_PATH = "streamer/stream"
+
+        /**
+         * True for the `video/h264` content type GL.iNet firmware sends on
+         * [VIDEO_PATH]. Parameters and case are ignored. Anything else (MJPEG's
+         * `multipart/x-mixed-replace`, an HTML error page, no header) means the
+         * caller should use snapshot polling instead.
+         */
+        fun isH264ContentType(contentType: String?): Boolean {
+            val base = contentType?.substringBefore(';')?.trim()?.lowercase() ?: return false
+            return base == "video/h264" || base == "video/x-h264"
+        }
+
         private const val STREAM_WS_HEARTBEAT_MS = 15_000L
         private const val STREAM_WS_PING_EVENT = """{"event_type":"ping","event":{}}"""
         private const val WS_OP_KEY: Byte = 1
         private const val WS_OP_MOUSE_BUTTON: Byte = 2
         private const val WS_OP_MOUSE_MOVE: Byte = 3
+        private const val WS_OP_MOUSE_RELATIVE: Byte = 4
         private const val WS_OP_MOUSE_WHEEL: Byte = 5
         private const val WS_BIN_MAX_NAME_BYTES = 32
         private const val PRINT_EVENT_DELAY_FLOOR_MS = 30L
@@ -1129,4 +1341,25 @@ object GlkvmTrust {
         }
         return ctx.socketFactory to tm
     }
+}
+
+/** Turns off Nagle's algorithm on every socket [delegate] creates. */
+private class NoDelaySocketFactory(
+    private val delegate: javax.net.SocketFactory,
+) : javax.net.SocketFactory() {
+    private fun Socket.noDelay() = apply { tcpNoDelay = true }
+
+    override fun createSocket(): Socket = delegate.createSocket().noDelay()
+
+    override fun createSocket(host: String, port: Int): Socket =
+        delegate.createSocket(host, port).noDelay()
+
+    override fun createSocket(host: String, port: Int, localHost: InetAddress, localPort: Int): Socket =
+        delegate.createSocket(host, port, localHost, localPort).noDelay()
+
+    override fun createSocket(host: InetAddress, port: Int): Socket =
+        delegate.createSocket(host, port).noDelay()
+
+    override fun createSocket(address: InetAddress, port: Int, localAddress: InetAddress, localPort: Int): Socket =
+        delegate.createSocket(address, port, localAddress, localPort).noDelay()
 }

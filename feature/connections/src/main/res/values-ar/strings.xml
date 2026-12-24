@@ -604,6 +604,11 @@
     <string name="connections_section_glkvm">إعدادات GLKVM</string>
     <string name="connections_field_glkvm_layout">أهداف تخطيط لوحة المفاتيح</string>
     <string name="connections_helper_glkvm">GLKVM (نظام PiKVM-style عبر HTTPS) — يعمل على لوحة مفاتيح الجهاز وفأرته الماديّتين مباشرة. يستخدم TLS بثقة أول استخدام، وتخطيط لوحة مفاتيح الجهاز هو ما يحدد الأحرف عند الكتابة. مرر عبر نفق SSH أو ملف تعريف WireGuard/Tailscale للوصول إليه من خارج الشبكة المحلية.</string>
+    <string name="connections_field_glkvm_mouse_mode">وضع الفأرة</string>
+    <string name="connections_glkvm_mouse_auto">تلقائي (اتباع الجهاز)</string>
+    <string name="connections_glkvm_mouse_absolute">مطلق</string>
+    <string name="connections_glkvm_mouse_relative">نسبي</string>
+    <string name="connections_helper_glkvm_mouse_mode">يناسب الوضع النسبي إعداد BIOS/UEFI ومثبّتات أنظمة التشغيل والأجهزة المستهدفة التي لا تدعم المؤشر المطلق. ينطبق التبديل فقط على الوحدات التي توفر مخرجَي الفأرة معًا.</string>
     <string name="connections_toggle_forward_x11">توجيه عرض X11</string>
     <string name="connections_helper_forward_x11">يمرر المنفذ البعيد 6010 إلى خادم X11 على هاتفك، ويشغل سطح مكتب X11 مثبتاً عند الحاجة، ويصدّر DISPLAY=localhost:10.0 في جلسة SSH.</string>
     <string name="connections_toggle_forward_pulseaudio">توجيه PulseAudio</string>

@@ -18,6 +18,8 @@
     <string name="rdp_cd_input_mode_direct">Direct touch mode (trackpad के लिए टैप करें)</string>
     <string name="rdp_cd_input_mode_touchscreen_on">Native touchscreen mode चालू (सीधे माउस के लिए टैप करें)</string>
     <string name="rdp_cd_trackpad_sensitivity">Trackpad संवेदनशीलता</string>
+    <string name="rdp_cd_mouse_mode_relative">Relative माउस चालू (absolute के लिए टैप करें)</string>
+    <string name="rdp_cd_mouse_mode_absolute">Absolute माउस चालू (relative के लिए टैप करें)</string>
     <string name="rdp_orientation_landscape_desc">Landscape लॉक (portrait पर स्विच करने के लिए टैप करें)</string>
     <string name="rdp_orientation_portrait_desc">Portrait लॉक (auto पर स्विच करने के लिए टैप करें)</string>
     <string name="rdp_orientation_auto_desc">Auto rotate (landscape पर स्विच करने के लिए टैप करें)</string>

@@ -604,6 +604,11 @@
     <string name="connections_section_glkvm">GLKVM সেটিংস</string>
     <string name="connections_field_glkvm_layout">লক্ষ্য কীবোর্ড লেআউট</string>
     <string name="connections_helper_glkvm">GLKVM (PiKVM-স্টাইল HTTPS KVM) — লক্ষ্য মেশিনের ফিজিক্যাল মাউস ও কীবোর্ড নিয়ন্ত্রণ করে। TLS ব্যবহার করে trust-on-first-use, এবং টাইপ করা অক্ষর নির্ধারণ করে লক্ষ্য মেশিনের কীবোর্ড লেআউট। SSH টানেল বা WireGuard/Tailscale প্রোফাইলের মাধ্যমে LAN-এর বাইরে থেকে পৌঁছান।</string>
+    <string name="connections_field_glkvm_mouse_mode">মাউস মোড</string>
+    <string name="connections_glkvm_mouse_auto">অটো (ডিভাইস অনুসরণ করুন)</string>
+    <string name="connections_glkvm_mouse_absolute">Absolute</string>
+    <string name="connections_glkvm_mouse_relative">Relative</string>
+    <string name="connections_helper_glkvm_mouse_mode">Relative মোড BIOS/UEFI সেটআপ, OS ইনস্টলার এবং absolute পয়েন্টিং ছাড়া লক্ষ্যের জন্য উপযুক্ত। সুইচ শুধু সেই ইউনিটে প্রযোজ্য যেগুলো দুটি মাউস আউটপুটই দেয়।</string>
     <string name="connections_toggle_forward_x11">X11 ডিসপ্লে ফরোয়ার্ড করুন</string>
     <string name="connections_helper_forward_x11">রিমোট পোর্ট 6010 আপনার ফোনের X11 সার্ভারে টানেল করে, প্রয়োজনে ইনস্টল করা X11 ডেস্কটপ চালু করে এবং SSH শেলে DISPLAY=localhost:10.0 এক্সপোর্ট করে।</string>
     <string name="connections_toggle_forward_pulseaudio">PulseAudio ফরোয়ার্ড করুন</string>

@@ -105,6 +105,29 @@ object GlkvmGeometry {
      */
     const val WHEEL_STEP = 3
 
+    /** kvmd relative-mouse delta range per event (`MouseDelta` is -127..127). */
+    const val RELATIVE_DELTA_MAX = 127
+
+    /**
+     * Split a relative move into kvmd-sized steps: each step stays within
+     * +/-[RELATIVE_DELTA_MAX] per axis and the steps sum to ([dx], [dy]). Both
+     * axes advance together so a diagonal drag stays roughly diagonal. Returns
+     * an empty list for a zero move.
+     */
+    fun splitRelativeDelta(dx: Int, dy: Int): List<Pair<Int, Int>> {
+        val steps = ArrayList<Pair<Int, Int>>()
+        var rx = dx
+        var ry = dy
+        while (rx != 0 || ry != 0) {
+            val sx = rx.coerceIn(-RELATIVE_DELTA_MAX, RELATIVE_DELTA_MAX)
+            val sy = ry.coerceIn(-RELATIVE_DELTA_MAX, RELATIVE_DELTA_MAX)
+            steps.add(sx to sy)
+            rx -= sx
+            ry -= sy
+        }
+        return steps
+    }
+
     /**
      * Max per-channel intensity (0..255) considered HDMI black in JPEG pillarbox bars.
      * Studio/limited-range HDMI video (BT.709 / YCbCr 16..235) encodes black at

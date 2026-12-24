@@ -155,6 +155,25 @@ fun dispatchDesktopGestureAction(
     }
 }
 
+internal enum class RemoteTwoFingerIntent { UNDECIDED, SCROLL, PINCH }
+
+/**
+ * What a two-finger gesture on an unzoomed view is, judged from how far the
+ * fingers have gone since they landed. Nothing until one measure passes
+ * [slopPx], so the wobble of a two-finger tap neither scrolls nor zooms.
+ * Leans toward pinch: with one finger held still the span changes by about
+ * as much as the centroid moves, and a parallel drag barely changes it.
+ */
+internal fun classifyRemoteTwoFingerIntent(
+    centroidTravelPx: Float,
+    spanChangePx: Float,
+    slopPx: Float,
+): RemoteTwoFingerIntent = when {
+    maxOf(centroidTravelPx, spanChangePx) <= slopPx -> RemoteTwoFingerIntent.UNDECIDED
+    spanChangePx >= 0.8f * centroidTravelPx -> RemoteTwoFingerIntent.PINCH
+    else -> RemoteTwoFingerIntent.SCROLL
+}
+
 fun resolveRemoteMultiFingerTapAction(
     isMouseDevice: Boolean,
     totalFingers: Int,
@@ -865,6 +884,8 @@ fun RemoteDesktopViewport(
     mouseGestures: DesktopMouseGestureConfig = DesktopMouseGestureConfig.DEFAULT,
     twoFingerScroll: Boolean = false,
     scrollWhenUnzoomed: Boolean = false,
+    /** Decide scroll or pinch once per two-finger gesture that starts unzoomed. */
+    lockTwoFingerIntent: Boolean = false,
     coverFill: Boolean = false,
     minZoom: Float = 1f,
     maxZoom: Float = DEFAULT_REMOTE_DESKTOP_MAX_ZOOM,
@@ -907,6 +928,7 @@ fun RemoteDesktopViewport(
     val currentMouseGestures by rememberUpdatedState(mouseGestures)
     val currentTwoFingerScroll by rememberUpdatedState(twoFingerScroll)
     val currentScrollWhenUnzoomed by rememberUpdatedState(scrollWhenUnzoomed)
+    val currentLockTwoFingerIntent by rememberUpdatedState(lockTwoFingerIntent)
     val currentHeldButton by rememberUpdatedState(heldButton)
     val currentShouldReclaimFocus by rememberUpdatedState(shouldReclaimHardwareKeyFocusOnTap)
     val currentOnPointerActivated by rememberUpdatedState(onPointerActivated)
@@ -1031,6 +1053,13 @@ fun RemoteDesktopViewport(
                     // A new touch stops a running fling, as on a trackpad.
                     flingJob?.cancel()
                     flingJob = null
+                    // A locked gesture that starts unzoomed is a scroll or a pinch for
+                    // its whole length. Judged frame by frame, finger jitter zooms in
+                    // slightly and that stops the scrolling.
+                    val lockIntent = currentLockTwoFingerIntent && state.zoom <= 1.01f
+                    var twoFingerIntent = RemoteTwoFingerIntent.UNDECIDED
+                    var intentStartCentroid = Offset.Zero
+                    var intentStartSpan = 0f
                     var scrolledThisGesture = false
                     var totalMovement = 0f
                     var twoFingerMovement = 0f
@@ -1155,6 +1184,11 @@ fun RemoteDesktopViewport(
                                 (it.position - centroid).getDistance()
                             }.average().toFloat()
 
+                            if (!gestureStarted || count != prevCount) {
+                                intentStartCentroid = centroid
+                                intentStartSpan = span
+                            }
+
                             if (gestureStarted && count == prevCount) {
                                 val dx = centroid.x - prevCentroid.x
                                 val dy = centroid.y - prevCentroid.y
@@ -1168,7 +1202,23 @@ fun RemoteDesktopViewport(
                                         viewportTransformed = true
                                     }
                                 } else {
-                                    val pinching = spanDelta > 2f && spanDelta >= abs(dx) + abs(dy)
+                                    if (lockIntent && twoFingerIntent == RemoteTwoFingerIntent.UNDECIDED) {
+                                        twoFingerIntent = classifyRemoteTwoFingerIntent(
+                                            centroidTravelPx = (centroid - intentStartCentroid).getDistance(),
+                                            spanChangePx = abs(span - intentStartSpan),
+                                            slopPx = touchSlopPx,
+                                        )
+                                    }
+                                    val pinching = if (lockIntent) {
+                                        twoFingerIntent == RemoteTwoFingerIntent.PINCH
+                                    } else {
+                                        spanDelta > 2f && spanDelta >= abs(dx) + abs(dy)
+                                    }
+                                    val scrolling = if (lockIntent) {
+                                        twoFingerIntent == RemoteTwoFingerIntent.SCROLL
+                                    } else {
+                                        currentTwoFingerScroll || (currentScrollWhenUnzoomed && state.zoom <= 1.01f)
+                                    }
                                     if (pinching && prevSpan > 0f && span > 0f) {
                                         viewportTransformed = true
                                         state.applyTransform(
@@ -1188,7 +1238,7 @@ fun RemoteDesktopViewport(
                                                 maxZoom = currentMaxZoom,
                                             ),
                                         )
-                                    } else if (currentTwoFingerScroll || (currentScrollWhenUnzoomed && state.zoom <= 1.01f)) {
+                                    } else if (scrolling) {
                                         if (!scrolledThisGesture && !isMouseDevice && inputMode != "TOUCHPAD") {
                                             // The remote scrolls whatever is under its pointer, so
                                             // put it under the fingers first — as the hardware wheel
@@ -1213,7 +1263,7 @@ fun RemoteDesktopViewport(
                                         )
                                         scrolledThisGesture = true
                                         sendWheelNotches(notches, currentOnScrollUp, currentOnScrollDown)
-                                    } else if (state.zoom > 1f) {
+                                    } else if (!lockIntent && state.zoom > 1f) {
                                         viewportTransformed = true
                                         state.applyTransform(
                                             applyRemoteViewportPan(

@@ -185,18 +185,19 @@ copy_abis extracted-terminal "$JNI_TERMINAL_DIR"
 unzip -o rcbridge.aar "classes.jar" -d extracted
 cp extracted/classes.jar "$AAR_DIR/rcbridge-bindings.jar"
 
-# Strip DWARF debug info from the packaged Go libraries (#762). gomobile has
-# no strip option and AGP's strip pass only covers libraries it builds
-# itself, so the debug sections would otherwise ride into every APK —
-# ~25 MB compressed on arm64. --strip-debug keeps symtab/dynsym (backtraces
-# still resolve names) and the Go runtime's .gopclntab, which lives in
-# .text/.data, so panic traces are unaffected.
+# Strip DWARF debug info and unneeded static symbol tables (.symtab/.strtab)
+# from the packaged Go libraries (#762, #834). gomobile has no strip option and
+# AGP's default strip pass only runs --strip-debug, leaving ~7.9 MB of static
+# .symtab/.strtab on disk (~1.6 MB compressed) even on the terminal library.
+# --strip-unneeded keeps .dynsym (JNI exports) and the Go runtime's .gopclntab
+# (in .data.rel.ro/.rodata), so gomobile calls and Go panic backtraces are
+# unaffected.
 LLVM_STRIP="$ANDROID_NDK_HOME/toolchains/llvm/prebuilt/linux-x86_64/bin/llvm-strip"
 if [ -x "$LLVM_STRIP" ]; then
     for lib in "$JNI_DIR"/*/libgojni.so "$JNI_TERMINAL_DIR"/*/libgojni.so; do
         [ -f "$lib" ] || continue
         before=$(stat -c %s "$lib")
-        "$LLVM_STRIP" --strip-debug "$lib"
+        "$LLVM_STRIP" --strip-unneeded "$lib"
         echo "stripped $(basename "$(dirname "$lib")")/libgojni.so: $before -> $(stat -c %s "$lib") bytes"
     done
 else

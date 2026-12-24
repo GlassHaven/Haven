@@ -47,6 +47,7 @@ enum class AttachOption {
 fun AttachOptionsSheet(
     onDismiss: () -> Unit,
     onSelect: (AttachOption) -> Unit,
+    ocrAvailable: Boolean = true,
 ) {
     ModalBottomSheet(
         onDismissRequest = onDismiss,
@@ -83,18 +84,20 @@ fun AttachOptionsSheet(
                 description = R.string.terminal_attach_scan_gallery_desc,
                 onClick = { onSelect(AttachOption.SCAN_GALLERY) },
             )
-            SheetRow(
-                icon = Icons.Filled.PhotoCamera,
-                label = R.string.terminal_attach_ocr_camera,
-                description = R.string.terminal_attach_ocr_camera_desc,
-                onClick = { onSelect(AttachOption.OCR_CAMERA) },
-            )
-            SheetRow(
-                icon = Icons.Filled.TextFields,
-                label = R.string.terminal_attach_ocr_gallery,
-                description = R.string.terminal_attach_ocr_gallery_desc,
-                onClick = { onSelect(AttachOption.OCR_GALLERY) },
-            )
+            if (ocrAvailable) {
+                SheetRow(
+                    icon = Icons.Filled.PhotoCamera,
+                    label = R.string.terminal_attach_ocr_camera,
+                    description = R.string.terminal_attach_ocr_camera_desc,
+                    onClick = { onSelect(AttachOption.OCR_CAMERA) },
+                )
+                SheetRow(
+                    icon = Icons.Filled.TextFields,
+                    label = R.string.terminal_attach_ocr_gallery,
+                    description = R.string.terminal_attach_ocr_gallery_desc,
+                    onClick = { onSelect(AttachOption.OCR_GALLERY) },
+                )
+            }
         }
     }
 }

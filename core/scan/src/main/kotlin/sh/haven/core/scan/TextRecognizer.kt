@@ -499,7 +499,13 @@ internal class PerceptualLineCache(
 @Singleton
 class DefaultOcrEngineFactory @Inject constructor() : TextRecognizer.OcrEngineFactory {
     override fun create(detModel: File, recModel: File): TextRecognizer.OcrEngine {
-        val env = OrtEnvironment.getEnvironment()
+        val env = try {
+            OrtEnvironment.getEnvironment()
+        } catch (e: UnsatisfiedLinkError) {
+            throw TrainedDataException("On-device RapidOCR is not included in this build variant.", e)
+        } catch (e: NoClassDefFoundError) {
+            throw TrainedDataException("On-device RapidOCR is not included in this build variant.", e)
+        }
         val opts = OrtSession.SessionOptions().apply {
             setIntraOpNumThreads(4)
             setOptimizationLevel(OrtSession.SessionOptions.OptLevel.ALL_OPT)

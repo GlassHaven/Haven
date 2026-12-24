@@ -46,7 +46,19 @@ class NativeFeaturesTest {
         assertFalse("spice", f.spice)
         assertFalse("ffmpeg", f.ffmpeg)
         assertFalse("wayland", f.wayland)
+        assertFalse("ocr", f.ocr)
         assertFalse("anyDesktop", f.anyDesktop)
+    }
+
+    @Test
+    fun `ocr requires both onnxruntime and its jni bridge`() {
+        assertFalse(features().ocr)
+
+        ship("libonnxruntime.so")
+        assertFalse(features().ocr)
+
+        ship("libonnxruntime4j_jni.so")
+        assertTrue(features().ocr)
     }
 
     /**

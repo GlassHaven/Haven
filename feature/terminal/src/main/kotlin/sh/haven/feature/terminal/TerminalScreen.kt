@@ -1054,9 +1054,11 @@ fun TerminalScreen(
         )
     }
 
+    val ocrAvailable = remember(context) { sh.haven.core.data.NativeFeatures(context).ocr }
     if (attachSheetVisible) {
         sh.haven.feature.terminal.attach.AttachOptionsSheet(
             onDismiss = { attachSheetVisible = false },
+            ocrAvailable = ocrAvailable,
             onSelect = { option ->
                 attachSheetVisible = false
                 when (option) {

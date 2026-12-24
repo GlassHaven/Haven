@@ -100,4 +100,11 @@ class NativeFeatures(private val context: Context) {
             "libuml-passt.so",
             "libuml-net.so",
         )
+
+    /**
+     * On-device RapidOCR — both ONNX Runtime and its JNI bridge
+     * (`libonnxruntime.so` + `libonnxruntime4j_jni.so`), omitted on the
+     * `terminal` flavour (#834).
+     */
+    val ocr: Boolean get() = has("libonnxruntime.so", "libonnxruntime4j_jni.so")
 }

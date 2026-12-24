@@ -136,6 +136,11 @@ android {
             // dom jars; drop the duplicates so the APK merge doesn't conflict.
             excludes += "/META-INF/DEPENDENCIES"
             excludes += "/META-INF/{LICENSE,LICENSE.txt,NOTICE,NOTICE.txt}"
+            // #834: jcodings (transitive from sora-editor-textmate) bundles 42
+            // Ruby String#encode Transcoder_*.bin tables (~1.14 MB compressed /
+            // ~2.68 MB uncompressed). Joni/TM4E only use encoding character
+            // classes and Unicode/CaseFold tables, never org.jcodings.transcode.
+            excludes += "/tables/Transcoder_*.bin"
         }
         jniLibs {
             useLegacyPackaging = true
@@ -213,8 +218,11 @@ androidComponents {
             "**/libvirgl_test_server.so",
             "**/libxwayland_wrapper.so",
             "**/libbenchmark_gles.so",
-            // Media conversion, preview and streaming. libc++_shared.so is
-            // NOT here — other native modules link against it too.
+            // Media conversion, preview and streaming. None of the native
+            // libraries kept in terminal or storage link against libc++_shared.so
+            // (verified with llvm-readelf -d across all 15 libraries; only
+            // FFmpeg/x265 in :core:ffmpeg pulls it in, #834).
+            "**/libc++_shared.so",
             "**/libffmpeg.so",
             "**/libffprobe.so",
             "**/libavcodec.so",
@@ -232,6 +240,103 @@ androidComponents {
             "**/libuml-passt.so",
             "**/libuml-net.so",
         )
+        if (features == "terminal") {
+            variant.packaging.jniLibs.excludes.addAll(
+                // #834: On-device RapidOCR + ONNX Runtime (~28.2 MB APK with
+                // models; NativeFeatures.ocr hides terminal attach OCR rows).
+                "**/libonnxruntime.so",
+                "**/libonnxruntime4j_jni.so",
+                // #834: Foreign-arch qemu-user loaders (~2.9 MB APK / 14 MB
+                // disk; ProotManager.qemuLoaderAvailable hides foreign-arch
+                // distros while native-ABI PRoot distros continue to work).
+                "**/libqemu_x86_64.so",
+                "**/libqemu_aarch64.so",
+                "**/libqemu_arm.so",
+            )
+        }
+    }
+
+    onVariants { variant ->
+        val abi = variant.productFlavors.firstOrNull { it.first == "abi" }?.second
+        val features = variant.productFlavors.firstOrNull { it.first == "features" }?.second
+        val buildType = variant.buildType
+        val capName = variant.name.replaceFirstChar { it.uppercase() }
+        val sdkDirProvider = sdkComponents.sdkDirectory
+
+        if (features == "terminal" || features == "storage") {
+            val isTerminal = features == "terminal"
+            val keepUsbAbi = when (abi) {
+                "arm64" -> "arm64-v8a"
+                "x64" -> "x86_64"
+                "armv7" -> "armeabi-v7a"
+                else -> null
+            }
+            tasks.matching { it.name == "merge${capName}Assets" }.configureEach {
+                doLast {
+                    val dropDirs = buildList {
+                        // Orphaned :core:wayland and VM build assets whose native
+                        // runtimes are excluded from terminal and storage (#834).
+                        add("xkb")
+                        add("wayvnc-shim")
+                        add("wayvnc-build")
+                        add("mesa-venus-fix")
+                        add("qemu11-build")
+                        if (isTerminal) {
+                            add("rapidocr")
+                        }
+                    }
+                    outputs.files.files.filter { it.isDirectory }.forEach { outRoot ->
+                        dropDirs.forEach { rel ->
+                            File(outRoot, rel).takeIf { it.exists() }?.deleteRecursively()
+                        }
+                        if (isTerminal && keepUsbAbi != null) {
+                            File(outRoot, "haven-usb").listFiles()?.forEach { child ->
+                                if (child.isDirectory && child.name != keepUsbAbi) {
+                                    child.deleteRecursively()
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+
+        if (buildType == "release") {
+            // #834: AGP's default strip pass runs llvm-strip --strip-debug,
+            // leaving static .symtab/.strtab sections intact in libc++_shared.so,
+            // libjni_cb_term.so, libhaven-oci.so, libhaven-shizuku.so, and
+            // libgojni.so (~5.7 MB compressed / ~22.5 MB extracted on arm64).
+            // --strip-unneeded drops unneeded static symbols while keeping
+            // .dynsym (JNI/dlopen) and Go's .gopclntab (panic stack traces).
+            tasks.matching { it.name == "strip${capName}DebugSymbols" }.configureEach {
+                doLast {
+                    val sdkRoot = sdkDirProvider.orNull?.asFile ?: return@doLast
+                    val llvmStrip = File(sdkRoot, "ndk")
+                        .listFiles()
+                        ?.sortedBy { it.name }
+                        ?.asReversed()
+                        ?.firstNotNullOfOrNull { ndk ->
+                            File(ndk, "toolchains/llvm/prebuilt")
+                                .listFiles()
+                                ?.firstNotNullOfOrNull { host ->
+                                    File(host, "bin/llvm-strip").takeIf { it.canExecute() }
+                                }
+                        } ?: return@doLast
+                    val skipNames = setOf("libvmlinux.so", "libproot_loader.so")
+                    outputs.files.files.forEach { root ->
+                        root.walkTopDown()
+                            .filter { it.isFile && it.extension == "so" && it.name !in skipNames }
+                            .forEach { soFile ->
+                                ProcessBuilder(
+                                    llvmStrip.absolutePath,
+                                    "--strip-unneeded",
+                                    soFile.absolutePath,
+                                ).start().waitFor()
+                            }
+                    }
+                }
+            }
+        }
     }
 
     onVariants { variant ->

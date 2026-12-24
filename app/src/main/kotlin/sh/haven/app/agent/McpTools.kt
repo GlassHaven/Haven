@@ -1868,6 +1868,7 @@ class McpTools private constructor(
             if (sh.haven.core.wayland.WaylandBridge.available) put("wayland")
             if (native.ffmpeg) put("ffmpeg")
             if (native.uml) put("uml")
+            if (native.ocr) put("ocr")
         })
         // #469: when the labwc lib failed to load, surface WHY over MCP —
         // the logcat line rotates out long before anyone asks, and reading

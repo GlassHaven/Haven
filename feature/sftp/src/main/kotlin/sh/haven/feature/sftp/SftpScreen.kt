@@ -75,7 +75,6 @@ import androidx.compose.material.icons.filled.Security
 import androidx.compose.material.icons.filled.Check
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.RadioButtonUnchecked
-import androidx.compose.material.icons.filled.SelectAll
 import androidx.compose.material.icons.filled.Person
 import androidx.compose.material3.Checkbox
 import androidx.compose.material3.CircularProgressIndicator
@@ -107,6 +106,7 @@ import androidx.compose.material3.RadioButton
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.exclude
 import androidx.compose.foundation.layout.ime
+import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.ScaffoldDefaults
 import androidx.compose.material3.SnackbarHost
@@ -114,6 +114,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Tab
 import androidx.compose.material3.Text
 import androidx.compose.material3.TopAppBar
+import androidx.compose.material3.TopAppBarDefaults
 import androidx.compose.material3.Slider
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -3200,45 +3201,83 @@ private fun SelectionTopBar(
     supportsOwnership: Boolean,
 ) {
     var confirmDelete by remember { mutableStateOf(false) }
-    TopAppBar(
-        title = { Text(stringResource(R.string.sftp_selection_count, count)) },
-        navigationIcon = {
-            IconButton(onClick = onClear) {
-                Icon(Icons.Filled.Close, stringResource(R.string.sftp_selection_clear))
-            }
-        },
-        actions = {
-            if (count < totalVisible) {
-                IconButton(onClick = onSelectAll) {
-                    Icon(Icons.Filled.SelectAll, stringResource(R.string.sftp_selection_select_all))
+    Surface(
+        color = TopAppBarDefaults.topAppBarColors().containerColor,
+        contentColor = MaterialTheme.colorScheme.onSurface,
+        modifier = Modifier.fillMaxWidth(),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .windowInsetsPadding(TopAppBarDefaults.windowInsets),
+        ) {
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp)
+                    .padding(start = 4.dp, end = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onClear) {
+                    Icon(Icons.Filled.Close, stringResource(R.string.sftp_selection_clear))
+                }
+                Text(
+                    text = stringResource(R.string.sftp_selection_count, count),
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(horizontal = 4.dp),
+                )
+                if (count < totalVisible) {
+                    TextButton(onClick = onSelectAll) {
+                        Text(
+                            text = stringResource(R.string.sftp_selection_select_all),
+                            maxLines = 1,
+                        )
+                    }
                 }
             }
-            IconButton(onClick = onCopy) {
-                Icon(Icons.Filled.FileCopy, stringResource(R.string.common_copy))
-            }
-            IconButton(onClick = onCut) {
-                Icon(Icons.Filled.ContentCut, stringResource(R.string.sftp_cut))
-            }
-            // #962: batch download — one document per selected file into the
-            // directory the picker returns.
-            IconButton(onClick = onDownload) {
-                Icon(Icons.Filled.Download, stringResource(R.string.sftp_download))
-            }
-            if (supportsPermissions) {
-                IconButton(onClick = onPermissions) {
-                    Icon(Icons.Filled.Security, stringResource(R.string.sftp_permissions))
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(48.dp)
+                    .padding(horizontal = 8.dp),
+                horizontalArrangement = Arrangement.SpaceEvenly,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                IconButton(onClick = onCopy) {
+                    Icon(Icons.Filled.FileCopy, stringResource(R.string.common_copy))
+                }
+                IconButton(onClick = onCut) {
+                    Icon(Icons.Filled.ContentCut, stringResource(R.string.sftp_cut))
+                }
+                // #962: batch download — one document per selected file into the
+                // directory the picker returns.
+                IconButton(onClick = onDownload) {
+                    Icon(Icons.Filled.Download, stringResource(R.string.sftp_download))
+                }
+                if (supportsPermissions) {
+                    IconButton(onClick = onPermissions) {
+                        Icon(Icons.Filled.Security, stringResource(R.string.sftp_permissions))
+                    }
+                }
+                if (supportsOwnership) {
+                    IconButton(onClick = onOwnership) {
+                        Icon(Icons.Filled.Person, stringResource(R.string.sftp_ownership))
+                    }
+                }
+                IconButton(onClick = { confirmDelete = true }) {
+                    Icon(
+                        Icons.Filled.Delete,
+                        stringResource(R.string.common_delete),
+                        tint = MaterialTheme.colorScheme.error,
+                    )
                 }
             }
-            if (supportsOwnership) {
-                IconButton(onClick = onOwnership) {
-                    Icon(Icons.Filled.Person, stringResource(R.string.sftp_ownership))
-                }
-            }
-            IconButton(onClick = { confirmDelete = true }) {
-                Icon(Icons.Filled.Delete, stringResource(R.string.common_delete))
-            }
-        },
-    )
+        }
+    }
     if (confirmDelete) {
         AlertDialog(
             onDismissRequest = { confirmDelete = false },

@@ -1,0 +1,2 @@
+- Fix passwordless `sudo`/`su` for the default Sway/nested-Wayland guest user (`haven` at `/root`): nested sessions now provision the guest user fully instead of only adding passwd/group entries (#1010, thanks ich0x).
+- Fix the file-browser selection bar wrapping the selected-item count vertically on narrow screens: it now uses a two-row layout.

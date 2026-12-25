@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.46
+
+- Fix the default Sway and nested-Wayland guest user (`haven` at `/root`) having no working passwordless `sudo` or `su`: `launchNestedWayland` now provisions the guest user through `ProotManager.provisionGuestUser` (writing `/etc/sudoers.d/haven`, `/etc/shadow`, `/etc/pam.d/su`, and the `S_ISUID` bits on `su`/`sudo`) instead of only appending `/etc/passwd` and `/etc/group` entries, so `sudo` and `su` work in nested Sway, Hyprland, Niri, and Cage sessions with no Guest user configured (#1010, thanks ich0x).
+- Fix the file-browser selection bar wrapping the selected-item count vertically on narrow screens: the bar now uses a two-row layout so the count and actions no longer collide.
+
 ## v6.0.45
 
 - Fix USB/IP export crashing release builds (`ClassCastException` in `usbfs-urb-reap`) by keeping `com.sun.jna.Library` and `com.sun.jna.Callback` interfaces and their members through R8 in `app/proguard-rules.pro` (covering `UsbfsUrbDispatcher$LibC` and `UsbfsIsoStreamer$LibC`), escaping `$` in `scripts/check-r8-kept-classes.sh`, and adding both interfaces to `scripts/r8-must-keep-classes.txt` (#1009, thanks btolfa).

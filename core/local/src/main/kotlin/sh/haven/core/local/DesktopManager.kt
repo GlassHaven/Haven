@@ -844,9 +844,10 @@ class DesktopManager @Inject constructor(
     ): String {
         val instance = _desktops.value[de]
             ?: throw IllegalStateException("Desktop '${de.spec.id}' is not running")
-        val configuredUser = prootManager.ensureGuestUser(prootManager.activeRootfsDir, prootManager.activeDistroId)
+        val rootfsDir = prootManager.activeRootfsDir
+        val configuredUser = prootManager.ensureGuestUser(rootfsDir, prootManager.activeDistroId)
         val guestUser = when (de.spec.launch) {
-            is LaunchSpec.NestedWayland -> resolveNestedWaylandUser(configuredUser)
+            is LaunchSpec.NestedWayland -> ensureNestedWaylandUser(rootfsDir, configuredUser)
             else -> configuredUser
         }
         // Default: force software GL so GPU-less GL apps (KiCad/eeschema) don't
@@ -1245,7 +1246,8 @@ class DesktopManager @Inject constructor(
         val rootfsDir = prootManager.activeRootfsDir
         prootManager.applyResolvConf(rootfsDir)
         File(rootfsDir, "root").mkdirs()
-        val guestUser = resolveNestedWaylandUser(
+        val guestUser = ensureNestedWaylandUser(
+            rootfsDir,
             prootManager.ensureGuestUser(rootfsDir, prootManager.activeDistroId),
         )
         File(rootfsDir, guestUser.home.trimStart('/')).mkdirs()
@@ -2323,6 +2325,24 @@ internal fun resolveNestedWaylandUser(
             home = "/root",
         )
     }
+
+/**
+ * Resolve the nested-Wayland guest identity and provision passwordless `sudo`,
+ * unlocked `shadow`, PAM `su`, and `S_ISUID` bits on `su`/`sudo` when default
+ * root mode synthesizes the uid-1000 `haven` user (discussion #1010).
+ */
+internal fun ensureNestedWaylandUser(
+    rootfsDir: File,
+    configuredUser: ProotManager.GuestUserSpec,
+): ProotManager.GuestUserSpec {
+    val resolved = resolveNestedWaylandUser(configuredUser)
+    if (!configuredUser.isRoot || !rootfsDir.isDirectory) return resolved
+    return ProotManager.provisionGuestUser(
+        rootfsDir = rootfsDir,
+        rawUsername = resolved.username,
+        homeOverride = resolved.home,
+    )
+}
 
 /**
  * True when [command] is a non-compound invocation of Firefox / LibreWolf (#812, #827).

@@ -6583,7 +6583,11 @@ chmod +x /root/.vnc/xstartup""")
          * Pure file manipulation on the host side — no guest process spawn required
          * and safe to call before every PRoot launch.
          */
-        fun provisionGuestUser(rootfsDir: File, rawUsername: String): GuestUserSpec {
+        fun provisionGuestUser(
+            rootfsDir: File,
+            rawUsername: String,
+            homeOverride: String? = null,
+        ): GuestUserSpec {
             if (!rootfsDir.isDirectory) return GuestUserSpec.ROOT
             ensureAptSandboxConfig(rootfsDir)
             val username = sanitizeGuestUsername(rawUsername)
@@ -6591,7 +6595,12 @@ chmod +x /root/.vnc/xstartup""")
 
             val uid = 1000
             val gid = 1000
-            val homeRel = "home/$username"
+            val normalizedOverride = homeOverride
+                ?.trim()
+                ?.trimStart('/')
+                ?.trimEnd('/')
+                ?.takeIf { it.isNotEmpty() }
+            val homeRel = normalizedOverride ?: "home/$username"
             val homeGuest = "/$homeRel"
             val homeDir = File(rootfsDir, homeRel).apply { mkdirs() }
 
@@ -6601,11 +6610,13 @@ chmod +x /root/.vnc/xstartup""")
             // installed after the user's home was created (e.g. Sway after Xfce4) still
             // populate their default config (#827).
             val rootHome = File(rootfsDir, "root")
-            for (sub in listOf(".config", ".vnc")) {
-                val src = File(rootHome, sub)
-                val dst = File(homeDir, sub)
-                if (src.exists()) {
-                    runCatching { copyMissingRecursively(src, dst) }
+            if (homeRel != "root") {
+                for (sub in listOf(".config", ".vnc")) {
+                    val src = File(rootHome, sub)
+                    val dst = File(homeDir, sub)
+                    if (src.exists()) {
+                        runCatching { copyMissingRecursively(src, dst) }
+                    }
                 }
             }
 

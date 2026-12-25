@@ -150,6 +150,40 @@ class DesktopInstalledMarkerTest {
     }
 
     @Test
+    fun `ensureNestedWaylandUser provisions passwordless sudo, shadow, and PAM su for synthesized haven user (discussion #1010)`() {
+        val rootfs = tmp.newFolder("rootfs-nested-wayland-default-root")
+        File(rootfs, "etc/pam.d").mkdirs()
+        File(rootfs, "etc/passwd").writeText("root:x:0:0:root:/root:/bin/bash\n")
+        File(rootfs, "etc/group").writeText("root:x:0:\n")
+        File(rootfs, "etc/shadow").writeText("root:*:19000:0:99999:7:::\n")
+        File(rootfs, "etc/pam.d/su").writeText("auth       sufficient pam_rootok.so\n@include common-auth\n")
+        File(rootfs, "bin").mkdirs()
+        File(rootfs, "bin/bash").writeText("#!/bin/sh\n")
+        File(rootfs, "root/.config/sway").apply { mkdirs() }
+        File(rootfs, "root/.config/sway/config").writeText("output HEADLESS-1 enable\n")
+
+        val spec = ensureNestedWaylandUser(rootfs, ProotManager.GuestUserSpec.ROOT)
+        assertFalse(spec.isRoot)
+        assertEquals("haven", spec.username)
+        assertEquals(1000, spec.uid)
+        assertEquals(1000, spec.gid)
+        assertEquals("/root", spec.home)
+
+        val passwd = File(rootfs, "etc/passwd").readText()
+        assertTrue(passwd.contains("haven:x:1000:1000:Haven user:/root:/bin/bash"))
+        assertTrue(File(rootfs, "etc/group").readText().contains("haven:x:1000:"))
+        val shadow = File(rootfs, "etc/shadow").readText()
+        assertTrue(shadow.contains("haven::19000:0:99999:7:::"))
+        assertTrue(shadow.contains("root::19000:0:99999:7:::"))
+        val sudoers = File(rootfs, "etc/sudoers.d/haven")
+        assertTrue("synthesized haven user must get /etc/sudoers.d/haven", sudoers.isFile)
+        assertEquals("haven ALL=(ALL:ALL) NOPASSWD: ALL\n", sudoers.readText())
+        assertTrue(File(rootfs, "etc/pam.d/su").readText().contains("pam_permit.so"))
+        assertEquals("output HEADLESS-1 enable\n", File(rootfs, "root/.config/sway/config").readText())
+        assertFalse("default-root Sway must keep /root home instead of creating /home/haven", File(rootfs, "home/haven").exists())
+    }
+
+    @Test
     fun `isRootfsComplete rejects truncated APT rootfs missing dpkg cputable (#721)`() {
         val rootfs = tmp.newFolder("rootfs-truncated-apt")
         File(rootfs, "bin").mkdirs()

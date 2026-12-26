@@ -19,6 +19,7 @@
     <string name="preview_markdown_alert_warning">警告</string>
     <string name="preview_markdown_alert_caution">注意</string>
     <string name="preview_video_close">プレーヤーを閉じる</string>
+    <string name="preview_video_tracks">トラック</string>
     <string name="preview_video_hls_badge">FFmpeg HLS</string>
     <string name="preview_video_loading">メディアを読み込み中…</string>
     <string name="preview_video_preparing_hls">非対応形式のため FFmpeg ストリームを開始しています…</string>

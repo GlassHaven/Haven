@@ -19,6 +19,7 @@
     <string name="preview_markdown_alert_warning">चेतावनी</string>
     <string name="preview_markdown_alert_caution">सावधान</string>
     <string name="preview_video_close">प्लेयर बंद करें</string>
+    <string name="preview_video_tracks">ट्रैक</string>
     <string name="preview_video_hls_badge">FFmpeg HLS</string>
     <string name="preview_video_loading">मीडिया लोड हो रहा है…</string>
     <string name="preview_video_preparing_hls">असमर्थित फ़ॉर्मैट, FFmpeg स्ट्रीम शुरू हो रही है…</string>

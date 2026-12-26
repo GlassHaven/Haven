@@ -19,6 +19,7 @@
     <string name="preview_markdown_alert_warning">경고</string>
     <string name="preview_markdown_alert_caution">주의</string>
     <string name="preview_video_close">플레이어 닫기</string>
+    <string name="preview_video_tracks">트랙</string>
     <string name="preview_video_hls_badge">FFmpeg HLS</string>
     <string name="preview_video_loading">미디어 불러오는 중…</string>
     <string name="preview_video_preparing_hls">지원되지 않는 형식입니다. FFmpeg 스트림 시작 중…</string>

@@ -33673,6 +33673,25 @@
      }
     },
     {
+     "name": "preview_video_tracks",
+     "en": "Tracks",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "المسارات",
+      "bn": "ট্র্যাকসমূহ",
+      "de": "Spuren",
+      "es": "Pistas",
+      "fr": "Pistes",
+      "hi": "ट्रैक",
+      "ja": "トラック",
+      "ko": "트랙",
+      "pt": "Faixas",
+      "ru": "Треки",
+      "zh": "音轨"
+     }
+    },
+    {
      "name": "preview_video_hls_badge",
      "en": "FFmpeg HLS",
      "comment": "",

@@ -19,6 +19,7 @@
     <string name="preview_markdown_alert_warning">警告</string>
     <string name="preview_markdown_alert_caution">当心</string>
     <string name="preview_video_close">关闭播放器</string>
+    <string name="preview_video_tracks">音轨</string>
     <string name="preview_video_hls_badge">FFmpeg HLS</string>
     <string name="preview_video_loading">正在加载媒体…</string>
     <string name="preview_video_preparing_hls">格式不支持，正在启动 FFmpeg 流…</string>

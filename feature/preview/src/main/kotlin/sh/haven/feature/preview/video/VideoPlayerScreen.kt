@@ -22,6 +22,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
 import androidx.compose.material.icons.automirrored.filled.OpenInNew
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Button
@@ -43,14 +44,17 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.media3.common.C
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.ui.PlayerControlView
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.TrackSelectionDialogBuilder
 import sh.haven.core.ui.ExternalDisplayToggle
 import sh.haven.feature.preview.R
 
@@ -142,6 +146,7 @@ private fun VideoPlayerScreenContent(
     modifier: Modifier = Modifier,
 ) {
     val currentOnSnapshot by rememberUpdatedState(onPlaybackSnapshot)
+    val context = LocalContext.current
     var remoteControlsVisible by remember { mutableStateOf(true) }
 
     // Pause phone-only playback when navigating away to another tab, while
@@ -285,6 +290,7 @@ private fun VideoPlayerScreenContent(
             // readable over bright frames. Hidden when the user blanks the
             // phone screen during TV projection.
             if (showTopBar) {
+                val tracksLabel = stringResource(R.string.preview_video_tracks)
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -332,6 +338,23 @@ private fun VideoPlayerScreenContent(
                         ExternalDisplayToggle(
                             active = isProjecting,
                             onToggle = { session.toggleExternalDisplay() },
+                        )
+                    }
+                    // Explicit track picker: the default controller tune
+                    // button does not always surface, so subtitle/audio
+                    // selection must not depend on it (#961).
+                    IconButton(onClick = {
+                        TrackSelectionDialogBuilder(
+                            context,
+                            tracksLabel,
+                            session.player,
+                            C.TRACK_TYPE_TEXT,
+                        ).build().show()
+                    }) {
+                        Icon(
+                            imageVector = Icons.Filled.Tune,
+                            contentDescription = tracksLabel,
+                            tint = Color.White,
                         )
                     }
                     if (onOpenWith != null) {

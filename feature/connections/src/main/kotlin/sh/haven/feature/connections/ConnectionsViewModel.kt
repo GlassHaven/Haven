@@ -5384,7 +5384,7 @@ class ConnectionsViewModel @Inject constructor(
     ): SshConnection = withContext(Dispatchers.IO) {
         val engineProfile = resolveEffectiveEngineProfile(profile)
         val effectiveConfig = if (engineProfile.sshOptions != profile.sshOptions) {
-            config.copy(sshOptions = ConnectionConfig.parseSshOptions(engineProfile.sshOptions))
+            config.copy(sshOptions = effectiveSshOptions(engineProfile.sshOptions))
         } else {
             config
         }
@@ -5475,6 +5475,7 @@ class ConnectionsViewModel @Inject constructor(
                         profile, authMethod, agentIdentitiesFor(profile),
                         username = effectiveUsername,
                         reconnectPolicy = profile.reconnectPolicy,
+                        sshOptions = effectiveSshOptions(profile.sshOptions),
                     )
                     bootstrapMoshEtSsh(profile, password, config, verboseLogger, interactive = true)
                 }
@@ -5623,6 +5624,7 @@ class ConnectionsViewModel @Inject constructor(
                         profile, authMethod, agentIdentitiesFor(profile),
                         username = effectiveUsername,
                         reconnectPolicy = profile.reconnectPolicy,
+                        sshOptions = effectiveSshOptions(profile.sshOptions),
                     )
                     bootstrapMoshEtSsh(profile, password, config, verboseLogger, interactive = true)
                 }
@@ -8086,7 +8088,10 @@ class ConnectionsViewModel @Inject constructor(
         try {
             val client = withContext(Dispatchers.IO) {
                 val authMethod = resolveAuthMethods(profile, password)
-                val config = moshEtBootstrapConfig(profile, authMethod, agentIdentitiesFor(profile))
+                val config = moshEtBootstrapConfig(
+                    profile, authMethod, agentIdentitiesFor(profile),
+                    sshOptions = effectiveSshOptions(profile.sshOptions),
+                )
                 bootstrapMoshEtSsh(profile, password, config, verboseLogger, interactive = false)
             }
 
@@ -8124,7 +8129,10 @@ class ConnectionsViewModel @Inject constructor(
         try {
             val client = withContext(Dispatchers.IO) {
                 val authMethod = resolveAuthMethods(profile, password)
-                val config = moshEtBootstrapConfig(profile, authMethod, agentIdentitiesFor(profile))
+                val config = moshEtBootstrapConfig(
+                    profile, authMethod, agentIdentitiesFor(profile),
+                    sshOptions = effectiveSshOptions(profile.sshOptions),
+                )
                 bootstrapMoshEtSsh(profile, password, config, verboseLogger, interactive = false)
             }
 

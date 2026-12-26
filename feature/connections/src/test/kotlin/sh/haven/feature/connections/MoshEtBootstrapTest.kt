@@ -47,6 +47,28 @@ class MoshEtBootstrapTest {
         )
     }
 
+    @Test fun mergedGlobalOptionsCarryIntoBootstrapConfig() {
+        // GHSA-8fv4-vg9v-6cmq: global Require PQ KEX / Refuse RSA defaults
+        // must reach the Mosh/ET bootstrap, not just the profile's own
+        // directives. Callers pass effectiveSshOptions() output; the
+        // builder must use it verbatim instead of re-parsing the profile.
+        val merged = mapOf(
+            "HavenRequirePqKex" to "yes",
+            "HavenRefuseRsa" to "yes",
+        )
+        val config = moshEtBootstrapConfig(
+            profile, auth, agentIdentities = emptyList(),
+            sshOptions = merged,
+        )
+        assertEquals(merged, config.sshOptions)
+    }
+
+    @Test fun defaultOptionsStillParseProfileOnly() {
+        val p = profile.copy(sshOptions = "HavenRequirePqKex=yes")
+        val config = moshEtBootstrapConfig(p, auth, agentIdentities = emptyList())
+        assertEquals(mapOf("HavenRequirePqKex" to "yes"), config.sshOptions)
+    }
+
     // --- best-effort session listing ---
 
     private fun exec(status: Int, stdout: String): suspend (String) -> ExecResult =

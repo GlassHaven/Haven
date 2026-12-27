@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.1.2
+
+- Add built-in Haven MCP setup and encrypted personal memory vaults to the chat feature (`a52a297c4`).
+- Add SSRF-guarded egress proxy, `web_fetch`, `run_in_uml`, and PRoot sandbox modes for the agent (`09d62ed8d`).
+
 ## v6.1.1
 
 - Fix the "Attach certificate" menu item missing for FIDO2 `sk-` keys: the connection code already wrapped SK identities in `CertificateWrappedIdentity` and advertised the `sk-*-cert-v01` algorithms, but `CertificateMenuItems` was gated behind `havenHoldsPrivateKey`, excluding `sk-` keys (#1012, thanks author).

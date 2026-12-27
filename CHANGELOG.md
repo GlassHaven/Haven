@@ -5,6 +5,12 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.47
+
+- Fix stunnel pin verification accepting a copy of the pinned certificate appended after an attacker's leaf: `verifyPin()` now checks the pin against the leaf (`chain[0]`) only, for both `pin-sha256:` SPKI pins and whole-certificate SHA-256 pins (GHSA-v2m2-52p4-c224, thanks ich0x).
+- Fix the global `Require post-quantum KEX` and `Refuse RSA` settings being ignored on Mosh and Eternal Terminal bootstrap connections: `moshEtBootstrapConfig()` and `bootstrapMoshEtSsh()` now apply `effectiveSshOptions()` instead of the profile's raw `sshOptions` (GHSA-8fv4-vg9v-6cmq, thanks ich0x).
+- Fix wrapped-URL detection joining a trailing-slash URL with the next bullet item's first word (e.g. `http://host:8612/` absorbing `raw`): `UrlGridResolver.continuationStart()` now requires a non-bullet next row before treating a trailing delimiter as a wrap (termlib `397c90c8`).
+
 ## v6.0.46
 
 - Fix the default Sway and nested-Wayland guest user (`haven` at `/root`) having no working passwordless `sudo` or `su`: `launchNestedWayland` now provisions the guest user through `ProotManager.provisionGuestUser` (writing `/etc/sudoers.d/haven`, `/etc/shadow`, `/etc/pam.d/su`, and the `S_ISUID` bits on `su`/`sudo`) instead of only appending `/etc/passwd` and `/etc/group` entries, so `sudo` and `su` work in nested Sway, Hyprland, Niri, and Cage sessions with no Guest user configured (#1010, thanks ich0x).

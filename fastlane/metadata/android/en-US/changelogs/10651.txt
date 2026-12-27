@@ -1,0 +1,2 @@
+- Fix stunnel pin verification accepting a copy of the pinned certificate appended after an attacker leaf: pin now checks the leaf (chain[0]) only, for pin-sha256: and SHA-256 pins (GHSA-v2m2-52p4-c224, thanks ich0x).
+- Fix global Require post-quantum KEX / Refuse RSA settings being ignored on Mosh and Eternal Terminal bootstrap connections (GHSA-8fv4-vg9v-6cmq).

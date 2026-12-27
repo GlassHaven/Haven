@@ -33692,6 +33692,44 @@
      }
     },
     {
+     "name": "preview_video_subtitle_bigger",
+     "en": "Bigger subtitles",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "ترجمات أكبر",
+      "bn": "বড় সাবটাইটেল",
+      "de": "Größere Untertitel",
+      "es": "Subtítulos más grandes",
+      "fr": "Sous-titres plus grands",
+      "hi": "बड़े उपशीर्षक",
+      "ja": "大きな字幕",
+      "ko": "큰 자막",
+      "pt": "Legendas maiores",
+      "ru": "Большие субтитры",
+      "zh": "更大的字幕"
+     }
+    },
+    {
+     "name": "preview_video_subtitle_smaller",
+     "en": "Smaller subtitles",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "ترجمات أصغر",
+      "bn": "ছোট সাবটাইটেল",
+      "de": "Kleinere Untertitel",
+      "es": "Subtítulos más pequeños",
+      "fr": "Sous-titres plus petits",
+      "hi": "छोटे उपशीर्षक",
+      "ja": "小さな字幕",
+      "ko": "작은 자막",
+      "pt": "Legendas menores",
+      "ru": "Маленькие субтитры",
+      "zh": "更小的字幕"
+     }
+    },
+    {
      "name": "preview_video_hls_badge",
      "en": "FFmpeg HLS",
      "comment": "",

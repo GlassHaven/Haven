@@ -20,6 +20,8 @@
     <string name="preview_markdown_alert_caution">Осторожно</string>
     <string name="preview_video_close">Закрыть плеер</string>
     <string name="preview_video_tracks">Треки</string>
+    <string name="preview_video_subtitle_bigger">Большие субтитры</string>
+    <string name="preview_video_subtitle_smaller">Маленькие субтитры</string>
     <string name="preview_video_hls_badge">FFmpeg HLS</string>
     <string name="preview_video_loading">Загрузка медиа…</string>
     <string name="preview_video_preparing_hls">Формат не поддерживается, запуск потока FFmpeg…</string>

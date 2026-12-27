@@ -20,6 +20,8 @@
     <string name="preview_markdown_alert_caution">Precaución</string>
     <string name="preview_video_close">Cerrar reproductor</string>
     <string name="preview_video_tracks">Pistas</string>
+    <string name="preview_video_subtitle_bigger">Subtítulos más grandes</string>
+    <string name="preview_video_subtitle_smaller">Subtítulos más pequeños</string>
     <string name="preview_video_hls_badge">FFmpeg HLS</string>
     <string name="preview_video_loading">Cargando archivo multimedia…</string>
     <string name="preview_video_preparing_hls">Formato no compatible, iniciando transmisión FFmpeg…</string>

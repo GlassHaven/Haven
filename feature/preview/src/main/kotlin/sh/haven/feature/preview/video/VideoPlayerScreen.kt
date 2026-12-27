@@ -148,6 +148,7 @@ private fun VideoPlayerScreenContent(
     val currentOnSnapshot by rememberUpdatedState(onPlaybackSnapshot)
     val context = LocalContext.current
     var remoteControlsVisible by remember { mutableStateOf(true) }
+    var subtitleSize by remember { mutableStateOf(SubtitleTextSize.DEFAULT_SP) }
 
     // Pause phone-only playback when navigating away to another tab, while
     // allowing TV-projected playback (#790) to continue uninterrupted.
@@ -276,6 +277,7 @@ private fun VideoPlayerScreenContent(
                         if (view.player !== session.player) {
                             view.player = session.player
                         }
+                        view.getSubtitleView()?.setFractionalTextSize(subtitleSize / SubtitleTextSize.DEFAULT_SP)
                         view.keepScreenOn = session.isPlaying
                     },
                     onRelease = { view ->
@@ -355,6 +357,24 @@ private fun VideoPlayerScreenContent(
                             imageVector = Icons.Filled.Tune,
                             contentDescription = tracksLabel,
                             tint = Color.White,
+                        )
+                    }
+                    IconButton(
+                        onClick = { subtitleSize = SubtitleTextSize.smaller(subtitleSize) },
+                    ) {
+                        Text(
+                            text = "A−",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelLarge,
+                        )
+                    }
+                    IconButton(
+                        onClick = { subtitleSize = SubtitleTextSize.bigger(subtitleSize) },
+                    ) {
+                        Text(
+                            text = "A+",
+                            color = Color.White,
+                            style = MaterialTheme.typography.labelLarge,
                         )
                     }
                     if (onOpenWith != null) {

@@ -20,6 +20,8 @@
     <string name="preview_markdown_alert_caution">تنبيه</string>
     <string name="preview_video_close">إغلاق المشغل</string>
     <string name="preview_video_tracks">المسارات</string>
+    <string name="preview_video_subtitle_bigger">ترجمات أكبر</string>
+    <string name="preview_video_subtitle_smaller">ترجمات أصغر</string>
     <string name="preview_video_hls_badge">FFmpeg HLS</string>
     <string name="preview_video_loading">جارٍ تحميل الوسائط…</string>
     <string name="preview_video_preparing_hls">تنسيق غير مدعوم، جارٍ بدء بث FFmpeg…</string>

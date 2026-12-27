@@ -5,6 +5,10 @@ title: AI chat
 
 # AI chat
 
+<p align="center">
+  <img src="../hero-ai-chat.jpg" width="300" alt="Haven Chat running Muse Glimmer 1.5 30B over SSH and rendering a ComfyUI MCP poster inline" />
+</p>
+
 Chat with models you host yourself or access over an API: `llama-server`, Basalt, vLLM, Ollama, CLIProxyAPI, OpenRouter, or the Anthropic and Gemini APIs. Each endpoint is a regular connection profile, so it can route directly, over a saved SSH profile, through any in-app userspace tunnel (WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN, AnyConnect, Cloudflare Access, or `stunnel`), or via a SOCKS4/SOCKS5/HTTP proxy with port knocking and fwknop SPA.
 
 ## Endpoints
@@ -65,7 +69,8 @@ Open **MCP tool servers** (the top-bar cable icon or `/mcp`) to attach tool serv
   - `web_fetch` (in the default **Connections** group) performs read-only HTTP(S) `GET` requests behind Haven's non-bypassable egress consent sheet (`Allow once`, `Allow session`, `Deny`) and post-DNS SSRF filter (blocking loopback, RFC 1918 LAN, link-local, and CGNAT/mesh addresses on initial and redirect hops, with zero DNS queries issued on `Deny`).
   - `run_in_uml` (enable the **Linux guest** chip or **Lazy discovery**) executes shell and Python/C scripts inside a real arm64 User-Mode Linux kernel (`libvmlinux.so`) on an ephemeral Copy-On-Write ext4 overlay (`persistent: false` by default) with an isolated scratch `/host` directory. `network` defaults to `"offline"` (air-gapped kernel with no NIC), or can be set to `"egress_consent"` (outbound proxy traffic confined strictly to Haven's `EgressGateProxy` with per-host approval) or `"online"` (`passt --no-map-gw`, keeping host `127.0.0.1` unreachable).
   - `run_in_proot` accepts `sandbox: true` (private per-job `/tmp` and stripped `/sdcard`, Shizuku, OCI, `/system`, and custom binds) plus `network: "offline"` or `"egress_consent"` (`--net-policy=lockdown;strict_loopback`) for fast cooperative guest tooling.
-- **External MCP servers** attach any streamable-HTTP (`http://` or `https://`) MCP 2025-06-18 server with an optional Bearer token.
+- **External MCP servers** attach any streamable-HTTP (`http://` or `https://`) MCP 2025-06-18 server with an optional Bearer token (including remote services such as ComfyUI reachable over a saved SSH local port forward).
+- **Inline MCP tool images and tool-round budget:** when an MCP tool returns `{ "type": "image", "data": "<base64>", "mimeType": "..." }` (or an image-blob resource), Haven attaches the image directly to the assistant bubble and keeps raw base64 out of follow-up LLM context. Each user turn allows up to 20 tool-call rounds; if a turn uses its full budget, Haven runs one final tool-less summary completion and displays a `Tool budget used (20/20 rounds)` indicator on the bubble.
 
 ## Vision and clipboard
 

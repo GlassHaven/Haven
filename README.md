@@ -33,13 +33,15 @@
 > - **SSH RSA-2048 migration & post-quantum readiness:** flag exact RSA bit lengths and weak/RSA-2048 keys in `Keys` and `known_hosts`, rotate saved connections and identities non-destructively with guided `Rotate to Ed25519…`, inspect live negotiated crypto (including PQ-hybrid KEX and strict KEX) and run read-only `Check server crypto` audits from Terminal `Session security…` or `audit_ssh_crypto`, and opt into global or per-profile `Refuse RSA algorithms` and `Require post-quantum KEX` policies across JSch and sshlib.
 
 <p align="center">
+  <img src="docs/hero-ai-chat.jpg" width="280" alt="Haven Chat driving a self-hosted 30B model and ComfyUI MCP server over SSH to render a retro sci-fi poster inline" />
+  &nbsp;&nbsp;&nbsp;
   <a href="https://github.com/GlassHaven/Haven/releases/download/v5.60.4/haven-transparency.mp4">
-    <img src="docs/haven-transparency.webp" width="300" alt="Terminal transparency over a live device wallpaper — click for full-quality video" />
+    <img src="docs/haven-transparency.webp" width="280" alt="Terminal transparency over a live device wallpaper (click for video)" />
   </a>
 </p>
 
 <p align="center">
-  <sub>▶ <a href="https://github.com/GlassHaven/Haven/releases/download/v5.60.4/haven-transparency.mp4">Watch</a>: the terminal — and every Haven screen — made translucent over the device wallpaper (new in 5.60.4). Live wallpaper: <a href="https://magicfluids.com/">MagicFluids</a>.</sub>
+  <sub>Left: Haven Chat running a self-hosted 30B model over SSH, calling a remote ComfyUI MCP server and rendering the poster inline. Right: <a href="https://github.com/GlassHaven/Haven/releases/download/v5.60.4/haven-transparency.mp4">watch</a> translucent terminal rendering over a live wallpaper (<a href="https://magicfluids.com/">MagicFluids</a>).</sub>
 </p>
 
 ---
@@ -68,7 +70,7 @@
 - **[Files & cloud](docs/features/files-and-cloud.md)** — unified browser for SFTP/SCP, SMB, and 60+ cloud providers; cross-filesystem copy/move, editor and image tools; plus on-device FFmpeg transcode, HLS streaming, and DLNA.
 - **[Connections](docs/features/connections.md)** — port forwarding (-L/-R/-D/-J), SOCKS/HTTP/Tor proxies, per-app WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN & Cisco AnyConnect userspace tunnels (outbound and inbound), port knocking and fwknop SPA, and SSH keys (FIDO2/SK, RSA-2048 audit, guided Ed25519 rotation, and opt-in refuse-RSA / require-PQ-KEX policies).
 - **[Email](docs/features/email.md)** — ProtonMail (bridge protocol) and any IMAP/SMTP mailbox; compose / reply / forward, multi-account, attachments; plus **Mail Rules** inbound automation.
-- **[AI chat](docs/features/chat.md)** — chat with self-hosted or API models (OpenAI-compatible, Ollama, Anthropic, Gemini) over SSH forwards or per-profile userspace tunnels; system prompts, reasoning-effort controls and collapsible live thinking blocks, image attach for vision models, clipboard copy/paste both ways, and opt-in encrypted saved transcripts.
+- **[AI chat](docs/features/chat.md)** — chat with self-hosted or API models (OpenAI-compatible, Ollama, Anthropic, Gemini) over SSH forwards or per-profile userspace tunnels; system prompts, reasoning-effort controls, collapsible live thinking blocks, per-profile encrypted personal memory vaults (with optional biometric lock), built-in on-device Haven MCP and external streamable-HTTP MCP tool execution with inline tool-image rendering, vision attachments, and opt-in encrypted saved transcripts.
 - **[Local Linux](docs/features/local-linux.md)** — a Linux userland via PRoot (no root, any Android 8+ device): Alpine, Debian, Ubuntu, Arch, or Void, side-by-side.
 - **[Linux Guest (UML)](docs/features/uml-guest.md)** — a whole Linux kernel (user-mode Linux) booted as an app process on any arm64 device, no root: Alpine with `apk`, its own ext4 disk and network stack, for when PRoot's syscall emulation isn't enough.
 - **[USB card rescue console](docs/features/usb-recovery-live.md)** — plug in a failing SD card and the raw device reaches a Linux guest in seconds, ready for `ddrescue`; the rescued image lands in app storage.

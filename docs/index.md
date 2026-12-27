@@ -28,14 +28,16 @@ title: Haven
 </p>
 
 <p align="center">
-  <video autoplay loop muted playsinline width="720" style="max-width:100%;border-radius:8px">
+  <img src="hero-ai-chat.jpg" width="280" style="max-width:46%;border-radius:8px;vertical-align:top" alt="Haven Chat calling a remote ComfyUI MCP server over SSH and rendering the generated poster inline" />
+  &nbsp;&nbsp;
+  <video autoplay loop muted playsinline width="280" style="max-width:46%;border-radius:8px;vertical-align:top">
     <source src="https://github.com/GlassHaven/Haven/releases/download/v5.60.4/haven-transparency.webm" type="video/webm">
     <source src="https://github.com/GlassHaven/Haven/releases/download/v5.60.4/haven-transparency.mp4" type="video/mp4">
   </video>
 </p>
 
 <p align="center" style="font-size:.85em">
-  Terminal transparency over a live device wallpaper (<a href="https://magicfluids.com/">MagicFluids</a>), running on the phone.
+  Left: Haven Chat driving a self-hosted 30B model and ComfyUI MCP server over SSH, rendering the generated poster inline. Right: terminal transparency over a live device wallpaper (<a href="https://magicfluids.com/">MagicFluids</a>).
 </p>
 
 ## Download
@@ -75,7 +77,7 @@ sideloads track the GitHub Releases key.
 - **[Files & cloud](features/files-and-cloud.md)** — SFTP/SCP, SMB, 60+ cloud providers (rclone), cross-filesystem copy/move; plus FFmpeg transcode, HLS, and DLNA.
 - **[Connections](features/connections.md)** — port forwarding (-L/-R/-D/-J), SOCKS/HTTP/Tor proxies, per-app WireGuard & Tailscale tunnels, port knocking + fwknop SPA, SSH keys & FIDO2.
 - **[Email](features/email.md)** — IMAP/SMTP, compose/reply/forward, multi-account, Mail Rules automation.
-- **[AI chat](features/chat.md)** — OpenAI-compatible, Ollama, Anthropic, and Gemini endpoints over SSH or userspace tunnels, with system prompts, reasoning-effort controls, collapsible live thinking, vision attachments, and opt-in encrypted transcripts.
+- **[AI chat](features/chat.md)** — OpenAI-compatible, Ollama, Anthropic, and Gemini endpoints over SSH or userspace tunnels, with system prompts, reasoning-effort controls, collapsible live thinking, encrypted per-profile memory vaults, on-device and external MCP tool execution with inline image rendering, vision attachments, and opt-in encrypted transcripts.
 - **[Local Linux](features/local-linux.md)** — Alpine / Debian / Ubuntu / Arch / Void via PRoot, side-by-side, no root required.
 - **[Linux Guest (UML)](features/uml-guest.md)** — a whole Linux kernel (user-mode Linux) booted as an app process on any arm64 device, no root: Alpine with `apk`, its own ext4 disk and network stack, for when PRoot's syscall emulation isn't enough.
 - **[USB card rescue console](features/usb-recovery-live.md)** — a failing SD card's raw device reaches a Linux guest in seconds, ready for `ddrescue`.

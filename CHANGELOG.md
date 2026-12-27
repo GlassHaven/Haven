@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.0.48
+
+- Add subtitle font-size controls (A-/A+) to the Media3 video player, next to the Tracks button: the subtitle view's 17sp default had no UI to change it; sizes now step 12-32sp by 2sp via `SubtitleTextSize` (#961, thanks pixel4696).
+
 ## v6.0.47
 
 - Fix stunnel pin verification accepting a copy of the pinned certificate appended after an attacker's leaf: `verifyPin()` now checks the pin against the leaf (`chain[0]`) only, for both `pin-sha256:` SPKI pins and whole-certificate SHA-256 pins (GHSA-v2m2-52p4-c224, thanks ich0x).

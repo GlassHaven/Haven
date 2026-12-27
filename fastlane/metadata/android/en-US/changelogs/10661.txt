@@ -1,0 +1,1 @@
+- Add subtitle font-size controls (A-/A+) to the Media3 video player, next to the Tracks button: the subtitle view's 17sp default had no UI to change it; sizes now step 12-32sp by 2sp via `SubtitleTextSize` (#961, thanks pixel4696).

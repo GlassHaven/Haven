@@ -83,6 +83,7 @@ class StandingPolicyEnforcer @Inject constructor(
             "unpair_mcp_client",
             "request_egress_grant",
             "get_egress_signing_secret",
+            "web_fetch",
         )
 
         /** Parse the JSON-array tool list; malformed JSON yields an empty set (no coverage). */

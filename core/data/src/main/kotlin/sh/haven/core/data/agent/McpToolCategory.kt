@@ -51,7 +51,7 @@ enum class McpToolCategory {
                 "list_workspaces", "openai_chat", "openai_list_models",
                 "remove_port_forward", "request_egress_grant", "run_command",
                 "save_workspace", "set_port_knock", "set_profile_routing", "set_spa",
-                "test_port_knock", "test_spa", "update_connection",
+                "test_port_knock", "test_spa", "update_connection", "web_fetch",
             ),
             FILES to listOf(
                 "convert_file", "delete_file", "delete_sftp_file", "list_directory",
@@ -80,7 +80,7 @@ enum class McpToolCategory {
                 "import_distro", "import_guest_recipes", "inspect_proot", "install_app_pack",
                 "install_distro", "install_service_preset", "list_app_packs", "list_distros",
                 "list_guest_services", "list_service_presets", "pull_oci_distro", "read_guest_file",
-                "register_guest_service", "run_in_proot", "set_active_distro",
+                "register_guest_service", "run_in_proot", "run_in_uml", "set_active_distro",
                 "set_custom_binds", "start_audio_bridge", "start_guest_service",
                 "stop_audio_bridge", "stop_guest_service", "unregister_guest_service",
                 "view_file", "write_guest_file",

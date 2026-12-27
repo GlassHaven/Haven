@@ -36,6 +36,9 @@ internal class ProotAndGuestToolProvider(
     private val localSessionManager: LocalSessionManager,
     private val prootInstallLogRepository: ProotInstallLogRepository,
     private val presentationManager: AgentPresentationManager,
+    private val egressGateProxy: sh.haven.core.local.egress.EgressGateProxy? = null,
+    private val umlSandboxRunner: sh.haven.core.local.uml.UmlSandboxRunner? = null,
+    private val clientHintProvider: () -> String? = { null },
 ) : ToolProvider {
 
     override fun tools(): Map<String, ToolHandler> = toolMapOf(
@@ -320,9 +323,11 @@ internal class ProotAndGuestToolProvider(
         ) { args -> getProotInstallLog(args) },
 
         "run_in_proot" to ToolHandler(
-            description = "Run a shell command inside the ACTIVE distro's proot guest (the same rootfs the running desktop uses) and return its combined stdout+stderr. Distro-agnostic: invokes /bin/sh -lc in whatever distro is active (check inspect_proot.activeDistroId), so it works on Debian/Arch/Void, not just Alpine like open_local_shell. For long jobs (apt-get install, pip install) you can pass background:true to get a jobId immediately, then poll by calling again with that jobId — the response carries the accumulated output and, once finished, the exitCode. Even without background, a synchronous call that runs longer than ~30s is auto-backgrounded: it returns {jobId, status:\"running\", note, output:<partial>} instead of blocking past the MCP request timeout, and you poll it the same way. A quick command returns inline ({exitCode, output}). This is the agent's headless way to provision the guest (install packages, run kicad-cli ERC/DRC, etc.).",
+            description = "Run a shell command inside the ACTIVE distro's proot guest (the same rootfs the running desktop uses) and return its combined stdout+stderr. Distro-agnostic: invokes /bin/sh -lc in whatever distro is active (check inspect_proot.activeDistroId). Set sandbox:true to strip /sdcard, Shizuku, OCI, Android /system, and custom binds and mount a private per-job /tmp. Set network to 'offline' (blocks all AF_INET/AF_INET6 sockets including host 127.0.0.1 loopback via --net-policy=lockdown;strict_loopback) or 'egress_consent' (locks outbound HTTP/HTTPS through Haven's SSRF-checked, user-approved EgressGateProxy while blocking direct clearnet and host loopback ports). Note: PRoot uses ptrace syscall translation for cooperative tools; for a true Linux kernel boundary on untrusted binaries, prefer run_in_uml. Supports background:true and auto-backgrounds after ~30s, returning {jobId, status:'running'} to poll with run_in_proot(jobId=...).",
             inputSchema = objectSchema {
                 string("command", "Shell command to run via /bin/sh -lc in the active proot. Required unless polling via jobId.")
+                boolean("sandbox", "When true, isolate /tmp to a private per-job directory and omit /sdcard, Shizuku, OCI, Android /system, and custom bind mounts. Default false (automatically true when network is 'offline' or 'egress_consent').")
+                string("network", "Per-call network policy: 'default' (follow distro routing), 'offline' (block all IPv4/IPv6 + host loopback), or 'egress_consent' (route HTTP/HTTPS solely through Haven's consent-gated SSRF-checked EgressGateProxy).", enum = listOf("default", "offline", "egress_consent"))
                 boolean("background", "If true, start the command and return a jobId immediately instead of blocking. Poll with that jobId. Default false.")
                 string("jobId", "Poll a previously started background job. When set, `command` is ignored and the current status + accumulated output are returned.")
                 integer("maxOutputChars", "Cap the returned output to its last N chars. Default 8000.")
@@ -330,10 +335,37 @@ internal class ProotAndGuestToolProvider(
             consentLevel = ConsentLevel.ONCE_PER_SESSION,
             summarise = { args ->
                 val jid = args.optString("jobId").takeIf { it.isNotBlank() }
+                val net = args.optString("network", "default").ifBlank { "default" }
                 if (jid != null) "Let the agent read output of guest job $jid"
-                else "Let the agent run in the guest: ${args.optString("command").take(120)}"
+                else "Let the agent run in PRoot (network=$net): ${args.optString("command").take(120)}"
             },
         ) { args -> runInProot(args) },
+
+        "run_in_uml" to ToolHandler(
+            description = "Run a shell command inside Haven's kernel-isolated User-Mode Linux (UML) guest (real arm64 Linux kernel + Alpine ext4 rootfs, no host Android syscalls or host files visible). Strongest on-device sandbox for untrusted or model-generated code. Defaults to network:'offline' (air-gapped kernel with zero NIC) and persistent:false (ephemeral Copy-On-Write disk overlay wiped on exit; set persistent:true only when installing packages like 'apk add python3' into rootfs.ext4). Set network:'egress_consent' to route HTTP/HTTPS exclusively through Haven's SSRF-checked, user-approved EgressGateProxy (Allow once / Allow session / Deny), or network:'online' for direct passt internet with --no-map-gw (host 127.0.0.1 remains unreachable). Auto-backgrounds after ~30s into a pollable jobId.",
+            inputSchema = objectSchema {
+                string("command", "Shell command or multi-line script to run inside the UML Alpine Linux kernel. Required unless polling or cancelling via jobId.")
+                string("network", "Network isolation mode: 'offline' (default, zero NIC air-gap), 'egress_consent' (proxy-only via Haven EgressGateProxy with per-host user approval + SSRF block), or 'online' (passt internet with host loopback blocked).", enum = listOf("offline", "egress_consent", "online"))
+                boolean("persistent", "When false (default), runs on an ephemeral Copy-On-Write disk overlay discarded on exit. When true, writes persist in rootfs.ext4 (requires no other UML session to be open).")
+                integer("timeoutSeconds", "Hard execution timeout in seconds (10..1800). Default 120.")
+                boolean("background", "If true, return {jobId, status:'running'} immediately and poll with run_in_uml(jobId=...). Default false.")
+                string("jobId", "Poll or cancel an existing UML sandbox job.")
+                boolean("cancel", "When true with jobId, terminate the running UML sandbox job.")
+                integer("maxOutputChars", "Cap returned output to its last N chars. Default 8000.")
+            },
+            consentLevel = ConsentLevel.ONCE_PER_SESSION,
+            summarise = { args ->
+                val jid = args.optString("jobId").takeIf { it.isNotBlank() }
+                val net = args.optString("network", "offline").ifBlank { "offline" }
+                val persist = if (args.optBoolean("persistent", false)) ", persistent" else ""
+                if (jid != null) {
+                    if (args.optBoolean("cancel", false)) "Cancel UML sandbox job $jid"
+                    else "Read output of UML sandbox job $jid"
+                } else {
+                    "Run in kernel-isolated UML (network=$net$persist): ${args.optString("command").take(110)}"
+                }
+            },
+        ) { args -> runInUml(args) },
 
         "list_app_packs" to ToolHandler(
             description = "List curated and imported guest-app installer packs (#470, #891) — one-tap recipes that collate guest packages per package family, PRoot config drops, audio-bridge flags, app-window registration, architecture filters, and sha256-pinned assets. Each entry reports source (builtin/imported), compatibleWithActive, installedOnActive, appWindowRegistered, and verifiedFamilies. Read-only; install with install_app_pack.",
@@ -629,13 +661,55 @@ internal class ProotAndGuestToolProvider(
      * exits. Shared by run_in_proot's explicit `background:true` path and the
      * auto-background fallback below.
      */
-    private fun startProotJob(command: String): String {
+    private fun startProotJob(
+        command: String,
+        sandboxIsolation: Boolean = false,
+        networkMode: String = "default",
+    ): String {
         val jobId = java.util.UUID.randomUUID().toString()
         val job = ProotJob()
         prootJobs[jobId] = job
+        val clientHint = clientHintProvider()
+        val proxyHandle = if (networkMode == "egress_consent") {
+            val gate = egressGateProxy
+                ?: throw McpError(-32603, "EgressGateProxy is not configured")
+            gate.openSandboxProxy(
+                sandboxId = "proot-sandbox:${jobId.take(8)}",
+                clientHint = clientHint,
+            )
+        } else {
+            null
+        }
+        val netPolicyOverride: List<String>? = when (networkMode) {
+            "offline" -> listOf("--net-policy=lockdown;strict_loopback")
+            "egress_consent" -> listOf("--net-policy=lockdown;strict_loopback;allow=127.0.0.1:${proxyHandle!!.port}")
+            else -> null
+        }
+        val isolatedTmp = if (sandboxIsolation) {
+            File(context.cacheDir, "proot-sandbox/job-$jobId").apply {
+                deleteRecursively()
+                mkdirs()
+            }
+        } else {
+            null
+        }
+        val extraEnv = proxyHandle?.proxyEnvVars().orEmpty()
+
         ctx.backgroundScope.launch {
             try {
-                val proc = prootManager.startCommandInProot(command)
+                val proc = if (!sandboxIsolation && netPolicyOverride == null) {
+                    prootManager.startCommandInProot(command)
+                } else {
+                    prootManager.startCommandInRootfs(
+                        rootfsDir = prootManager.activeRootfsDir,
+                        command = command,
+                        distroId = prootManager.activeDistroId,
+                        sandboxIsolation = sandboxIsolation,
+                        netPolicyOverride = netPolicyOverride,
+                        isolatedTmpDir = isolatedTmp,
+                        extraEnv = extraEnv,
+                    )
+                }
                 proc.inputStream.bufferedReader().forEachLine { line ->
                     synchronized(job.output) { job.output.append(line).append('\n') }
                 }
@@ -644,6 +718,8 @@ internal class ProotAndGuestToolProvider(
                 synchronized(job.output) { job.output.append("\n[run_in_proot error] ${e.message}\n") }
                 job.exitCode = -1
             } finally {
+                runCatching { proxyHandle?.close() }
+                runCatching { isolatedTmp?.deleteRecursively() }
                 job.running = false
             }
         }
@@ -2222,6 +2298,12 @@ internal class ProotAndGuestToolProvider(
         val command = args.optString("command").takeIf { it.isNotBlank() }
             ?: throw McpError(-32602, "command is required (or pass jobId to poll a background job)")
 
+        val rawNetwork = args.optString("network", "default").trim().ifEmpty { "default" }.lowercase()
+        if (rawNetwork !in setOf("default", "offline", "egress_consent")) {
+            throw McpError(-32602, "Invalid network '$rawNetwork'; expected 'default', 'offline', or 'egress_consent'")
+        }
+        val sandboxIsolation = args.optBoolean("sandbox", false) || rawNetwork != "default"
+
         if (!prootManager.isRootfsInstalled) {
             throw McpError(-32603, "Active distro '${prootManager.activeDistroId}' has no installed rootfs")
         }
@@ -2229,11 +2311,13 @@ internal class ProotAndGuestToolProvider(
         // Background mode: stream the process output into a job buffer and
         // return immediately so long installs don't hold the request open.
         if (args.optBoolean("background", false)) {
-            val jobId = startProotJob(command)
+            val jobId = startProotJob(command, sandboxIsolation, rawNetwork)
             return JSONObject().apply {
                 put("jobId", jobId)
                 put("status", "running")
                 put("activeDistroId", prootManager.activeDistroId)
+                put("sandbox", sandboxIsolation)
+                put("network", rawNetwork)
                 put("poll", "run_in_proot with jobId=$jobId")
             }
         }
@@ -2244,7 +2328,7 @@ internal class ProotAndGuestToolProvider(
         // (apt-get install, big output) is handed back as a pollable jobId
         // rather than blocking the HTTP response into a client `-32001`
         // request timeout (#279 / #240).
-        val jobId = startProotJob(command)
+        val jobId = startProotJob(command, sandboxIsolation, rawNetwork)
         val job = prootJobs.getValue(jobId)
         val finished = withTimeoutOrNull(autoBackgroundMs) {
             while (job.running) delay(50)
@@ -2255,6 +2339,8 @@ internal class ProotAndGuestToolProvider(
             prootJobs.remove(jobId)
             return JSONObject().apply {
                 put("activeDistroId", prootManager.activeDistroId)
+                put("sandbox", sandboxIsolation)
+                put("network", rawNetwork)
                 put("exitCode", job.exitCode ?: -1)
                 put("output", tail(out))
             }
@@ -2263,6 +2349,8 @@ internal class ProotAndGuestToolProvider(
             put("jobId", jobId)
             put("status", "running")
             put("activeDistroId", prootManager.activeDistroId)
+            put("sandbox", sandboxIsolation)
+            put("network", rawNetwork)
             put("output", tail(out))
             put(
                 "note",
@@ -2271,6 +2359,82 @@ internal class ProotAndGuestToolProvider(
             )
             put("poll", "run_in_proot with jobId=$jobId")
         }
+    }
+
+    private suspend fun runInUml(args: JSONObject): JSONObject {
+        val runner = umlSandboxRunner
+            ?: throw McpError(-32603, "UML sandbox runner is not configured")
+        val maxOut = args.optInt("maxOutputChars", 8000).coerceIn(200, 200_000)
+
+        fun snapshotToJson(snap: sh.haven.core.local.uml.UmlSandboxRunner.SandboxJobSnapshot, includeAutoBgNote: Boolean = false): JSONObject =
+            JSONObject().apply {
+                put("jobId", snap.jobId)
+                put("status", if (snap.running) "running" else "done")
+                put("network", snap.networkMode.id)
+                put("persistent", snap.persistent)
+                if (!snap.running) {
+                    put("exitCode", snap.exitCode ?: -1)
+                }
+                if (snap.timedOut) {
+                    put("timedOut", true)
+                }
+                snap.errorMessage?.let { put("errorMessage", it) }
+                put("output", snap.output)
+                if (snap.running) {
+                    put("poll", "run_in_uml with jobId=${snap.jobId}")
+                    if (includeAutoBgNote) {
+                        put(
+                            "note",
+                            "UML sandbox command still running after ${autoBackgroundMs / 1000}s — " +
+                                "auto-backgrounded to avoid a request timeout. Poll with run_in_uml(jobId=${snap.jobId}).",
+                        )
+                    }
+                }
+            }
+
+        val pollId = args.optString("jobId").takeIf { it.isNotBlank() }
+        if (pollId != null) {
+            val snap = if (args.optBoolean("cancel", false)) {
+                runner.cancelJob(pollId)
+            } else {
+                runner.snapshotJob(pollId, maxOut)
+            } ?: throw McpError(-32602, "Unknown UML jobId: $pollId (it may have expired or been lost on app restart)")
+            return snapshotToJson(snap)
+        }
+
+        val command = args.optString("command").takeIf { it.isNotBlank() }
+            ?: throw McpError(-32602, "command is required (or pass jobId to poll/cancel an existing UML job)")
+        val rawNet = args.optString("network", "offline").trim().ifEmpty { "offline" }
+        val networkMode = sh.haven.core.local.uml.UmlNetworkMode.fromRaw(rawNet)
+            ?: throw McpError(-32602, "Invalid network '$rawNet'; expected 'offline', 'egress_consent', or 'online'")
+        val persistent = args.optBoolean("persistent", false)
+        val timeoutSeconds = args.optInt("timeoutSeconds", sh.haven.core.local.uml.UmlSandboxRunner.DEFAULT_TIMEOUT_SECONDS)
+
+        val jobId = try {
+            runner.startJob(
+                command = command,
+                networkMode = networkMode,
+                persistent = persistent,
+                timeoutSeconds = timeoutSeconds,
+                clientHint = clientHintProvider(),
+            )
+        } catch (e: IllegalStateException) {
+            throw McpError(-32603, e.message ?: "Failed to start UML sandbox")
+        }
+
+        if (args.optBoolean("background", false)) {
+            val snap = runner.snapshotJob(jobId, maxOut)!!
+            return snapshotToJson(snap)
+        }
+
+        val finished = withTimeoutOrNull(autoBackgroundMs) {
+            while (runner.snapshotJob(jobId, maxOut)?.running == true) {
+                delay(80)
+            }
+            true
+        } != null
+        val snap = runner.snapshotJob(jobId, maxOut)!!
+        return snapshotToJson(snap, includeAutoBgNote = !finished && snap.running)
     }
 
     private fun guestServiceToJson(

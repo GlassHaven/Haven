@@ -41,8 +41,8 @@ Tools are grouped into sections by what they touch, and each tool is collapsed �
 expand one for its description and arguments. The tag after each name is its
 consent level:
 
-- **asks every call** — side-effectful or sensitive; a consent sheet describing the specific action on every call (87 tools).
-- **asks once per session** — reversible actions and screen-reading; prompts the first time each session, then proceeds (76 tools).
+- **asks every call** — side-effectful or sensitive; a consent sheet describing the specific action on every call (88 tools).
+- **asks once per session** — reversible actions and screen-reading; prompts the first time each session, then proceeds (77 tools).
 - **no per-call prompt** — read-only queries and tap-equivalent UI actions; still behind the endpoint being enabled and the client paired (99 tools).
 
 ## Sections
@@ -54,8 +54,8 @@ consent level:
 - [**Files, media & clipboard**](#sec-files) — 23 tools
 - [**Cloud storage (rclone)**](#sec-rclone) — 15 tools
 - [**Email**](#sec-email) — 15 tools
-- [**Linux guest (proot) & desktops**](#sec-linux) — 64 tools
-- [**Networking — tunnels, port forwarding & egress**](#sec-networking) — 16 tools
+- [**Linux guest (proot / UML) & desktops**](#sec-linux) — 65 tools
+- [**Networking — tunnels, port forwarding & egress**](#sec-networking) — 17 tools
 - [**Desktop terminal peering (Mutiny)**](#sec-mutiny) — 6 tools
 - [**USB & host-device brokers**](#sec-usb) — 21 tools
 - [**Security — SSH keys, host keys, TOTP & age**](#sec-security) — 18 tools
@@ -1321,9 +1321,9 @@ Send a plain-text email from a connected EMAIL profile. Pass profileId (from lis
 
 <a id="sec-linux"></a>
 
-## Linux guest (proot) & desktops (64)
+## Linux guest (proot / UML) & desktops (65)
 
-The on-device Linux distros, their desktop environments and windows, guest services, the audio bridge, and guest-file access.
+The on-device Linux distros, kernel-isolated UML sandbox, desktop environments and windows, guest services, the audio bridge, and guest-file access.
 
 <details markdown="1">
 <summary><code>attach_notify_to_guest</code> · asks once per session</summary>
@@ -1810,12 +1810,30 @@ Register a long-lived helper process to run inside the ACTIVE distro's proot gue
 <details markdown="1">
 <summary><code>run_in_proot</code> · asks once per session</summary>
 
-Run a shell command inside the ACTIVE distro's proot guest (the same rootfs the running desktop uses) and return its combined stdout+stderr. Distro-agnostic: invokes /bin/sh -lc in whatever distro is active (check inspect_proot.activeDistroId), so it works on Debian/Arch/Void, not just Alpine like open_local_shell. For long jobs (apt-get install, pip install) you can pass background:true to get a jobId immediately, then poll by calling again with that jobId — the response carries the accumulated output and, once finished, the exitCode. Even without background, a synchronous call that runs longer than ~30s is auto-backgrounded: it returns {jobId, status:"running", note, output:<partial>} instead of blocking past the MCP request timeout, and you poll it the same way. A quick command returns inline ({exitCode, output}). This is the agent's headless way to provision the guest (install packages, run kicad-cli ERC/DRC, etc.).
+Run a shell command inside the ACTIVE distro's proot guest (the same rootfs the running desktop uses) and return its combined stdout+stderr. Distro-agnostic: invokes /bin/sh -lc in whatever distro is active (check inspect_proot.activeDistroId). Set sandbox:true to strip /sdcard, Shizuku, OCI, Android /system, and custom binds and mount a private per-job /tmp. Set network to 'offline' (blocks all AF_INET/AF_INET6 sockets including host 127.0.0.1 loopback via --net-policy=lockdown;strict_loopback) or 'egress_consent' (locks outbound HTTP/HTTPS through Haven's SSRF-checked, user-approved EgressGateProxy while blocking direct clearnet and host loopback ports). Note: PRoot uses ptrace syscall translation for cooperative tools; for a true Linux kernel boundary on untrusted binaries, prefer run_in_uml. Supports background:true and auto-backgrounds after ~30s, returning {jobId, status:'running'} to poll with run_in_proot(jobId=...).
 
 - `background` (boolean) — If true, start the command and return a jobId immediately instead of blocking. Poll with that jobId. Default false.
 - `command` (string) — Shell command to run via /bin/sh -lc in the active proot. Required unless polling via jobId.
 - `jobId` (string) — Poll a previously started background job. When set, `command` is ignored and the current status + accumulated output are returned.
 - `maxOutputChars` (integer) — Cap the returned output to its last N chars. Default 8000.
+- `network` (string, one of: default | offline | egress_consent) — Per-call network policy: 'default' (follow distro routing), 'offline' (block all IPv4/IPv6 + host loopback), or 'egress_consent' (route HTTP/HTTPS solely through Haven's consent-gated SSRF-checked EgressGateProxy).
+- `sandbox` (boolean) — When true, isolate /tmp to a private per-job directory and omit /sdcard, Shizuku, OCI, Android /system, and custom bind mounts. Default false (automatically true when network is 'offline' or 'egress_consent').
+
+</details>
+
+<details markdown="1">
+<summary><code>run_in_uml</code> · asks once per session</summary>
+
+Run a shell command inside Haven's kernel-isolated User-Mode Linux (UML) guest (real arm64 Linux kernel + Alpine ext4 rootfs, no host Android syscalls or host files visible). Strongest on-device sandbox for untrusted or model-generated code. Defaults to network:'offline' (air-gapped kernel with zero NIC) and persistent:false (ephemeral Copy-On-Write disk overlay wiped on exit; set persistent:true only when installing packages like 'apk add python3' into rootfs.ext4). Set network:'egress_consent' to route HTTP/HTTPS exclusively through Haven's SSRF-checked, user-approved EgressGateProxy (Allow once / Allow session / Deny), or network:'online' for direct passt internet with --no-map-gw (host 127.0.0.1 remains unreachable). Auto-backgrounds after ~30s into a pollable jobId.
+
+- `background` (boolean) — If true, return {jobId, status:'running'} immediately and poll with run_in_uml(jobId=...). Default false.
+- `cancel` (boolean) — When true with jobId, terminate the running UML sandbox job.
+- `command` (string) — Shell command or multi-line script to run inside the UML Alpine Linux kernel. Required unless polling or cancelling via jobId.
+- `jobId` (string) — Poll or cancel an existing UML sandbox job.
+- `maxOutputChars` (integer) — Cap returned output to its last N chars. Default 8000.
+- `network` (string, one of: offline | egress_consent | online) — Network isolation mode: 'offline' (default, zero NIC air-gap), 'egress_consent' (proxy-only via Haven EgressGateProxy with per-host user approval + SSRF block), or 'online' (passt internet with host loopback blocked).
+- `persistent` (boolean) — When false (default), runs on an ephemeral Copy-On-Write disk overlay discarded on exit. When true, writes persist in rootfs.ext4 (requires no other UML session to be open).
+- `timeoutSeconds` (integer) — Hard execution timeout in seconds (10..1800). Default 120.
 
 </details>
 
@@ -2064,7 +2082,7 @@ Write a file into the ACTIVE proot guest. Supply `content` (UTF-8 text); for bin
 
 <a id="sec-networking"></a>
 
-## Networking — tunnels, port forwarding & egress (16)
+## Networking — tunnels, port forwarding & egress (17)
 
 SSH tunnels, port forwards, the serial↔TCP bridge, the port-knock / single-packet-auth gates, and the controlled internet-egress consent gate.
 
@@ -2289,6 +2307,17 @@ Build and send one fwknop SPA packet to a host without committing a profile or c
 - `spaHmacKeyBase64` (boolean) — True if spaHmacKey is base64.
 - `spaKeyBase64` (boolean) — True if spaKey is base64.
 - `spaPort` (integer) — Destination UDP port (default 62201).
+
+</details>
+
+<details markdown="1">
+<summary><code>web_fetch</code> · asks every call</summary>
+
+Fetch a public HTTP/HTTPS URL via a read-only GET request after user egress consent (Allow once / Allow session / Deny) and SSRF validation (blocks localhost, RFC 1918 LAN, link-local, and CGNAT/mesh addresses across initial and redirect hops). Strips HTML scripts/tags into readable text by default (set stripHtml:false for raw HTML); JSON, Markdown, and plain text are returned verbatim up to maxChars.
+
+- `url` (string, required) — Public https:// or http:// URL to fetch.
+- `maxChars` (integer) — Maximum characters of body text to return (500..100000). Default 16000.
+- `stripHtml` (boolean) — Convert text/html responses into plain readable text. Default true.
 
 </details>
 

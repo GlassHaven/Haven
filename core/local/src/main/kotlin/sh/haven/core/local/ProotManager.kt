@@ -4866,23 +4866,30 @@ class ProotManager constructor(
         extraEnv: Map<String, String> = emptyMap(),
         loginShell: Boolean = true,
         remapLowPortsOverride: Boolean = false,
+        sandboxIsolation: Boolean = false,
+        netPolicyOverride: List<String>? = null,
+        isolatedTmpDir: File? = null,
     ): Process {
         val prootBin = prootBinary ?: throw IllegalStateException("PRoot not available")
         applyResolvConf(rootfsDir, distroId)
         applyMirrorConfig(rootfsDir, distroId)
         ensureAptSandboxConfig(rootfsDir)
         val routingCfg = routingConfig(distroId)
-        val tunnelEnv = guestTunnelEnvVars(distroId)
-        val effectiveCommand = ProotRouting.wrapShellCommandIfNeeded(
-            rootfsDir = rootfsDir,
-            config = routingCfg,
-            env = tunnelEnv,
-            command = command,
-        )
-        val netPolicy = netPolicyArgs(distroId)
+        val tunnelEnv = if (netPolicyOverride != null) emptyMap() else guestTunnelEnvVars(distroId)
+        val effectiveCommand = if (netPolicyOverride != null) {
+            command
+        } else {
+            ProotRouting.wrapShellCommandIfNeeded(
+                rootfsDir = rootfsDir,
+                config = routingCfg,
+                env = tunnelEnv,
+                command = command,
+            )
+        }
+        val netPolicy = netPolicyOverride ?: netPolicyArgs(distroId)
         val sysSelinuxMask = selinuxMaskBind(rootfsDir)
         val usePortRemap = remapLowPortsOverride || remapLowPorts
-        val chrootNgBin = if (remapLowPortsOverride) {
+        val chrootNgBin = if (remapLowPortsOverride || sandboxIsolation || netPolicyOverride != null) {
             null
         } else {
             resolveChrootNgBinaryIfEligible(
@@ -4896,6 +4903,7 @@ class ProotManager constructor(
             .map { "--bind=${it.spec()}" }
         val shellFlag = if (loginShell) "-lc" else "-c"
         val effectiveWorkdir = workdir.ifBlank { guestUser.home }
+        val tmpHostPath = (isolatedTmpDir ?: context.cacheDir).apply { mkdirs() }.absolutePath
 
         val baseEnvMap = LinkedHashMap<String, String>().apply {
             put("HOME", guestUser.home)
@@ -4905,9 +4913,11 @@ class ProotManager constructor(
             put("PATH", "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin")
             put("TERM", "xterm-256color")
             put("TMPDIR", "/tmp")
-            put(ShizukuBridgeProtocol.SOCKET_ENV_VAR, ShizukuBridgeProtocol.GUEST_SOCKET_PATH)
-            put(OciBridgeProtocol.SOCKET_ENV_VAR, OciBridgeProtocol.GUEST_SOCKET_PATH)
-            put(OciBridgeProtocol.DISTRO_ENV_VAR, distroId)
+            if (!sandboxIsolation) {
+                put(ShizukuBridgeProtocol.SOCKET_ENV_VAR, ShizukuBridgeProtocol.GUEST_SOCKET_PATH)
+                put(OciBridgeProtocol.SOCKET_ENV_VAR, OciBridgeProtocol.GUEST_SOCKET_PATH)
+                put(OciBridgeProtocol.DISTRO_ENV_VAR, distroId)
+            }
             for (entry in PROOT_SANDBOX_ENV) {
                 val eq = entry.indexOf('=')
                 if (eq > 0) put(entry.substring(0, eq), entry.substring(eq + 1))
@@ -4926,7 +4936,7 @@ class ProotManager constructor(
                 rawBindSpecs = buildList {
                     add("/sys:/sys")
                     add(sysSelinuxMask)
-                    add("${context.cacheDir.absolutePath}:/tmp")
+                    add("$tmpHostPath:/tmp")
                     addAll(shizukuGuestBindArgs(rootfsDir, longForm = true))
                     addAll(ociGuestBindArgs(rootfsDir, longForm = true))
                     deviceModelDevicetreeBind()?.let(::add)
@@ -4950,6 +4960,18 @@ class ProotManager constructor(
         val loaderPath = File(context.applicationInfo.nativeLibraryDir, "libproot_loader.so").absolutePath
         val rootfsPath = rootfsDir.absolutePath
         val devShm = ensureDevShm()
+        val hostExposureBinds = if (sandboxIsolation) {
+            emptyArray()
+        } else {
+            buildList {
+                addAll(shizukuGuestBindArgs(rootfsDir, longForm = true))
+                addAll(ociGuestBindArgs(rootfsDir, longForm = true))
+                deviceModelDevicetreeBind()?.let { add("--bind=$it") }
+                addAll(androidSystemBindArgs(longForm = true))
+                addAll(storageBindLongArgs())
+                addAll(customBindLongArgs(distroId))
+            }.toTypedArray()
+        }
         val args = mutableListOf(
             prootBin,
             "-L",
@@ -4974,13 +4996,8 @@ class ProotManager constructor(
             "--bind=/sys",
             *fakeProcBindArgs(rootfsDir, longForm = true),
             "--bind=$sysSelinuxMask",
-            "--bind=${context.cacheDir.absolutePath}:/tmp",
-            *shizukuGuestBindArgs(rootfsDir, longForm = true),
-            *ociGuestBindArgs(rootfsDir, longForm = true),
-            *(deviceModelDevicetreeBind()?.let { arrayOf("--bind=$it") } ?: emptyArray()),
-            *androidSystemBindArgs(longForm = true),
-            *storageBindLongArgs().toTypedArray(),
-            *customBindLongArgs(distroId).toTypedArray(),
+            "--bind=$tmpHostPath:/tmp",
+            *hostExposureBinds,
             *extraBindLong.toTypedArray(),
             "/usr/bin/env", "-i",
             *(envPairs + listOf("/bin/sh", shellFlag, effectiveCommand)).toTypedArray(),

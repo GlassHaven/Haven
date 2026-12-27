@@ -173,6 +173,10 @@ class AgentConsentManager @Inject constructor() {
      * throughout.
      */
     private var suppressPromptsUntilMs = 0L
+
+    /** True while emergency-stop prompt suppression is active (`denyAllPending`). */
+    val isPromptSuppressionActive: Boolean
+        get() = clockMs() < suppressPromptsUntilMs
     private var emergencySuppressWindowMs = DEFAULT_EMERGENCY_SUPPRESS_MS
     private var egressDenyCooldownMs = DEFAULT_EGRESS_DENY_COOLDOWN_MS
     private var clockMs: () -> Long = System::currentTimeMillis

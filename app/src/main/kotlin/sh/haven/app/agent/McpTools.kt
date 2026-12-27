@@ -105,6 +105,9 @@ class McpTools private constructor(
     private val updateChecker: sh.haven.core.data.update.UpdateChecker,
     textRecognizer: sh.haven.core.scan.TextRecognizer?,
     private val adbBridgeController: AdbWirelessBridgeController = AdbWirelessBridgeController(context),
+    private val egressGateProxy: sh.haven.core.local.egress.EgressGateProxy =
+        sh.haven.core.local.egress.EgressGateProxy(agentConsentManager),
+    private val umlSandboxRunner: sh.haven.core.local.uml.UmlSandboxRunner? = null,
 ) {
 
     @Inject
@@ -150,6 +153,8 @@ class McpTools private constructor(
         updateChecker: sh.haven.core.data.update.UpdateChecker,
         textRecognizer: sh.haven.core.scan.TextRecognizer,
         adbBridgeController: AdbWirelessBridgeController,
+        egressGateProxy: sh.haven.core.local.egress.EgressGateProxy,
+        umlSandboxRunner: sh.haven.core.local.uml.UmlSandboxRunner,
     ) : this(
         injectedProviders = injectedProviders,
         context = context,
@@ -193,6 +198,8 @@ class McpTools private constructor(
         updateChecker = updateChecker,
         textRecognizer = textRecognizer,
         adbBridgeController = adbBridgeController,
+        egressGateProxy = egressGateProxy,
+        umlSandboxRunner = umlSandboxRunner,
     )
 
     internal constructor(
@@ -514,6 +521,9 @@ class McpTools private constructor(
         localSessionManager = localSessionManager,
         prootInstallLogRepository = prootInstallLogRepository,
         presentationManager = presentationManager,
+        egressGateProxy = egressGateProxy,
+        umlSandboxRunner = umlSandboxRunner,
+        clientHintProvider = { currentClientHint },
     )
 
     suspend fun readUiScreenResource(): Pair<String, String> =
@@ -530,7 +540,12 @@ class McpTools private constructor(
         reflexProvider,
         havenUiAndPolicyProvider,
         prootAndGuestProvider,
-        EgressToolProvider(agentConsentManager, context, clientHintProvider = { currentClientHint }),
+        EgressToolProvider(
+            consentManager = agentConsentManager,
+            context = context,
+            clientHintProvider = { currentClientHint },
+            egressGateProxy = egressGateProxy,
+        ),
     )
 
     private val tools: Map<String, ToolHandler> = buildMap {
@@ -1403,13 +1418,13 @@ class McpTools private constructor(
         sh.haven.core.data.agent.McpToolCategory.TERMINAL ->
             listOf("list_sessions", "read_terminal_snapshot", "send_terminal_input", "await_turn")
         sh.haven.core.data.agent.McpToolCategory.CONNECTIONS ->
-            listOf("list_connections", "connect_profile", "run_command", "list_tunnels")
+            listOf("list_connections", "connect_profile", "run_command", "list_tunnels", "web_fetch")
         sh.haven.core.data.agent.McpToolCategory.FILES ->
             listOf("list_directory", "upload_file", "convert_file", "serve_file")
         sh.haven.core.data.agent.McpToolCategory.DESKTOP ->
             listOf("list_desktop_sessions", "inspect_desktop_tab", "tap_desktop_text", "tap_desktop_tab", "type_desktop_text", "capture_desktop_tab")
         sh.haven.core.data.agent.McpToolCategory.GUEST ->
-            listOf("list_distros", "run_in_proot", "read_guest_file", "write_guest_file")
+            listOf("list_distros", "run_in_uml", "run_in_proot", "read_guest_file", "write_guest_file")
         sh.haven.core.data.agent.McpToolCategory.USB ->
             listOf("list_usb_devices", "start_usbip_export", "open_usb_drive", "bridge_serial_to_tcp")
         sh.haven.core.data.agent.McpToolCategory.KEYS ->

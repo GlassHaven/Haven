@@ -32,7 +32,13 @@ asks only for a name; the kernel arguments are fixed.
 - **An agent workbench.** Haven's MCP tools (terminal input, snapshot,
   scrollback) work on a guest session like any other terminal, so an agent can
   drive a full root Linux on the phone: install packages, run builds, iterate
-  on scripts — while you watch the same console.
+  on scripts — while you watch the same console. For headless sandboxed
+  execution (including from AI chat), `run_in_uml` boots the kernel on an
+  ephemeral Copy-On-Write disk overlay (`persistent: false` by default) with an
+  isolated per-job `/host` directory and selectable `network` mode (`"offline"`
+  with no `vec0` NIC, `"egress_consent"` routed strictly through Haven's
+  `EgressGateProxy` with per-host user approval and SSRF blocking, or
+  `"online"` via `passt --no-map-gw`).
 
 ## Getting started
 

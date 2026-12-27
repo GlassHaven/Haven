@@ -703,4 +703,6 @@
     <string name="connections_delete_locked_hint">删除（已锁定）</string>
     <string name="connections_pf_via_tls_tunnel">通过 TLS 隧道</string>
     <string name="connections_pf_tls_raw_note">直接转发到远端 stunnel 服务器配置的固定后端（RAW_TCP 模式）。</string>
+    <string name="connections_field_openai_system_prompt">系统提示词（可选）</string>
+    <string name="connections_field_openai_system_prompt_hint">在此端点的新对话开头默认附加的指令</string>
 </resources>

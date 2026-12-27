@@ -42,4 +42,16 @@
     <string name="chat_mcp_add">サーバーを追加</string>
     <string name="chat_mcp_calling_tool">MCPツールを実行中: %1$s</string>
     <string name="chat_mcp_invalid_url">MCPエンドポイントURLは http:// または https:// で始まる必要があります</string>
+    <string name="chat_system_prompt_title">システムプロンプト</string>
+    <string name="chat_system_prompt_hint">この会話の先頭に付加する指示（空欄でなし）</string>
+    <string name="chat_system_prompt_apply_session">チャットに適用</string>
+    <string name="chat_system_prompt_save_default">プロファイルに保存</string>
+    <string name="chat_system_prompt_reset_default">プロファイルの既定値を使用</string>
+    <string name="chat_system_prompt_clear">クリア</string>
+    <string name="chat_effort_label">思考量: %1$s</string>
+    <string name="chat_effort_default">既定</string>
+    <string name="chat_effort_default_named">既定 (%1$s)</string>
+    <string name="chat_thinking_active">思考中…</string>
+    <string name="chat_thinking_done">思考過程</string>
+    <string name="chat_copy_thinking">思考過程をコピー</string>
 </resources>

@@ -705,4 +705,6 @@
     <string name="connections_delete_locked_hint">削除（ロック中）</string>
     <string name="connections_pf_via_tls_tunnel">TLS トンネル経由</string>
     <string name="connections_pf_tls_raw_note">リモート stunnel サーバーに設定された固定バックエンドへ直接転送します（RAW_TCP モード）。</string>
+    <string name="connections_field_openai_system_prompt">システムプロンプト（任意）</string>
+    <string name="connections_field_openai_system_prompt_hint">このエンドポイントの新しいチャット先頭に付加する既定の指示</string>
 </resources>

@@ -42,4 +42,16 @@
     <string name="chat_mcp_add">Adicionar servidor</string>
     <string name="chat_mcp_calling_tool">Executando ferramenta MCP: %1$s</string>
     <string name="chat_mcp_invalid_url">A URL do endpoint MCP deve começar com http:// ou https://</string>
+    <string name="chat_system_prompt_title">Prompt do sistema</string>
+    <string name="chat_system_prompt_hint">Instruções adicionadas ao início desta conversa (deixe em branco para nenhuma)</string>
+    <string name="chat_system_prompt_apply_session">Aplicar ao chat</string>
+    <string name="chat_system_prompt_save_default">Salvar no perfil</string>
+    <string name="chat_system_prompt_reset_default">Usar padrão do perfil</string>
+    <string name="chat_system_prompt_clear">Limpar</string>
+    <string name="chat_effort_label">Esforço: %1$s</string>
+    <string name="chat_effort_default">Padrão</string>
+    <string name="chat_effort_default_named">Padrão (%1$s)</string>
+    <string name="chat_thinking_active">Pensando…</string>
+    <string name="chat_thinking_done">Pensamento</string>
+    <string name="chat_copy_thinking">Copiar pensamento</string>
 </resources>

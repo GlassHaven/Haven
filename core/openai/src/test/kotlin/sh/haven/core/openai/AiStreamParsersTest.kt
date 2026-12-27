@@ -45,6 +45,18 @@ class AiStreamParsersTest {
         assertFalse(p.isDone)
     }
 
+    @Test
+    fun `ollama parser emits thinking deltas separately from text`() {
+        val p = OllamaStreamParser()
+        val chunks = p.feed(
+            """{"message":{"role":"assistant","thinking":"let me think","content":""},"done":false}
+""" +
+                """{"message":{"content":"answer"},"done":true}""" + "\n",
+        )
+        assertEquals(listOf("", "answer"), chunks.map { it.delta })
+        assertEquals(listOf("let me think", ""), chunks.map { it.reasoningDelta })
+    }
+
     // ---- AnthropicSseParser ----
 
     @Test
@@ -66,7 +78,7 @@ data: {"type":"message_stop"}
     }
 
     @Test
-    fun `anthropic parser ignores non-text deltas and thinking blocks`() {
+    fun `anthropic parser emits thinking deltas and ignores tool input deltas`() {
         val p = AnthropicSseParser()
         val chunks = p.feed(
             """data: {"type":"content_block_delta","delta":{"type":"thinking_delta","thinking":"hmm"}}
@@ -77,7 +89,8 @@ data: {"type":"content_block_delta","delta":{"type":"text_delta","text":"ok"}}
 
 """,
         )
-        assertEquals(listOf("ok"), chunks.map { it.delta })
+        assertEquals(listOf("", "ok"), chunks.map { it.delta })
+        assertEquals(listOf("hmm", ""), chunks.map { it.reasoningDelta })
     }
 
     @Test
@@ -115,5 +128,15 @@ data: {"candidates":[{"content":{"parts":[{"text":"t"},{"text":" it"}]},"finishR
             """data: {"candidates":[{"content":{"parts":[{"text":"x"}]}}]}""" + "\n")
         assertEquals(listOf("x"), chunks.map { it.delta })
         assertFalse(p.isDone)
+    }
+
+    @Test
+    fun `gemini parser separates thought parts into reasoningDelta`() {
+        val p = GeminiSseParser()
+        val chunks = p.feed(
+            """data: {"candidates":[{"content":{"parts":[{"text":"plan","thought":true},{"text":"reply"}]}}]}""" + "\n",
+        )
+        assertEquals(listOf("reply"), chunks.map { it.delta })
+        assertEquals(listOf("plan"), chunks.map { it.reasoningDelta })
     }
 }

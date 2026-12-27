@@ -82,11 +82,13 @@ class ChatRepository @Inject constructor(
 
     private fun encryptMessage(message: ChatMessage) = message.copy(
         content = CredentialEncryption.encrypt(context, message.content),
+        reasoning = message.reasoning?.takeIf { it.isNotEmpty() }?.let { CredentialEncryption.encrypt(context, it) },
         attachments = message.attachments?.let { CredentialEncryption.encrypt(context, it) },
     )
 
     private fun decryptMessage(message: ChatMessage) = message.copy(
         content = CredentialEncryption.decryptOrNull(context, message.content) ?: "",
+        reasoning = message.reasoning?.let { CredentialEncryption.decryptOrNull(context, it) },
         attachments = message.attachments?.let { CredentialEncryption.decryptOrNull(context, it) },
     )
 }

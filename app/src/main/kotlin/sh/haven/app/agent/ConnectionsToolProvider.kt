@@ -190,7 +190,10 @@ internal class ConnectionsToolProvider(
                 integer("emailSmtpPort", "EMAIL only: SMTP port. Default 465.")
                 boolean("emailTls", "EMAIL only: implicit TLS (SSL). Default true.")
                 string("openaiPathPrefix", "OPENAI only: optional path prefix inserted before /v1 (e.g. \"/api\" for CLIProxyAPI).")
+                string("openaiSystemPrompt", "OPENAI only: optional default system prompt prepended to chat sessions and openai_chat calls when no explicit system message is supplied.")
                 string("protocol", "OPENAI only: wire protocol — OPENAI (default, OpenAI-compatible /v1/chat/completions), OLLAMA (native /api), ANTHROPIC (Messages API /v1/messages), or GEMINI (generativelanguage /v1beta/models/{model}:generateContent).")
+                string("aiRouteType", "OPENAI only: route HTTP through a live carrier profile — \"SSH\" (local forward over the carrier SSH session) or \"RETICULUM\" (mesh bridge). Omit for direct/tunnel.")
+                string("aiRouteProfileId", "OPENAI only: carrier profile id (from list_connections; must be an SSH or RETICULUM profile) for aiRouteType. If passed without aiRouteType, the carrier's transport type is inferred.")
                 string("tunnelConfigId", "Optional: route the new profile through this tunnel (from list_tunnels). Equivalent to follow-up set_profile_routing.")
                 boolean("tunnelOnly", "SSH only: tunnel-only mode (#150). When true, the profile brings up the SSH transport and registers port forwards but does not open a terminal. Default false. Pair with auto_reconnect for autossh-style keepalive.")
                 boolean("useMosh", "SSH only: when true, the profile uses Mosh on top of the SSH bootstrap. SSH execs `mosh-server new -s`, parses MOSH CONNECT, then the UDP transport takes over. Default false.")
@@ -258,7 +261,10 @@ internal class ConnectionsToolProvider(
                 boolean("vncSshForward", "VNC only: tunnel through a saved SSH profile (set vncSshProfileId).")
                 string("vncSshProfileId", "VNC only: SSH profile id to tunnel through. Empty string clears.")
                 string("openaiPathPrefix", "OPENAI only: path prefix inserted before /v1 (e.g. \"/api\"). Empty string clears.")
+                string("openaiSystemPrompt", "OPENAI only: default system prompt prepended to chats and openai_chat calls. Empty string clears.")
                 string("protocol", "OPENAI only: wire protocol — OPENAI (default), OLLAMA, ANTHROPIC, or GEMINI. Empty string clears (back to OPENAI).")
+                string("aiRouteType", "OPENAI only: route HTTP through a carrier profile — \"SSH\", \"RETICULUM\", or \"NONE\"/empty string to clear.")
+                string("aiRouteProfileId", "OPENAI only: carrier profile id (SSH or RETICULUM profile from list_connections). Empty string clears the AI route.")
                 boolean("rdpSshForward", "RDP only: tunnel through a saved SSH profile (set rdpSshProfileId).")
                 string("rdpSshProfileId", "RDP only: SSH profile id to tunnel through. Empty string clears.")
                 boolean("rdpUseNla", "RDP only: enable or disable Network Level Authentication / CredSSP.")
@@ -516,8 +522,13 @@ internal class ConnectionsToolProvider(
         if (p.isOpenai) {
             put("baseUrl", p.openaiBaseUrl)
             if (!p.openaiPathPrefix.isNullOrEmpty()) put("pathPrefix", p.openaiPathPrefix)
+            if (!p.openaiSystemPrompt.isNullOrBlank()) put("systemPrompt", p.openaiSystemPrompt)
             put("hasApiKey", !p.openaiApiKey.isNullOrEmpty())
             put("protocol", p.aiProtocol?.takeIf { it.isNotBlank() } ?: "OPENAI")
+            if (!p.aiRouteType.isNullOrBlank() && !p.aiRouteProfileId.isNullOrBlank()) {
+                put("aiRouteType", p.aiRouteType)
+                put("aiRouteProfileId", p.aiRouteProfileId)
+            }
         }
         // Reticulum — without these a profile the agent just created reads back
         // as an address-less RETICULUM row it cannot tell apart from any other.
@@ -950,6 +961,18 @@ internal class ConnectionsToolProvider(
         val portChanged = args.has("port")
         val newPort = if (portChanged) args.optInt("port", existing.port) else existing.port
 
+        val (resolvedAiRouteType, resolvedAiRouteProfileId) = if (existing.connectionType == "OPENAI" &&
+            (args.has("aiRouteType") || args.has("aiRouteProfileId"))
+        ) {
+            resolveAiRouteArgs(
+                args = args,
+                currentType = existing.aiRouteType,
+                currentCarrierId = existing.aiRouteProfileId,
+            )
+        } else {
+            existing.aiRouteType to existing.aiRouteProfileId
+        }
+
         val updated = existing.copy(
             label = if (args.has("label")) args.optString("label").ifBlank { existing.label } else existing.label,
             host = if (args.has("host")) args.optString("host").ifBlank { existing.host } else existing.host,
@@ -966,6 +989,10 @@ internal class ConnectionsToolProvider(
             spicePassword = if (existing.connectionType == "SPICE") newPassword("spicePassword", existing.spicePassword) else existing.spicePassword,
             openaiApiKey = if (existing.connectionType == "OPENAI") newPassword("openaiApiKey", existing.openaiApiKey) else existing.openaiApiKey,
             openaiPathPrefix = if (existing.connectionType == "OPENAI") str("openaiPathPrefix", existing.openaiPathPrefix) else existing.openaiPathPrefix,
+            openaiSystemPrompt = if (existing.connectionType == "OPENAI") {
+                if (args.has("openaiSystemPrompt")) args.optString("openaiSystemPrompt").trim().ifBlank { null }
+                else existing.openaiSystemPrompt
+            } else existing.openaiSystemPrompt,
             aiProtocol = if (existing.connectionType == "OPENAI") {
                 // Absent = unchanged; empty string clears (back to OPENAI).
                 if (args.has("protocol")) {
@@ -976,6 +1003,13 @@ internal class ConnectionsToolProvider(
                         }
                 } else existing.aiProtocol
             } else existing.aiProtocol,
+            aiRouteType = resolvedAiRouteType,
+            aiRouteProfileId = resolvedAiRouteProfileId,
+            tunnelConfigId = if (resolvedAiRouteType != null) null else existing.tunnelConfigId,
+            proxyType = if (resolvedAiRouteType != null) null else existing.proxyType,
+            proxyHost = if (resolvedAiRouteType != null) null else existing.proxyHost,
+            proxyUser = if (resolvedAiRouteType != null) null else existing.proxyUser,
+            proxyPassword = if (resolvedAiRouteType != null) null else existing.proxyPassword,
             keyId = newKeyId,
             sshOptions = if (existing.connectionType == "SSH") {
                 var opts = str("sshOptions", existing.sshOptions).orEmpty()
@@ -1085,6 +1119,46 @@ internal class ConnectionsToolProvider(
         }
         connectionRepository.save(updated)
         return profileToJson(updated)
+    }
+
+    /**
+     * Validate and resolve `(aiRouteType, aiRouteProfileId)` for OPENAI profiles.
+     * Supports clearing via empty string or `"NONE"` on either argument, and infers
+     * [aiRouteType] from the referenced carrier profile when only `aiRouteProfileId` is given.
+     */
+    private suspend fun resolveAiRouteArgs(
+        args: JSONObject,
+        currentType: String?,
+        currentCarrierId: String?,
+    ): Pair<String?, String?> {
+        val rawType = if (args.has("aiRouteType")) args.optString("aiRouteType").trim().uppercase() else null
+        val rawCarrier = if (args.has("aiRouteProfileId")) args.optString("aiRouteProfileId").trim() else null
+
+        if (rawType == "" || rawType == "NONE" || (rawCarrier != null && rawCarrier.isEmpty())) {
+            return null to null
+        }
+
+        val carrierId = rawCarrier ?: currentCarrierId
+        if (carrierId.isNullOrBlank()) {
+            throw IllegalArgumentException("aiRouteProfileId required when setting aiRouteType")
+        }
+        val carrier = connectionRepository.getById(carrierId)
+            ?: throw IllegalArgumentException("aiRouteProfileId $carrierId not found")
+        if (carrier.connectionType != "SSH" && carrier.connectionType != "RETICULUM") {
+            throw IllegalArgumentException(
+                "aiRouteProfileId $carrierId must be an SSH or RETICULUM profile, got ${carrier.connectionType}",
+            )
+        }
+        val resolvedType = rawType ?: currentType ?: carrier.connectionType
+        if (resolvedType != "SSH" && resolvedType != "RETICULUM") {
+            throw IllegalArgumentException("aiRouteType must be SSH, RETICULUM, or NONE")
+        }
+        if (carrier.connectionType != resolvedType) {
+            throw IllegalArgumentException(
+                "aiRouteType $resolvedType does not match carrier profile type ${carrier.connectionType}",
+            )
+        }
+        return resolvedType to carrierId
     }
 
     /** The stored form of the `glkvmMouseMode` argument: null for auto, as the edit dialog saves it. */
@@ -1483,6 +1557,11 @@ internal class ConnectionsToolProvider(
                 )
             }
             "OPENAI" -> {
+                val (routeType, routeCarrierId) = if (args.has("aiRouteType") || args.has("aiRouteProfileId")) {
+                    resolveAiRouteArgs(args, currentType = null, currentCarrierId = null)
+                } else {
+                    null to null
+                }
                 ConnectionProfile(
                     label = label,
                     host = host,
@@ -1491,13 +1570,16 @@ internal class ConnectionsToolProvider(
                     connectionType = "OPENAI",
                     openaiApiKey = password.ifBlank { null },
                     openaiPathPrefix = args.optString("openaiPathPrefix").ifBlank { null },
+                    openaiSystemPrompt = args.optString("openaiSystemPrompt").trim().ifBlank { null },
                     aiProtocol = args.optString("protocol").trim().uppercase().takeIf { it.isNotBlank() && it != "OPENAI" }
                         ?.also { p ->
                             if (p !in listOf("OLLAMA", "ANTHROPIC", "GEMINI")) {
                                 throw IllegalArgumentException("protocol must be OPENAI, OLLAMA, ANTHROPIC, or GEMINI")
                             }
                         },
-                    tunnelConfigId = tunnelConfigId,
+                    aiRouteType = routeType,
+                    aiRouteProfileId = routeCarrierId,
+                    tunnelConfigId = if (routeType != null) null else tunnelConfigId,
                     portKnockSequence = knockSequence,
                     portKnockDelayMs = knockDelay,
                 )
@@ -1512,6 +1594,13 @@ internal class ConnectionsToolProvider(
             put("host", profile.host)
             put("port", profile.port)
             put("tunnelConfigId", profile.tunnelConfigId ?: JSONObject.NULL)
+            if (profile.isOpenai) {
+                if (!profile.openaiSystemPrompt.isNullOrBlank()) put("systemPrompt", profile.openaiSystemPrompt)
+                if (profile.aiRouteType != null && profile.aiRouteProfileId != null) {
+                    put("aiRouteType", profile.aiRouteType)
+                    put("aiRouteProfileId", profile.aiRouteProfileId)
+                }
+            }
             if (profile.isRdp) put("rdpUseNla", profile.rdpUseNla)
             if (profile.connectionType == "GLKVM") {
                 put("glkvmMouseMode", profile.resolvedGlkvmMouseMode.name.lowercase())

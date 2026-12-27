@@ -42,4 +42,16 @@
     <string name="chat_mcp_add">添加服务器</string>
     <string name="chat_mcp_calling_tool">正在运行 MCP 工具：%1$s</string>
     <string name="chat_mcp_invalid_url">MCP 端点 URL 必须以 http:// 或 https:// 开头</string>
+    <string name="chat_system_prompt_title">系统提示词</string>
+    <string name="chat_system_prompt_hint">附加在此对话开头的指令（留空表示无）</string>
+    <string name="chat_system_prompt_apply_session">应用到当前对话</string>
+    <string name="chat_system_prompt_save_default">保存到配置</string>
+    <string name="chat_system_prompt_reset_default">使用配置默认值</string>
+    <string name="chat_system_prompt_clear">清除</string>
+    <string name="chat_effort_label">思考强度：%1$s</string>
+    <string name="chat_effort_default">默认</string>
+    <string name="chat_effort_default_named">默认 (%1$s)</string>
+    <string name="chat_thinking_active">思考中…</string>
+    <string name="chat_thinking_done">思考过程</string>
+    <string name="chat_copy_thinking">复制思考过程</string>
 </resources>

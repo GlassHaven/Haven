@@ -98,6 +98,56 @@ object ChatModelFlavours {
 }
 
 /**
+ * Helpers for reasoning-effort tiers (`none`, `low`, `medium`, `high`, `xhigh`)
+ * advertised by `/v1/models` (e.g. Basalt `museglimmer`) or chosen via `/effort`.
+ */
+object ChatReasoningEfforts {
+
+    val STANDARD_EFFORTS: List<String> = listOf("none", "low", "medium", "high", "xhigh")
+
+    /**
+     * Normalizes a user-entered effort token:
+     * - `"default"` / `"auto"` / blank -> `null` (defer to server default)
+     * - `"off"` / `"minimal"` -> `"none"`
+     * - `"max"` -> `"xhigh"`
+     * - `"none"` / `"low"` / `"medium"` / `"high"` / `"xhigh"` -> lowercase
+     * Returns `Pair(valid, normalized)` so `/effort bogus` can be ignored or rejected cleanly.
+     */
+    fun parseEffortArg(raw: String?): Pair<Boolean, String?> {
+        if (raw.isNullOrBlank()) return true to null
+        return when (val token = raw.trim().lowercase()) {
+            "default", "auto", "reset" -> true to null
+            "off", "minimal", "none" -> true to "none"
+            "low" -> true to "low"
+            "medium", "med" -> true to "medium"
+            "high" -> true to "high"
+            "xhigh", "max" -> true to "xhigh"
+            else -> false to null
+        }
+    }
+
+    private fun resolveModel(models: List<ModelInfo>, selectedModel: String?): ModelInfo? {
+        if (selectedModel.isNullOrBlank()) return null
+        val stripped = ChatModelFlavours.stripFlavour(selectedModel)
+        return models.firstOrNull { it.id.equals(selectedModel, ignoreCase = true) }
+            ?: models.firstOrNull { it.id.equals(stripped, ignoreCase = true) }
+    }
+
+    /** Supported effort tiers ordered low-to-high (`none` .. `xhigh`), or empty if unadvertised. */
+    fun availableEfforts(models: List<ModelInfo>, selectedModel: String?): List<String> {
+        val raw = resolveModel(models, selectedModel)?.supportedReasoningEfforts.orEmpty()
+        if (raw.isEmpty()) return emptyList()
+        val lowerSet = raw.map { it.lowercase() }.toSet()
+        val canonical = STANDARD_EFFORTS.filter { it in lowerSet }
+        val extras = raw.map { it.lowercase() }.filter { it !in STANDARD_EFFORTS }.distinct()
+        return canonical + extras
+    }
+
+    fun defaultEffortFor(models: List<ModelInfo>, selectedModel: String?): String? =
+        resolveModel(models, selectedModel)?.defaultReasoningEffort
+}
+
+/**
  * Pure parser and autocomplete matcher for inline composer slash commands (#807).
  */
 object ChatSlashCommands {
@@ -106,6 +156,8 @@ object ChatSlashCommands {
         NEW,
         CLEAR,
         MODEL,
+        SYSTEM,
+        EFFORT,
         SAVE,
         HISTORY,
         MCP,
@@ -124,12 +176,16 @@ object ChatSlashCommands {
         data object OpenHistory : ParsedSlashCommand
         data object OpenMcpServers : ParsedSlashCommand
         data class SelectModel(val modelOrFlavour: String?) : ParsedSlashCommand
+        data class SystemPrompt(val argument: String?) : ParsedSlashCommand
+        data class SetEffort(val effort: String?) : ParsedSlashCommand
     }
 
     val COMMANDS: List<SlashSuggestion> = listOf(
         SlashSuggestion("/new", CommandType.NEW),
         SlashSuggestion("/clear", CommandType.CLEAR),
         SlashSuggestion("/model", CommandType.MODEL, takesArgument = true),
+        SlashSuggestion("/system", CommandType.SYSTEM, takesArgument = true),
+        SlashSuggestion("/effort", CommandType.EFFORT, takesArgument = true),
         SlashSuggestion("/save", CommandType.SAVE),
         SlashSuggestion("/history", CommandType.HISTORY),
         SlashSuggestion("/mcp", CommandType.MCP),
@@ -148,21 +204,32 @@ object ChatSlashCommands {
 
     /**
      * Parses [input] if it is a recognized slash command, or returns null when
-     * [input] should be sent as a normal chat message.
+     * [input] should be sent as a normal chat message. `/system <prompt>` allows
+     * multiline prompt bodies.
      */
     fun parse(input: String): ParsedSlashCommand? {
         val trimmed = input.trim()
-        if (!trimmed.startsWith("/") || trimmed.contains('\n')) return null
-        val parts = trimmed.split(Regex("\\s+"), limit = 2)
-        val cmd = parts[0].lowercase()
-        val arg = parts.getOrNull(1)?.trim()?.takeIf { it.isNotEmpty() }
+        if (!trimmed.startsWith("/")) return null
+        val firstBreak = trimmed.indexOfFirst { it.isWhitespace() }
+        val cmd = (if (firstBreak < 0) trimmed else trimmed.substring(0, firstBreak)).lowercase()
+        val rawRest = if (firstBreak < 0) null else trimmed.substring(firstBreak).trim().takeIf { it.isNotEmpty() }
+        if (cmd != "/system" && trimmed.contains('\n')) return null
         return when (cmd) {
-            "/new" -> if (arg == null) ParsedSlashCommand.NewSession else null
-            "/clear" -> if (arg == null) ParsedSlashCommand.ClearTranscript else null
-            "/save" -> if (arg == null) ParsedSlashCommand.ToggleSave else null
-            "/history" -> if (arg == null) ParsedSlashCommand.OpenHistory else null
-            "/mcp" -> if (arg == null) ParsedSlashCommand.OpenMcpServers else null
-            "/model" -> ParsedSlashCommand.SelectModel(arg)
+            "/new" -> if (rawRest == null) ParsedSlashCommand.NewSession else null
+            "/clear" -> if (rawRest == null) ParsedSlashCommand.ClearTranscript else null
+            "/save" -> if (rawRest == null) ParsedSlashCommand.ToggleSave else null
+            "/history" -> if (rawRest == null) ParsedSlashCommand.OpenHistory else null
+            "/mcp" -> if (rawRest == null) ParsedSlashCommand.OpenMcpServers else null
+            "/model" -> ParsedSlashCommand.SelectModel(rawRest)
+            "/system" -> ParsedSlashCommand.SystemPrompt(rawRest)
+            "/effort" -> {
+                if (rawRest == null) {
+                    ParsedSlashCommand.SetEffort(null)
+                } else {
+                    val (valid, norm) = ChatReasoningEfforts.parseEffortArg(rawRest)
+                    if (!valid) null else ParsedSlashCommand.SetEffort(norm ?: "default")
+                }
+            }
             else -> null
         }
     }

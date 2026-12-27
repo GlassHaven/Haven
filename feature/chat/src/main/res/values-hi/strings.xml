@@ -42,4 +42,16 @@
     <string name="chat_mcp_add">सर्वर जोड़ें</string>
     <string name="chat_mcp_calling_tool">MCP टूल चल रहा है: %1$s</string>
     <string name="chat_mcp_invalid_url">MCP एंडपॉइंट URL को http:// या https:// से शुरू होना चाहिए</string>
+    <string name="chat_system_prompt_title">सिस्टम प्रॉम्प्ट</string>
+    <string name="chat_system_prompt_hint">इस बातचीत के शुरू में जोड़े जाने वाले निर्देश (कोई नहीं के लिए खाली छोड़ें)</string>
+    <string name="chat_system_prompt_apply_session">चैट पर लागू करें</string>
+    <string name="chat_system_prompt_save_default">प्रोफ़ाइल में सहेजें</string>
+    <string name="chat_system_prompt_reset_default">प्रोफ़ाइल डिफ़ॉल्ट उपयोग करें</string>
+    <string name="chat_system_prompt_clear">साफ़ करें</string>
+    <string name="chat_effort_label">प्रयास: %1$s</string>
+    <string name="chat_effort_default">डिफ़ॉल्ट</string>
+    <string name="chat_effort_default_named">डिफ़ॉल्ट (%1$s)</string>
+    <string name="chat_thinking_active">सोच रहा है…</string>
+    <string name="chat_thinking_done">चिंतन</string>
+    <string name="chat_copy_thinking">चिंतन कॉपी करें</string>
 </resources>

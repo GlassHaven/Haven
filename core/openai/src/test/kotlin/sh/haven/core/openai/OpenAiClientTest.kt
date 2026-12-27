@@ -4,6 +4,7 @@ import kotlinx.coroutines.flow.toList
 import kotlinx.coroutines.runBlocking
 import okhttp3.mockwebserver.MockResponse
 import okhttp3.mockwebserver.MockWebServer
+import org.json.JSONObject
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -211,6 +212,45 @@ class OpenAiClientTest {
         }
         val error = chunks.exceptionOrNull()
         assertTrue(error is OpenAiException.Auth)
+    }
+
+    @Test
+    fun `verify parses Basalt reasoning supported_efforts and chatPayload sends reasoning_effort`() = runBlocking {
+        val modelsJson = """
+            {"object":"list","data":[{
+              "id":"muse-glimmer-1.5-30b",
+              "owned_by":"basalt",
+              "reasoning":{"supported_efforts":["xhigh","high","medium","low","none"],"default_effort":"medium"}
+            }]}
+        """.trimIndent()
+        server.enqueue(MockResponse().setBody(modelsJson))
+        val vr = client.verify(client.buildClient(null), baseUrl(), null, null)
+        assertTrue(vr is VerifyResult.Ok)
+        val info = (vr as VerifyResult.Ok).models.single()
+        assertEquals(listOf("xhigh", "high", "medium", "low", "none"), info.supportedReasoningEfforts)
+        assertEquals("medium", info.defaultReasoningEffort)
+        server.takeRequest()
+
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody("""{"choices":[{"message":{"content":"ok","reasoning_content":"thought"}}]}"""),
+        )
+        val chunks = client.chatCompletionStream(
+            client = client.buildClient(null),
+            base = baseUrl(),
+            prefix = null,
+            apiKey = null,
+            model = "muse-glimmer-1.5-30b",
+            messages = listOf(ChatMessage("system", "Be terse."), ChatMessage("user", "hi")),
+            reasoningEffort = "high",
+        ).toList()
+        assertEquals("ok", chunks.single().delta)
+        assertEquals("thought", chunks.single().reasoningDelta)
+        val sent = JSONObject(server.takeRequest().body.readUtf8())
+        assertEquals("high", sent.getString("reasoning_effort"))
+        assertEquals("system", sent.getJSONArray("messages").getJSONObject(0).getString("role"))
+        assertEquals("Be terse.", sent.getJSONArray("messages").getJSONObject(0).getString("content"))
     }
 
     @Test

@@ -42,4 +42,16 @@
     <string name="chat_mcp_add">إضافة خادم</string>
     <string name="chat_mcp_calling_tool">جاري تشغيل أداة MCP: %1$s</string>
     <string name="chat_mcp_invalid_url">يجب أن يبدأ رابط نقطة نهاية MCP بـ http:// أو https://</string>
+    <string name="chat_system_prompt_title">توجيه النظام</string>
+    <string name="chat_system_prompt_hint">تعليمات تُضاف في بداية هذه المحادثة (اتركها فارغة لعدم الإضافة)</string>
+    <string name="chat_system_prompt_apply_session">تطبيق على المحادثة</string>
+    <string name="chat_system_prompt_save_default">حفظ في الملف الشخصي</string>
+    <string name="chat_system_prompt_reset_default">استخدام افتراضي الملف الشخصي</string>
+    <string name="chat_system_prompt_clear">مسح</string>
+    <string name="chat_effort_label">الجهد: %1$s</string>
+    <string name="chat_effort_default">افتراضي</string>
+    <string name="chat_effort_default_named">افتراضي (%1$s)</string>
+    <string name="chat_thinking_active">جارٍ التفكير…</string>
+    <string name="chat_thinking_done">التفكير</string>
+    <string name="chat_copy_thinking">نسخ التفكير</string>
 </resources>

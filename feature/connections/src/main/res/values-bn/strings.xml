@@ -705,4 +705,6 @@
     <string name="connections_delete_locked_hint">মুছুন (লক করা)</string>
     <string name="connections_pf_via_tls_tunnel">TLS টানেলের মাধ্যমে</string>
     <string name="connections_pf_tls_raw_note">দূরবর্তী stunnel সার্ভারে কনফিগার করা নির্ধারিত ব্যাকএন্ডে সরাসরি ফরওয়ার্ড করে (RAW_TCP মোড)।</string>
+    <string name="connections_field_openai_system_prompt">সিস্টেম প্রম্পট (ঐচ্ছিক)</string>
+    <string name="connections_field_openai_system_prompt_hint">এই এন্ডপয়েন্টে নতুন চ্যাটের শুরুতে যুক্ত ডিফল্ট নির্দেশনা</string>
 </resources>

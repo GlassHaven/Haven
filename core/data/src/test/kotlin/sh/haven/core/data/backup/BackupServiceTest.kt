@@ -1271,6 +1271,7 @@ class BackupServiceTest {
             emailAuthMethods = "PROTON_SRP",
             openaiPathPrefix = "/api",
             openaiApiKey = "sk-test-secret",
+            openaiSystemPrompt = "Be concise.",
             aiProtocol = "ANTHROPIC",
             aiRouteType = "SSH",
             aiRouteProfileId = "ssh-ai-99",
@@ -1322,7 +1323,7 @@ class BackupServiceTest {
         val defaults = ConnectionProfile(id = "default-id", label = "Default", host = "default.host", username = "default-user")
         val persistedFields = ConnectionProfile::class.java.declaredFields
             .filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) && !it.isSynthetic && it.name != "ephemeral" }
-        assertEquals(131, persistedFields.size)
+        assertEquals(132, persistedFields.size)
         for (field in persistedFields) {
             field.isAccessible = true
             org.junit.Assert.assertNotEquals(

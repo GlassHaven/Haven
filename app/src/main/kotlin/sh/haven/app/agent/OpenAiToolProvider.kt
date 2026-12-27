@@ -45,7 +45,7 @@ internal class OpenAiToolProvider(
         ) { args -> listModels(args) },
 
         "openai_chat" to ToolHandler(
-            description = "Send a non-streaming one-shot chat completion to a connected OPENAI profile and return the assistant reply as text. The endpoint decides what to do with the prompt — this is a real model call, so consent is required on every call. Never persisted; use the in-app chat screen for saved conversations. Pass `message` (single turn; the profile's system prompt stays the server's) or `messages` (an array of {role, content} for a multi-turn context, max $maxMessages). Optional imageBase64 + imageMimeType attach one image to the user turn for vision-capable models. Optional model (defaults to the profile's first advertised model), maxTokens, temperature.",
+            description = "Send a non-streaming one-shot chat completion to a connected OPENAI profile and return the assistant reply as text. The endpoint decides what to do with the prompt — this is a real model call, so consent is required on every call. Never persisted; use the in-app chat screen for saved conversations. Pass `message` (single turn; uses the profile's saved system prompt unless overridden by `systemPrompt`) or `messages` (an array of {role, content} for a multi-turn context, max $maxMessages). Optional `systemPrompt` overrides the profile's default system prompt for this call (empty string suppresses it). Optional `reasoningEffort` sets reasoning effort (none | low | medium | high | xhigh). Optional imageBase64 + imageMimeType attach one image to the user turn for vision-capable models. Optional model (defaults to the profile's first advertised model), maxTokens, temperature.",
             inputSchema = objectSchema {
                 string("profileId", "OPENAI connection profile id (from list_connections).", required = true)
                 string("message", "Single user turn; mutually exclusive with messages.")
@@ -56,6 +56,8 @@ internal class OpenAiToolProvider(
                     string("role", "user | assistant | system; defaults to user.")
                     string("content")
                 }
+                string("systemPrompt", "Optional system prompt override for this call. Omit to use the profile's saved default; pass empty string to suppress.")
+                string("reasoningEffort", "Optional reasoning effort tier: none | low | medium | high | xhigh.")
                 string("imageBase64", "Optional raw base64 image (no data: prefix) attached to the single user turn for vision models. Max 5 MB encoded; jpeg, png, gif or webp. Only with `message`, not `messages`.")
                 string("imageMimeType", "MIME type of imageBase64; default image/jpeg.")
                 string("model", "Model id (from openai_list_models); defaults to the first advertised model.")
@@ -89,6 +91,12 @@ internal class OpenAiToolProvider(
                     put(JSONObject().apply {
                         put("id", m.id)
                         if (m.ownedBy != null) put("ownedBy", m.ownedBy)
+                        if (m.supportedReasoningEfforts.isNotEmpty()) {
+                            put("supportedReasoningEfforts", JSONArray(m.supportedReasoningEfforts))
+                        }
+                        if (m.defaultReasoningEffort != null) {
+                            put("defaultReasoningEffort", m.defaultReasoningEffort)
+                        }
                     })
                 }
             })
@@ -121,23 +129,59 @@ internal class OpenAiToolProvider(
             is AiRoute.Dial.Via -> dial.factory
         }
 
-        val messages = buildMessages(args)
+        val baseMessages = buildMessages(args)
+        val effectiveSystem = if (args.has("systemPrompt")) {
+            args.optString("systemPrompt").trim().takeIf { it.isNotEmpty() }
+        } else {
+            profile.openaiSystemPrompt?.trim()?.takeIf { it.isNotEmpty() }
+        }
+        val messages = if (effectiveSystem != null && baseMessages.none { it.role == "system" }) {
+            listOf(ChatMessage(role = "system", content = effectiveSystem)) + baseMessages
+        } else {
+            baseMessages
+        }
         val model = args.optString("model").ifBlank { session.models.firstOrNull()?.id ?: "" }
         if (model.isBlank()) throw McpError(-32603, "No model available — the endpoint's /v1/models was empty at connect.")
         val maxTokens = if (args.has("maxTokens")) args.optInt("maxTokens").takeIf { it > 0 } else null
         val temperature = if (args.has("temperature")) args.optDouble("temperature").takeIf { !it.isNaN() } else null
+        val reasoningEffort = if (args.has("reasoningEffort")) {
+            val eff = args.optString("reasoningEffort").trim().lowercase().takeIf { it.isNotEmpty() }
+            if (eff != null && eff !in setOf("none", "low", "medium", "high", "xhigh")) {
+                throw McpError(-32602, "reasoningEffort must be none, low, medium, high, or xhigh")
+            }
+            eff
+        } else {
+            null
+        }
 
-        val reply = openAiClient.chatCompletion(
-            openAiClient.buildClient(factory),
-            session.baseUrl,
-            profile.openaiPathPrefix?.ifBlank { null },
-            profile.openaiApiKey?.ifBlank { null },
-            model,
-            messages,
-            maxTokens,
-            temperature,
-            protocol = AiProtocol.fromStored(profile.aiProtocol),
-        )
+        val httpClient = openAiClient.buildClient(factory)
+        val proto = AiProtocol.fromStored(profile.aiProtocol)
+        val reply = if (reasoningEffort != null) {
+            openAiClient.chatCompletionWithEffort(
+                client = httpClient,
+                base = session.baseUrl,
+                prefix = profile.openaiPathPrefix?.ifBlank { null },
+                apiKey = profile.openaiApiKey?.ifBlank { null },
+                model = model,
+                messages = messages,
+                maxTokens = maxTokens,
+                temperature = temperature,
+                protocol = proto,
+                reasoningEffort = reasoningEffort,
+            )
+        } else {
+            openAiClient.chatCompletion(
+                httpClient,
+                session.baseUrl,
+                profile.openaiPathPrefix?.ifBlank { null },
+                profile.openaiApiKey?.ifBlank { null },
+                model,
+                messages,
+                maxTokens,
+                temperature,
+                protocol = proto,
+            )
+        }
         return JSONObject().apply {
             put("profileId", profileId)
             put("model", model)

@@ -556,6 +556,7 @@ fun ConnectionEditDialog(
     // type-prefixed columns on the profile.
     var openaiApiKey by rememberSaveable { mutableStateOf(existing?.openaiApiKey ?: "") }
     var openaiPathPrefix by rememberSaveable { mutableStateOf(existing?.openaiPathPrefix ?: "") }
+    var openaiSystemPrompt by rememberSaveable { mutableStateOf(existing?.openaiSystemPrompt ?: "") }
     var openaiProtocol by rememberSaveable {
         mutableStateOf(existing?.aiProtocol?.takeIf { it.isNotBlank() } ?: "OPENAI")
     }
@@ -1999,6 +2000,18 @@ fun ConnectionEditDialog(
                         singleLine = true,
                         supportingText = {
                             Text(stringResource(R.string.connections_field_openai_path_prefix_hint))
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    OutlinedTextField(
+                        value = openaiSystemPrompt,
+                        onValueChange = { openaiSystemPrompt = it },
+                        label = { Text(stringResource(R.string.connections_field_openai_system_prompt)) },
+                        minLines = 2,
+                        maxLines = 5,
+                        supportingText = {
+                            Text(stringResource(R.string.connections_field_openai_system_prompt_hint))
                         },
                         modifier = Modifier.fillMaxWidth(),
                     )
@@ -4795,6 +4808,7 @@ fun ConnectionEditDialog(
                                 connectionType = "OPENAI",
                                 openaiApiKey = openaiApiKey.ifBlank { null },
                                 openaiPathPrefix = openaiPathPrefix.trim().ifBlank { null },
+                                openaiSystemPrompt = openaiSystemPrompt.trim().ifBlank { null },
                                 aiProtocol = openaiProtocol.takeIf { it != "OPENAI" },
                                 colorTag = colorTag,
                                 groupId = groupId,

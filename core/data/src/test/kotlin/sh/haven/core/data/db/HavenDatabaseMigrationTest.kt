@@ -74,6 +74,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_97_98,
                 HavenDatabase.MIGRATION_98_99,
                 HavenDatabase.MIGRATION_99_100,
+                HavenDatabase.MIGRATION_100_101,
             )
             .build()
 
@@ -118,6 +119,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_97_98,
                 HavenDatabase.MIGRATION_98_99,
                 HavenDatabase.MIGRATION_99_100,
+                HavenDatabase.MIGRATION_100_101,
             )
             .build()
 
@@ -177,6 +179,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_97_98,
                 HavenDatabase.MIGRATION_98_99,
                 HavenDatabase.MIGRATION_99_100,
+                HavenDatabase.MIGRATION_100_101,
             )
             .build()
 
@@ -241,7 +244,10 @@ class HavenDatabaseMigrationTest {
             HavenDatabase::class.java,
             dbName,
         )
-            .addMigrations(HavenDatabase.MIGRATION_99_100)
+            .addMigrations(
+                HavenDatabase.MIGRATION_99_100,
+                HavenDatabase.MIGRATION_100_101,
+            )
             .build()
 
         db.openHelper.writableDatabase
@@ -268,6 +274,61 @@ class HavenDatabaseMigrationTest {
                     sh.haven.core.data.db.entities.ConnectionProfile.GlkvmMouseMode.AUTO,
                     dao.getById("glkvm-legacy")?.resolvedGlkvmMouseMode,
                 )
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `migration 100 to 101 adds nullable openaiSystemPrompt and chat_messages reasoning`() {
+        val dbName = "migration-test-100.db"
+        helper.createDatabase(dbName, 100).close()
+
+        val db = Room.databaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            HavenDatabase::class.java,
+            dbName,
+        )
+            .addMigrations(HavenDatabase.MIGRATION_100_101)
+            .build()
+
+        db.openHelper.writableDatabase
+        try {
+            runBlocking {
+                val dao = db.connectionDao()
+                val profile = sh.haven.core.data.db.entities.ConnectionProfile(
+                    id = "openai-sys",
+                    label = "Local Muse",
+                    host = "127.0.0.1",
+                    port = 8092,
+                    username = "",
+                    connectionType = "OPENAI",
+                    openaiSystemPrompt = "Answer concisely in plain text.",
+                )
+                dao.upsert(profile)
+                assertEquals("Answer concisely in plain text.", dao.getById("openai-sys")?.openaiSystemPrompt)
+
+                val convDao = db.chatConversationDao()
+                val msgDao = db.chatMessageDao()
+                convDao.upsert(
+                    sh.haven.core.data.db.entities.ChatConversation(
+                        id = "conv-101",
+                        profileId = "openai-sys",
+                        title = "ENC:title",
+                    ),
+                )
+                msgDao.upsert(
+                    sh.haven.core.data.db.entities.ChatMessage(
+                        id = "msg-101",
+                        conversationId = "conv-101",
+                        role = "assistant",
+                        content = "ENC:answer",
+                        model = "muse-glimmer-1.5-30b",
+                        reasoning = "ENC:thought",
+                    ),
+                )
+                assertEquals("ENC:thought", msgDao.getMessages("conv-101").single().reasoning)
             }
         } finally {
             db.close()
@@ -315,6 +376,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_97_98,
                 HavenDatabase.MIGRATION_98_99,
                 HavenDatabase.MIGRATION_99_100,
+                HavenDatabase.MIGRATION_100_101,
             )
             .build()
 
@@ -371,6 +433,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_97_98,
                 HavenDatabase.MIGRATION_98_99,
                 HavenDatabase.MIGRATION_99_100,
+                HavenDatabase.MIGRATION_100_101,
             )
             .build()
 

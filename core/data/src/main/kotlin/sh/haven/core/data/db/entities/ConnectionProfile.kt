@@ -274,6 +274,12 @@ data class ConnectionProfile @Ignore constructor(
      */
     val openaiApiKey: String? = null,
     /**
+     * OPENAI: optional default system prompt prepended to chat sessions and
+     * one-shot `openai_chat` calls when the caller has not supplied its own
+     * system message. Null/blank = none (endpoint template default).
+     */
+    val openaiSystemPrompt: String? = null,
+    /**
      * OPENAI: which wire protocol the endpoint speaks. Null/empty = OPENAI
      * (OpenAI-compatible `/v1/chat/completions`). Other values: OLLAMA
      * (Ollama's native /api), ANTHROPIC (Messages API), GEMINI
@@ -626,6 +632,7 @@ data class ConnectionProfile @Ignore constructor(
         emailAuthMethods: String,
         openaiPathPrefix: String?,
         openaiApiKey: String?,
+        openaiSystemPrompt: String?,
         aiProtocol: String?,
         aiRouteType: String?,
         aiRouteProfileId: String?,
@@ -758,6 +765,7 @@ data class ConnectionProfile @Ignore constructor(
         emailAuthMethods = emailAuthMethods,
         openaiPathPrefix = openaiPathPrefix,
         openaiApiKey = openaiApiKey,
+        openaiSystemPrompt = openaiSystemPrompt,
         aiProtocol = aiProtocol,
         aiRouteType = aiRouteType,
         aiRouteProfileId = aiRouteProfileId,

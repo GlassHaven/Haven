@@ -212,13 +212,49 @@ class OpenAiClient @Inject constructor() {
         temperature: Double? = null,
         protocol: AiProtocol = AiProtocol.OPENAI,
         tools: List<ChatToolSpec> = emptyList(),
+    ): String = chatCompletionWithEffort(
+        client = client,
+        base = base,
+        prefix = prefix,
+        apiKey = apiKey,
+        model = model,
+        messages = messages,
+        maxTokens = maxTokens,
+        temperature = temperature,
+        protocol = protocol,
+        tools = tools,
+        reasoningEffort = null,
+    )
+
+    /** Non-streaming one-shot completion with optional [reasoningEffort] override. */
+    suspend fun chatCompletionWithEffort(
+        client: OkHttpClient,
+        base: String,
+        prefix: String?,
+        apiKey: String?,
+        model: String,
+        messages: List<ChatMessage>,
+        maxTokens: Int? = null,
+        temperature: Double? = null,
+        protocol: AiProtocol = AiProtocol.OPENAI,
+        tools: List<ChatToolSpec> = emptyList(),
+        reasoningEffort: String? = null,
     ): String {
         val url = chatUrlFor(base, prefix, protocol, model, stream = false)
         val (code, body) = execute(
             client.newBuilder().readTimeout(120, TimeUnit.SECONDS).build(),
             url,
             apiKey,
-            chatPayload(model, messages, maxTokens, temperature, protocol, stream = false, tools = tools),
+            chatPayload(
+                model = model,
+                messages = messages,
+                maxTokens = maxTokens,
+                temperature = temperature,
+                protocol = protocol,
+                stream = false,
+                tools = tools,
+                reasoningEffort = reasoningEffort,
+            ),
             protocol = protocol,
         )
         if (code !in 200..299) throw mapHttpError(code, body)
@@ -242,8 +278,18 @@ class OpenAiClient @Inject constructor() {
         temperature: Double? = null,
         protocol: AiProtocol = AiProtocol.OPENAI,
         tools: List<ChatToolSpec> = emptyList(),
+        reasoningEffort: String? = null,
     ): Flow<ChatChunk> = callbackFlow {
-        val payload = chatPayload(model, messages, maxTokens, temperature, protocol, stream = true, tools = tools)
+        val payload = chatPayload(
+            model = model,
+            messages = messages,
+            maxTokens = maxTokens,
+            temperature = temperature,
+            protocol = protocol,
+            stream = true,
+            tools = tools,
+            reasoningEffort = reasoningEffort,
+        )
         val request = Request.Builder()
             .url(chatUrlFor(base, prefix, protocol, model, stream = true))
             .auth(apiKey, protocol)
@@ -327,91 +373,131 @@ class OpenAiClient @Inject constructor() {
         protocol: AiProtocol,
         stream: Boolean,
         tools: List<ChatToolSpec> = emptyList(),
-    ): String = when (protocol) {
-        AiProtocol.OPENAI -> JSONObject().apply {
-            put("model", model)
-            put("messages", JSONArray().apply {
-                messages.forEach { put(openAiMessageJson(it)) }
-            })
-            if (tools.isNotEmpty()) {
-                put("tools", openAiToolsJson(tools))
-            }
-            put("stream", stream)
-            maxTokens?.let { put("max_tokens", it) }
-            temperature?.let { put("temperature", it) }
-        }.toString()
-        AiProtocol.OLLAMA -> JSONObject().apply {
-            put("model", model)
-            put("messages", JSONArray().apply {
-                messages.forEach { m -> put(ollamaMessageJson(m)) }
-            })
-            if (tools.isNotEmpty()) {
-                put("tools", openAiToolsJson(tools))
-            }
-            put("stream", stream)
-            if (maxTokens != null || temperature != null) {
-                put("options", JSONObject().apply {
-                    maxTokens?.let { put("num_predict", it) }
+        reasoningEffort: String? = null,
+    ): String {
+        val normEffort = reasoningEffort?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+        return when (protocol) {
+            AiProtocol.OPENAI -> JSONObject().apply {
+                put("model", model)
+                put("messages", JSONArray().apply {
+                    messages.forEach { put(openAiMessageJson(it)) }
+                })
+                if (tools.isNotEmpty()) {
+                    put("tools", openAiToolsJson(tools))
+                }
+                put("stream", stream)
+                maxTokens?.let { put("max_tokens", it) }
+                temperature?.let { put("temperature", it) }
+                normEffort?.let { put("reasoning_effort", it) }
+            }.toString()
+            AiProtocol.OLLAMA -> JSONObject().apply {
+                put("model", model)
+                put("messages", JSONArray().apply {
+                    messages.forEach { m -> put(ollamaMessageJson(m)) }
+                })
+                if (tools.isNotEmpty()) {
+                    put("tools", openAiToolsJson(tools))
+                }
+                put("stream", stream)
+                normEffort?.let { put("think", it != "none") }
+                if (maxTokens != null || temperature != null) {
+                    put("options", JSONObject().apply {
+                        maxTokens?.let { put("num_predict", it) }
+                        temperature?.let { put("temperature", it) }
+                    })
+                }
+            }.toString()
+            AiProtocol.ANTHROPIC -> JSONObject().apply {
+                put("model", model)
+                val anthropicBudget = when (normEffort) {
+                    "low" -> 2048
+                    "medium" -> 8192
+                    "high" -> 16384
+                    "xhigh" -> 32768
+                    else -> null
+                }
+                val effectiveMaxTokens = if (anthropicBudget != null) {
+                    maxOf(maxTokens ?: 1024, anthropicBudget + 1024)
+                } else {
+                    maxTokens ?: 1024
+                }
+                put("max_tokens", effectiveMaxTokens) // Anthropic requires the field
+                val system = messages.filter { it.role == "system" }.joinToString("\n") { it.content }
+                if (system.isNotEmpty()) put("system", system)
+                put("messages", anthropicMessagesJson(messages))
+                if (tools.isNotEmpty()) {
+                    put("tools", JSONArray().apply {
+                        tools.forEach { t ->
+                            put(
+                                JSONObject()
+                                    .put("name", t.name)
+                                    .put("description", t.description)
+                                    .put("input_schema", parseSchemaJson(t.inputSchemaJson)),
+                            )
+                        }
+                    })
+                }
+                put("stream", stream)
+                if (anthropicBudget != null) {
+                    put("thinking", JSONObject().put("type", "enabled").put("budget_tokens", anthropicBudget))
+                } else {
                     temperature?.let { put("temperature", it) }
-                })
-            }
-        }.toString()
-        AiProtocol.ANTHROPIC -> JSONObject().apply {
-            put("model", model)
-            put("max_tokens", maxTokens ?: 1024) // Anthropic requires the field
-            val system = messages.filter { it.role == "system" }.joinToString("\n") { it.content }
-            if (system.isNotEmpty()) put("system", system)
-            put("messages", anthropicMessagesJson(messages))
-            if (tools.isNotEmpty()) {
-                put("tools", JSONArray().apply {
-                    tools.forEach { t ->
-                        put(
-                            JSONObject()
-                                .put("name", t.name)
-                                .put("description", t.description)
-                                .put("input_schema", parseSchemaJson(t.inputSchemaJson)),
-                        )
-                    }
-                })
-            }
-            put("stream", stream)
-            temperature?.let { put("temperature", it) }
-        }.toString()
-        AiProtocol.GEMINI -> JSONObject().apply {
-            val system = messages.filter { it.role == "system" }
-            if (system.isNotEmpty()) {
-                put("systemInstruction", JSONObject().put("parts", JSONArray().apply {
-                    system.forEach { put(JSONObject().put("text", it.content)) }
-                }))
-            }
-            put("contents", geminiContentsJson(messages))
-            if (tools.isNotEmpty()) {
-                put(
-                    "tools",
-                    JSONArray().put(
-                        JSONObject().put(
-                            "functionDeclarations",
-                            JSONArray().apply {
-                                tools.forEach { t ->
-                                    put(
-                                        JSONObject()
-                                            .put("name", t.name)
-                                            .put("description", t.description)
-                                            .put("parameters", sanitizeGeminiSchema(parseSchemaJson(t.inputSchemaJson))),
-                                    )
-                                }
-                            },
+                }
+            }.toString()
+            AiProtocol.GEMINI -> JSONObject().apply {
+                val system = messages.filter { it.role == "system" }
+                if (system.isNotEmpty()) {
+                    put("systemInstruction", JSONObject().put("parts", JSONArray().apply {
+                        system.forEach { put(JSONObject().put("text", it.content)) }
+                    }))
+                }
+                put("contents", geminiContentsJson(messages))
+                if (tools.isNotEmpty()) {
+                    put(
+                        "tools",
+                        JSONArray().put(
+                            JSONObject().put(
+                                "functionDeclarations",
+                                JSONArray().apply {
+                                    tools.forEach { t ->
+                                        put(
+                                            JSONObject()
+                                                .put("name", t.name)
+                                                .put("description", t.description)
+                                                .put("parameters", sanitizeGeminiSchema(parseSchemaJson(t.inputSchemaJson))),
+                                        )
+                                    }
+                                },
+                            ),
                         ),
-                    ),
-                )
-            }
-            if (maxTokens != null || temperature != null) {
-                put("generationConfig", JSONObject().apply {
-                    maxTokens?.let { put("maxOutputTokens", it) }
-                    temperature?.let { put("temperature", it) }
-                })
-            }
-        }.toString()
+                    )
+                }
+                if (maxTokens != null || temperature != null || normEffort != null) {
+                    put("generationConfig", JSONObject().apply {
+                        maxTokens?.let { put("maxOutputTokens", it) }
+                        temperature?.let { put("temperature", it) }
+                        normEffort?.let { eff ->
+                            val budget = when (eff) {
+                                "none" -> 0
+                                "low" -> 1024
+                                "medium" -> 8192
+                                "high" -> 24576
+                                "xhigh" -> 32768
+                                else -> null
+                            }
+                            if (budget != null) {
+                                put(
+                                    "thinkingConfig",
+                                    JSONObject()
+                                        .put("thinkingBudget", budget)
+                                        .put("includeThoughts", budget > 0),
+                                )
+                            }
+                        }
+                    })
+                }
+            }.toString()
+        }
     }
 
     private fun openAiToolsJson(tools: List<ChatToolSpec>): JSONArray = JSONArray().apply {
@@ -700,10 +786,25 @@ class OpenAiClient @Inject constructor() {
                 val data = root.optJSONArray("data")
                 val models = root.optJSONArray("models")
                 when {
-                    // Standard OpenAI shape: {"data":[{"id":..,"owned_by":..}]}.
+                    // Standard OpenAI shape: {"data":[{"id":..,"owned_by":..,"reasoning":{..}}]}.
                     data != null -> (0 until data.length()).map { i ->
                         val m = data.getJSONObject(i)
-                        ModelInfo(id = m.optString("id"), ownedBy = m.optString("owned_by").takeIf { it.isNotEmpty() })
+                        val reasoningObj = m.optJSONObject("reasoning")
+                        val effortsArr = reasoningObj?.optJSONArray("supported_efforts")
+                        val supportedEfforts = if (effortsArr != null) {
+                            (0 until effortsArr.length())
+                                .mapNotNull { idx -> effortsArr.optString(idx).trim().lowercase().takeIf { it.isNotEmpty() } }
+                        } else {
+                            emptyList()
+                        }
+                        val defaultEffort = reasoningObj?.optString("default_effort")
+                            ?.trim()?.lowercase()?.takeIf { it.isNotEmpty() }
+                        ModelInfo(
+                            id = m.optString("id"),
+                            ownedBy = m.optString("owned_by").takeIf { it.isNotEmpty() },
+                            supportedReasoningEfforts = supportedEfforts,
+                            defaultReasoningEffort = defaultEffort,
+                        )
                     }
                     // Ollama-style shape (llama-server forks, Ollama itself):
                     // {"models":[{"model":..,"name":..}]}.
@@ -760,10 +861,13 @@ class OpenAiClient @Inject constructor() {
                         }
                     }
                 }
+                val reasoning = optTextField(message, "reasoning_content")
+                    .ifEmpty { optTextField(message, "reasoning") }
                 ChatChunk(
                     delta = optTextField(message, "content"),
                     finishReason = if (calls.isNotEmpty()) "tool_calls" else "stop",
                     toolCalls = calls,
+                    reasoningDelta = reasoning,
                 )
             }
             AiProtocol.OLLAMA -> {
@@ -774,6 +878,7 @@ class OpenAiClient @Inject constructor() {
                     delta = optTextField(msg, "content"),
                     finishReason = if (calls.isNotEmpty()) "tool_calls" else "stop",
                     toolCalls = calls,
+                    reasoningDelta = optTextField(msg, "thinking"),
                 )
             }
             AiProtocol.ANTHROPIC -> {
@@ -782,6 +887,9 @@ class OpenAiClient @Inject constructor() {
                 val text = blocks
                     .filter { optTextField(it, "type") == "text" }
                     .joinToString("") { optTextField(it, "text") }
+                val thinking = blocks
+                    .filter { optTextField(it, "type") == "thinking" }
+                    .joinToString("") { optTextField(it, "thinking") }
                 val calls = blocks
                     .filter { optTextField(it, "type") == "tool_use" }
                     .mapIndexed { idx, b ->
@@ -796,20 +904,32 @@ class OpenAiClient @Inject constructor() {
                     delta = text,
                     finishReason = if (calls.isNotEmpty()) "tool_calls" else "stop",
                     toolCalls = calls,
+                    reasoningDelta = thinking,
                 )
             }
             AiProtocol.GEMINI -> {
                 val parts = JSONObject(body).optJSONArray("candidates")
                     ?.optJSONObject(0)?.optJSONObject("content")
                     ?.optJSONArray("parts")
-                val text = parts?.let { p -> (0 until p.length()).joinToString("") { optTextField(p.getJSONObject(it), "text") } }
-                    .orEmpty()
+                val textBuilder = StringBuilder()
+                val thoughtBuilder = StringBuilder()
+                if (parts != null) {
+                    for (i in 0 until parts.length()) {
+                        val part = parts.getJSONObject(i)
+                        val t = optTextField(part, "text")
+                        if (t.isNotEmpty()) {
+                            if (part.optBoolean("thought", false)) thoughtBuilder.append(t)
+                            else textBuilder.append(t)
+                        }
+                    }
+                }
                 var seq = 0
                 val calls = parseGeminiFunctionCalls(parts) { "gemini_call_${++seq}" }
                 ChatChunk(
-                    delta = text,
+                    delta = textBuilder.toString(),
                     finishReason = if (calls.isNotEmpty()) "tool_calls" else "stop",
                     toolCalls = calls,
+                    reasoningDelta = thoughtBuilder.toString(),
                 )
             }
         }

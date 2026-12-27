@@ -218,6 +218,7 @@ class BackupService @Inject constructor(
                 put("emailAuthMethods", p.emailAuthMethods)
                 put("openaiPathPrefix", p.openaiPathPrefix ?: JSONObject.NULL)
                 put("openaiApiKey", p.openaiApiKey ?: JSONObject.NULL)
+                put("openaiSystemPrompt", p.openaiSystemPrompt ?: JSONObject.NULL)
                 put("aiProtocol", p.aiProtocol ?: JSONObject.NULL)
                 put("aiRouteType", p.aiRouteType ?: JSONObject.NULL)
                 put("aiRouteProfileId", p.aiRouteProfileId ?: JSONObject.NULL)
@@ -889,6 +890,7 @@ class BackupService @Inject constructor(
                             emailAuthMethods = c.optString("emailAuthMethods", ""),
                             openaiPathPrefix = c.optStringOrNull("openaiPathPrefix"),
                             openaiApiKey = c.optStringOrNull("openaiApiKey"),
+                            openaiSystemPrompt = c.optStringOrNull("openaiSystemPrompt"),
                             aiProtocol = c.optStringOrNull("aiProtocol"),
                             aiRouteType = c.optStringOrNull("aiRouteType"),
                             aiRouteProfileId = c.optStringOrNull("aiRouteProfileId"),

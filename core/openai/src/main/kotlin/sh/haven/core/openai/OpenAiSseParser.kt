@@ -123,10 +123,13 @@ class OpenAiSseParser : ChatStreamParser {
         }
         val finishReason = optTextField(choice, "finish_reason").takeIf { it.isNotEmpty() && it != "null" }
         val flushedCalls = if (finishReason != null) flushPendingToolCalls() else emptyList()
+        val reasoning = optTextField(delta, "reasoning_content")
+            .ifEmpty { optTextField(delta, "reasoning") }
         ChatChunk(
             delta = optTextField(delta, "content"),
             finishReason = finishReason,
             toolCalls = flushedCalls,
+            reasoningDelta = reasoning,
         )
     } catch (_: Exception) {
         null

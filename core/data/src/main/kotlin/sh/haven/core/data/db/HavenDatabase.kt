@@ -58,7 +58,7 @@ import sh.haven.core.data.db.entities.WorkspaceProfile
         ChatConversation::class,
         ChatMessage::class,
     ],
-    version = 100,
+    version = 101,
     exportSchema = true,
 )
 abstract class HavenDatabase : RoomDatabase() {
@@ -1496,6 +1496,14 @@ abstract class HavenDatabase : RoomDatabase() {
         val MIGRATION_99_100 = object : Migration(99, 100) {
             override fun migrate(db: SupportSQLiteDatabase) {
                 addColumnIfMissing(db, "connection_profiles", "glkvmMouseMode", "TEXT DEFAULT NULL")
+            }
+        }
+
+        /** Per-profile OPENAI system prompt and encrypted assistant reasoning trace in saved chats. */
+        val MIGRATION_100_101 = object : Migration(100, 101) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                addColumnIfMissing(db, "connection_profiles", "openaiSystemPrompt", "TEXT DEFAULT NULL")
+                addColumnIfMissing(db, "chat_messages", "reasoning", "TEXT DEFAULT NULL")
             }
         }
 

@@ -741,4 +741,6 @@
     <string name="connections_delete_locked_hint">Delete (locked)</string>
     <string name="connections_pf_via_tls_tunnel">via TLS tunnel</string>
     <string name="connections_pf_tls_raw_note">Forwards straight to the fixed backend configured on the remote stunnel server (RAW_TCP mode).</string>
+    <string name="connections_field_openai_system_prompt">System prompt (optional)</string>
+    <string name="connections_field_openai_system_prompt_hint">Default instructions prepended to new chats on this endpoint</string>
 </resources>

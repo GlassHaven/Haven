@@ -42,4 +42,16 @@
     <string name="chat_mcp_add">Добавить сервер</string>
     <string name="chat_mcp_calling_tool">Выполнение инструмента MCP: %1$s</string>
     <string name="chat_mcp_invalid_url">URL конечной точки MCP должен начинаться с http:// или https://</string>
+    <string name="chat_system_prompt_title">Системный промпт</string>
+    <string name="chat_system_prompt_hint">Инструкции в начале этого диалога (оставьте пустым, если не нужно)</string>
+    <string name="chat_system_prompt_apply_session">Применить к чату</string>
+    <string name="chat_system_prompt_save_default">Сохранить в профиль</string>
+    <string name="chat_system_prompt_reset_default">Использовать из профиля</string>
+    <string name="chat_system_prompt_clear">Очистить</string>
+    <string name="chat_effort_label">Усилие: %1$s</string>
+    <string name="chat_effort_default">По умолчанию</string>
+    <string name="chat_effort_default_named">По умолчанию (%1$s)</string>
+    <string name="chat_thinking_active">Размышление…</string>
+    <string name="chat_thinking_done">Размышление</string>
+    <string name="chat_copy_thinking">Копировать размышление</string>
 </resources>

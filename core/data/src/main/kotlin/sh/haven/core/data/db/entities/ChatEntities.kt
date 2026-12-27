@@ -42,6 +42,11 @@ data class ChatMessage(
     /** Model that produced an assistant message; null for user/system. */
     val model: String? = null,
     /**
+     * Assistant reasoning / thinking trace (`reasoning_content` / `thinking`).
+     * Plaintext in memory; `ENC:`-encrypted in the row, same boundary as [content].
+     */
+    val reasoning: String? = null,
+    /**
      * Attached images (vision) as a JSON array of `{mimeType, base64}` —
      * plaintext in memory; the whole serialized string is `ENC:`-encrypted in
      * the row, same boundary as [content]. Null for plain text turns.

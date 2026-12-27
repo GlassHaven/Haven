@@ -45,16 +45,19 @@ class OllamaStreamParser : ChatStreamParser {
             val json = JSONObject(trimmed)
             val msg = json.optJSONObject("message")
             val content = optTextField(msg, "content")
+            val thinking = optTextField(msg, "thinking")
             val calls = parseOllamaToolCalls(msg) { "ollama_call_${++callSeq}" }
             val finish = if (json.optBoolean("done", false)) {
                 done = true
                 if (calls.isNotEmpty()) "tool_calls" else "stop"
             } else null
-            ChatChunk(delta = content, finishReason = finish, toolCalls = calls)
+            ChatChunk(delta = content, finishReason = finish, toolCalls = calls, reasoningDelta = thinking)
         } catch (_: Exception) {
             return emptyList()
         }
-        return if (chunk.delta.isEmpty() && chunk.finishReason == null && chunk.toolCalls.isEmpty()) {
+        return if (chunk.delta.isEmpty() && chunk.reasoningDelta.isEmpty() &&
+            chunk.finishReason == null && chunk.toolCalls.isEmpty()
+        ) {
             emptyList()
         } else {
             listOf(chunk)
@@ -163,6 +166,14 @@ class AnthropicSseParser : ChatStreamParser {
                             val text = optTextField(delta, "text")
                             if (text.isNotEmpty()) listOf(ChatChunk(delta = text, finishReason = null)) else emptyList()
                         }
+                        "thinking_delta" -> {
+                            val thinking = optTextField(delta, "thinking")
+                            if (thinking.isNotEmpty()) {
+                                listOf(ChatChunk(delta = "", finishReason = null, reasoningDelta = thinking))
+                            } else {
+                                emptyList()
+                            }
+                        }
                         "input_json_delta" -> {
                             val index = json.optInt("index", -1)
                             val slot = pendingToolUses[index]
@@ -246,20 +257,31 @@ class GeminiSseParser : ChatStreamParser {
             val json = JSONObject(payload)
             val candidate = json.optJSONArray("candidates")?.optJSONObject(0)
             val parts = candidate?.optJSONObject("content")?.optJSONArray("parts")
-            val text = parts
-                ?.let { p -> (0 until p.length()).joinToString("") { optTextField(p.getJSONObject(it), "text") } }
-                .orEmpty()
+            val textBuilder = StringBuilder()
+            val thoughtBuilder = StringBuilder()
+            if (parts != null) {
+                for (i in 0 until parts.length()) {
+                    val part = parts.getJSONObject(i)
+                    val t = optTextField(part, "text")
+                    if (t.isNotEmpty()) {
+                        if (part.optBoolean("thought", false)) thoughtBuilder.append(t)
+                        else textBuilder.append(t)
+                    }
+                }
+            }
+            val text = textBuilder.toString()
+            val thought = thoughtBuilder.toString()
             val calls = parseGeminiFunctionCalls(parts) { "gemini_call_${++callSeq}" }
             val finish = optTextField(candidate, "finishReason")
             if (finish.isNotEmpty()) done = true
-            if (text.isEmpty() && finish.isEmpty() && calls.isEmpty()) emptyList()
+            if (text.isEmpty() && thought.isEmpty() && finish.isEmpty() && calls.isEmpty()) emptyList()
             else {
                 val reason = when {
                     calls.isNotEmpty() && finish.isNotEmpty() -> "tool_calls"
                     finish.isNotEmpty() -> "stop"
                     else -> null
                 }
-                listOf(ChatChunk(delta = text, finishReason = reason, toolCalls = calls))
+                listOf(ChatChunk(delta = text, finishReason = reason, toolCalls = calls, reasoningDelta = thought))
             }
         } catch (_: Exception) {
             emptyList()

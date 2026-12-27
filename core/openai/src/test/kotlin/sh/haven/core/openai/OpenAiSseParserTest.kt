@@ -127,6 +127,19 @@ class OpenAiSseParserTest {
     }
 
     @Test
+    fun `reasoning_content deltas stream into reasoningDelta separate from answer content`() {
+        val parser = OpenAiSseParser()
+        val out = parser.feed(
+            """data: {"choices":[{"delta":{"role":"assistant","content":null,"reasoning_content":"Step 1. "}}]}""" + "\n" +
+                """data: {"choices":[{"delta":{"reasoning_content":"Step 2."}}]}""" + "\n" +
+                """data: {"choices":[{"delta":{"content":"Final answer"},"finish_reason":"stop"}]}""" + "\n",
+        )
+        assertEquals(listOf("Step 1. ", "Step 2.", ""), out.map { it.reasoningDelta })
+        assertEquals(listOf("", "", "Final answer"), out.map { it.delta })
+        assertEquals("stop", out.last().finishReason)
+    }
+
+    @Test
     fun `optTextField maps JSON null to empty on every org json build`() {
         // The JVM and Android org.json forks disagree here: Android's optString
         // renders JSONObject.NULL as the literal "null", the JVM one returns the

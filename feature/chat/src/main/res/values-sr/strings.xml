@@ -42,4 +42,16 @@
     <string name="chat_mcp_add">Додај сервер</string>
     <string name="chat_mcp_calling_tool">Покретање MCP алата: %1$s</string>
     <string name="chat_mcp_invalid_url">URL MCP крајње тачке мора почињати са http:// или https://</string>
+    <string name="chat_system_prompt_title">Системско упутство</string>
+    <string name="chat_system_prompt_hint">Упутства додата на почетак овог разговора (оставите празно за ниједно)</string>
+    <string name="chat_system_prompt_apply_session">Примени на ћаскање</string>
+    <string name="chat_system_prompt_save_default">Сачувај у профил</string>
+    <string name="chat_system_prompt_reset_default">Користи подразумевано из профила</string>
+    <string name="chat_system_prompt_clear">Обриши</string>
+    <string name="chat_effort_label">Напор: %1$s</string>
+    <string name="chat_effort_default">Подразумевано</string>
+    <string name="chat_effort_default_named">Подразумевано (%1$s)</string>
+    <string name="chat_thinking_active">Размишљање…</string>
+    <string name="chat_thinking_done">Размишљање</string>
+    <string name="chat_copy_thinking">Копирај размишљање</string>
 </resources>

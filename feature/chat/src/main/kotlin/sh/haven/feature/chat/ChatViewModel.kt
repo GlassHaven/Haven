@@ -42,6 +42,8 @@ data class ChatUiMessage(
     val text: String,
     val pending: Boolean = false,
     val model: String? = null,
+    /** Streamed or persisted reasoning / thinking trace (`to=self`), if any. */
+    val reasoning: String = "",
     /** Images attached to this turn (vision). Empty for plain text turns. */
     val images: List<ChatImage> = emptyList(),
 )
@@ -60,6 +62,13 @@ data class ChatUiState(
     val protocol: AiProtocol = AiProtocol.OPENAI,
     val models: List<ModelInfo> = emptyList(),
     val selectedModel: String? = null,
+    /** Default system prompt saved on the OPENAI profile, if any. */
+    val profileSystemPrompt: String? = null,
+    /** Per-session system prompt override when [hasSessionSystemOverride] is true. */
+    val sessionSystemPrompt: String? = null,
+    val hasSessionSystemOverride: Boolean = false,
+    /** Explicit reasoning-effort override (`none`/`low`/`medium`/`high`/`xhigh`); null = server default. */
+    val reasoningEffort: String? = null,
     val messages: List<ChatUiMessage> = emptyList(),
     val streaming: Boolean = false,
     /** Opt-in save: false = ephemeral (memory only), true = persisted encrypted. */
@@ -81,6 +90,19 @@ data class ChatUiState(
             models = models,
             selectedModel = selectedModel,
         )
+
+    val effectiveSystemPrompt: String?
+        get() = (if (hasSessionSystemOverride) sessionSystemPrompt else profileSystemPrompt)
+            ?.trim()?.takeIf { it.isNotEmpty() }
+
+    val supportedReasoningEfforts: List<String>
+        get() = ChatReasoningEfforts.availableEfforts(models, selectedModel)
+
+    val defaultReasoningEffort: String?
+        get() = ChatReasoningEfforts.defaultEffortFor(models, selectedModel)
+
+    val showEffortSelector: Boolean
+        get() = supportedReasoningEfforts.isNotEmpty() || reasoningEffort != null
 }
 
 /**
@@ -212,6 +234,13 @@ class ChatViewModel private constructor(
                 mcpServers = current.mcpServers,
             )
         }
+        viewModelScope.launch {
+            val savedPrompt = runCatching { connectionRepository.getById(profileId)?.openaiSystemPrompt }
+                .getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+            _ui.update { s ->
+                if (s.profileId == profileId) s.copy(profileSystemPrompt = savedPrompt) else s
+            }
+        }
         conversationsJob = viewModelScope.launch {
             runCatching {
                 chatRepository.observeAll().collect { all ->
@@ -228,6 +257,46 @@ class ChatViewModel private constructor(
     fun toggleModelFlavour(suffix: String) = _ui.update { s ->
         val current = s.selectedModel ?: return@update s
         s.copy(selectedModel = ChatModelFlavours.toggleFlavour(current, suffix))
+    }
+
+    /** Override the system prompt for this live session (`""` suppresses even the profile default). */
+    fun setSessionSystemPrompt(prompt: String) = _ui.update { s ->
+        s.copy(
+            sessionSystemPrompt = prompt.trim().takeIf { it.isNotEmpty() },
+            hasSessionSystemOverride = true,
+        )
+    }
+
+    /** Revert any session-level system prompt override back to [ChatUiState.profileSystemPrompt]. */
+    fun resetSessionSystemPrompt() = _ui.update { s ->
+        s.copy(
+            sessionSystemPrompt = null,
+            hasSessionSystemOverride = false,
+        )
+    }
+
+    /** Save [prompt] onto the underlying OPENAI [ConnectionProfile] and align the active session with it. */
+    fun saveProfileSystemPrompt(prompt: String) {
+        val profileId = _ui.value.profileId ?: return
+        val cleaned = prompt.trim().takeIf { it.isNotEmpty() }
+        _ui.update { s ->
+            s.copy(
+                profileSystemPrompt = cleaned,
+                sessionSystemPrompt = null,
+                hasSessionSystemOverride = false,
+            )
+        }
+        viewModelScope.launch {
+            val existing = connectionRepository.getById(profileId) ?: return@launch
+            connectionRepository.save(existing.copy(openaiSystemPrompt = cleaned))
+        }
+    }
+
+    /** Set or clear (`null` / `"default"`) the reasoning effort sent with completions. */
+    fun setReasoningEffort(effort: String?) {
+        val (valid, normalized) = ChatReasoningEfforts.parseEffortArg(effort)
+        if (!valid) return
+        _ui.update { it.copy(reasoningEffort = normalized) }
     }
 
     fun addMcpServer(name: String, url: String, bearerToken: String?) {
@@ -306,6 +375,7 @@ class ChatViewModel private constructor(
                     text = m.content,
                     pending = false,
                     model = m.model,
+                    reasoning = m.reasoning.orEmpty(),
                     images = deserializeAttachments(m.attachments),
                 )
             }
@@ -450,11 +520,19 @@ class ChatViewModel private constructor(
         }
 
         val enabledMcpServers = state.mcpServers.filter { it.enabled }
+        val requestedEffort = state.reasoningEffort
 
         streamJob = viewModelScope.launch {
             val profile = connectionRepository.getById(profileId) ?: run {
                 fail("Profile disappeared")
                 return@launch
+            }
+            val activeSystemPrompt = (
+                if (state.hasSessionSystemOverride) state.sessionSystemPrompt
+                else state.profileSystemPrompt ?: profile.openaiSystemPrompt
+                )?.trim()?.takeIf { it.isNotEmpty() }
+            if (activeSystemPrompt != null && workingHistory.none { it.role == "system" }) {
+                workingHistory.add(0, ChatMessage(role = "system", content = activeSystemPrompt))
             }
             val routed = sh.haven.core.openai.AiRoute.isRouted(
                 profile.aiRouteType, profile.aiRouteProfileId,
@@ -529,8 +607,9 @@ class ChatViewModel private constructor(
                         messages = workingHistory,
                         protocol = protocol,
                         tools = toolSpecs,
+                        reasoningEffort = requestedEffort,
                     ).collect { chunk ->
-                        if (chunk.delta.isNotEmpty()) {
+                        if (chunk.delta.isNotEmpty() || chunk.reasoningDelta.isNotEmpty()) {
                             roundText.append(chunk.delta)
                             applyChunk(assistantId, chunk)
                         }
@@ -635,6 +714,7 @@ class ChatViewModel private constructor(
                             role = m.role,
                             content = m.text,
                             model = m.model,
+                            reasoning = m.reasoning.takeIf { it.isNotBlank() },
                             attachments = serializeAttachments(m.images),
                         ),
                     )
@@ -672,7 +752,14 @@ class ChatViewModel private constructor(
     private fun applyChunk(assistantId: String, chunk: ChatChunk) {
         _ui.update { s ->
             val messages = s.messages.map { m ->
-                if (m.id == assistantId) m.copy(text = m.text + chunk.delta) else m
+                if (m.id == assistantId) {
+                    m.copy(
+                        text = m.text + chunk.delta,
+                        reasoning = m.reasoning + chunk.reasoningDelta,
+                    )
+                } else {
+                    m
+                }
             }
             s.copy(messages = messages, streaming = true)
         }
@@ -691,7 +778,9 @@ class ChatViewModel private constructor(
             )
         }
         val conversation = conversationId
-        if (conversation != null && assistant != null && assistant.text.isNotBlank()) {
+        if (conversation != null && assistant != null &&
+            (assistant.text.isNotBlank() || assistant.reasoning.isNotBlank())
+        ) {
             viewModelScope.launch {
                 chatRepository.saveMessage(
                     SavedChatMessage(
@@ -699,6 +788,7 @@ class ChatViewModel private constructor(
                         role = "assistant",
                         content = assistant.text,
                         model = model,
+                        reasoning = assistant.reasoning.takeIf { it.isNotBlank() },
                     ),
                 )
             }

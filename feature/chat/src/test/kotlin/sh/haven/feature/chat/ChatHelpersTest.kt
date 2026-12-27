@@ -151,7 +151,7 @@ class ChatHelpersTest {
 
     @Test
     fun `slash commands suggest and parse composer commands`() {
-        assertEquals(6, ChatSlashCommands.suggestionsFor("/").size)
+        assertEquals(8, ChatSlashCommands.suggestionsFor("/").size)
         assertEquals(
             listOf("/model"),
             ChatSlashCommands.suggestionsFor("/mo").map { it.command },
@@ -159,6 +159,14 @@ class ChatHelpersTest {
         assertEquals(
             listOf("/mcp"),
             ChatSlashCommands.suggestionsFor("/mc").map { it.command },
+        )
+        assertEquals(
+            listOf("/system"),
+            ChatSlashCommands.suggestionsFor("/sy").map { it.command },
+        )
+        assertEquals(
+            listOf("/effort"),
+            ChatSlashCommands.suggestionsFor("/ef").map { it.command },
         )
         assertTrue(ChatSlashCommands.suggestionsFor("hello /model").isEmpty())
 
@@ -194,6 +202,31 @@ class ChatHelpersTest {
             ChatSlashCommands.ParsedSlashCommand.SelectModel("deepseek/deepseek-r1:free"),
             ChatSlashCommands.parse("/model deepseek/deepseek-r1:free"),
         )
+        assertEquals(
+            ChatSlashCommands.ParsedSlashCommand.SystemPrompt(null),
+            ChatSlashCommands.parse("/system"),
+        )
+        assertEquals(
+            ChatSlashCommands.ParsedSlashCommand.SystemPrompt("You are concise.\nNo fluff."),
+            ChatSlashCommands.parse("/system You are concise.\nNo fluff."),
+        )
+        assertEquals(
+            ChatSlashCommands.ParsedSlashCommand.SetEffort(null),
+            ChatSlashCommands.parse("/effort"),
+        )
+        assertEquals(
+            ChatSlashCommands.ParsedSlashCommand.SetEffort("high"),
+            ChatSlashCommands.parse("/effort high"),
+        )
+        assertEquals(
+            ChatSlashCommands.ParsedSlashCommand.SetEffort("none"),
+            ChatSlashCommands.parse("/effort off"),
+        )
+        assertEquals(
+            ChatSlashCommands.ParsedSlashCommand.SetEffort("default"),
+            ChatSlashCommands.parse("/effort default"),
+        )
+        assertNull(ChatSlashCommands.parse("/effort invalid_tier"))
         assertNull(ChatSlashCommands.parse("/unknown"))
     }
 
@@ -227,6 +260,7 @@ class ChatHelpersTest {
                 role = "assistant",
                 content = "pong",
                 model = "deepseek/deepseek-chat:free",
+                reasoning = "thought about ping",
             ),
         )
 
@@ -253,6 +287,7 @@ class ChatHelpersTest {
         assertTrue(vm.ui.value.saveEnabled)
         assertEquals("c1", vm.ui.value.activeConversationId)
         assertEquals(2, vm.ui.value.messages.size)
+        assertEquals("thought about ping", vm.ui.value.messages[1].reasoning)
         assertEquals("deepseek/deepseek-chat:free", vm.ui.value.selectedModel)
 
         vm.deleteSavedConversation("c1")
@@ -271,11 +306,31 @@ class ChatHelpersTest {
                 label = "Muse Glimmer 1.5 30B",
                 baseUrl = "http://127.0.0.1:8092",
                 status = OpenAiSessionManager.SessionState.Status.CONNECTED,
-                models = listOf(ModelInfo("muse-glimmer-1.5-30b")),
+                models = listOf(
+                    ModelInfo(
+                        id = "muse-glimmer-1.5-30b",
+                        supportedReasoningEfforts = listOf("xhigh", "high", "medium", "low", "none"),
+                        defaultReasoningEffort = "medium",
+                    ),
+                ),
             ),
         )
         vm.attach("local-muse")
         assertFalse(vm.ui.value.showFlavours)
+        assertTrue(vm.ui.value.showEffortSelector)
+        assertEquals(listOf("none", "low", "medium", "high", "xhigh"), vm.ui.value.supportedReasoningEfforts)
+        assertEquals("medium", vm.ui.value.defaultReasoningEffort)
+        vm.setReasoningEffort("high")
+        assertEquals("high", vm.ui.value.reasoningEffort)
+        vm.setReasoningEffort("default")
+        assertNull(vm.ui.value.reasoningEffort)
+
+        vm.setSessionSystemPrompt("Reply in plain text.")
+        assertEquals("Reply in plain text.", vm.ui.value.effectiveSystemPrompt)
+        assertTrue(vm.ui.value.hasSessionSystemOverride)
+        vm.resetSessionSystemPrompt()
+        assertFalse(vm.ui.value.hasSessionSystemOverride)
+
         vm.toggleModelFlavour(":online")
         assertTrue(vm.ui.value.showFlavours)
         vm.toggleModelFlavour(":online")

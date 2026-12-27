@@ -321,6 +321,75 @@ class OpenAiToolProviderTest {
     }
 
     @Test
+    fun `profile default systemPrompt and reasoningEffort flow into openai_chat`() = runTest {
+        every { sessionManager.sessions } returns MutableStateFlow(
+            mapOf(
+                "s1" to connectedSession(
+                    listOf(
+                        ModelInfo(
+                            id = "muse-glimmer-1.5-30b",
+                            ownedBy = "basalt",
+                            supportedReasoningEfforts = listOf("low", "medium", "high"),
+                            defaultReasoningEffort = "medium",
+                        ),
+                    ),
+                ),
+            ),
+        )
+        every { sessionManager.modelsForProfile("p1") } returns listOf(
+            ModelInfo(
+                id = "muse-glimmer-1.5-30b",
+                ownedBy = "basalt",
+                supportedReasoningEfforts = listOf("low", "medium", "high"),
+                defaultReasoningEffort = "medium",
+            ),
+        )
+        coEvery { connectionRepository.getById("p1") } returns sh.haven.core.data.db.entities.ConnectionProfile(
+            id = "p1",
+            label = "Muse",
+            host = "127.0.0.1",
+            port = 8092,
+            username = "",
+            connectionType = "OPENAI",
+            openaiSystemPrompt = "Default profile prompt",
+        )
+        coEvery { tunnelResolver.socketFactory(any()) } returns null
+        coEvery { openAiClient.buildClient(null) } returns mockk()
+        val capturedMessages = io.mockk.slot<List<sh.haven.core.openai.ChatMessage>>()
+        coEvery {
+            openAiClient.chatCompletionWithEffort(
+                client = any(),
+                base = "http://e:8090",
+                prefix = null,
+                apiKey = null,
+                model = "muse-glimmer-1.5-30b",
+                messages = capture(capturedMessages),
+                maxTokens = null,
+                temperature = null,
+                protocol = AiProtocol.OPENAI,
+                tools = emptyList(),
+                reasoningEffort = "high",
+            )
+        } returns "concise reply"
+
+        val listJson = (tools().getValue("openai_list_models").handle(JSONObject().put("profileId", "p1")) as ToolResult.Structured).structured
+        val listedModel = listJson.getJSONArray("models").getJSONObject(0)
+        assertEquals("medium", listedModel.getString("defaultReasoningEffort"))
+        assertEquals(3, listedModel.getJSONArray("supportedReasoningEfforts").length())
+
+        val chatRes = (tools().getValue("openai_chat").handle(
+            JSONObject()
+                .put("profileId", "p1")
+                .put("message", "hello")
+                .put("reasoningEffort", "high"),
+        ) as ToolResult.Structured).structured
+        assertEquals("concise reply", chatRes.getString("reply"))
+        assertEquals("system", capturedMessages.captured[0].role)
+        assertEquals("Default profile prompt", capturedMessages.captured[0].content)
+        assertEquals("user", capturedMessages.captured[1].role)
+    }
+
+    @Test
     fun `imageBase64 with a messages array is a client error`() = runTest {
         stubConnected()
         stubCompletionReturning("ok")

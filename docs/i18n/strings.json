@@ -12401,6 +12401,250 @@
       "sr": "URL MCP крајње тачке мора почињати са http:// или https://",
       "zh": "MCP 端点 URL 必须以 http:// 或 https:// 开头"
      }
+    },
+    {
+     "name": "chat_system_prompt_title",
+     "en": "System prompt",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "توجيه النظام",
+      "bn": "সিস্টেম প্রম্পট",
+      "de": "System-Prompt",
+      "es": "Instrucción del sistema",
+      "fr": "Invite système",
+      "hi": "सिस्टम प्रॉम्प्ट",
+      "ja": "システムプロンプト",
+      "ko": "시스템 프롬프트",
+      "pt": "Prompt do sistema",
+      "ru": "Системный промпт",
+      "sr": "Системско упутство",
+      "zh": "系统提示词"
+     }
+    },
+    {
+     "name": "chat_system_prompt_hint",
+     "en": "Instructions prepended to this conversation (leave blank for none)",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "تعليمات تُضاف في بداية هذه المحادثة (اتركها فارغة لعدم الإضافة)",
+      "bn": "এই কথোপকথনের শুরুতে যুক্ত নির্দেশনা (না চাইলে খালি রাখুন)",
+      "de": "Anweisungen am Anfang dieser Unterhaltung (leer lassen für keine)",
+      "es": "Instrucciones añadidas al inicio de esta conversación (dejar vacío para ninguna)",
+      "fr": "Instructions ajoutées au début de cette conversation (laisser vide pour aucune)",
+      "hi": "इस बातचीत के शुरू में जोड़े जाने वाले निर्देश (कोई नहीं के लिए खाली छोड़ें)",
+      "ja": "この会話の先頭に付加する指示（空欄でなし）",
+      "ko": "이 대화 앞에 추가할 지침 (없음으로 두려면 비워 두세요)",
+      "pt": "Instruções adicionadas ao início desta conversa (deixe em branco para nenhuma)",
+      "ru": "Инструкции в начале этого диалога (оставьте пустым, если не нужно)",
+      "sr": "Упутства додата на почетак овог разговора (оставите празно за ниједно)",
+      "zh": "附加在此对话开头的指令（留空表示无）"
+     }
+    },
+    {
+     "name": "chat_system_prompt_apply_session",
+     "en": "Apply to chat",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "تطبيق على المحادثة",
+      "bn": "চ্যাটে প্রয়োগ করুন",
+      "de": "Auf Chat anwenden",
+      "es": "Aplicar al chat",
+      "fr": "Appliquer au chat",
+      "hi": "चैट पर लागू करें",
+      "ja": "チャットに適用",
+      "ko": "채팅에 적용",
+      "pt": "Aplicar ao chat",
+      "ru": "Применить к чату",
+      "sr": "Примени на ћаскање",
+      "zh": "应用到当前对话"
+     }
+    },
+    {
+     "name": "chat_system_prompt_save_default",
+     "en": "Save to profile",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "حفظ في الملف الشخصي",
+      "bn": "প্রোফাইলে সংরক্ষণ করুন",
+      "de": "Im Profil speichern",
+      "es": "Guardar en el perfil",
+      "fr": "Enregistrer dans le profil",
+      "hi": "प्रोफ़ाइल में सहेजें",
+      "ja": "プロファイルに保存",
+      "ko": "프로필에 저장",
+      "pt": "Salvar no perfil",
+      "ru": "Сохранить в профиль",
+      "sr": "Сачувај у профил",
+      "zh": "保存到配置"
+     }
+    },
+    {
+     "name": "chat_system_prompt_reset_default",
+     "en": "Use profile default",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "استخدام افتراضي الملف الشخصي",
+      "bn": "প্রোফাইলের ডিফল্ট ব্যবহার করুন",
+      "de": "Profilstandard verwenden",
+      "es": "Usar predeterminado del perfil",
+      "fr": "Utiliser la valeur du profil",
+      "hi": "प्रोफ़ाइल डिफ़ॉल्ट उपयोग करें",
+      "ja": "プロファイルの既定値を使用",
+      "ko": "프로필 기본값 사용",
+      "pt": "Usar padrão do perfil",
+      "ru": "Использовать из профиля",
+      "sr": "Користи подразумевано из профила",
+      "zh": "使用配置默认值"
+     }
+    },
+    {
+     "name": "chat_system_prompt_clear",
+     "en": "Clear",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "مسح",
+      "bn": "মুছুন",
+      "de": "Leeren",
+      "es": "Borrar",
+      "fr": "Effacer",
+      "hi": "साफ़ करें",
+      "ja": "クリア",
+      "ko": "지우기",
+      "pt": "Limpar",
+      "ru": "Очистить",
+      "sr": "Обриши",
+      "zh": "清除"
+     }
+    },
+    {
+     "name": "chat_effort_label",
+     "en": "Effort: %1$s",
+     "comment": "",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "الجهد: %1$s",
+      "bn": "প্রচেষ্টা: %1$s",
+      "de": "Aufwand: %1$s",
+      "es": "Esfuerzo: %1$s",
+      "fr": "Effort : %1$s",
+      "hi": "प्रयास: %1$s",
+      "ja": "思考量: %1$s",
+      "ko": "추론 강도: %1$s",
+      "pt": "Esforço: %1$s",
+      "ru": "Усилие: %1$s",
+      "sr": "Напор: %1$s",
+      "zh": "思考强度：%1$s"
+     }
+    },
+    {
+     "name": "chat_effort_default",
+     "en": "Default",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "افتراضي",
+      "bn": "ডিফল্ট",
+      "de": "Standard",
+      "es": "Predeterminado",
+      "fr": "Par défaut",
+      "hi": "डिफ़ॉल्ट",
+      "ja": "既定",
+      "ko": "기본값",
+      "pt": "Padrão",
+      "ru": "По умолчанию",
+      "sr": "Подразумевано",
+      "zh": "默认"
+     }
+    },
+    {
+     "name": "chat_effort_default_named",
+     "en": "Default (%1$s)",
+     "comment": "",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "افتراضي (%1$s)",
+      "bn": "ডিফল্ট (%1$s)",
+      "de": "Standard (%1$s)",
+      "es": "Predeterminado (%1$s)",
+      "fr": "Par défaut (%1$s)",
+      "hi": "डिफ़ॉल्ट (%1$s)",
+      "ja": "既定 (%1$s)",
+      "ko": "기본값 (%1$s)",
+      "pt": "Padrão (%1$s)",
+      "ru": "По умолчанию (%1$s)",
+      "sr": "Подразумевано (%1$s)",
+      "zh": "默认 (%1$s)"
+     }
+    },
+    {
+     "name": "chat_thinking_active",
+     "en": "Thinking…",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "جارٍ التفكير…",
+      "bn": "চিন্তা করছে…",
+      "de": "Denkt nach…",
+      "es": "Pensando…",
+      "fr": "Réflexion…",
+      "hi": "सोच रहा है…",
+      "ja": "思考中…",
+      "ko": "생각 중…",
+      "pt": "Pensando…",
+      "ru": "Размышление…",
+      "sr": "Размишљање…",
+      "zh": "思考中…"
+     }
+    },
+    {
+     "name": "chat_thinking_done",
+     "en": "Thought",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "التفكير",
+      "bn": "চিন্তাভাবনা",
+      "de": "Gedankengang",
+      "es": "Pensamiento",
+      "fr": "Réflexion",
+      "hi": "चिंतन",
+      "ja": "思考過程",
+      "ko": "생각 과정",
+      "pt": "Pensamento",
+      "ru": "Размышление",
+      "sr": "Размишљање",
+      "zh": "思考过程"
+     }
+    },
+    {
+     "name": "chat_copy_thinking",
+     "en": "Copy thinking",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "نسخ التفكير",
+      "bn": "চিন্তাভাবনা কপি করুন",
+      "de": "Gedankengang kopieren",
+      "es": "Copiar pensamiento",
+      "fr": "Copier la réflexion",
+      "hi": "चिंतन कॉपी करें",
+      "ja": "思考過程をコピー",
+      "ko": "생각 과정 복사",
+      "pt": "Copiar pensamento",
+      "ru": "Копировать размышление",
+      "sr": "Копирај размишљање",
+      "zh": "复制思考过程"
+     }
     }
    ]
   },
@@ -25340,6 +25584,46 @@
       "ru": "Перенаправляет напрямую на фиксированный бэкенд удалённого сервера stunnel (режим RAW_TCP).",
       "sr": "Прослеђује директно на фиксни бекенд подешен на удаљеном stunnel серверу (RAW_TCP режим).",
       "zh": "直接转发到远端 stunnel 服务器配置的固定后端（RAW_TCP 模式）。"
+     }
+    },
+    {
+     "name": "connections_field_openai_system_prompt",
+     "en": "System prompt (optional)",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "توجيه النظام (اختياري)",
+      "bn": "সিস্টেম প্রম্পট (ঐচ্ছিক)",
+      "de": "System-Prompt (optional)",
+      "es": "Instrucción del sistema (opcional)",
+      "fr": "Invite système (facultatif)",
+      "hi": "सिस्टम प्रॉम्प्ट (वैकल्पिक)",
+      "ja": "システムプロンプト（任意）",
+      "ko": "시스템 프롬프트 (선택 사항)",
+      "pt": "Prompt do sistema (opcional)",
+      "ru": "Системный промпт (необязательно)",
+      "sr": "Системско упутство (опционо)",
+      "zh": "系统提示词（可选）"
+     }
+    },
+    {
+     "name": "connections_field_openai_system_prompt_hint",
+     "en": "Default instructions prepended to new chats on this endpoint",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "تعليمات افتراضية تُضاف في بداية المحادثات الجديدة على هذه النقطة",
+      "bn": "এই এন্ডপয়েন্টে নতুন চ্যাটের শুরুতে যুক্ত ডিফল্ট নির্দেশনা",
+      "de": "Standardanweisungen am Anfang neuer Chats für diesen Endpunkt",
+      "es": "Instrucciones predeterminadas al inicio de nuevos chats en este endpoint",
+      "fr": "Instructions par défaut ajoutées au début des nouveaux chats sur ce point de terminaison",
+      "hi": "इस एंडपॉइंट पर नई चैट के शुरू में जोड़े जाने वाले डिफ़ॉल्ट निर्देश",
+      "ja": "このエンドポイントの新しいチャット先頭に付加する既定の指示",
+      "ko": "이 엔드포인트의 새 채팅 앞에 추가되는 기본 지침",
+      "pt": "Instruções padrão adicionadas ao início de novos chats neste endpoint",
+      "ru": "Инструкции по умолчанию в начале новых чатов для этой конечной точки",
+      "sr": "Подразумевана упутства додата на почетак нових ћаскања на овој тачки",
+      "zh": "在此端点的新对话开头默认附加的指令"
      }
     }
    ]

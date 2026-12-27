@@ -218,6 +218,8 @@ Create a saved connection profile. Supports connectionType=SSH, SMB, VNC, RDP, S
 
 - `connectionType` (string, required) — SSH | SMB | VNC | RDP | SPICE | GLKVM | EMAIL | BTSERIAL | BLESERIAL | USBSERIAL | RETICULUM | GUEST | LOCAL.
 - `label` (string, required) — User-facing label.
+- `aiRouteProfileId` (string) — OPENAI only: carrier profile id (from list_connections; must be an SSH or RETICULUM profile) for aiRouteType. If passed without aiRouteType, the carrier's transport type is inferred.
+- `aiRouteType` (string) — OPENAI only: route HTTP through a live carrier profile — "SSH" (local forward over the carrier SSH session) or "RETICULUM" (mesh bridge). Omit for direct/tunnel.
 - `authMethods` (string[]) — SSH only (#166): ordered multi-factor auth methods attempted in one connect, for servers requiring a chain like publickey,password. Each element is a token: "PASSWORD", "KEY" (any saved key), "KEY:<keyId>", "KEYBOARD_INTERACTIVE", or "TOTP:<id>" (auto-fill an OATH-TOTP code from list_totp_secrets, #178). Omit for the single-method default derived from keyId/password.
 - `bindAddress` (string) — SSH only (#636): local address the outgoing SSH socket binds to (ssh -b) — pin a multi-homed host to one interface. Direct connections only; a connect from a profile with a proxy or jump host is refused. Omit to let the system choose the source address.
 - `destinationHash` (string) — RETICULUM only: the rnsh destination hash to address, 32 hex characters. Required for RETICULUM. Discoverable by scanning in the UI, or take it from the server's `rnsh -l` output.
@@ -246,6 +248,7 @@ Create a saved connection profile. Supports connectionType=SSH, SMB, VNC, RDP, S
 - `localShellRoot` (boolean) — LOCAL/ANDROID_SHELL only (#894): opt-in root shell via `su`. Default false.
 - `localWorkingDir` (string) — LOCAL/ANDROID_SHELL only (#894): initial working directory (e.g. "/"). Omit for the default app home directory.
 - `openaiPathPrefix` (string) — OPENAI only: optional path prefix inserted before /v1 (e.g. "/api" for CLIProxyAPI).
+- `openaiSystemPrompt` (string) — OPENAI only: optional default system prompt prepended to chat sessions and openai_chat calls when no explicit system message is supplied.
 - `password` (string) — Password (stored). Optional for SSH if a key is used; some VNC/SMB setups allow guest.
 - `port` (integer) — TCP port. Defaults: SSH 22, SMB 445, VNC 5900, RDP 3389, SPICE 5900, GLKVM 443. Type-specific vncPort/rdpPort/spicePort/glkvmPort override this.
 - `portKnockDelayMs` (integer) — Inter-knock delay in ms (default 100). Ignored when portKnockSequence is empty.
@@ -334,7 +337,7 @@ List saved connection profiles (SSH, Mosh, VNC, RDP, SMB, rclone, local, Reticul
 <details markdown="1">
 <summary><code>openai_chat</code> · asks every call</summary>
 
-Send a non-streaming one-shot chat completion to a connected OPENAI profile and return the assistant reply as text. The endpoint decides what to do with the prompt — this is a real model call, so consent is required on every call. Never persisted; use the in-app chat screen for saved conversations. Pass `message` (single turn; the profile's system prompt stays the server's) or `messages` (an array of {role, content} for a multi-turn context, max 64). Optional imageBase64 + imageMimeType attach one image to the user turn for vision-capable models. Optional model (defaults to the profile's first advertised model), maxTokens, temperature.
+Send a non-streaming one-shot chat completion to a connected OPENAI profile and return the assistant reply as text. The endpoint decides what to do with the prompt — this is a real model call, so consent is required on every call. Never persisted; use the in-app chat screen for saved conversations. Pass `message` (single turn; uses the profile's saved system prompt unless overridden by `systemPrompt`) or `messages` (an array of {role, content} for a multi-turn context, max 64). Optional `systemPrompt` overrides the profile's default system prompt for this call (empty string suppresses it). Optional `reasoningEffort` sets reasoning effort (none | low | medium | high | xhigh). Optional imageBase64 + imageMimeType attach one image to the user turn for vision-capable models. Optional model (defaults to the profile's first advertised model), maxTokens, temperature.
 
 - `profileId` (string, required) — OPENAI connection profile id (from list_connections).
 - `imageBase64` (string) — Optional raw base64 image (no data: prefix) attached to the single user turn for vision models. Max 5 MB encoded; jpeg, png, gif or webp. Only with `message`, not `messages`.
@@ -343,6 +346,8 @@ Send a non-streaming one-shot chat completion to a connected OPENAI profile and 
 - `message` (string) — Single user turn; mutually exclusive with messages.
 - `messages` (object[]) — Full transcript as {role, content} objects (role: user|assistant|system). Mutually exclusive with message.
 - `model` (string) — Model id (from openai_list_models); defaults to the first advertised model.
+- `reasoningEffort` (string) — Optional reasoning effort tier: none | low | medium | high | xhigh.
+- `systemPrompt` (string) — Optional system prompt override for this call. Omit to use the profile's saved default; pass empty string to suppress.
 - `temperature` (number) — Optional sampling temperature (0–2).
 
 </details>
@@ -374,6 +379,8 @@ Run one command on a saved SSH connection over an exec channel (no terminal sess
 Edit fields on an existing connection profile (load → change → save). Pass profileId (required) plus only the fields you want to change — anything omitted is left as-is. Common SSH-family fields: label, host, port, username, password (stored, mapped to the profile's transport), keyId, ignoreSavedKeys (force password-only auth), useMosh, forwardAgent, remoteCommand (SSH exec instead of a login shell; empty string clears) + requestPty, bindAddress (ssh -b; direct connections only, empty string clears). Desktop tunnels: vncSshForward + vncSshProfileId, rdpSshForward + rdpSshProfileId, spiceSshForward + spiceSshProfileId, smbSshForward + smbSshProfileId, glkvmSshForward + glkvmSshProfileId. USB/IP auto-forward: usbForwardVidPid (export a phone-attached USB device to this host on every connect). Passwords are stored encrypted and never echoed back. OPENAI: password maps to the API key (empty string clears). For routing/proxy use set_profile_routing; for port-knock/SPA use set_port_knock/set_spa. Returns the updated profile (secrets redacted).
 
 - `profileId` (string, required) — Profile id from list_connections.
+- `aiRouteProfileId` (string) — OPENAI only: carrier profile id (SSH or RETICULUM profile from list_connections). Empty string clears the AI route.
+- `aiRouteType` (string) — OPENAI only: route HTTP through a carrier profile — "SSH", "RETICULUM", or "NONE"/empty string to clear.
 - `bindAddress` (string) — SSH only (#636): local address the outgoing SSH socket binds to (ssh -b). Direct connections only — refused on profiles with a proxy or jump host. Empty string clears.
 - `forwardAgent` (boolean) — SSH only: enable SSH agent forwarding. Keys with a stored passphrase (or none) are exposed to the remote's ssh-agent socket (#377).
 - `forwardPulseAudio` (boolean) — SSH only (#605): enable or disable one-tap PulseAudio forwarding (PULSE_SERVER=tcp:127.0.0.1:14713 over -R 14713:127.0.0.1:4713).
@@ -398,6 +405,7 @@ Edit fields on an existing connection profile (load → change → save). Pass p
 - `localWorkingDir` (string) — LOCAL/ANDROID_SHELL only (#894): initial working directory (e.g. "/"; empty string clears back to default).
 - `moshServerCommand` (string) — Mosh only: override the command Haven runs over SSH to start mosh-server (default 'mosh-server new -s -c 256 …'). It must print a 'MOSH CONNECT <port> <key>' line, which Haven parses to find the session — so a wrapper can point Haven at a different port (e.g. scripts/mosh-fault-rig.py bootstrap, which puts a fault-injecting relay in front). Empty string restores the default.
 - `openaiPathPrefix` (string) — OPENAI only: path prefix inserted before /v1 (e.g. "/api"). Empty string clears.
+- `openaiSystemPrompt` (string) — OPENAI only: default system prompt prepended to chats and openai_chat calls. Empty string clears.
 - `password` (string) — New password (stored encrypted). Mapped to the profile's transport (SSH/VNC/RDP/SMB). Pass an empty string to clear it.
 - `port` (integer) — New TCP port.
 - `prootDistroId` (string) — LOCAL/PROOT only: distro id to pin to (empty string clears back to active distro).

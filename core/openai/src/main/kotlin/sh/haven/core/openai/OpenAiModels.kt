@@ -13,6 +13,10 @@ package sh.haven.core.openai
 data class ModelInfo(
     val id: String,
     val ownedBy: String? = null,
+    /** Reasoning effort tiers advertised by `/v1/models` (e.g. `["xhigh","high","medium","low","none"]`), if any. */
+    val supportedReasoningEfforts: List<String> = emptyList(),
+    /** Default reasoning effort advertised by `/v1/models` (e.g. `"medium"`), if any. */
+    val defaultReasoningEffort: String? = null,
 )
 
 /**
@@ -65,11 +69,13 @@ data class ChatMessage(
  * non-streaming fallback path — that chunk arrives with [finishReason] set).
  */
 data class ChatChunk(
-    /** Text delta for this chunk; empty for role-only keep-alives. */
+    /** Text delta for this chunk; empty for role-only keep-alives or thinking-only chunks. */
     val delta: String,
     val finishReason: String? = null,
     /** Completed tool invocations flushed at end-of-turn (#807). */
     val toolCalls: List<ChatToolCall> = emptyList(),
+    /** Reasoning / thinking delta (`reasoning_content` / `thinking_delta` / `thought`), if any. */
+    val reasoningDelta: String = "",
 )
 
 /**

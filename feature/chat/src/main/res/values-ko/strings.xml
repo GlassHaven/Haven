@@ -42,4 +42,16 @@
     <string name="chat_mcp_add">서버 추가</string>
     <string name="chat_mcp_calling_tool">MCP 도구 실행 중: %1$s</string>
     <string name="chat_mcp_invalid_url">MCP 엔드포인트 URL은 http:// 또는 https://로 시작해야 합니다</string>
+    <string name="chat_system_prompt_title">시스템 프롬프트</string>
+    <string name="chat_system_prompt_hint">이 대화 앞에 추가할 지침 (없음으로 두려면 비워 두세요)</string>
+    <string name="chat_system_prompt_apply_session">채팅에 적용</string>
+    <string name="chat_system_prompt_save_default">프로필에 저장</string>
+    <string name="chat_system_prompt_reset_default">프로필 기본값 사용</string>
+    <string name="chat_system_prompt_clear">지우기</string>
+    <string name="chat_effort_label">추론 강도: %1$s</string>
+    <string name="chat_effort_default">기본값</string>
+    <string name="chat_effort_default_named">기본값 (%1$s)</string>
+    <string name="chat_thinking_active">생각 중…</string>
+    <string name="chat_thinking_done">생각 과정</string>
+    <string name="chat_copy_thinking">생각 과정 복사</string>
 </resources>

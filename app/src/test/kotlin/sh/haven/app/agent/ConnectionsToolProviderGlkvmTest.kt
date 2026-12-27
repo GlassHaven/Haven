@@ -67,4 +67,74 @@ class ConnectionsToolProviderGlkvmTest {
         }
         Unit
     }
+
+    @Test
+    fun `create_connection and update_connection manage OPENAI aiRoute and openaiSystemPrompt`() = runBlocking {
+        val saved = LinkedHashMap<String, ConnectionProfile>()
+        val repo = mockk<ConnectionRepository>(relaxed = true)
+        val slot = slot<ConnectionProfile>()
+        coEvery { repo.save(capture(slot)) } answers { saved[slot.captured.id] = slot.captured }
+        coEvery { repo.getById(any()) } answers { saved[firstArg()] }
+        coEvery { repo.getAll() } answers { saved.values.toList() }
+
+        val sshCarrier = ConnectionProfile(
+            id = "ssh-carrier-1",
+            label = "msi-z790",
+            host = "192.168.0.180",
+            port = 22,
+            username = "ian",
+            connectionType = "SSH",
+        )
+        saved[sshCarrier.id] = sshCarrier
+        val vncNonCarrier = ConnectionProfile(
+            id = "vnc-1",
+            label = "Desktop",
+            host = "127.0.0.1",
+            port = 5901,
+            username = "",
+            connectionType = "VNC",
+        )
+        saved[vncNonCarrier.id] = vncNonCarrier
+
+        val tools = newProvider(repo).tools()
+        val created = tools.getValue("create_connection").handle(
+            JSONObject()
+                .put("label", "Muse Glimmer")
+                .put("connectionType", "OPENAI")
+                .put("host", "127.0.0.1")
+                .put("port", 8092)
+                .put("openaiSystemPrompt", "  Be concise.  ")
+                .put("aiRouteProfileId", sshCarrier.id),
+        ).structured!!
+
+        val id = created.getString("id")
+        assertEquals("SSH", saved.getValue(id).aiRouteType)
+        assertEquals(sshCarrier.id, saved.getValue(id).aiRouteProfileId)
+        assertEquals("Be concise.", saved.getValue(id).openaiSystemPrompt)
+        assertEquals("SSH", created.getString("aiRouteType"))
+        assertEquals(sshCarrier.id, created.getString("aiRouteProfileId"))
+        assertEquals("Be concise.", created.getString("systemPrompt"))
+
+        val update = tools.getValue("update_connection")
+        // Clear route and system prompt with empty strings
+        val cleared = update.handle(
+            JSONObject()
+                .put("profileId", id)
+                .put("aiRouteType", "NONE")
+                .put("openaiSystemPrompt", ""),
+        ).structured!!
+        assertNull(saved.getValue(id).aiRouteType)
+        assertNull(saved.getValue(id).aiRouteProfileId)
+        assertNull(saved.getValue(id).openaiSystemPrompt)
+        assertEquals(false, cleared.has("aiRouteType"))
+        assertEquals(false, cleared.has("systemPrompt"))
+
+        // Reject a non-SSH/RETICULUM profile as AI route carrier
+        assertThrows(IllegalArgumentException::class.java) {
+            runBlocking {
+                update.handle(JSONObject().put("profileId", id).put("aiRouteProfileId", vncNonCarrier.id))
+            }
+        }
+        Unit
+    }
 }

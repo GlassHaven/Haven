@@ -705,4 +705,6 @@
     <string name="connections_delete_locked_hint">हटाएं (लॉक)</string>
     <string name="connections_pf_via_tls_tunnel">TLS टनल के माध्यम से</string>
     <string name="connections_pf_tls_raw_note">दूरस्थ stunnel सर्वर पर कॉन्फ़िगर किए गए निश्चित बैकएंड पर सीधे फ़ॉरवर्ड करता है (RAW_TCP मोड)।</string>
+    <string name="connections_field_openai_system_prompt">सिस्टम प्रॉम्प्ट (वैकल्पिक)</string>
+    <string name="connections_field_openai_system_prompt_hint">इस एंडपॉइंट पर नई चैट के शुरू में जोड़े जाने वाले डिफ़ॉल्ट निर्देश</string>
 </resources>

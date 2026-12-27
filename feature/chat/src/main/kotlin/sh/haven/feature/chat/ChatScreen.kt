@@ -39,9 +39,12 @@ import androidx.compose.material.icons.filled.ContentCopy
 import androidx.compose.material.icons.filled.ContentPaste
 import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
+import androidx.compose.material.icons.filled.KeyboardArrowDown
+import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Photo
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Stop
+import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -115,6 +118,8 @@ fun ChatScreen(
     // picker URI consumed immediately by stageImage.
     var attachSheetVisible by remember { mutableStateOf(false) }
     var modelSheetVisible by remember { mutableStateOf(false) }
+    var systemSheetVisible by remember { mutableStateOf(false) }
+    var effortMenuExpanded by remember { mutableStateOf(false) }
     var historySheetVisible by remember { mutableStateOf(false) }
     var mcpSheetVisible by remember { mutableStateOf(false) }
     var cameraOutputUri by remember { mutableStateOf<Uri?>(null) }
@@ -195,6 +200,21 @@ fun ChatScreen(
                         )
                     }
                     IconButton(
+                        onClick = { systemSheetVisible = true },
+                        enabled = ui.profileId != null,
+                    ) {
+                        val hasSystemPrompt = !ui.effectiveSystemPrompt.isNullOrBlank()
+                        Icon(
+                            imageVector = Icons.Filled.Tune,
+                            contentDescription = stringResource(R.string.chat_system_prompt_title),
+                            tint = if (hasSystemPrompt) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                        )
+                    }
+                    IconButton(
                         onClick = { mcpSheetVisible = true },
                         enabled = ui.profileId != null,
                     ) {
@@ -252,6 +272,16 @@ fun ChatScreen(
             ModelSelector(
                 selected = ui.selectedModel,
                 showFlavours = ui.showFlavours,
+                showEffortSelector = ui.showEffortSelector,
+                supportedEfforts = ui.supportedReasoningEfforts.ifEmpty { ChatReasoningEfforts.STANDARD_EFFORTS },
+                defaultEffort = ui.defaultReasoningEffort,
+                selectedEffort = ui.reasoningEffort,
+                effortMenuExpanded = effortMenuExpanded,
+                onEffortMenuExpandedChange = { effortMenuExpanded = it },
+                onSelectEffort = { eff ->
+                    viewModel.setReasoningEffort(eff)
+                    effortMenuExpanded = false
+                },
                 onOpenPicker = { modelSheetVisible = true },
                 onToggleFlavour = viewModel::toggleModelFlavour,
             )
@@ -314,6 +344,26 @@ fun ChatScreen(
                                 else -> viewModel.selectModel(arg)
                             }
                         }
+                        is ChatSlashCommands.ParsedSlashCommand.SystemPrompt -> {
+                            val arg = cmd.argument
+                            when {
+                                arg == null -> systemSheetVisible = true
+                                arg.equals("clear", ignoreCase = true) ||
+                                    arg.equals("off", ignoreCase = true) ||
+                                    arg.equals("none", ignoreCase = true) -> viewModel.setSessionSystemPrompt("")
+                                arg.equals("reset", ignoreCase = true) ||
+                                    arg.equals("default", ignoreCase = true) -> viewModel.resetSessionSystemPrompt()
+                                else -> viewModel.setSessionSystemPrompt(arg)
+                            }
+                        }
+                        is ChatSlashCommands.ParsedSlashCommand.SetEffort -> {
+                            val eff = cmd.effort
+                            if (eff == null) {
+                                effortMenuExpanded = true
+                            } else {
+                                viewModel.setReasoningEffort(eff)
+                            }
+                        }
                     }
                 },
             )
@@ -370,12 +420,40 @@ fun ChatScreen(
             onRemoveServer = viewModel::removeMcpServer,
         )
     }
+
+    if (systemSheetVisible) {
+        SystemPromptSheet(
+            initialText = ui.effectiveSystemPrompt.orEmpty(),
+            hasSessionOverride = ui.hasSessionSystemOverride,
+            hasProfileDefault = !ui.profileSystemPrompt.isNullOrBlank(),
+            onDismiss = { systemSheetVisible = false },
+            onApplySession = { text ->
+                viewModel.setSessionSystemPrompt(text)
+                systemSheetVisible = false
+            },
+            onSaveProfileDefault = { text ->
+                viewModel.saveProfileSystemPrompt(text)
+                systemSheetVisible = false
+            },
+            onResetDefault = {
+                viewModel.resetSessionSystemPrompt()
+                systemSheetVisible = false
+            },
+        )
+    }
 }
 
 @Composable
 private fun ModelSelector(
     selected: String?,
     showFlavours: Boolean,
+    showEffortSelector: Boolean,
+    supportedEfforts: List<String>,
+    defaultEffort: String?,
+    selectedEffort: String?,
+    effortMenuExpanded: Boolean,
+    onEffortMenuExpandedChange: (Boolean) -> Unit,
+    onSelectEffort: (String?) -> Unit,
     onOpenPicker: () -> Unit,
     onToggleFlavour: (String) -> Unit,
 ) {
@@ -383,6 +461,7 @@ private fun ModelSelector(
     Column(modifier = Modifier.fillMaxWidth()) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 8.dp),
@@ -390,6 +469,37 @@ private fun ModelSelector(
             TextButton(onClick = onOpenPicker) {
                 Text(selected ?: stringResource(R.string.chat_no_model))
                 Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
+            }
+            if (showEffortSelector && !selected.isNullOrBlank()) {
+                Box {
+                    val displayedEffort = selectedEffort ?: defaultEffort ?: stringResource(R.string.chat_effort_default)
+                    FilterChip(
+                        selected = selectedEffort != null,
+                        onClick = { onEffortMenuExpandedChange(true) },
+                        label = { Text(stringResource(R.string.chat_effort_label, displayedEffort)) },
+                        trailingIcon = { Icon(Icons.Filled.ArrowDropDown, contentDescription = null) },
+                    )
+                    DropdownMenu(
+                        expanded = effortMenuExpanded,
+                        onDismissRequest = { onEffortMenuExpandedChange(false) },
+                    ) {
+                        val defaultText = if (!defaultEffort.isNullOrBlank()) {
+                            stringResource(R.string.chat_effort_default_named, defaultEffort)
+                        } else {
+                            stringResource(R.string.chat_effort_default)
+                        }
+                        DropdownMenuItem(
+                            text = { Text(defaultText) },
+                            onClick = { onSelectEffort(null) },
+                        )
+                        supportedEfforts.forEach { eff ->
+                            DropdownMenuItem(
+                                text = { Text(eff) },
+                                onClick = { onSelectEffort(eff) },
+                            )
+                        }
+                    }
+                }
             }
             if (showFlavours && !selected.isNullOrBlank()) {
                 LazyRow(
@@ -669,6 +779,67 @@ private fun McpServersSheet(
     }
 }
 
+@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@Composable
+private fun SystemPromptSheet(
+    initialText: String,
+    hasSessionOverride: Boolean,
+    hasProfileDefault: Boolean,
+    onDismiss: () -> Unit,
+    onApplySession: (String) -> Unit,
+    onSaveProfileDefault: (String) -> Unit,
+    onResetDefault: () -> Unit,
+) {
+    var draft by remember(initialText) { mutableStateOf(initialText) }
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Text(
+                text = stringResource(R.string.chat_system_prompt_title),
+                style = MaterialTheme.typography.titleMedium,
+            )
+            OutlinedTextField(
+                value = draft,
+                onValueChange = { draft = it },
+                placeholder = { Text(stringResource(R.string.chat_system_prompt_hint)) },
+                minLines = 3,
+                maxLines = 8,
+                modifier = Modifier.fillMaxWidth(),
+            )
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    if (draft.isNotEmpty()) {
+                        TextButton(onClick = { draft = "" }) {
+                            Text(stringResource(R.string.chat_system_prompt_clear))
+                        }
+                    }
+                    if (hasSessionOverride && hasProfileDefault) {
+                        TextButton(onClick = onResetDefault) {
+                            Text(stringResource(R.string.chat_system_prompt_reset_default))
+                        }
+                    }
+                }
+                Row(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                    TextButton(onClick = { onSaveProfileDefault(draft) }) {
+                        Text(stringResource(R.string.chat_system_prompt_save_default))
+                    }
+                    TextButton(onClick = { onApplySession(draft) }) {
+                        Text(stringResource(R.string.chat_system_prompt_apply_session))
+                    }
+                }
+            }
+        }
+    }
+}
+
 @Composable
 private fun MessageList(
     messages: List<ChatUiMessage>,
@@ -678,7 +849,11 @@ private fun MessageList(
     val clipboard = LocalClipboardManager.current
     val copiedText = stringResource(R.string.chat_copied_text)
     val listState = rememberLazyListState()
-    LaunchedEffect(messages.size, messages.lastOrNull()?.text?.length) {
+    LaunchedEffect(
+        messages.size,
+        messages.lastOrNull()?.text?.length,
+        messages.lastOrNull()?.reasoning?.length,
+    ) {
         if (messages.isNotEmpty()) {
             listState.animateScrollToItem(messages.lastIndex)
         }
@@ -769,7 +944,56 @@ private fun MessageBubble(
                     )
                 }
             }
-            if (message.pending && message.text.isEmpty()) {
+            if (message.reasoning.isNotEmpty()) {
+                var thinkingExpanded by remember(message.id) { mutableStateOf(false) }
+                val activelyThinking = message.pending && message.text.isEmpty()
+                val showReasoningBody = thinkingExpanded || activelyThinking
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(bottom = if (message.text.isNotEmpty()) 6.dp else 0.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
+                        .clickable { thinkingExpanded = !thinkingExpanded }
+                        .padding(horizontal = 8.dp, vertical = 6.dp),
+                ) {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    ) {
+                        if (activelyThinking) {
+                            CircularProgressIndicator(modifier = Modifier.size(12.dp), strokeWidth = 1.8.dp)
+                        } else {
+                            Icon(
+                                imageVector = if (showReasoningBody) {
+                                    Icons.Filled.KeyboardArrowDown
+                                } else {
+                                    Icons.Filled.KeyboardArrowRight
+                                },
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                                modifier = Modifier.size(16.dp),
+                            )
+                        }
+                        Text(
+                            text = stringResource(
+                                if (activelyThinking) R.string.chat_thinking_active else R.string.chat_thinking_done,
+                            ),
+                            style = MaterialTheme.typography.labelMedium,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                    if (showReasoningBody) {
+                        Text(
+                            text = message.reasoning,
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+            }
+            if (message.pending && message.text.isEmpty() && message.reasoning.isEmpty()) {
                 CircularProgressIndicator(modifier = Modifier.size(16.dp))
             } else if (message.text.isNotEmpty()) {
                 Text(message.text)
@@ -797,6 +1021,17 @@ private fun MessageBubble(
                     leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
                     onClick = {
                         clipboard?.setText(AnnotatedString(message.text))
+                        Toast.makeText(context, copiedText, Toast.LENGTH_SHORT).show()
+                        showMenu = false
+                    },
+                )
+            }
+            if (message.reasoning.isNotEmpty()) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.chat_copy_thinking)) },
+                    leadingIcon = { Icon(Icons.Filled.ContentCopy, contentDescription = null) },
+                    onClick = {
+                        clipboard?.setText(AnnotatedString(message.reasoning))
                         Toast.makeText(context, copiedText, Toast.LENGTH_SHORT).show()
                         showMenu = false
                     },

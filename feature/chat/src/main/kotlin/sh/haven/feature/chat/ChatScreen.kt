@@ -251,6 +251,7 @@ fun ChatScreen(
         ) {
             ModelSelector(
                 selected = ui.selectedModel,
+                showFlavours = ui.showFlavours,
                 onOpenPicker = { modelSheetVisible = true },
                 onToggleFlavour = viewModel::toggleModelFlavour,
             )
@@ -333,6 +334,7 @@ fun ChatScreen(
         ModelPickerSheet(
             models = ui.models,
             selected = ui.selectedModel,
+            showFlavours = ui.showFlavours,
             onDismiss = { modelSheetVisible = false },
             onSelect = { modelId ->
                 viewModel.selectModel(modelId)
@@ -373,6 +375,7 @@ fun ChatScreen(
 @Composable
 private fun ModelSelector(
     selected: String?,
+    showFlavours: Boolean,
     onOpenPicker: () -> Unit,
     onToggleFlavour: (String) -> Unit,
 ) {
@@ -388,7 +391,7 @@ private fun ModelSelector(
                 Text(selected ?: stringResource(R.string.chat_no_model))
                 Icon(Icons.Filled.ArrowDropDown, contentDescription = null)
             }
-            if (!selected.isNullOrBlank()) {
+            if (showFlavours && !selected.isNullOrBlank()) {
                 LazyRow(
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                     modifier = Modifier.weight(1f),
@@ -411,6 +414,7 @@ private fun ModelSelector(
 private fun ModelPickerSheet(
     models: List<sh.haven.core.openai.ModelInfo>,
     selected: String?,
+    showFlavours: Boolean,
     onDismiss: () -> Unit,
     onSelect: (String) -> Unit,
     onToggleFlavour: (String) -> Unit,
@@ -443,13 +447,15 @@ private fun ModelPickerSheet(
                 },
                 modifier = Modifier.fillMaxWidth(),
             )
-            LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                items(ChatModelFlavours.FLAVOUR_SUFFIXES) { suffix ->
-                    FilterChip(
-                        selected = activeFlavour == suffix,
-                        onClick = { onToggleFlavour(suffix) },
-                        label = { Text(suffix) },
-                    )
+            if (showFlavours) {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    items(ChatModelFlavours.FLAVOUR_SUFFIXES) { suffix ->
+                        FilterChip(
+                            selected = activeFlavour == suffix,
+                            onClick = { onToggleFlavour(suffix) },
+                            label = { Text(suffix) },
+                        )
+                    }
                 }
             }
             if (trimmedQuery.isNotEmpty() && !exactMatch) {

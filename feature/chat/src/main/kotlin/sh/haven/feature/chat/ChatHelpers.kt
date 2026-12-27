@@ -1,8 +1,10 @@
 package sh.haven.feature.chat
 
 import sh.haven.core.data.preferences.ChatMcpServerConfig
+import sh.haven.core.openai.AiProtocol
 import sh.haven.core.openai.ChatToolSpec
 import sh.haven.core.openai.ModelInfo
+import java.net.URI
 
 /**
  * Pure helpers for model search filtering and routing/flavour suffixes
@@ -25,6 +27,34 @@ object ChatModelFlavours {
         if (modelId.isNullOrBlank()) return null
         val lower = modelId.lowercase()
         return FLAVOUR_SUFFIXES.firstOrNull { lower.endsWith(it) }
+    }
+
+    /**
+     * Whether the UI should show the OpenRouter routing-flavour chip strip.
+     *
+     * True when:
+     * - [selectedModel] already carries an active flavour suffix (e.g. set via
+     *   `/model :online`, so the user can see and untoggle it), or
+     * - [protocol] is [AiProtocol.OPENAI] and either [baseUrl]'s host is
+     *   `openrouter.ai` (or a subdomain) or the endpoint's `/v1/models` list
+     *   itself advertises at least one model with a routing flavour suffix
+     *   (covering local OpenRouter gateways/proxies).
+     *
+     * Plain local servers (`basalt`, `llama-server`, `ollama`), direct provider
+     * APIs, and non-OpenAI wire protocols hide the strip.
+     */
+    fun supportsFlavours(
+        baseUrl: String,
+        protocol: AiProtocol = AiProtocol.OPENAI,
+        models: List<ModelInfo> = emptyList(),
+        selectedModel: String? = null,
+    ): Boolean {
+        if (activeFlavour(selectedModel) != null) return true
+        if (protocol != AiProtocol.OPENAI) return false
+        val host = runCatching { URI(baseUrl.trim()).host?.lowercase() }.getOrNull()
+            ?: baseUrl.trim().lowercase()
+        if (host == "openrouter.ai" || host.endsWith(".openrouter.ai")) return true
+        return models.any { activeFlavour(it.id) != null }
     }
 
     /**

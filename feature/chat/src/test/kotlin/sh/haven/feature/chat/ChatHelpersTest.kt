@@ -21,6 +21,7 @@ import org.junit.Test
 import sh.haven.core.data.db.entities.ChatConversation
 import sh.haven.core.data.db.entities.ChatMessage as SavedChatMessage
 import sh.haven.core.data.repository.ChatRepository
+import sh.haven.core.openai.AiProtocol
 import sh.haven.core.openai.ModelInfo
 import sh.haven.core.openai.OpenAiSessionManager
 
@@ -61,6 +62,73 @@ class ChatHelpersTest {
         val ollamaFree = ChatModelFlavours.toggleFlavour(ollama, ":free")
         assertEquals("llama3.2:7b:free", ollamaFree)
         assertEquals("llama3.2:7b", ChatModelFlavours.toggleFlavour(ollamaFree, ":free"))
+    }
+
+    @Test
+    fun `supportsFlavours hides chips on local and non-OpenRouter endpoints unless explicitly active`() {
+        // Local Basalt / llama-server over SSH port forward
+        assertFalse(
+            ChatModelFlavours.supportsFlavours(
+                baseUrl = "http://127.0.0.1:8092",
+                protocol = AiProtocol.OPENAI,
+                models = listOf(ModelInfo("muse-glimmer-1.5-30b")),
+                selectedModel = "muse-glimmer-1.5-30b",
+            ),
+        )
+        // Local Ollama tags (:27b, :latest) are not routing flavours
+        assertFalse(
+            ChatModelFlavours.supportsFlavours(
+                baseUrl = "http://127.0.0.1:11434",
+                protocol = AiProtocol.OLLAMA,
+                models = listOf(ModelInfo("qwen3.6:27b"), ModelInfo("glm-ocr:latest")),
+                selectedModel = "qwen3.6:27b",
+            ),
+        )
+        // Direct non-OpenRouter provider
+        assertFalse(
+            ChatModelFlavours.supportsFlavours(
+                baseUrl = "https://api.nexos.ai",
+                protocol = AiProtocol.OPENAI,
+                models = listOf(ModelInfo("gpt-4o")),
+                selectedModel = "gpt-4o",
+            ),
+        )
+        // Non-OPENAI wire protocol even if URL mentions openrouter
+        assertFalse(
+            ChatModelFlavours.supportsFlavours(
+                baseUrl = "https://openrouter.ai/api",
+                protocol = AiProtocol.ANTHROPIC,
+                models = listOf(ModelInfo("claude-3-7-sonnet")),
+                selectedModel = "claude-3-7-sonnet",
+            ),
+        )
+        // OpenRouter direct URL
+        assertTrue(
+            ChatModelFlavours.supportsFlavours(
+                baseUrl = "https://openrouter.ai/api/v1",
+                protocol = AiProtocol.OPENAI,
+                models = listOf(ModelInfo("openai/gpt-4o-mini")),
+                selectedModel = "openai/gpt-4o-mini",
+            ),
+        )
+        // Local proxy / aggregator whose /v1/models advertises routing-flavour IDs
+        assertTrue(
+            ChatModelFlavours.supportsFlavours(
+                baseUrl = "http://127.0.0.1:8317",
+                protocol = AiProtocol.OPENAI,
+                models = listOf(ModelInfo("deepseek/deepseek-r1:free"), ModelInfo("openai/gpt-4o")),
+                selectedModel = "openai/gpt-4o",
+            ),
+        )
+        // Manual `/model :online` override on a local endpoint exposes chips so user can untoggle
+        assertTrue(
+            ChatModelFlavours.supportsFlavours(
+                baseUrl = "http://127.0.0.1:8092",
+                protocol = AiProtocol.OPENAI,
+                models = listOf(ModelInfo("muse-glimmer-1.5-30b")),
+                selectedModel = "muse-glimmer-1.5-30b:online",
+            ),
+        )
     }
 
     @Test
@@ -176,6 +244,7 @@ class ChatHelpersTest {
         vm.attach("p1")
         assertEquals(1, vm.ui.value.savedConversations.size)
         assertEquals("openai/gpt-4o-mini", vm.ui.value.selectedModel)
+        assertTrue(vm.ui.value.showFlavours)
 
         vm.toggleModelFlavour(":free")
         assertEquals("openai/gpt-4o-mini:free", vm.ui.value.selectedModel)
@@ -193,5 +262,23 @@ class ChatHelpersTest {
 
         vm.newConversation()
         assertTrue(vm.ui.value.messages.isEmpty())
+
+        // Attaching to a local Basalt profile hides flavour chips unless manually toggled
+        every { sessionManager.getSessionsForProfile("local-muse") } returns listOf(
+            OpenAiSessionManager.SessionState(
+                sessionId = "s2",
+                profileId = "local-muse",
+                label = "Muse Glimmer 1.5 30B",
+                baseUrl = "http://127.0.0.1:8092",
+                status = OpenAiSessionManager.SessionState.Status.CONNECTED,
+                models = listOf(ModelInfo("muse-glimmer-1.5-30b")),
+            ),
+        )
+        vm.attach("local-muse")
+        assertFalse(vm.ui.value.showFlavours)
+        vm.toggleModelFlavour(":online")
+        assertTrue(vm.ui.value.showFlavours)
+        vm.toggleModelFlavour(":online")
+        assertFalse(vm.ui.value.showFlavours)
     }
 }

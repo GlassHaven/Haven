@@ -21,6 +21,7 @@ import sh.haven.core.data.preferences.ChatMcpServerConfig
 import sh.haven.core.data.preferences.UserPreferencesRepository
 import sh.haven.core.data.repository.ChatRepository
 import sh.haven.core.data.repository.ConnectionRepository
+import sh.haven.core.openai.AiProtocol
 import sh.haven.core.openai.ChatChunk
 import sh.haven.core.openai.ChatImage
 import sh.haven.core.openai.ChatMessage
@@ -55,6 +56,8 @@ data class StagedImage(
 data class ChatUiState(
     val profileId: String? = null,
     val label: String = "",
+    val baseUrl: String = "",
+    val protocol: AiProtocol = AiProtocol.OPENAI,
     val models: List<ModelInfo> = emptyList(),
     val selectedModel: String? = null,
     val messages: List<ChatUiMessage> = emptyList(),
@@ -70,7 +73,15 @@ data class ChatUiState(
     /** Images staged in the composer, awaiting the next send. */
     val staged: List<StagedImage> = emptyList(),
     val error: String? = null,
-)
+) {
+    val showFlavours: Boolean
+        get() = ChatModelFlavours.supportsFlavours(
+            baseUrl = baseUrl,
+            protocol = protocol,
+            models = models,
+            selectedModel = selectedModel,
+        )
+}
 
 /**
  * The chat surface for a CONNECTED OPENAI profile. Ephemeral by default —
@@ -194,6 +205,8 @@ class ChatViewModel private constructor(
             ChatUiState(
                 profileId = profileId,
                 label = session?.label ?: profileId,
+                baseUrl = session?.baseUrl.orEmpty(),
+                protocol = session?.protocol ?: AiProtocol.OPENAI,
                 models = session?.models.orEmpty(),
                 selectedModel = session?.models?.firstOrNull()?.id,
                 mcpServers = current.mcpServers,

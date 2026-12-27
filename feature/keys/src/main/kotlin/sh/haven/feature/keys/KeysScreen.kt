@@ -2170,6 +2170,19 @@ private fun SshKeyAuditRow(
                         leadingIcon = { Icon(Icons.Filled.Refresh, contentDescription = null) },
                     )
                 }
+            } else if (sshKey.keyType.startsWith("sk-")) {
+                // FIDO2 SK keys (#1012): the connection code wraps the SK
+                // identity in CertificateWrappedIdentity and advertises the
+                // sk-*-cert-v01 algorithms, so certificates compose with the
+                // SK signing path — only the menu was missing. Private key
+                // export stays hidden (the key lives on the dongle).
+                CertificateMenuItems(
+                    hasCertificate = hasCertificate,
+                    onMenuDismiss = onMenuDismiss,
+                    onExportCertificate = onExportCertificate,
+                    onRemoveCertificate = onRemoveCertificate,
+                    onAttachCertificate = onAttachCertificate,
+                )
             }
             DropdownMenuItem(
                 text = {

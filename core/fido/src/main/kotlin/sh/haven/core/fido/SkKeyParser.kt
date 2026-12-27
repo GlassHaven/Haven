@@ -153,16 +153,15 @@ object SkKeyParser {
      * fingerprinting, host-side authorized_keys handling) treats both
      * paths identically.
      *
-     * [flags] defaults to `0x01` (user-presence bit), matching the SSH
-     * USER_PRESENCE_REQUIRED constant. Callers that know the credential
-     * was registered with verify-required should OR in `0x04`
-     * (user-verification) so [FidoAuthenticator.getAssertion] triggers
-     * the PIN/UV exchange when the key is used.
+     * [flags] defaults to user-presence, plus user-verification when the
+     * credential's credProtect level is 3 (userVerificationRequired): that
+     * is how OpenSSH stores verify-required in a resident key, and
+     * `ssh-keygen -K` restores it the same way.
      */
     fun buildFromCtapCredential(
         credential: Ctap2Cbor.CredentialEntry,
         rpId: String,
-        flags: Byte = 0x01,
+        flags: Byte = if (credential.credProtect == 3) 0x05 else 0x01,
     ): SkKeyData {
         return when (val pk = credential.publicKey) {
             is Ctap2Cbor.CosePublicKey.Ed25519 -> SkKeyData(

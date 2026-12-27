@@ -1005,8 +1005,8 @@ class FidoAuthenticator @Inject constructor(
      * Returns a list of (rpId, [SkKeyData]) pairs. Each SkKeyData is
      * synthesised from the COSE_Key in the CTAP response — algorithm
      * detected from kty/alg, public key blob built in OpenSSH wire
-     * format, application set to the RP id, flags defaulted to 0x01
-     * (user-presence). The caller persists the chosen ones into the
+     * format, application set to the RP id, flags taken from the
+     * credential's credProtect level. The caller persists the chosen ones into the
      * SSH key store via the same path as file-imported SK keys.
      */
     /**
@@ -1642,12 +1642,7 @@ class FidoAuthenticator @Inject constructor(
             }
             Log.d(TAG, "RP ${rp.id}: ${creds.size} credentials")
             for (cred in creds) {
-                // We can't tell from CTAP whether the key was registered with
-                // verify-required, so default flags to 0x01 (user-presence).
-                // If the user's key actually requires UV, the GetAssertion
-                // path will still prompt for PIN when signing — the flags
-                // bit is advisory metadata for the SSH stub, not a gate.
-                val sk = SkKeyParser.buildFromCtapCredential(cred, rp.id, flags = 0x01)
+                val sk = SkKeyParser.buildFromCtapCredential(cred, rp.id)
                 // The credential's user.name is the label the key was created
                 // with — Haven writes it there in makeCredential. Carrying it
                 // back is what lets import default to that name instead of a

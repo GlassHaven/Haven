@@ -602,6 +602,8 @@ object Ctap2Cbor {
         val userDisplayName: String?,
         /** Only present on the Begin response; null on subsequent GetNext rows. */
         val totalCredentials: Int? = null,
+        /** credProtect level (key 0x0A); null when the authenticator does not report it. */
+        val credProtect: Int? = null,
     )
 
     /**
@@ -711,6 +713,7 @@ object Ctap2Cbor {
         var credentialId: ByteArray? = null
         var publicKey: CosePublicKey? = null
         var totalCreds: Int? = null
+        var credProtect: Int? = null
         for (i in 0 until mapSize) {
             val key = readSignedInt(buf)
             when (key) {
@@ -735,6 +738,7 @@ object Ctap2Cbor {
                 }
                 8 -> publicKey = decodeCoseAuthenticatorPublicKey(buf)
                 9 -> totalCreds = readSignedInt(buf)
+                10 -> credProtect = readSignedInt(buf)
                 else -> skipValue(buf)
             }
         }
@@ -747,6 +751,7 @@ object Ctap2Cbor {
             userName = userName,
             userDisplayName = userDisplay,
             totalCredentials = totalCreds,
+            credProtect = credProtect,
         )
     }
 

@@ -15,8 +15,8 @@ import com.jcraft.jsch.Identity
  * the cert key type via [getAlgName] ourselves, then forward signing to
  * the wrapped identity.
  *
- * [getSignature] strips the `-cert-v01@openssh.com` suffix from the
- * algorithm name JSch passes back: the wrapped FIDO2 identity signs with
+ * [getSignature] maps the certificate algorithm name JSch passes back to
+ * its base key type: the wrapped FIDO2 identity signs with
  * the bare `sk-ssh-ed25519@openssh.com` / `sk-ecdsa-sha2-nistp256@openssh.com`
  * algorithm — only the public-key advertisement carries the cert form.
  */
@@ -42,12 +42,6 @@ class CertificateWrappedIdentity(
 
     override fun getSignature(data: ByteArray): ByteArray = delegate.getSignature(data)
 
-    override fun getSignature(data: ByteArray, alg: String): ByteArray {
-        val baseAlg = if (alg.endsWith(CERT_SUFFIX)) alg.removeSuffix(CERT_SUFFIX) else alg
-        return delegate.getSignature(data, baseAlg)
-    }
-
-    private companion object {
-        const val CERT_SUFFIX = "-cert-v01@openssh.com"
-    }
+    override fun getSignature(data: ByteArray, alg: String): ByteArray =
+        delegate.getSignature(data, SshCertificateParser.getBaseKeyType(alg))
 }

@@ -14,10 +14,15 @@ import java.util.concurrent.atomic.AtomicInteger
 
 /**
  * Result of invoking a single MCP tool via `tools/call` (#807).
+ *
+ * [images] carries any inline `{ "type": "image", "data": "<base64>", "mimeType": "..." }`
+ * (or image blob resource) blocks returned by the tool so Chat can render them
+ * directly on the assistant bubble without flooding the LLM prompt history with raw base64.
  */
 data class McpToolResult(
     val content: String,
     val isError: Boolean = false,
+    val images: List<ChatImage> = emptyList(),
 )
 
 /**
@@ -79,26 +84,46 @@ class ExternalMcpClient(
         val result = rpcWithRetry("tools/call", params) ?: return@withContext McpToolResult("")
         val isError = result.optBoolean("isError", false)
         val contentArr = result.optJSONArray("content")
+        val extractedImages = mutableListOf<ChatImage>()
         val rendered = when {
             contentArr != null && contentArr.length() > 0 -> {
-                buildList {
+                val textParts = buildList {
                     for (i in 0 until contentArr.length()) {
                         val block = contentArr.optJSONObject(i) ?: continue
                         when (optTextField(block, "type")) {
                             "text" -> add(optTextField(block, "text"))
+                            "image" -> {
+                                val data = optTextField(block, "data").trim()
+                                val mime = optTextField(block, "mimeType").trim().ifEmpty { "image/png" }
+                                if (data.isNotEmpty()) {
+                                    extractedImages += ChatImage(mimeType = mime, base64 = data)
+                                }
+                            }
                             "resource" -> {
                                 val res = block.optJSONObject("resource")
-                                add(optTextField(res, "text").ifEmpty { block.toString() })
+                                val resMime = optTextField(res, "mimeType").trim()
+                                val resBlob = optTextField(res, "blob").trim()
+                                if (resBlob.isNotEmpty() && resMime.startsWith("image/", ignoreCase = true)) {
+                                    extractedImages += ChatImage(mimeType = resMime, base64 = resBlob)
+                                    optTextField(res, "text").takeIf { it.isNotEmpty() }?.let { add(it) }
+                                } else {
+                                    add(optTextField(res, "text").ifEmpty { block.toString() })
+                                }
                             }
                             else -> add(block.toString())
                         }
                     }
-                }.joinToString("\n")
+                }
+                if (textParts.isEmpty() && extractedImages.isNotEmpty()) {
+                    "[Returned ${extractedImages.size} inline image(s)]"
+                } else {
+                    textParts.joinToString("\n")
+                }
             }
             result.has("structuredContent") -> result.opt("structuredContent")?.toString().orEmpty()
             else -> result.toString()
         }
-        McpToolResult(content = rendered, isError = isError)
+        McpToolResult(content = rendered, isError = isError, images = extractedImages)
     }
 
     private fun ensureSession() {

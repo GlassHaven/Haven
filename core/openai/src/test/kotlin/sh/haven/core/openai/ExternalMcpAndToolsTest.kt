@@ -340,4 +340,54 @@ class ExternalMcpAndToolsTest {
         assertFalse(params.has("additionalProperties"))
         assertFalse(params.getJSONObject("properties").getJSONObject("mount").has("additionalProperties"))
     }
+
+    @Test
+    fun `ExternalMcpClient extracts inline MCP image blocks without leaking raw base64 into text content`() = runBlocking {
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setHeader("Mcp-Session-Id", "sess-img")
+                .setBody("""{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{}}}"""),
+        )
+        server.enqueue(MockResponse().setResponseCode(202))
+        // 1) Mixed text + image block
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"jsonrpc":"2.0","id":2,"result":{"content":[""" +
+                        """{"type":"text","text":"Generated 1024x1024 image in 4.1s."},""" +
+                        """{"type":"image","data":"iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII=","mimeType":"image/png"}""" +
+                        """],"isError":false}}""",
+                ),
+        )
+        // 2) Image-only block (synthesizes compact placeholder text)
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"jsonrpc":"2.0","id":3,"result":{"content":[""" +
+                        """{"type":"image","data":"/9j/4AAQSkZJRgABAQAAAQABAAD/2w==","mimeType":"image/jpeg"}""" +
+                        """],"isError":false}}""",
+                ),
+        )
+
+        val mcp = ExternalMcpClient(
+            httpClient = openAiClient.buildClient(null),
+            endpointUrl = server.url("/mcp").toString(),
+        )
+        val mixed = mcp.callTool("comfy_generate_image", JSONObject().put("prompt", "lantern"))
+        assertFalse(mixed.isError)
+        assertEquals("Generated 1024x1024 image in 4.1s.", mixed.content)
+        assertFalse(mixed.content.contains("iVBORw0KGgo"))
+        assertEquals(1, mixed.images.size)
+        assertEquals("image/png", mixed.images[0].mimeType)
+        assertTrue(mixed.images[0].base64.startsWith("iVBORw0KGgo"))
+
+        val imageOnly = mcp.callTool("comfy_generate_image", JSONObject().put("prompt", "sky"))
+        assertFalse(imageOnly.isError)
+        assertEquals("[Returned 1 inline image(s)]", imageOnly.content)
+        assertEquals(1, imageOnly.images.size)
+        assertEquals("image/jpeg", imageOnly.images[0].mimeType)
+    }
 }

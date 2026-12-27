@@ -41,6 +41,7 @@
     <string name="chat_mcp_token_hint">Token Bearer (opcional)</string>
     <string name="chat_mcp_add">Adicionar servidor</string>
     <string name="chat_mcp_calling_tool">Executando ferramenta MCP: %1$s</string>
+    <string name="chat_tool_budget_exhausted">Limite de ferramentas usado (%1$d/%2$d rodadas) — responda para continuar</string>
     <string name="chat_mcp_invalid_url">A URL do endpoint MCP deve começar com http:// ou https://</string>
     <string name="chat_system_prompt_title">Prompt do sistema</string>
     <string name="chat_system_prompt_hint">Instruções adicionadas ao início desta conversa (deixe em branco para nenhuma)</string>

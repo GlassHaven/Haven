@@ -41,6 +41,7 @@
     <string name="chat_mcp_token_hint">Bearer टोकन (वैकल्पिक)</string>
     <string name="chat_mcp_add">सर्वर जोड़ें</string>
     <string name="chat_mcp_calling_tool">MCP टूल चल रहा है: %1$s</string>
+    <string name="chat_tool_budget_exhausted">टूल सीमा पूरी हुई (%1$d/%2$d चरण) — आगे बढ़ने के लिए उत्तर दें</string>
     <string name="chat_mcp_invalid_url">MCP एंडपॉइंट URL को http:// या https:// से शुरू होना चाहिए</string>
     <string name="chat_system_prompt_title">सिस्टम प्रॉम्प्ट</string>
     <string name="chat_system_prompt_hint">इस बातचीत के शुरू में जोड़े जाने वाले निर्देश (कोई नहीं के लिए खाली छोड़ें)</string>

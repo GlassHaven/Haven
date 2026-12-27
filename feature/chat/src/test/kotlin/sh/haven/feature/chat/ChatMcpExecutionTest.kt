@@ -504,4 +504,148 @@ class ChatMcpExecutionTest {
         val unlockedRound2 = JSONObject(aiServer.takeRequest().body.readUtf8())
         assertTrue(unlockedRound2.toString().contains("Edale to Mam Tor"))
     }
+
+    @Test
+    fun `ChatViewModel attaches inline MCP images to assistant bubble and marks exhausted tool budget with wrap-up turn`() {
+        // MCP server: 1) initialize, 2) notifications/initialized, 3) tools/list,
+        // 4) tools/call (round 1 -> returns text + inline image), 5) tools/call (round 2 -> text)
+        val tinyPng = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+        mcpServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setHeader("Mcp-Session-Id", "comfy-s1")
+                .setBody("""{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{}}}"""),
+        )
+        mcpServer.enqueue(MockResponse().setResponseCode(202))
+        mcpServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"jsonrpc":"2.0","id":2,"result":{"tools":[""" +
+                        """{"name":"comfy_generate_image","description":"Generate image","inputSchema":{"type":"object","properties":{"prompt":{"type":"string"}}}},""" +
+                        """{"name":"comfy_status","description":"Check status","inputSchema":{"type":"object","properties":{}}}""" +
+                        """]}}""",
+                ),
+        )
+        mcpServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"jsonrpc":"2.0","id":3,"result":{"content":[""" +
+                        """{"type":"text","text":"Generated 1024x1024 lantern in 3.8s."},""" +
+                        """{"type":"image","data":"$tinyPng","mimeType":"image/png"}""" +
+                        """],"isError":false}}""",
+                ),
+        )
+        mcpServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"jsonrpc":"2.0","id":4,"result":{"content":[{"type":"text","text":"Queue empty, 12 GiB free."}],"isError":false}}""",
+                ),
+        )
+
+        // AI Round 1 (tool round 1/2): calls comfy_generate_image
+        aiServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody(
+                    "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"tc_1\",\"type\":\"function\",\"function\":{\"name\":\"comfy_generate_image\",\"arguments\":\"{\\\"prompt\\\":\\\"lantern\\\"}\"}}]}}]}\n\n" +
+                        "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+                ),
+        )
+        // AI Round 2 (tool round 2/2): calls comfy_status -> hits maxToolRounds = 2!
+        aiServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody(
+                    "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"tc_2\",\"type\":\"function\",\"function\":{\"name\":\"comfy_status\",\"arguments\":\"{}\"}}]}}]}\n\n" +
+                        "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+                ),
+        )
+        // AI Wrap-up Pass (tools stripped after budget exhausted): streams summary
+        aiServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody(
+                    "data: {\"choices\":[{\"delta\":{\"content\":\"Rendered the lantern and checked status before hitting the tool limit.\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n",
+                ),
+        )
+
+        val userPrefs = mockk<UserPreferencesRepository>(relaxed = true)
+        every { userPrefs.chatMcpServers } returns MutableStateFlow(
+            listOf(
+                ChatMcpServerConfig(
+                    id = "comfy-srv",
+                    name = "ComfyUI",
+                    url = mcpServer.url("/mcp").toString(),
+                    enabled = true,
+                ),
+            ),
+        )
+        every { userPrefs.chatHavenMcpConfig } returns MutableStateFlow(sh.haven.core.data.preferences.ChatHavenMcpConfig())
+
+        val sessionManager = mockk<OpenAiSessionManager>()
+        every { sessionManager.getSessionsForProfile("prof-ai") } returns listOf(
+            OpenAiSessionManager.SessionState(
+                sessionId = "sess-ai",
+                profileId = "prof-ai",
+                label = "Muse Glimmer",
+                baseUrl = aiServer.url("/").toString(),
+                status = OpenAiSessionManager.SessionState.Status.CONNECTED,
+                models = listOf(ModelInfo("muse-glimmer-1.5-30b")),
+            ),
+        )
+        val connRepo = mockk<ConnectionRepository>()
+        coEvery { connRepo.getById("prof-ai") } returns ConnectionProfile(
+            id = "prof-ai",
+            label = "Muse Glimmer",
+            host = "127.0.0.1",
+            port = aiServer.port,
+            username = "",
+            connectionType = "OPENAI",
+        )
+        val chatRepo = mockk<ChatRepository>(relaxed = true)
+        every { chatRepo.observeAll() } returns flowOf(emptyList())
+
+        val vm = ChatViewModel(
+            openAiSessionManager = sessionManager,
+            connectionRepository = connRepo,
+            chatRepository = chatRepo,
+            openAiClient = OpenAiClient(),
+            tunnelResolver = mockk(relaxed = true) { coEvery { socketFactory(any()) } returns null },
+            chatAttachBroker = sh.haven.core.data.attach.ChatAttachBroker(),
+            chatRemoteReader = mockk(relaxed = true),
+            userPreferencesRepository = userPrefs,
+            context = mockk(relaxed = true),
+        ).apply {
+            maxToolRounds = 2
+        }
+
+        vm.attach("prof-ai")
+        vm.send("Generate a lantern and check GPU status")
+
+        val deadline = System.currentTimeMillis() + 3_000L
+        while ((vm.ui.value.streaming || vm.ui.value.messages.any { it.pending }) && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20)
+        }
+
+        val assistant = vm.ui.value.messages.last()
+        assertNull("unexpected error: ${vm.ui.value.error}", vm.ui.value.error)
+        assertEquals(2, assistant.toolBudgetExhaustedRounds)
+        assertEquals("Rendered the lantern and checked status before hitting the tool limit.", assistant.text)
+        assertEquals(1, assistant.images.size)
+        assertEquals("image/png", assistant.images[0].mimeType)
+        assertEquals(tinyPng, assistant.images[0].base64)
+
+        // Verify raw base64 was NOT dumped into the LLM history and wrap-up pass had tools stripped + budget notice
+        aiServer.takeRequest() // pass 1
+        val pass2Body = aiServer.takeRequest().body.readUtf8()
+        assertFalse("raw base64 should not enter LLM context", pass2Body.contains(tinyPng))
+        val wrapUpJson = JSONObject(aiServer.takeRequest().body.readUtf8())
+        assertFalse("wrap-up pass must strip tools once budget is exhausted", wrapUpJson.has("tools"))
+        val wrapMsgs = wrapUpJson.getJSONArray("messages")
+        val finalToolContent = wrapMsgs.getJSONObject(wrapMsgs.length() - 1).getString("content")
+        assertTrue(finalToolContent.contains("Tool budget reached (2/2 tool rounds used"))
+    }
 }

@@ -41,6 +41,7 @@
     <string name="chat_mcp_token_hint">Bearerトークン（任意）</string>
     <string name="chat_mcp_add">サーバーを追加</string>
     <string name="chat_mcp_calling_tool">MCPツールを実行中: %1$s</string>
+    <string name="chat_tool_budget_exhausted">ツール実行上限に達しました（%1$d/%2$d回）— 続けるには返信してください</string>
     <string name="chat_mcp_invalid_url">MCPエンドポイントURLは http:// または https:// で始まる必要があります</string>
     <string name="chat_system_prompt_title">システムプロンプト</string>
     <string name="chat_system_prompt_hint">この会話の先頭に付加する指示（空欄でなし）</string>

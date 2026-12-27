@@ -41,6 +41,7 @@
     <string name="chat_mcp_token_hint">رمز Bearer (اختياري)</string>
     <string name="chat_mcp_add">إضافة خادم</string>
     <string name="chat_mcp_calling_tool">جاري تشغيل أداة MCP: %1$s</string>
+    <string name="chat_tool_budget_exhausted">تم استنفاد حد جولات الأدوات (%1$d/%2$d) — أرسل ردًا للمتابعة</string>
     <string name="chat_mcp_invalid_url">يجب أن يبدأ رابط نقطة نهاية MCP بـ http:// أو https://</string>
     <string name="chat_system_prompt_title">توجيه النظام</string>
     <string name="chat_system_prompt_hint">تعليمات تُضاف في بداية هذه المحادثة (اتركها فارغة لعدم الإضافة)</string>

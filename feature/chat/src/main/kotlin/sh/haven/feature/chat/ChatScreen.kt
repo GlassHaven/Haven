@@ -53,6 +53,7 @@ import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
@@ -1565,32 +1566,14 @@ private fun MessageBubble(
                 .combinedClickable(onClick = {}, onLongClick = { showMenu = true })
                 .padding(horizontal = 12.dp, vertical = 8.dp),
         ) {
-            message.images.forEach { img ->
-                // Small hand-decoded preview (no image loader dependency);
-                // keyed on the message id so it decodes once per bubble.
-                val preview = remember(message.id) {
-                    ChatImagePrep.decodePreview(img.base64)?.asImageBitmap()
-                }
-                preview?.let {
-                    Image(
-                        bitmap = it,
-                        contentDescription = stringResource(R.string.chat_image),
-                        contentScale = ContentScale.FillWidth,
-                        modifier = Modifier
-                            .fillMaxWidth(0.8f)
-                            .heightIn(max = 220.dp)
-                            .clip(RoundedCornerShape(8.dp)),
-                    )
-                }
-            }
             if (message.reasoning.isNotEmpty()) {
                 var thinkingExpanded by remember(message.id) { mutableStateOf(false) }
-                val activelyThinking = message.pending && message.text.isEmpty()
+                val activelyThinking = message.pending && message.text.isEmpty() && message.images.isEmpty()
                 val showReasoningBody = thinkingExpanded || activelyThinking
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = if (message.text.isNotEmpty()) 6.dp else 0.dp)
+                        .padding(bottom = if (message.text.isNotEmpty() || message.images.isNotEmpty()) 6.dp else 0.dp)
                         .clip(RoundedCornerShape(8.dp))
                         .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
                         .clickable { thinkingExpanded = !thinkingExpanded }
@@ -1632,10 +1615,53 @@ private fun MessageBubble(
                     }
                 }
             }
-            if (message.pending && message.text.isEmpty() && message.reasoning.isEmpty()) {
+            message.images.forEach { img ->
+                // Small hand-decoded preview (no image loader dependency);
+                // keyed on message id + payload hash so dynamically appended MCP tool images decode cleanly.
+                val previewMaxDim = if (isUser) 256 else 768
+                val preview = remember(message.id, img.base64.hashCode(), previewMaxDim) {
+                    ChatImagePrep.decodePreview(img.base64, maxDim = previewMaxDim)?.asImageBitmap()
+                }
+                preview?.let {
+                    Image(
+                        bitmap = it,
+                        contentDescription = stringResource(R.string.chat_image),
+                        contentScale = if (isUser) ContentScale.FillWidth else ContentScale.Fit,
+                        modifier = Modifier
+                            .padding(bottom = if (message.text.isNotEmpty()) 6.dp else 0.dp)
+                            .fillMaxWidth(if (isUser) 0.8f else 0.95f)
+                            .heightIn(max = if (isUser) 220.dp else 460.dp)
+                            .clip(RoundedCornerShape(8.dp)),
+                    )
+                }
+            }
+            if (message.pending && message.text.isEmpty() && message.reasoning.isEmpty() && message.images.isEmpty()) {
                 CircularProgressIndicator(modifier = Modifier.size(16.dp))
             } else if (message.text.isNotEmpty()) {
                 Text(message.text)
+            }
+            message.toolBudgetExhaustedRounds?.let { usedRounds ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    modifier = Modifier
+                        .padding(top = 6.dp)
+                        .clip(RoundedCornerShape(8.dp))
+                        .background(MaterialTheme.colorScheme.tertiaryContainer)
+                        .padding(horizontal = 8.dp, vertical = 4.dp),
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.Warning,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onTertiaryContainer,
+                        modifier = Modifier.size(14.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.chat_tool_budget_exhausted, usedRounds, usedRounds),
+                        style = MaterialTheme.typography.labelSmall,
+                        color = MaterialTheme.colorScheme.onTertiaryContainer,
+                    )
+                }
             }
             if (message.memoryNotices.isNotEmpty()) {
                 Column(

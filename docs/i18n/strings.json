@@ -12383,6 +12383,29 @@
      }
     },
     {
+     "name": "chat_tool_budget_exhausted",
+     "en": "Tool budget used (%1$d/%2$d rounds) — reply to continue",
+     "comment": "",
+     "args": [
+      "%1$d",
+      "%2$d"
+     ],
+     "t": {
+      "ar": "تم استنفاد حد جولات الأدوات (%1$d/%2$d) — أرسل ردًا للمتابعة",
+      "bn": "টুল ব্যবহারের সীমা শেষ (%1$d/%2$d ধাপ) — চালিয়ে যেতে উত্তর দিন",
+      "de": "Werkzeugbudget ausgeschöpft (%1$d/%2$d Runden) — zum Fortfahren antworten",
+      "es": "Límite de herramientas usado (%1$d/%2$d rondas) — responde para continuar",
+      "fr": "Budget d\\'outils atteint (%1$d/%2$d tours) — répondez pour continuer",
+      "hi": "टूल सीमा पूरी हुई (%1$d/%2$d चरण) — आगे बढ़ने के लिए उत्तर दें",
+      "ja": "ツール実行上限に達しました（%1$d/%2$d回）— 続けるには返信してください",
+      "ko": "도구 호출 한도 소진 (%1$d/%2$d회) — 계속하려면 답장하세요",
+      "pt": "Limite de ferramentas usado (%1$d/%2$d rodadas) — responda para continuar",
+      "ru": "Лимит вызовов инструментов исчерпан (%1$d/%2$d) — ответьте, чтобы продолжить",
+      "sr": "Искоришћен буџет алата (%1$d/%2$d корака) — одговорите за наставак",
+      "zh": "工具调用额度已用尽（%1$d/%2$d 轮）— 回复以继续"
+     }
+    },
+    {
      "name": "chat_mcp_invalid_url",
      "en": "MCP endpoint URL must start with http:// or https://",
      "comment": "",

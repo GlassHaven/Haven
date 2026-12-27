@@ -41,6 +41,7 @@
     <string name="chat_mcp_token_hint">Bearer токен (опционо)</string>
     <string name="chat_mcp_add">Додај сервер</string>
     <string name="chat_mcp_calling_tool">Покретање MCP алата: %1$s</string>
+    <string name="chat_tool_budget_exhausted">Искоришћен буџет алата (%1$d/%2$d корака) — одговорите за наставак</string>
     <string name="chat_mcp_invalid_url">URL MCP крајње тачке мора почињати са http:// или https://</string>
     <string name="chat_system_prompt_title">Системско упутство</string>
     <string name="chat_system_prompt_hint">Упутства додата на почетак овог разговора (оставите празно за ниједно)</string>

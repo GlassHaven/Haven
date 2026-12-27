@@ -41,6 +41,7 @@
     <string name="chat_mcp_token_hint">Bearer 令牌（可选）</string>
     <string name="chat_mcp_add">添加服务器</string>
     <string name="chat_mcp_calling_tool">正在运行 MCP 工具：%1$s</string>
+    <string name="chat_tool_budget_exhausted">工具调用额度已用尽（%1$d/%2$d 轮）— 回复以继续</string>
     <string name="chat_mcp_invalid_url">MCP 端点 URL 必须以 http:// 或 https:// 开头</string>
     <string name="chat_system_prompt_title">系统提示词</string>
     <string name="chat_system_prompt_hint">附加在此对话开头的指令（留空表示无）</string>

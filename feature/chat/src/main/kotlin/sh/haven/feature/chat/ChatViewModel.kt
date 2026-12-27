@@ -44,6 +44,9 @@ import java.util.UUID
 import java.util.concurrent.ConcurrentHashMap
 import javax.inject.Inject
 
+/** Default maximum MCP/memory tool-call roundtrips within a single user send (#807). */
+internal const val DEFAULT_CHAT_MAX_TOOL_ROUNDS = 20
+
 /** One bubble in the chat transcript. [pending] = still streaming in. */
 data class ChatUiMessage(
     val id: String,
@@ -55,7 +58,9 @@ data class ChatUiMessage(
     val reasoning: String = "",
     /** Visible inline badges recording memory writes/deletes performed during this turn. */
     val memoryNotices: List<String> = emptyList(),
-    /** Images attached to this turn (vision). Empty for plain text turns. */
+    /** Non-null (`> 0`) when the assistant consumed all allowed tool-call rounds in this turn. */
+    val toolBudgetExhaustedRounds: Int? = null,
+    /** Images attached to this turn (vision or inline MCP tool outputs). Empty for plain text turns. */
     val images: List<ChatImage> = emptyList(),
 )
 
@@ -302,8 +307,8 @@ class ChatViewModel private constructor(
     /** Remote-attach read cap, applied against the file's stat and its spooled bytes. */
     private val attachMaxBytes = 20L * 1024 * 1024
 
-    /** Maximum MCP tool-call roundtrips within a single user send (#807). */
-    private val maxToolRounds = 8
+    /** Maximum MCP/memory tool-call roundtrips within a single user send (#807). */
+    internal var maxToolRounds: Int = DEFAULT_CHAT_MAX_TOOL_ROUNDS
 
     init {
         val prefs = userPreferencesRepository
@@ -978,9 +983,13 @@ class ChatViewModel private constructor(
                 fun clientForServer(srv: ChatMcpServerConfig): ExternalMcpClient {
                     val isBuiltInHaven = srv.id == ChatHavenMcpConfig.BUILTIN_SERVER_ID
                     // Haven's built-in MCP server always runs on this device's 127.0.0.1 loopback
+                    // Haven's built-in MCP server always runs on this device's 127.0.0.1 loopback
                     // (never over a remote profile tunnel) and needs a 75s read timeout to cover
-                    // the 55s interactive per-tool consent sheet window.
-                    val timeoutSec = if (isBuiltInHaven) 75L else 30L
+                    // the 55s interactive per-tool consent sheet window. External MCP servers
+                    // (e.g. local ComfyUI image generation over SSH port forwards) can take up to
+                    // 120-150s on cold model load, so use a 180s read timeout while keeping fast
+                    // 10s connect fail-over.
+                    val timeoutSec = if (isBuiltInHaven) 75L else 180L
                     val key = McpClientCacheKey(
                         url = srv.url,
                         bearerToken = srv.bearerToken,
@@ -1060,10 +1069,13 @@ class ChatViewModel private constructor(
                 val localMemoryToolNames = localMemoryTools.map { it.name }.toSet()
                 val toolSpecs = localMemoryTools + boundTools.values.map { it.spec }
 
+                val roundLimit = maxToolRounds.coerceAtLeast(1)
                 var round = 0
-                while (round < maxToolRounds) {
+                var budgetExhausted = false
+                while (true) {
                     val roundText = StringBuilder()
                     val roundToolCalls = mutableListOf<ChatToolCall>()
+                    val allowToolsThisPass = !budgetExhausted && round < roundLimit
 
                     openAiClient.chatCompletionStream(
                         client = client,
@@ -1073,19 +1085,19 @@ class ChatViewModel private constructor(
                         model = model,
                         messages = workingHistory,
                         protocol = protocol,
-                        tools = toolSpecs,
+                        tools = if (allowToolsThisPass) toolSpecs else emptyList(),
                         reasoningEffort = requestedEffort,
                     ).collect { chunk ->
                         if (chunk.delta.isNotEmpty() || chunk.reasoningDelta.isNotEmpty()) {
                             roundText.append(chunk.delta)
                             applyChunk(assistantId, chunk)
                         }
-                        if (chunk.toolCalls.isNotEmpty()) {
+                        if (allowToolsThisPass && chunk.toolCalls.isNotEmpty()) {
                             roundToolCalls += chunk.toolCalls
                         }
                     }
 
-                    if (roundToolCalls.isEmpty() || toolSpecs.isEmpty()) {
+                    if (!allowToolsThisPass || roundToolCalls.isEmpty() || toolSpecs.isEmpty()) {
                         break
                     }
 
@@ -1151,6 +1163,9 @@ class ChatViewModel private constructor(
                                 try {
                                     val srv = havenSyntheticServer ?: bound.server
                                     val mcpRes = clientForServer(srv).callTool(targetTool, targetArgs)
+                                    if (!mcpRes.isError && mcpRes.images.isNotEmpty()) {
+                                        appendAssistantImages(assistantId, prepareMcpImages(mcpRes.images))
+                                    }
                                     if (mcpRes.isError) "Error: ${mcpRes.content}" else mcpRes.content
                                 } catch (e: kotlinx.coroutines.CancellationException) {
                                     throw e
@@ -1164,6 +1179,9 @@ class ChatViewModel private constructor(
                             }
                             try {
                                 val mcpRes = clientForServer(bound.server).callTool(bound.remoteToolName, argsObj)
+                                if (!mcpRes.isError && mcpRes.images.isNotEmpty()) {
+                                    appendAssistantImages(assistantId, prepareMcpImages(mcpRes.images))
+                                }
                                 if (mcpRes.isError) "Error: ${mcpRes.content}" else mcpRes.content
                             } catch (e: kotlinx.coroutines.CancellationException) {
                                 throw e
@@ -1180,6 +1198,18 @@ class ChatViewModel private constructor(
                     }
                     _ui.update { it.copy(activeToolCallSummary = null) }
                     round++
+                    if (round >= roundLimit) {
+                        budgetExhausted = true
+                        markToolBudgetExhausted(assistantId, round)
+                        val lastToolIdx = workingHistory.indexOfLast { it.role == "tool" }
+                        if (lastToolIdx >= 0) {
+                            val prev = workingHistory[lastToolIdx]
+                            val budgetNotice = "\n\n[Haven notice: Tool budget reached ($round/$roundLimit tool rounds used in this turn). " +
+                                "No further tool calls are available in this turn; summarize what you found or completed so far " +
+                                "and let the user know they can reply to continue.]"
+                            workingHistory[lastToolIdx] = prev.copy(content = prev.content + budgetNotice)
+                        }
+                    }
                 }
 
                 finalizeMessage(assistantId, model)
@@ -1352,6 +1382,47 @@ class ChatViewModel private constructor(
         }
     }
 
+    private suspend fun prepareMcpImages(raw: List<ChatImage>): List<ChatImage> = raw.mapNotNull { img ->
+        val cleaned = img.base64.trim()
+        if (cleaned.isEmpty()) return@mapNotNull null
+        val fallback = ChatImage(img.mimeType.ifBlank { "image/png" }, cleaned)
+        // Under ~560 KB binary, pass straight through without re-compressing (and keep pure-JVM tests working).
+        if (cleaned.length <= 750_000) {
+            fallback
+        } else {
+            val decoded = runCatching {
+                android.util.Base64.decode(cleaned, android.util.Base64.DEFAULT)
+            }.getOrNull()
+            val prepared = if (decoded != null && decoded.isNotEmpty()) {
+                runCatching { ChatImagePrep.prepare(decoded, maxDim = 1536, quality = 85) }.getOrNull()
+            } else {
+                null
+            }
+            if (prepared != null) ChatImage(prepared.mimeType, prepared.base64) else fallback
+        }
+    }
+
+    private fun appendAssistantImages(assistantId: String, newImages: List<ChatImage>) {
+        if (newImages.isEmpty()) return
+        _ui.update { s ->
+            s.copy(
+                messages = s.messages.map { m ->
+                    if (m.id == assistantId) m.copy(images = m.images + newImages) else m
+                },
+            )
+        }
+    }
+
+    private fun markToolBudgetExhausted(assistantId: String, usedRounds: Int) {
+        _ui.update { s ->
+            s.copy(
+                messages = s.messages.map { m ->
+                    if (m.id == assistantId) m.copy(toolBudgetExhaustedRounds = usedRounds) else m
+                },
+            )
+        }
+    }
+
     private fun appendMemoryNotice(assistantId: String, notice: String) {
         _ui.update { s ->
             s.copy(
@@ -1452,7 +1523,7 @@ class ChatViewModel private constructor(
         }
         val conversation = conversationId
         if (conversation != null && assistant != null &&
-            (assistant.text.isNotBlank() || assistant.reasoning.isNotBlank())
+            (assistant.text.isNotBlank() || assistant.reasoning.isNotBlank() || assistant.images.isNotEmpty())
         ) {
             viewModelScope.launch {
                 chatRepository.saveMessage(
@@ -1462,6 +1533,7 @@ class ChatViewModel private constructor(
                         content = assistant.text,
                         model = model,
                         reasoning = assistant.reasoning.takeIf { it.isNotBlank() },
+                        attachments = serializeAttachments(assistant.images),
                     ),
                 )
             }

@@ -1,0 +1,1 @@
+- Fix the "Attach certificate" menu item missing for FIDO2 `sk-` keys: the connection code already wrapped SK identities in `CertificateWrappedIdentity` and advertised the `sk-*-cert-v01` algorithms, but `CertificateMenuItems` was gated behind `havenHoldsPrivateKey`, excluding `sk-` keys (#1012, thanks author).

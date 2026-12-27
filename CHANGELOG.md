@@ -5,6 +5,10 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.1.1
+
+- Fix the "Attach certificate" menu item missing for FIDO2 `sk-` keys: the connection code already wrapped SK identities in `CertificateWrappedIdentity` and advertised the `sk-*-cert-v01` algorithms, but `CertificateMenuItems` was gated behind `havenHoldsPrivateKey`, excluding `sk-` keys (#1012, thanks author).
+
 ## v6.1.0
 
 - Add per-profile and per-chat system prompts to AI chat: `OPENAI` connection profiles now store an optional default `openaiSystemPrompt` (included in encrypted backups), and the chat screen adds a top-bar `System prompt` sheet (`Apply to chat`, `Save to profile`, `Use profile default`, `Clear`) plus `/system`, `/system <text>`, `/system clear`, and `/system reset` composer commands.

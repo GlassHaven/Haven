@@ -1504,12 +1504,15 @@ class StunnelTunnel(
                 ?: throw IOException("No system X509TrustManager available")
         }
 
-        private fun verifyPin(chain: Array<out X509Certificate>, normalizedPin: String) {
-            val matched = if (normalizedPin.startsWith("pin-sha256:")) {
-                chain.any { spkiPinOf(it) == normalizedPin }
+        internal fun pinMatchesLeaf(chain: Array<out X509Certificate>, normalizedPin: String): Boolean =
+            if (normalizedPin.startsWith("pin-sha256:")) {
+                spkiPinOf(chain[0]) == normalizedPin
             } else {
-                chain.any { sha256Hex(it.encoded) == normalizedPin }
+                sha256Hex(chain[0].encoded) == normalizedPin
             }
+
+        private fun verifyPin(chain: Array<out X509Certificate>, normalizedPin: String) {
+            val matched = pinMatchesLeaf(chain, normalizedPin)
             if (!matched) {
                 val presentedLeaf = sha256Hex(chain[0].encoded)
                 throw CertificateException(

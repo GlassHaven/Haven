@@ -33,6 +33,7 @@ dependencies {
     // servers using Ed25519, Ed448, ECDSA P-521, or RSASSA-PSS certificates that
     // Android Conscrypt/BoringSSL omits from ClientHello signature_algorithms (#937).
     implementation(libs.bouncycastle)
+    implementation(libs.bouncycastle.pkix)
     implementation(libs.bouncycastle.tls)
     implementation(project(":core:session"))
     implementation(project(":core:ssh"))

@@ -1,0 +1,4 @@
+- Add per-profile and per-chat system prompts (`System prompt` sheet and `/system`) to AI chat.
+- Add reasoning-effort discovery and controls (`Effort: <tier>` chip and `/effort`) across OpenAI-compatible, Ollama, Anthropic, and Gemini endpoints.
+- Stream live `Thinking` blocks that collapse to `Thought`, encrypted at rest when `/save` is on.
+- Expose AI profile routing (`aiRouteType`/`aiRouteProfileId`), `openaiSystemPrompt`, and `reasoningEffort` in MCP tools; hide unused `:flavour` chips.

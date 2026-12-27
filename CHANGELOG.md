@@ -5,6 +5,14 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.1.0
+
+- Add per-profile and per-chat system prompts to AI chat: `OPENAI` connection profiles now store an optional default `openaiSystemPrompt` (included in encrypted backups), and the chat screen adds a top-bar `System prompt` sheet (`Apply to chat`, `Save to profile`, `Use profile default`, `Clear`) plus `/system`, `/system <text>`, `/system clear`, and `/system reset` composer commands.
+- Add reasoning-effort discovery and controls to AI chat: parse `reasoning.supported_efforts` and `reasoning.default_effort` from `/v1/models`, surface an `Effort: <tier>` dropdown chip (`none`, `low`, `medium`, `high`, `xhigh`, or server default) and `/effort [<tier>|default]` command, and map the chosen tier to `reasoning_effort` (OpenAI-compatible), `think` (Ollama), `thinking.budget_tokens` (Anthropic), or `thinkingConfig` (Gemini).
+- Stream model thinking blocks live in AI chat (`delta.reasoning_content` / `delta.reasoning`, Ollama `message.thinking`, Anthropic `thinking_delta`, and Gemini `part.thought`): display a live `Thinking…` block until answer tokens arrive, auto-collapse to a tap-to-expand `Thought` disclosure header, add `Copy thinking` to the message long-press menu, and persist thinking encrypted (`ENC:`) in `chat_messages.reasoning` (Room migration `100 -> 101`) when `/save` is enabled without re-sending prior thinking blocks in follow-up turns.
+- Extend Haven MCP tools for AI profiles and completions: expose `aiRouteType`, `aiRouteProfileId` (with carrier auto-inference), and `openaiSystemPrompt` on `create_connection`, `update_connection`, and `list_connections`; report `supportedReasoningEfforts` and `defaultReasoningEffort` in `openai_list_models`; and accept per-call `systemPrompt` and `reasoningEffort` overrides in `openai_chat`.
+- Hide OpenRouter `:flavour` chips (`:free`, `:online`, `:nitro`, `:floor`, `:extended`, `:batch`) in the AI chat model bar on non-OpenRouter endpoints unless a flavour suffix is already active on the selected model.
+
 ## v6.0.48
 
 - Add subtitle font-size controls (A-/A+) to the Media3 video player, next to the Tracks button: the subtitle view's 17sp default had no UI to change it; sizes now step 12-32sp by 2sp via `SubtitleTextSize` (#961, thanks pixel4696).

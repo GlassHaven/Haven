@@ -39,6 +39,11 @@ File Transfer:
 - SMB/Windows file share browsing with optional SSH tunnel
 - Cross-filesystem copy between any backends
 
+AI Chat:
+- Connect to self-hosted or API endpoints (OpenAI-compatible, Ollama, Anthropic, Gemini) over SSH forwards or per-app tunnels
+- Per-profile and per-session system prompts, reasoning-effort controls, and collapsible live thinking blocks
+- Image attachments for vision models and opt-in encrypted saved conversations
+
 On-device Linux:
 - PRoot userland: Alpine, Debian, Arch, or Void side-by-side, each with its native package manager
 - Linux Guest (UML): a whole Linux kernel booted as an app process on any arm64 device — real /proc, real block devices, its own network stack, for when syscall emulation isn't enough

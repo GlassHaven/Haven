@@ -5,40 +5,63 @@ title: AI chat
 
 # AI chat
 
-Chat with models you host yourself or have API access to: llama-server, vLLM, Ollama, CLIProxyAPI, or the Anthropic and Gemini APIs. The endpoint is a connection profile like any other transport, so it rides the same per-profile routing every other connection gets — WireGuard, NetBird, Tailscale, or Cloudflare Access tunnels, a SOCKS4/SOCKS5/HTTP proxy, plus port knocking and SPA — and the transcript is a chat screen, not a terminal.
+Chat with models you host yourself or access over an API: `llama-server`, Basalt, vLLM, Ollama, CLIProxyAPI, OpenRouter, or the Anthropic and Gemini APIs. Each endpoint is a regular connection profile, so it can route directly, over a saved SSH profile, through any in-app userspace tunnel (WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN, AnyConnect, Cloudflare Access, or `stunnel`), or via a SOCKS4/SOCKS5/HTTP proxy with port knocking and fwknop SPA.
 
 ## Endpoints
 
-An AI profile stores a host, a port, an optional path prefix (for servers mounted under a sub-path, e.g. CLIProxyAPI's `/api`), and an optional API key. Keys are stored encrypted at rest like every other credential. Four wire protocols, selected on the profile:
+An AI profile stores a host, a port, an optional path prefix (for servers mounted under a sub-path such as `/api`), an optional default system prompt, and an optional API key encrypted at rest. Four wire protocols are selectable on the profile:
 
 | Protocol | Wire format | Example servers |
 | --- | --- | --- |
-| OpenAI | `/v1/chat/completions` + SSE | llama-server, vLLM, CLIProxyAPI |
+| OpenAI | `/v1/chat/completions` + SSE | `llama-server`, Basalt, vLLM, OpenRouter, CLIProxyAPI |
 | Ollama | native `/api/tags` + `/api/chat`, NDJSON | Ollama |
-| Anthropic | Messages API `/v1/messages`, SSE | api.anthropic.com |
-| Gemini | `generateContent`, `x-goog-api-key` | generativelanguage.googleapis.com |
+| Anthropic | Messages API `/v1/messages`, SSE | `api.anthropic.com` |
+| Gemini | `generateContent`, `x-goog-api-key` | `generativelanguage.googleapis.com` |
 
-Connect verifies the endpoint by fetching its model list before the chat opens, and the model picker offers what the server reports. Plain-HTTP LAN endpoints are reachable: entering an `http://` URL is an explicit choice, the way an SSH profile is an explicit choice, and TLS is used whenever the server speaks it.
+Connecting verifies the endpoint by fetching its model list before opening the chat tab. Plain-HTTP LAN or loopback-tunneled endpoints are allowed when `http://` is entered explicitly; TLS is used otherwise. OpenRouter `:flavour` chips (`:free`, `:online`, `:nitro`, `:floor`, `:extended`, `:batch`) appear only when the profile host points at `openrouter.ai`.
 
-## Vision
+## System prompts
 
-Attach images to a message from the gallery or the camera — up to 4 per message. Staged images are prepared (resized, re-encoded to JPEG or kept as PNG) before send, so a 12 MP photo doesn't become a 12 MB request body, and the model receives them alongside the text. Vision is only as good as the model behind the endpoint; a text-only model will ignore or reject the images.
+Set a default system prompt on the connection profile for instructions that apply to every new session on that endpoint, or override it for the active session from the top-bar **System prompt** button (`Apply to chat`, `Save to profile`, `Use profile default`, `Clear`) and the `/system` slash command. When a system prompt is active, Haven prepends a `system` message (or protocol-equivalent system instruction) to outgoing requests and tints the top-bar icon.
 
-## Clipboard
+## Reasoning effort and live thinking
 
-Text and images move in and out through the system clipboard, both directions:
+When an OpenAI-compatible `/v1/models` response advertises `reasoning.supported_efforts` (and optional `reasoning.default_effort`), the model bar shows an `Effort: <tier>` dropdown (`none`, `low`, `medium`, `high`, `xhigh`, or the server default). You can also set or clear an override on any endpoint with `/effort`:
 
-- **Long-press a message bubble** for a menu: *Copy text* (any bubble with text) and *Copy image* (any bubble with an image — the image is re-materialized from the message onto the system clipboard, so it can be pasted into any other app).
-- **Copy last reply** — a one-tap copy button under the newest finished assistant reply, for pulling the answer out without a long-press.
-- **Paste image** — the composer shows a paste button when the clipboard holds an image; tapping stages it like an attachment.
+- OpenAI-compatible endpoints send `reasoning_effort`.
+- Ollama sends `think` (`false` for `none`, `true` otherwise).
+- Anthropic sends `thinking: { type: "enabled", budget_tokens }` (`low` = 1,024, `medium` = 4,096, `high` = 16,384, `xhigh` = 32,000, lifting `max_tokens` above the budget).
+- Gemini sends `generationConfig.thinkingConfig` (`includeThoughts: true` and `thinkingBudget`).
+
+Streaming reasoning deltas (`delta.reasoning_content` or `delta.reasoning` on OpenAI SSE, `message.thinking` on Ollama, `thinking_delta` on Anthropic, and `part.thought` on Gemini) render in a live `Thinking…` block while the model reasons, then collapse into a tap-to-expand `Thought` disclosure header once reply text begins. Prior thinking blocks stay out of follow-up request payloads so multi-turn context remains compact.
+
+## Slash commands
+
+Type `/` in the composer to run local session controls instead of sending a prompt:
+
+- `/clear` clears the current transcript and disconnects any attached MCP tool servers.
+- `/save` toggles encrypted local persistence for the current conversation.
+- `/system [<text>|clear|reset]` opens the system-prompt sheet, sets a session override, clears the prompt for this chat, or resets back to the profile default.
+- `/effort [<none|low|medium|high|xhigh|default>]` sets or resets the reasoning-effort tier for the session.
+- `/mcp` opens the remote MCP tool-server attachment sheet for tool-calling turns.
+
+## Vision and clipboard
+
+Attach up to 4 images per message from the gallery, camera, or system clipboard (**Paste image**). Staged images are resized and re-encoded before upload. Long-pressing a message bubble offers **Copy text**, **Copy thinking** (when the turn includes a thinking block), and **Copy image**; finished assistant replies also show a one-tap **Copy last reply** button.
 
 ## Saved conversations
 
-A transcript is ephemeral by default — it lives as long as the session and is discarded when you attach to a different profile. The save toggle opts in: the conversation row is created on the spot, everything already in the transcript is back-filled, and every later message (text, model name, and attachments) is persisted to the app database, encrypted at rest the same way as saved credentials. Turning the toggle off deletes the rows.
+Transcripts are ephemeral by default and vanish when you switch profiles or close the session. Toggling **Save conversation** (or `/save`) persists the transcript to the app database encrypted at rest with Android Keystore-backed Tink AEAD, covering conversation titles, message text, thinking blocks, model IDs, and image attachments. Turning the toggle off deletes the stored rows.
 
 ## Agent access
 
-The MCP transport can drive chat too: `create_connection`/`update_connection` accept `connectionType=OPENAI` with a `protocol` field, and `openai_list_models` / `openai_chat` run completions against a connected profile without the screen. The same consent rules apply as every other tool. See [mcp-tools.md](../mcp-tools.md).
+Haven's MCP server can manage and query AI endpoints directly:
+
+- `create_connection`, `update_connection`, and `list_connections` accept `connectionType=OPENAI` with `protocol`, `openaiPathPrefix`, `openaiSystemPrompt`, and `aiRouteType` / `aiRouteProfileId` (routing the AI profile through a saved SSH connection or userspace tunnel).
+- `openai_list_models` returns the cached model list including `supportedReasoningEfforts` and `defaultReasoningEffort`.
+- `openai_chat` runs consent-gated one-shot completions with optional `systemPrompt`, `reasoningEffort`, `maxTokens`, `temperature`, and single-image vision inputs.
+
+See [mcp-tools.md](../mcp-tools.md).
 
 ---
 

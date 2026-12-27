@@ -12645,6 +12645,1218 @@
       "sr": "Копирај размишљање",
       "zh": "复制思考过程"
      }
+    },
+    {
+     "name": "chat_mcp_haven_title",
+     "en": "Haven (this device)",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "Haven (هذا الجهاز)",
+      "bn": "Haven (এই ডিভাইস)",
+      "de": "Haven (dieses Gerät)",
+      "es": "Haven (este dispositivo)",
+      "fr": "Haven (cet appareil)",
+      "hi": "Haven (यह डिवाइस)",
+      "ja": "Haven（この端末）",
+      "ko": "Haven (이 기기)",
+      "pt": "Haven (este dispositivo)",
+      "ru": "Haven (это устройство)",
+      "sr": "Haven (овај уређај)",
+      "zh": "Haven（本机）"
+     }
+    },
+    {
+     "name": "chat_mcp_haven_subtitle_off",
+     "en": "Auto-starts and pairs Haven\\'s local MCP tools",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "يشغّل أدوات MCP المحلية في Haven ويقرنها تلقائياً",
+      "bn": "Haven-এর লোকাল MCP টুল স্বয়ংক্রিয়ভাবে চালু ও পেয়ার করে",
+      "de": "Startet und koppelt Havens lokale MCP-Tools automatisch",
+      "es": "Inicia y vincula automáticamente las herramientas MCP locales de Haven",
+      "fr": "Démarre et associe automatiquement les outils MCP locaux de Haven",
+      "hi": "Haven के लोकल MCP टूल्स को स्वतः शुरू और पेयर करता है",
+      "ja": "Haven のローカル MCP ツールを自動起動・ペアリングします",
+      "ko": "Haven 로컬 MCP 도구를 자동으로 시작하고 페어링합니다",
+      "pt": "Inicia e pareia automaticamente as ferramentas MCP locais do Haven",
+      "ru": "Автоматически запускает и сопрягает локальные инструменты MCP Haven",
+      "sr": "Аутоматски покреће и упарује локалне Haven MCP алате",
+      "zh": "自动启动并配对 Haven 本地 MCP 工具"
+     }
+    },
+    {
+     "name": "chat_mcp_haven_subtitle_active",
+     "en": "On-device tools · %1$s",
+     "comment": "",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "أدوات على الجهاز · %1$s",
+      "bn": "ডিভাইসের টুল · %1$s",
+      "de": "Lokale Geräte-Tools · %1$s",
+      "es": "Herramientas en el dispositivo · %1$s",
+      "fr": "Outils sur l\\'appareil · %1$s",
+      "hi": "ऑन-डिवाइस टूल्स · %1$s",
+      "ja": "端末内ツール · %1$s",
+      "ko": "기기 내 도구 · %1$s",
+      "pt": "Ferramentas no dispositivo · %1$s",
+      "ru": "Инструменты на устройстве · %1$s",
+      "sr": "Алати на уређају · %1$s",
+      "zh": "设备端工具 · %1$s"
+     }
+    },
+    {
+     "name": "chat_mcp_haven_mode_categories",
+     "en": "Selected groups",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "المجموعات المحددة",
+      "bn": "নির্বাচিত গ্রুপ",
+      "de": "Ausgewählte Gruppen",
+      "es": "Grupos seleccionados",
+      "fr": "Groupes sélectionnés",
+      "hi": "चुने गए समूह",
+      "ja": "選択グループ",
+      "ko": "선택한 그룹",
+      "pt": "Grupos selecionados",
+      "ru": "Выбранные группы",
+      "sr": "Изабране групе",
+      "zh": "所选分组"
+     }
+    },
+    {
+     "name": "chat_mcp_haven_mode_lazy",
+     "en": "Lazy discovery (all tools)",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "اكتشاف عند الطلب (كل الأدوات)",
+      "bn": "অন-ডিমান্ড অনুসন্ধান (সব টুল)",
+      "de": "Bedarfssuche (alle Tools)",
+      "es": "Descubrimiento bajo demanda (todas)",
+      "fr": "Découverte à la demande (tous)",
+      "hi": "ऑन-डिमांड खोज (सभी टूल्स)",
+      "ja": "遅延検索（全ツール）",
+      "ko": "지연 탐색 (전체 도구)",
+      "pt": "Descoberta sob demanda (todas)",
+      "ru": "Поиск по запросу (все)",
+      "sr": "Откривање по потреби (сви алати)",
+      "zh": "按需发现（全部工具）"
+     }
+    },
+    {
+     "name": "chat_mcp_haven_hint_categories",
+     "en": "Exposes selected Haven tool groups directly; consent prompts still apply.",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "يعرض مجموعات أدوات Haven المحددة مباشرة؛ تظل مطالبات الموافقة سارية.",
+      "bn": "নির্বাচিত Haven টুল গ্রুপ সরাসরি যুক্ত করে; সম্মতির প্রম্পট বহাল থাকে।",
+      "de": "Stellt ausgewählte Haven-Toolgruppen direkt bereit; Zustimmungsdialoge gelten weiterhin.",
+      "es": "Expone directamente los grupos de herramientas de Haven elegidos; las solicitudes de consentimiento siguen activas.",
+      "fr": "Expose directement les groupes d\\'outils Haven choisis ; les demandes d\\'approbation restent actives.",
+      "hi": "चुने गए Haven टूल समूह सीधे उपलब्ध कराता है; सहमति प्रॉम्प्ट लागू रहते हैं।",
+      "ja": "選択した Haven ツール群を直接公開します（承認確認は引き続き有効です）。",
+      "ko": "선택한 Haven 도구 그룹을 직접 노출하며 승인 확인은 그대로 유지됩니다.",
+      "pt": "Expõe diretamente os grupos de ferramentas do Haven selecionados; confirmações de permissão continuam ativas.",
+      "ru": "Напрямую подключает выбранные группы инструментов Haven; запросы подтверждения сохраняются.",
+      "sr": "Директно излаже изабране групе Haven алата; упити за сагласност остају активни.",
+      "zh": "直接暴露所选 Haven 工具分组；操作授权提示仍然生效。"
+     }
+    },
+    {
+     "name": "chat_mcp_haven_hint_lazy",
+     "en": "Exposes all enabled Haven tools via 2 compact discovery/call tools (~600 tokens); consent prompts still apply.",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "يعرض جميع أدوات Haven المفعّلة عبر أداتين مدمجتين للاكتشاف والاستدعاء (~600 رمز)؛ تظل مطالبات الموافقة سارية.",
+      "bn": "সব সক্রিয় Haven টুল ২টি সংক্ষিপ্ত অনুসন্ধান/কল টুলের মাধ্যমে দেয় (~600 টোকেন); সম্মতির প্রম্পট বহাল থাকে।",
+      "de": "Stellt alle aktivierten Haven-Tools über 2 kompakte Such-/Aufruf-Tools bereit (~600 Tokens); Zustimmungsdialoge gelten weiterhin.",
+      "es": "Expone todas las herramientas activas de Haven mediante 2 herramientas compactas (~600 tokens); el consentimiento sigue activo.",
+      "fr": "Expose tous les outils Haven activés via 2 outils compacts (~600 jetons) ; les demandes d\\'approbation restent actives.",
+      "hi": "सभी सक्रिय Haven टूल्स 2 संक्षिप्त खोज/कॉल टूल्स (~600 टोकन) से देता है; सहमति प्रॉम्प्ट लागू रहते हैं।",
+      "ja": "有効な全 Haven ツールを 2 個の検索・実行ツール（約 600 トークン）経由で公開します（承認確認は有効）。",
+      "ko": "활성화된 모든 Haven 도구를 2개의 탐색/호출 도구(~600 토큰)로 제공하며 승인 확인은 유지됩니다.",
+      "pt": "Expõe todas as ferramentas ativas do Haven por 2 ferramentas compactas (~600 tokens); confirmações continuam ativas.",
+      "ru": "Открывает все включённые инструменты Haven через 2 компактных инструмента (~600 токенов); подтверждения сохраняются.",
+      "sr": "Излаже све укључене Haven алате преко 2 компактна алата (~600 токена); сагласност остаје активна.",
+      "zh": "通过 2 个紧凑发现/调用工具暴露全部已启用的 Haven 工具（约 600 token）；操作授权提示仍然生效。"
+     }
+    },
+    {
+     "name": "chat_mcp_external_title",
+     "en": "External MCP servers",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "خوادم MCP خارجية",
+      "bn": "বাহ্যিক MCP সার্ভার",
+      "de": "Externe MCP-Server",
+      "es": "Servidores MCP externos",
+      "fr": "Serveurs MCP externes",
+      "hi": "बाहरी MCP सर्वर",
+      "ja": "外部 MCP サーバー",
+      "ko": "외부 MCP 서버",
+      "pt": "Servidores MCP externos",
+      "ru": "Внешние серверы MCP",
+      "sr": "Спољни MCP сервери",
+      "zh": "外部 MCP 服务器"
+     }
+    },
+    {
+     "name": "chat_mcp_cat_terminal",
+     "en": "Terminal",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "الطرفية",
+      "bn": "টার্মিনাল",
+      "de": "Terminal",
+      "es": "Terminal",
+      "fr": "Terminal",
+      "hi": "टर्मिनल",
+      "ja": "ターミナル",
+      "ko": "터미널",
+      "pt": "Terminal",
+      "ru": "Терминал",
+      "sr": "Терминал",
+      "zh": "终端"
+     }
+    },
+    {
+     "name": "chat_mcp_cat_connections",
+     "en": "Connections",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "الاتصالات",
+      "bn": "সংযোগ",
+      "de": "Verbindungen",
+      "es": "Conexiones",
+      "fr": "Connexions",
+      "hi": "कनेक्शन",
+      "ja": "接続",
+      "ko": "연결",
+      "pt": "Conexões",
+      "ru": "Подключения",
+      "sr": "Везе",
+      "zh": "连接"
+     }
+    },
+    {
+     "name": "chat_mcp_cat_files",
+     "en": "Files",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "الملفات",
+      "bn": "ফাইল",
+      "de": "Dateien",
+      "es": "Archivos",
+      "fr": "Fichiers",
+      "hi": "फ़ाइलें",
+      "ja": "ファイル",
+      "ko": "파일",
+      "pt": "Arquivos",
+      "ru": "Файлы",
+      "sr": "Фајлови",
+      "zh": "文件"
+     }
+    },
+    {
+     "name": "chat_mcp_cat_desktop",
+     "en": "Desktop",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "سطح المكتب",
+      "bn": "ডেস্কটপ",
+      "de": "Desktop",
+      "es": "Escritorio",
+      "fr": "Bureau",
+      "hi": "डेस्कटॉप",
+      "ja": "デスクトップ",
+      "ko": "데스크톱",
+      "pt": "Ambiente de trabalho",
+      "ru": "Рабочий стол",
+      "sr": "Десктоп",
+      "zh": "桌面"
+     }
+    },
+    {
+     "name": "chat_mcp_cat_guest",
+     "en": "Linux guest",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "ضيف Linux",
+      "bn": "Linux গেস্ট",
+      "de": "Linux-Gast",
+      "es": "Invitado Linux",
+      "fr": "Invité Linux",
+      "hi": "Linux गेस्ट",
+      "ja": "Linuxゲスト",
+      "ko": "Linux 게스트",
+      "pt": "Convidado Linux",
+      "ru": "Гость Linux",
+      "sr": "Линукс гост",
+      "zh": "Linux 客户机"
+     }
+    },
+    {
+     "name": "chat_mcp_cat_usb",
+     "en": "USB and serial",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "USB والتسلسلي",
+      "bn": "USB এবং সিরিয়াল",
+      "de": "USB und seriell",
+      "es": "USB y serie",
+      "fr": "USB et série",
+      "hi": "USB और सीरियल",
+      "ja": "USBとシリアル",
+      "ko": "USB 및 직렬",
+      "pt": "USB e série",
+      "ru": "USB и последовательный порт",
+      "sr": "USB и серијска",
+      "zh": "USB 与串口"
+     }
+    },
+    {
+     "name": "chat_mcp_cat_keys",
+     "en": "Keys and credentials",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "المفاتيح وبيانات الاعتماد",
+      "bn": "কী এবং শংসাপত্র",
+      "de": "Schlüssel und Anmeldedaten",
+      "es": "Claves y credenciales",
+      "fr": "Clés et identifiants",
+      "hi": "कुंजियाँ और क्रेडेंशियल",
+      "ja": "鍵と認証情報",
+      "ko": "키 및 자격 증명",
+      "pt": "Chaves e credenciais",
+      "ru": "Ключи и учётные данные",
+      "sr": "Кључеви и приступни подаци",
+      "zh": "密钥与凭据"
+     }
+    },
+    {
+     "name": "chat_mcp_cat_mail",
+     "en": "Mail",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "البريد",
+      "bn": "মেইল",
+      "de": "E-Mail",
+      "es": "Correo",
+      "fr": "Courriel",
+      "hi": "मेल",
+      "ja": "メール",
+      "ko": "메일",
+      "pt": "E-mail",
+      "ru": "Почта",
+      "sr": "Пошта",
+      "zh": "邮件"
+     }
+    },
+    {
+     "name": "chat_mcp_cat_rclone",
+     "en": "Cloud storage",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "التخزين السحابي",
+      "bn": "ক্লাউড স্টোরেজ",
+      "de": "Cloud-Speicher",
+      "es": "Almacenamiento en la nube",
+      "fr": "Stockage cloud",
+      "hi": "क्लाउड स्टोरेज",
+      "ja": "クラウドストレージ",
+      "ko": "클라우드 스토리지",
+      "pt": "Armazenamento na nuvem",
+      "ru": "Облачное хранилище",
+      "sr": "Складиште у облаку",
+      "zh": "云存储"
+     }
+    },
+    {
+     "name": "chat_mcp_cat_senses",
+     "en": "Sensors and location",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "أجهزة الاستشعار والموقع",
+      "bn": "সেন্সর এবং অবস্থান",
+      "de": "Sensoren und Standort",
+      "es": "Sensores y ubicación",
+      "fr": "Capteurs et localisation",
+      "hi": "सेंसर और स्थान",
+      "ja": "センサーと位置情報",
+      "ko": "센서 및 위치",
+      "pt": "Sensores e localização",
+      "ru": "Датчики и местоположение",
+      "sr": "Сензори и локација",
+      "zh": "传感器与位置"
+     }
+    },
+    {
+     "name": "chat_mcp_cat_agent",
+     "en": "Agent and device control",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "الوكيل والتحكم في الجهاز",
+      "bn": "এজেন্ট এবং ডিভাইস নিয়ন্ত্রণ",
+      "de": "Agent und Gerätesteuerung",
+      "es": "Agente y control del dispositivo",
+      "fr": "Agent et contrôle de l\\'appareil",
+      "hi": "एजेंट और डिवाइस नियंत्रण",
+      "ja": "エージェントとデバイス制御",
+      "ko": "에이전트 및 기기 제어",
+      "pt": "Agente e controle do dispositivo",
+      "ru": "Агент и управление устройством",
+      "sr": "Контрола агента и уређаја",
+      "zh": "代理与设备控制"
+     }
+    },
+    {
+     "name": "chat_mcp_cat_other",
+     "en": "Other",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "أخرى",
+      "bn": "অন্যান্য",
+      "de": "Sonstige",
+      "es": "Otros",
+      "fr": "Autres",
+      "hi": "अन्य",
+      "ja": "その他",
+      "ko": "기타",
+      "pt": "Outros",
+      "ru": "Прочее",
+      "sr": "Остало",
+      "zh": "其他"
+     }
+    },
+    {
+     "name": "chat_memory_title",
+     "en": "Personal memory",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "الذاكرة الشخصية",
+      "bn": "ব্যক্তিগত মেমোরি",
+      "de": "Persönliches Gedächtnis",
+      "es": "Memoria personal",
+      "fr": "Mémoire personnelle",
+      "hi": "व्यक्तिगत मेमोरी",
+      "ja": "パーソナルメモリ",
+      "ko": "개인 메모리",
+      "pt": "Memória pessoal",
+      "ru": "Личная память",
+      "sr": "Лична меморија",
+      "zh": "个人记忆库"
+     }
+    },
+    {
+     "name": "chat_memory_vault_subtitle",
+     "en": "Encrypted on device · isolated to %1$s",
+     "comment": "",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "مشفرة على الجهاز · معزولة لـ %1$s",
+      "bn": "ডিভাইসে এনক্রিপ্টেড · %1$s-এ সীমাবদ্ধ",
+      "de": "Auf dem Gerät verschlüsselt · isoliert für %1$s",
+      "es": "Cifrada en el dispositivo · aislada para %1$s",
+      "fr": "Chiffrée sur l\\'appareil · isolée pour %1$s",
+      "hi": "डिवाइस पर एन्क्रिप्टेड · %1$s तक सीमित",
+      "ja": "端末内で暗号化 · %1$s 専用に分離",
+      "ko": "기기 내 암호화 · %1$s 프로필 전용 격리",
+      "pt": "Criptografada no dispositivo · isolada para %1$s",
+      "ru": "Зашифровано на устройстве · изолировано для %1$s",
+      "sr": "Шифровано на уређају · изоловано за %1$s",
+      "zh": "设备端加密 · 仅限 %1$s 独立隔离"
+     }
+    },
+    {
+     "name": "chat_memory_add",
+     "en": "New memory",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "ذاكرة جديدة",
+      "bn": "নতুন মেমোরি",
+      "de": "Neue Erinnerung",
+      "es": "Nueva memoria",
+      "fr": "Nouveau souvenir",
+      "hi": "नई मेमोरी",
+      "ja": "新規メモリ",
+      "ko": "새 메모리",
+      "pt": "Nova memória",
+      "ru": "Новая запись",
+      "sr": "Нова успомена",
+      "zh": "新建记忆"
+     }
+    },
+    {
+     "name": "chat_memory_edit",
+     "en": "Edit memory",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "تعديل الذاكرة",
+      "bn": "মেমোরি সম্পাদনা",
+      "de": "Erinnerung bearbeiten",
+      "es": "Editar memoria",
+      "fr": "Modifier le souvenir",
+      "hi": "मेमोरी संपादित करें",
+      "ja": "メモリを編集",
+      "ko": "메모리 편집",
+      "pt": "Editar memória",
+      "ru": "Изменить запись",
+      "sr": "Уреди успомену",
+      "zh": "编辑记忆"
+     }
+    },
+    {
+     "name": "chat_memory_mode_off",
+     "en": "Off",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "إيقاف",
+      "bn": "বন্ধ",
+      "de": "Aus",
+      "es": "Desactivada",
+      "fr": "Désactivée",
+      "hi": "बंद",
+      "ja": "オフ",
+      "ko": "꺼짐",
+      "pt": "Desativada",
+      "ru": "Выкл.",
+      "sr": "Искључено",
+      "zh": "关闭"
+     }
+    },
+    {
+     "name": "chat_memory_mode_auto",
+     "en": "Auto-save (with notice)",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "حفظ تلقائي (مع إشعار)",
+      "bn": "অটো-সেভ (বিজ্ঞপ্তিসহ)",
+      "de": "Auto-Speichern (mit Hinweis)",
+      "es": "Autoguardar (con aviso)",
+      "fr": "Sauvegarde auto (avec avis)",
+      "hi": "ऑटो-सेव (सूचना सहित)",
+      "ja": "自動保存（通知あり）",
+      "ko": "자동 저장 (알림 표시)",
+      "pt": "Salvar auto (com aviso)",
+      "ru": "Автосохранение (с пометкой)",
+      "sr": "Ауто-чување (уз ознаку)",
+      "zh": "自动保存（显示提示）"
+     }
+    },
+    {
+     "name": "chat_memory_mode_ask",
+     "en": "Ask first",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "السؤال أولاً",
+      "bn": "আগে জিজ্ঞাসা করুন",
+      "de": "Vorher fragen",
+      "es": "Preguntar antes",
+      "fr": "Demander d\\'abord",
+      "hi": "पहले पूछें",
+      "ja": "毎回確認",
+      "ko": "저장 전 확인",
+      "pt": "Perguntar antes",
+      "ru": "Спрашивать",
+      "sr": "Питај прво",
+      "zh": "保存前询问"
+     }
+    },
+    {
+     "name": "chat_memory_mode_readonly",
+     "en": "Read-only",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "للقراءة فقط",
+      "bn": "শুধু পাঠযোগ্য",
+      "de": "Schreibgeschützt",
+      "es": "Solo lectura",
+      "fr": "Lecture seule",
+      "hi": "केवल पढ़ने योग्य",
+      "ja": "読み取り専用",
+      "ko": "읽기 전용",
+      "pt": "Somente leitura",
+      "ru": "Только чтение",
+      "sr": "Само за читање",
+      "zh": "只读"
+     }
+    },
+    {
+     "name": "chat_memory_biometric_title",
+     "en": "Biometric lock",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "قفل بيومتري",
+      "bn": "বায়োমেট্রিক লক",
+      "de": "Biometrische Sperre",
+      "es": "Bloqueo biométrico",
+      "fr": "Verrouillage biométrique",
+      "hi": "बायोमेट्रिक लॉक",
+      "ja": "生体認証ロック",
+      "ko": "생체 인식 잠금",
+      "pt": "Bloqueio biométrico",
+      "ru": "Биометрическая блокировка",
+      "sr": "Биометријско закључавање",
+      "zh": "生物识别锁定"
+     }
+    },
+    {
+     "name": "chat_memory_biometric_desc",
+     "en": "Require biometric authentication to view or use memories",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "طلب المصادقة البيومترية لعرض الذكريات أو استخدامها",
+      "bn": "মেমোরি দেখতে বা ব্যবহার করতে বায়োমেট্রিক যাচাই প্রয়োজন",
+      "de": "Biometrische Entsperrung zum Anzeigen oder Nutzen von Erinnerungen verlangen",
+      "es": "Solicitar autenticación biométrica para ver o usar memorias",
+      "fr": "Exiger la biométrie pour afficher ou utiliser les souvenirs",
+      "hi": "मेमोरी देखने या उपयोग करने के लिए बायोमेट्रिक प्रमाणीकरण आवश्यक करें",
+      "ja": "メモリの閲覧・使用時に生体認証を要求します",
+      "ko": "메모리 열람 및 사용 시 생체 인증 요구",
+      "pt": "Exigir biometria para ver ou usar memórias",
+      "ru": "Требовать биометрию для просмотра и использования памяти",
+      "sr": "Захтевај биометрију за приказ или коришћење меморије",
+      "zh": "查看或使用记忆前需要生物识别验证"
+     }
+    },
+    {
+     "name": "chat_memory_biometric_prompt",
+     "en": "Unlock memory vault for %1$s",
+     "comment": "",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "فتح خزنة الذاكرة لـ %1$s",
+      "bn": "%1$s-এর মেমোরি ভল্ট আনলক করুন",
+      "de": "Gedächtnistresor für %1$s entsperren",
+      "es": "Desbloquear bóveda de memoria de %1$s",
+      "fr": "Déverrouiller le coffre mémoire de %1$s",
+      "hi": "%1$s के लिए मेमोरी वॉल्ट अनलॉक करें",
+      "ja": "%1$s のメモリ保管庫のロックを解除",
+      "ko": "%1$s 메모리 보관함 잠금 해제",
+      "pt": "Desbloquear cofre de memória de %1$s",
+      "ru": "Разблокировать хранилище памяти %1$s",
+      "sr": "Откључај трезор меморије за %1$s",
+      "zh": "解锁 %1$s 的个人记忆库"
+     }
+    },
+    {
+     "name": "chat_memory_lock_now",
+     "en": "Lock vault now",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "قفل الخزنة الآن",
+      "bn": "এখনই ভল্ট লক করুন",
+      "de": "Tresor jetzt sperren",
+      "es": "Bloquear bóveda ahora",
+      "fr": "Verrouiller maintenant",
+      "hi": "अभी वॉल्ट लॉक करें",
+      "ja": "今すぐロック",
+      "ko": "지금 잠그기",
+      "pt": "Bloquear agora",
+      "ru": "Заблокировать сейчас",
+      "sr": "Закључај одмах",
+      "zh": "立即锁定"
+     }
+    },
+    {
+     "name": "chat_memory_locked_body",
+     "en": "This profile\\'s personal memory vault is locked.",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "خزنة الذاكرة الشخصية لهذا الملف مقفلة.",
+      "bn": "এই প্রোফাইলের ব্যক্তিগত মেমোরি ভল্ট লক করা আছে।",
+      "de": "Der persönliche Gedächtnistresor dieses Profils ist gesperrt.",
+      "es": "La bóveda de memoria personal de este perfil está bloqueada.",
+      "fr": "Le coffre de mémoire personnelle de ce profil est verrouillé.",
+      "hi": "इस प्रोफ़ाइल का व्यक्तिगत मेमोरी वॉल्ट लॉक है।",
+      "ja": "このプロファイルのパーソナルメモリ保管庫はロックされています。",
+      "ko": "이 프로필의 개인 메모리 보관함이 잠겨 있습니다.",
+      "pt": "O cofre de memória pessoal deste perfil está bloqueado.",
+      "ru": "Личное хранилище памяти этого профиля заблокировано.",
+      "sr": "Лични трезор меморије овог профила је закључан.",
+      "zh": "此连接的个人记忆库已锁定。"
+     }
+    },
+    {
+     "name": "chat_memory_unlock",
+     "en": "Unlock vault",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "فتح الخزنة",
+      "bn": "ভল্ট আনলক করুন",
+      "de": "Tresor entsperren",
+      "es": "Desbloquear bóveda",
+      "fr": "Déverrouiller le coffre",
+      "hi": "वॉल्ट अनलॉक करें",
+      "ja": "ロック解除",
+      "ko": "보관함 잠금 해제",
+      "pt": "Desbloquear cofre",
+      "ru": "Разблокировать",
+      "sr": "Откључај трезор",
+      "zh": "解锁记忆库"
+     }
+    },
+    {
+     "name": "chat_memory_shelf_all",
+     "en": "All",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "الكل",
+      "bn": "সব",
+      "de": "Alle",
+      "es": "Todas",
+      "fr": "Tous",
+      "hi": "सभी",
+      "ja": "すべて",
+      "ko": "전체",
+      "pt": "Todas",
+      "ru": "Все",
+      "sr": "Све",
+      "zh": "全部"
+     }
+    },
+    {
+     "name": "chat_memory_shelf_personal",
+     "en": "Personal",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "شخصي",
+      "bn": "ব্যক্তিগত",
+      "de": "Persönlich",
+      "es": "Personal",
+      "fr": "Personnel",
+      "hi": "व्यक्तिगत",
+      "ja": "個人",
+      "ko": "개인",
+      "pt": "Pessoal",
+      "ru": "Личное",
+      "sr": "Лично",
+      "zh": "个人"
+     }
+    },
+    {
+     "name": "chat_memory_shelf_relationship",
+     "en": "Relationship",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "العلاقة",
+      "bn": "সম্পর্ক",
+      "de": "Beziehung",
+      "es": "Relación",
+      "fr": "Relation",
+      "hi": "संबंध",
+      "ja": "関係性",
+      "ko": "관계",
+      "pt": "Relacionamento",
+      "ru": "Отношения",
+      "sr": "Однос",
+      "zh": "关系与默契"
+     }
+    },
+    {
+     "name": "chat_memory_shelf_preference",
+     "en": "Preferences",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "التفضيلات",
+      "bn": "পছন্দসমূহ",
+      "de": "Präferenzen",
+      "es": "Preferencias",
+      "fr": "Préférences",
+      "hi": "पसंद",
+      "ja": "好み・方針",
+      "ko": "선호도",
+      "pt": "Preferências",
+      "ru": "Предпочтения",
+      "sr": "Подешавања",
+      "zh": "偏好"
+     }
+    },
+    {
+     "name": "chat_memory_shelf_context",
+     "en": "Context",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "السياق",
+      "bn": "প্রসঙ্গ",
+      "de": "Kontext",
+      "es": "Contexto",
+      "fr": "Contexte",
+      "hi": "संदर्भ",
+      "ja": "コンテキスト",
+      "ko": "맥락",
+      "pt": "Contexto",
+      "ru": "Контекст",
+      "sr": "Контекст",
+      "zh": "上下文"
+     }
+    },
+    {
+     "name": "chat_memory_shelf_reference",
+     "en": "Reference",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "مرجع",
+      "bn": "রেফারেন্স",
+      "de": "Referenz",
+      "es": "Referencia",
+      "fr": "Référence",
+      "hi": "संदर्भ नोट",
+      "ja": "資料・事実",
+      "ko": "참고",
+      "pt": "Referência",
+      "ru": "Справка",
+      "sr": "Референца",
+      "zh": "参考"
+     }
+    },
+    {
+     "name": "chat_memory_search_hint",
+     "en": "Search memories",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "البحث في الذكريات",
+      "bn": "মেমোরি খুঁজুন",
+      "de": "Erinnerungen durchsuchen",
+      "es": "Buscar memorias",
+      "fr": "Rechercher dans la mémoire",
+      "hi": "मेमोरी खोजें",
+      "ja": "メモリを検索",
+      "ko": "메모리 검색",
+      "pt": "Pesquisar memórias",
+      "ru": "Поиск в памяти",
+      "sr": "Претражи меморију",
+      "zh": "搜索记忆"
+     }
+    },
+    {
+     "name": "chat_memory_empty",
+     "en": "No memories saved in this vault yet. Use /remember or turn on Auto-save so the model can remember lasting context.",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "لا توجد ذكريات محفوظة بعد. استخدم /remember أو فعّل الحفظ التلقائي.",
+      "bn": "এখনও কোনো মেমোরি সংরক্ষিত নেই। /remember ব্যবহার করুন বা অটো-সেভ চালু করুন।",
+      "de": "Noch keine Erinnerungen gespeichert. Nutze /remember oder aktiviere Auto-Speichern.",
+      "es": "Aún no hay memorias guardadas. Usa /remember o activa Autoguardar.",
+      "fr": "Aucun souvenir enregistré. Utilisez /remember ou activez la sauvegarde automatique.",
+      "hi": "अभी कोई मेमोरी सहेजी नहीं गई है। /remember का उपयोग करें या ऑटो-सेव चालू करें।",
+      "ja": "保存されたメモリはまだありません。/remember を使うか自動保存をオンにしてください。",
+      "ko": "저장된 메모리가 없습니다. /remember를 사용하거나 자동 저장을 켜세요.",
+      "pt": "Nenhuma memória salva ainda. Use /remember ou ative o salvamento automático.",
+      "ru": "Записей пока нет. Используйте /remember или включите автосохранение.",
+      "sr": "Још нема сачуваних ставки. Користите /remember или укључите ауто-чување.",
+      "zh": "尚未保存任何记忆。可使用 /remember 或开启自动保存，让模型跨对话记住长期上下文。"
+     }
+    },
+    {
+     "name": "chat_memory_pin",
+     "en": "Pin memory",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "تثبيت الذاكرة",
+      "bn": "পিন করুন",
+      "de": "Anheften",
+      "es": "Fijar memoria",
+      "fr": "Épingler",
+      "hi": "पिन करें",
+      "ja": "ピン留め",
+      "ko": "메모리 고정",
+      "pt": "Fixar memória",
+      "ru": "Закрепить",
+      "sr": "Закачи",
+      "zh": "置顶记忆"
+     }
+    },
+    {
+     "name": "chat_memory_unpin",
+     "en": "Unpin memory",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "إلغاء تثبيت الذاكرة",
+      "bn": "আনপিন করুন",
+      "de": "Lösen",
+      "es": "Desfijar memoria",
+      "fr": "Désépingler",
+      "hi": "अनपिन करें",
+      "ja": "ピン留め解除",
+      "ko": "고정 해제",
+      "pt": "Desafixar memória",
+      "ru": "Открепить",
+      "sr": "Откачи",
+      "zh": "取消置顶"
+     }
+    },
+    {
+     "name": "chat_memory_delete",
+     "en": "Delete memory",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "حذف الذاكرة",
+      "bn": "মেমোরি মুছুন",
+      "de": "Erinnerung löschen",
+      "es": "Eliminar memoria",
+      "fr": "Supprimer le souvenir",
+      "hi": "मेमोरी हटाएँ",
+      "ja": "メモリを削除",
+      "ko": "메모리 삭제",
+      "pt": "Excluir memória",
+      "ru": "Удалить запись",
+      "sr": "Обриши ставку",
+      "zh": "删除记忆"
+     }
+    },
+    {
+     "name": "chat_memory_title_hint",
+     "en": "Title (e.g. Morning routine)",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "العنوان",
+      "bn": "শিরোনাম",
+      "de": "Titel (z. B. Morgenroutine)",
+      "es": "Título (p. ej. Rutina matutina)",
+      "fr": "Titre (ex. Routine du matin)",
+      "hi": "शीर्षक",
+      "ja": "タイトル（例: 朝の習慣）",
+      "ko": "제목 (예: 아침 루틴)",
+      "pt": "Título (ex.: Rotina matinal)",
+      "ru": "Заголовок",
+      "sr": "Наслов",
+      "zh": "标题（例如：晨间习惯）"
+     }
+    },
+    {
+     "name": "chat_memory_hook_hint",
+     "en": "One-line index summary (optional, max 180 chars)",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "ملخص من سطر واحد (اختياري، حتى 180 حرفاً)",
+      "bn": "এক লাইনের সারাংশ (ঐচ্ছিক, সর্বোচ্চ ১৮০ অক্ষর)",
+      "de": "Einzeilige Kurzfassung (optional, max. 180 Zeichen)",
+      "es": "Resumen de una línea (opcional, máx. 180 caracteres)",
+      "fr": "Résumé sur une ligne (optionnel, 180 caract. max)",
+      "hi": "एक पंक्ति का सारांश (वैकल्पिक, अधिकतम 180 अक्षर)",
+      "ja": "1行の索引要約（任意・最大180文字）",
+      "ko": "한 줄 색인 요약 (선택, 최대 180자)",
+      "pt": "Resumo de uma linha (opcional, máx. 180 caracteres)",
+      "ru": "Краткая строка индекса (необязательно, до 180 симв.)",
+      "sr": "Кратак опис у једном реду (опционо, до 180 знакова)",
+      "zh": "单行索引摘要（可选，最多 180 字）"
+     }
+    },
+    {
+     "name": "chat_memory_body_hint",
+     "en": "Full memory note",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "النص الكامل للذاكرة",
+      "bn": "সম্পূর্ণ মেমোরি নোট",
+      "de": "Vollständige Notiz",
+      "es": "Nota detallada",
+      "fr": "Note complète",
+      "hi": "पूरा मेमोरी नोट",
+      "ja": "メモリの詳細内容",
+      "ko": "상세 메모리 내용",
+      "pt": "Nota completa",
+      "ru": "Полный текст заметки",
+      "sr": "Пун текст белешке",
+      "zh": "完整记忆内容"
+     }
+    },
+    {
+     "name": "chat_memory_pin_always",
+     "en": "Pin full note into every turn (core context)",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "تثبيت النص الكامل في كل رسالة (سياق أساسي)",
+      "bn": "প্রতিটি টার্নে সম্পূর্ণ নোট পিন করুন",
+      "de": "Vollständige Notiz in jeder Nachricht anheften",
+      "es": "Fijar nota completa en cada turno",
+      "fr": "Épingler la note complète à chaque tour",
+      "hi": "हर संदेश में पूरा नोट पिन रखें",
+      "ja": "毎ターン全文を常時注入する（コアメモリ）",
+      "ko": "매 턴마다 전체 내용을 항상 포함 (핵심 맥락)",
+      "pt": "Fixar nota completa em todos os turnos",
+      "ru": "Включать полный текст в каждый запрос",
+      "sr": "Увек укључи пун текст у сваки упит",
+      "zh": "每轮对话始终注入完整内容（核心记忆）"
+     }
+    },
+    {
+     "name": "chat_memory_save_action",
+     "en": "Save",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "حفظ",
+      "bn": "সংরক্ষণ",
+      "de": "Speichern",
+      "es": "Guardar",
+      "fr": "Enregistrer",
+      "hi": "सहेजें",
+      "ja": "保存",
+      "ko": "저장",
+      "pt": "Salvar",
+      "ru": "Сохранить",
+      "sr": "Сачувај",
+      "zh": "保存"
+     }
+    },
+    {
+     "name": "chat_memory_cancel_action",
+     "en": "Cancel",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "إلغاء",
+      "bn": "বাতিল",
+      "de": "Abbrechen",
+      "es": "Cancelar",
+      "fr": "Annuler",
+      "hi": "रद्द करें",
+      "ja": "キャンセル",
+      "ko": "취소",
+      "pt": "Cancelar",
+      "ru": "Отмена",
+      "sr": "Откажи",
+      "zh": "取消"
+     }
+    },
+    {
+     "name": "chat_memory_saved_toast",
+     "en": "Memory saved",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "تم حفظ الذاكرة",
+      "bn": "মেমোরি সংরক্ষিত হয়েছে",
+      "de": "Erinnerung gespeichert",
+      "es": "Memoria guardada",
+      "fr": "Souvenir enregistré",
+      "hi": "मेमोरी सहेजी गई",
+      "ja": "メモリを保存しました",
+      "ko": "메모리가 저장되었습니다",
+      "pt": "Memória salva",
+      "ru": "Запись сохранена",
+      "sr": "Меморија сачувана",
+      "zh": "记忆已保存"
+     }
+    },
+    {
+     "name": "chat_memory_notice_saved",
+     "en": "Remembered: %1$s",
+     "comment": "",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "تم التذكر: %1$s",
+      "bn": "মনে রাখা হয়েছে: %1$s",
+      "de": "Gemerkt: %1$s",
+      "es": "Recordado: %1$s",
+      "fr": "Mémorisé : %1$s",
+      "hi": "याद रखा: %1$s",
+      "ja": "記憶しました: %1$s",
+      "ko": "기억함: %1$s",
+      "pt": "Lembrado: %1$s",
+      "ru": "Запомнено: %1$s",
+      "sr": "Запамћено: %1$s",
+      "zh": "已记住：%1$s"
+     }
+    },
+    {
+     "name": "chat_memory_notice_updated",
+     "en": "Updated memory: %1$s",
+     "comment": "",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "تم تحديث الذاكرة: %1$s",
+      "bn": "মেমোরি আপডেট হয়েছে: %1$s",
+      "de": "Erinnerung aktualisiert: %1$s",
+      "es": "Memoria actualizada: %1$s",
+      "fr": "Mémoire mise à jour : %1$s",
+      "hi": "मेमोरी अपडेट की: %1$s",
+      "ja": "メモリ更新: %1$s",
+      "ko": "메모리 업데이트됨: %1$s",
+      "pt": "Memória atualizada: %1$s",
+      "ru": "Память обновлена: %1$s",
+      "sr": "Меморија ажурирана: %1$s",
+      "zh": "已更新记忆：%1$s"
+     }
+    },
+    {
+     "name": "chat_memory_notice_deleted",
+     "en": "Forgot: %1$s",
+     "comment": "",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "تم النسيان: %1$s",
+      "bn": "ভুলে যাওয়া হয়েছে: %1$s",
+      "de": "Vergessen: %1$s",
+      "es": "Olvidado: %1$s",
+      "fr": "Oublié : %1$s",
+      "hi": "भुला दिया: %1$s",
+      "ja": "削除しました: %1$s",
+      "ko": "잊음: %1$s",
+      "pt": "Esquecido: %1$s",
+      "ru": "Забыто: %1$s",
+      "sr": "Заборављено: %1$s",
+      "zh": "已遗忘：%1$s"
+     }
+    },
+    {
+     "name": "chat_memory_approve_save_title",
+     "en": "Save new memory?",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "حفظ ذاكرة جديدة؟",
+      "bn": "নতুন মেমোরি সংরক্ষণ করবেন?",
+      "de": "Neue Erinnerung speichern?",
+      "es": "¿Guardar nueva memoria?",
+      "fr": "Enregistrer ce nouveau souvenir ?",
+      "hi": "नई मेमोरी सहेजें?",
+      "ja": "新しいメモリを保存しますか？",
+      "ko": "새 메모리를 저장할까요?",
+      "pt": "Salvar nova memória?",
+      "ru": "Сохранить новую запись?",
+      "sr": "Сачувати нову меморију?",
+      "zh": "保存新记忆？"
+     }
+    },
+    {
+     "name": "chat_memory_approve_update_title",
+     "en": "Update memory?",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "تحديث الذاكرة؟",
+      "bn": "মেমোরি আপডেট করবেন?",
+      "de": "Erinnerung aktualisieren?",
+      "es": "¿Actualizar memoria?",
+      "fr": "Mettre à jour ce souvenir ?",
+      "hi": "मेमोरी अपडेट करें?",
+      "ja": "メモリを更新しますか？",
+      "ko": "메모리를 업데이트할까요?",
+      "pt": "Atualizar memória?",
+      "ru": "Обновить запись?",
+      "sr": "Ажурирати меморију?",
+      "zh": "更新记忆？"
+     }
+    },
+    {
+     "name": "chat_memory_approve_delete_title",
+     "en": "Delete memory?",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "حذف الذاكرة؟",
+      "bn": "মেমোরি মুছে ফেলবেন?",
+      "de": "Erinnerung löschen?",
+      "es": "¿Eliminar memoria?",
+      "fr": "Supprimer ce souvenir ?",
+      "hi": "मेमोरी हटाएँ?",
+      "ja": "メモリを削除しますか？",
+      "ko": "메모리를 삭제할까요?",
+      "pt": "Excluir memória?",
+      "ru": "Удалить запись?",
+      "sr": "Обрисати меморију?",
+      "zh": "删除记忆？"
+     }
+    },
+    {
+     "name": "chat_memory_approve_allow",
+     "en": "Allow",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "سماح",
+      "bn": "অনুমতি দিন",
+      "de": "Erlauben",
+      "es": "Permitir",
+      "fr": "Autoriser",
+      "hi": "अनुमति दें",
+      "ja": "許可",
+      "ko": "허용",
+      "pt": "Permitir",
+      "ru": "Разрешить",
+      "sr": "Дозволи",
+      "zh": "允许"
+     }
+    },
+    {
+     "name": "chat_memory_approve_deny",
+     "en": "Deny",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "رفض",
+      "bn": "প্রত্যাখ্যান",
+      "de": "Ablehnen",
+      "es": "Denegar",
+      "fr": "Refuser",
+      "hi": "अस्वीकार करें",
+      "ja": "拒否",
+      "ko": "거부",
+      "pt": "Negar",
+      "ru": "Отклонить",
+      "sr": "Одбиј",
+      "zh": "拒绝"
+     }
     }
    ]
   },

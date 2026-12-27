@@ -205,4 +205,303 @@ class ChatMcpExecutionTest {
         assertEquals("sensor_temp", callParams.getString("name"))
         assertEquals("lab", callParams.getJSONObject("arguments").getString("room"))
     }
+
+    @Test
+    fun `ChatViewModel built-in Haven MCP lazy mode discovers schemas locally and dispatches haven_call_tool`() {
+        // Haven built-in MCP server: 1) initialize, 2) notifications/initialized, 3) tools/list, 4) tools/call (list_connections)
+        mcpServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setHeader("Mcp-Session-Id", "haven-s1")
+                .setBody("""{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{}}}"""),
+        )
+        mcpServer.enqueue(MockResponse().setResponseCode(202))
+        mcpServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"jsonrpc":"2.0","id":2,"result":{"tools":[""" +
+                        """{"name":"list_connections","description":"List saved profiles.","inputSchema":{"type":"object","properties":{}}},""" +
+                        """{"name":"capture_desktop","description":"Capture desktop screenshot.","inputSchema":{"type":"object","properties":{"sessionId":{"type":"string"}}}}""" +
+                        """]}}""",
+                ),
+        )
+        mcpServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"jsonrpc":"2.0","id":3,"result":{"content":[{"type":"text","text":"{\"count\":1,\"connections\":[{\"label\":\"msi-z790\"}]}"}],"isError":false}}""",
+                ),
+        )
+
+        // AI Round 1: calls haven_list_tools(category="connections")
+        aiServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody(
+                    "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c_list\",\"type\":\"function\",\"function\":{\"name\":\"haven_list_tools\",\"arguments\":\"{\\\"category\\\":\\\"connections\\\"}\"}}]}}]}\n\n" +
+                        "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n" +
+                        "data: [DONE]\n\n",
+                ),
+        )
+        // AI Round 2: calls haven_call_tool(name="list_connections", arguments={})
+        aiServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody(
+                    "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"c_call\",\"type\":\"function\",\"function\":{\"name\":\"haven_call_tool\",\"arguments\":\"{\\\"name\\\":\\\"list_connections\\\",\\\"arguments\\\":{}}\"}}]}}]}\n\n" +
+                        "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\n" +
+                        "data: [DONE]\n\n",
+                ),
+        )
+        // AI Round 3: final assistant summary
+        aiServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody(
+                    "data: {\"choices\":[{\"delta\":{\"content\":\"Saved connection: msi-z790.\"},\"finish_reason\":\"stop\"}]}\n\n" +
+                        "data: [DONE]\n\n",
+                ),
+        )
+
+        val havenCfgFlow = MutableStateFlow(
+            sh.haven.core.data.preferences.ChatHavenMcpConfig(
+                enabled = true,
+                mode = sh.haven.core.data.preferences.ChatHavenMcpMode.LAZY,
+                bearerToken = "haven-paired-token",
+            ),
+        )
+        val userPrefs = mockk<UserPreferencesRepository>(relaxed = true)
+        every { userPrefs.chatMcpServers } returns MutableStateFlow(emptyList())
+        every { userPrefs.chatHavenMcpConfig } returns havenCfgFlow
+        coEvery { userPrefs.ensureChatHavenMcpPaired() } returns "haven-paired-token"
+
+        val statusHolder = sh.haven.core.data.agent.McpStatusHolder().apply {
+            setLocalEndpointUrl(mcpServer.url("/mcp").toString())
+            setRunning(true)
+        }
+
+        val sessionManager = mockk<OpenAiSessionManager>()
+        every { sessionManager.getSessionsForProfile("prof-ai") } returns listOf(
+            OpenAiSessionManager.SessionState(
+                sessionId = "sess-ai",
+                profileId = "prof-ai",
+                label = "Muse Glimmer",
+                baseUrl = aiServer.url("/").toString(),
+                status = OpenAiSessionManager.SessionState.Status.CONNECTED,
+                models = listOf(ModelInfo("muse-glimmer-1.5-30b")),
+            ),
+        )
+        val connRepo = mockk<ConnectionRepository>()
+        coEvery { connRepo.getById("prof-ai") } returns ConnectionProfile(
+            id = "prof-ai",
+            label = "Muse Glimmer",
+            host = "127.0.0.1",
+            port = aiServer.port,
+            username = "",
+            connectionType = "OPENAI",
+        )
+        val chatRepo = mockk<ChatRepository>(relaxed = true)
+        every { chatRepo.observeAll() } returns flowOf(emptyList())
+
+        val vm = ChatViewModel(
+            openAiSessionManager = sessionManager,
+            connectionRepository = connRepo,
+            chatRepository = chatRepo,
+            openAiClient = OpenAiClient(),
+            tunnelResolver = mockk(relaxed = true) {
+                coEvery { socketFactory(any()) } returns null
+            },
+            chatAttachBroker = sh.haven.core.data.attach.ChatAttachBroker(),
+            chatRemoteReader = mockk(relaxed = true),
+            userPreferencesRepository = userPrefs,
+            mcpStatusHolder = statusHolder,
+            context = mockk(relaxed = true),
+        )
+
+        vm.attach("prof-ai")
+        vm.send("Which connections do I have saved?")
+
+        val deadline = System.currentTimeMillis() + 3_000L
+        while ((vm.ui.value.streaming || vm.ui.value.messages.any { it.pending }) && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20)
+        }
+
+        val state = vm.ui.value
+        assertNull("unexpected error: ${state.error}", state.error)
+        assertEquals("Saved connection: msi-z790.", state.messages.last().text)
+
+        // Round 1 sent only the 2 lazy meta-tools (~600 tokens) instead of dumping all Haven tools
+        val round1Body = JSONObject(aiServer.takeRequest().body.readUtf8())
+        val sentToolNames = buildList {
+            val arr = round1Body.getJSONArray("tools")
+            for (i in 0 until arr.length()) {
+                add(arr.getJSONObject(i).getJSONObject("function").getString("name"))
+            }
+        }
+        assertEquals(listOf("haven_list_tools", "haven_call_tool"), sentToolNames)
+
+        // MCP server received only 4 requests total (init, initialized, tools/list, and 1 tools/call for list_connections)
+        assertEquals(4, mcpServer.requestCount)
+        repeat(3) { mcpServer.takeRequest() }
+        val callReq = mcpServer.takeRequest()
+        assertEquals("Bearer haven-paired-token", callReq.getHeader("Authorization"))
+        assertEquals("list_connections", JSONObject(callReq.body.readUtf8()).getJSONObject("params").getString("name"))
+    }
+
+    @Test
+    fun `ChatViewModel Personal Memory Vault injects hot index, recalls cold body, and gates ASK mode and BiometricGate`() {
+        val storedMemories = mutableListOf(
+            sh.haven.core.data.db.entities.ChatMemory(
+                id = "m-1",
+                profileId = "prof-local",
+                memoryKey = "weekend_hike",
+                shelf = "personal",
+                title = "Weekend hike",
+                hook = "Plans Peak District ridge trail",
+                body = "Planning a 14 km ridge hike from Edale to Mam Tor on Saturday.",
+                pinned = false,
+            ),
+        )
+
+        val sessionManager = mockk<OpenAiSessionManager>()
+        every { sessionManager.getSessionsForProfile("prof-local") } returns listOf(
+            OpenAiSessionManager.SessionState(
+                sessionId = "sess-local",
+                profileId = "prof-local",
+                label = "Muse Glimmer",
+                baseUrl = aiServer.url("/").toString(),
+                status = OpenAiSessionManager.SessionState.Status.CONNECTED,
+                models = listOf(ModelInfo("muse-glimmer-1.5-30b")),
+            ),
+        )
+        val connRepo = mockk<ConnectionRepository>(relaxed = true)
+        coEvery { connRepo.getById("prof-local") } returns ConnectionProfile(
+            id = "prof-local",
+            label = "Muse Glimmer",
+            host = "127.0.0.1",
+            port = aiServer.port,
+            username = "",
+            connectionType = "OPENAI",
+            openaiSystemPrompt = "Be warm and candid.",
+            openaiMemoryMode = "ASK",
+            openaiMemoryBiometricLock = true,
+        )
+        val chatRepo = mockk<ChatRepository>(relaxed = true)
+        every { chatRepo.observeAll() } returns flowOf(emptyList())
+        every { chatRepo.observeMemories("prof-local") } answers { flowOf(storedMemories.toList()) }
+        coEvery { chatRepo.getMemories("prof-local") } answers { storedMemories.toList() }
+        coEvery { chatRepo.upsertMemory(any()) } answers {
+            val incoming = firstArg<sh.haven.core.data.db.entities.ChatMemory>()
+            val existingIdx = storedMemories.indexOfFirst { it.memoryKey == incoming.memoryKey }
+            if (existingIdx >= 0) {
+                storedMemories[existingIdx] = incoming
+                incoming to true
+            } else {
+                storedMemories += incoming
+                incoming to false
+            }
+        }
+
+        val userPrefs = mockk<UserPreferencesRepository>(relaxed = true)
+        every { userPrefs.chatMcpServers } returns MutableStateFlow(emptyList())
+        every { userPrefs.chatHavenMcpConfig } returns MutableStateFlow(sh.haven.core.data.preferences.ChatHavenMcpConfig())
+
+        val bioGate = mockk<sh.haven.core.data.keystore.BiometricGate>()
+        // 1) First send while biometric gate denies unlock: fail-closed (no memories leaked into system prompt!)
+        coEvery { bioGate.request(any(), any(), any(), any(), any()) } returns
+            sh.haven.core.data.keystore.BiometricGate.Decision.DENY
+
+        aiServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody("data: {\"choices\":[{\"delta\":{\"content\":\"Locked reply.\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n"),
+        )
+
+        val vm = ChatViewModel(
+            openAiSessionManager = sessionManager,
+            connectionRepository = connRepo,
+            chatRepository = chatRepo,
+            openAiClient = OpenAiClient(),
+            tunnelResolver = mockk(relaxed = true) { coEvery { socketFactory(any()) } returns null },
+            chatAttachBroker = sh.haven.core.data.attach.ChatAttachBroker(),
+            chatRemoteReader = mockk(relaxed = true),
+            userPreferencesRepository = userPrefs,
+            mcpStatusHolder = null,
+            context = mockk(relaxed = true),
+            biometricGate = bioGate,
+        )
+
+        vm.attach("prof-local")
+        assertFalse(vm.ui.value.memoryUnlocked)
+        assertTrue(vm.ui.value.memories.isEmpty())
+
+        vm.send("Hello while locked")
+        var deadline = System.currentTimeMillis() + 3_000L
+        while ((vm.ui.value.streaming || vm.ui.value.messages.any { it.pending }) && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20)
+        }
+        val lockedReqBody = JSONObject(aiServer.takeRequest().body.readUtf8())
+        val lockedSys = lockedReqBody.getJSONArray("messages").getJSONObject(0).getString("content")
+        assertEquals("Be warm and candid.", lockedSys)
+        assertFalse(lockedReqBody.has("tools"))
+
+        // 2) BiometricGate now allows unlock; model reads 'weekend_hike' then requests memory_save under ASK mode
+        coEvery { bioGate.request(any(), any(), any(), any(), any()) } returns
+            sh.haven.core.data.keystore.BiometricGate.Decision.ALLOW
+
+        aiServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody(
+                    "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"m_read\",\"type\":\"function\",\"function\":{\"name\":\"memory_read\",\"arguments\":\"{\\\"key\\\":\\\"weekend_hike\\\"}\"}}]}}]}\n\n" +
+                        "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+                ),
+        )
+        aiServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody(
+                    "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"m_save\",\"type\":\"function\",\"function\":{\"name\":\"memory_save\",\"arguments\":\"{\\\"key\\\":\\\"trail_snack\\\",\\\"title\\\":\\\"Trail snack\\\",\\\"shelf\\\":\\\"preference\\\",\\\"hook\\\":\\\"Packs salted almonds\\\",\\\"body\\\":\\\"Always packs salted almonds and dark chocolate for ridge hikes.\\\"}\"}}]}}]}\n\n" +
+                        "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+                ),
+        )
+        aiServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody(
+                    "data: {\"choices\":[{\"delta\":{\"content\":\"Enjoy Mam Tor and pack the almonds!\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n",
+                ),
+        )
+
+        vm.send("I also always pack salted almonds for hikes — what's my Saturday route?")
+
+        // Wait for ASK approval prompt to surface, then approve it
+        deadline = System.currentTimeMillis() + 3_000L
+        while (vm.ui.value.pendingMemoryApproval == null && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20)
+        }
+        val pending = vm.ui.value.pendingMemoryApproval!!
+        assertEquals("trail_snack", pending.memoryKey)
+        assertEquals("Trail snack", pending.title)
+        vm.resolvePendingMemoryApproval(true)
+
+        deadline = System.currentTimeMillis() + 3_000L
+        while ((vm.ui.value.streaming || vm.ui.value.messages.any { it.pending }) && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20)
+        }
+
+        val lastMsg = vm.ui.value.messages.last()
+        assertEquals("Enjoy Mam Tor and pack the almonds!", lastMsg.text)
+        assertTrue(lastMsg.memoryNotices.any { it.contains("Trail snack") })
+        assertEquals(2, storedMemories.size)
+
+        // Verify Round 1 injected the Hot Index (hook only, not unpinned full body) and Round 2 carried memory_read's full body
+        val unlockedRound1 = JSONObject(aiServer.takeRequest().body.readUtf8())
+        val unlockedSys = unlockedRound1.getJSONArray("messages").getJSONObject(0).getString("content")
+        assertTrue(unlockedSys.contains("- [weekend_hike] Weekend hike — Plans Peak District ridge trail"))
+        assertFalse(unlockedSys.contains("Edale to Mam Tor"))
+        val unlockedRound2 = JSONObject(aiServer.takeRequest().body.readUtf8())
+        assertTrue(unlockedRound2.toString().contains("Edale to Mam Tor"))
+    }
 }

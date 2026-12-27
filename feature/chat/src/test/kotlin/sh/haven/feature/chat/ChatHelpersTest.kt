@@ -151,7 +151,15 @@ class ChatHelpersTest {
 
     @Test
     fun `slash commands suggest and parse composer commands`() {
-        assertEquals(8, ChatSlashCommands.suggestionsFor("/").size)
+        assertEquals(10, ChatSlashCommands.suggestionsFor("/").size)
+        assertEquals(
+            listOf("/memory"),
+            ChatSlashCommands.suggestionsFor("/mem").map { it.command },
+        )
+        assertEquals(
+            listOf("/remember"),
+            ChatSlashCommands.suggestionsFor("/rem").map { it.command },
+        )
         assertEquals(
             listOf("/model"),
             ChatSlashCommands.suggestionsFor("/mo").map { it.command },
@@ -335,5 +343,155 @@ class ChatHelpersTest {
         assertTrue(vm.ui.value.showFlavours)
         vm.toggleModelFlavour(":online")
         assertFalse(vm.ui.value.showFlavours)
+    }
+
+    @Test
+    fun `mcp haven slash commands and ChatHavenMcpTools category and lazy scoping work`() {
+        assertEquals(
+            ChatSlashCommands.ParsedSlashCommand.OpenMcpServers,
+            ChatSlashCommands.parse("/mcp"),
+        )
+        assertEquals(
+            ChatSlashCommands.ParsedSlashCommand.ConfigureHavenMcp(ChatSlashCommands.HavenMcpSlashAction.TOGGLE),
+            ChatSlashCommands.parse("/mcp haven"),
+        )
+        assertEquals(
+            ChatSlashCommands.ParsedSlashCommand.ConfigureHavenMcp(ChatSlashCommands.HavenMcpSlashAction.ENABLE),
+            ChatSlashCommands.parse("/mcp haven on"),
+        )
+        assertEquals(
+            ChatSlashCommands.ParsedSlashCommand.ConfigureHavenMcp(ChatSlashCommands.HavenMcpSlashAction.DISABLE),
+            ChatSlashCommands.parse("/mcp haven off"),
+        )
+        assertEquals(
+            ChatSlashCommands.ParsedSlashCommand.ConfigureHavenMcp(ChatSlashCommands.HavenMcpSlashAction.MODE_LAZY),
+            ChatSlashCommands.parse("/mcp haven lazy"),
+        )
+        assertEquals(
+            ChatSlashCommands.ParsedSlashCommand.ConfigureHavenMcp(ChatSlashCommands.HavenMcpSlashAction.MODE_CATEGORIES),
+            ChatSlashCommands.parse("/mcp haven categories"),
+        )
+        assertNull(ChatSlashCommands.parse("/mcp unknown"))
+
+        val sampleTools = listOf(
+            sh.haven.core.openai.ChatToolSpec(
+                name = "list_connections",
+                description = "List saved connection profiles (e.g. SSH, VNC). Extra detail sentence removed in compact mode.",
+                inputSchemaJson = """{"type":"object","properties":{}}""",
+            ),
+            sh.haven.core.openai.ChatToolSpec(
+                name = "capture_desktop",
+                description = "Capture a screenshot of a VNC or RDP desktop tab. Second sentence trimmed.",
+                inputSchemaJson = """{"type":"object","properties":{"sessionId":{"type":"string","description":"Desktop session id (e.g. s-1). More prose."}},"required":["sessionId"]}""",
+            ),
+        )
+
+        val connOnly = ChatHavenMcpTools.filterAndCompactByCategories(
+            sampleTools,
+            setOf(sh.haven.core.data.agent.McpToolCategory.CONNECTIONS),
+        )
+        assertEquals(1, connOnly.size)
+        assertEquals("list_connections", connOnly.single().name)
+        assertEquals("List saved connection profiles (e.g. SSH, VNC).", connOnly.single().description)
+
+        val metaTools = ChatHavenMcpTools.buildLazyMetaTools(sampleTools)
+        assertEquals(listOf("haven_list_tools", "haven_call_tool"), metaTools.map { it.name })
+        assertTrue(metaTools.first().description.contains("connections (1)"))
+        assertTrue(metaTools.first().description.contains("desktop (1)"))
+
+        val overview = ChatHavenMcpTools.executeLazyListTools(sampleTools, org.json.JSONObject())
+        assertTrue(overview.contains("connections (1 tools)"))
+        assertTrue(overview.contains("desktop (1 tools)"))
+
+        val searchOut = ChatHavenMcpTools.executeLazyListTools(
+            sampleTools,
+            org.json.JSONObject().put("category", "desktop"),
+        )
+        assertTrue(searchOut.contains("capture_desktop [desktop]"))
+        assertTrue(searchOut.contains("sessionId*:string"))
+
+        val exactOut = ChatHavenMcpTools.executeLazyListTools(
+            sampleTools,
+            org.json.JSONObject().put("tool", "capture_desktop"),
+        )
+        assertTrue(exactOut.contains("Second sentence trimmed."))
+    }
+
+    @Test
+    fun `personal memory slash commands, hot index builder, and read-only tool gating work`() {
+        assertEquals(
+            ChatSlashCommands.ParsedSlashCommand.ConfigureMemory(ChatSlashCommands.MemorySlashAction.OPEN_SHEET),
+            ChatSlashCommands.parse("/memory"),
+        )
+        assertEquals(
+            ChatSlashCommands.ParsedSlashCommand.ConfigureMemory(ChatSlashCommands.MemorySlashAction.MODE_AUTO),
+            ChatSlashCommands.parse("/memory auto"),
+        )
+        assertEquals(
+            ChatSlashCommands.ParsedSlashCommand.ConfigureMemory(ChatSlashCommands.MemorySlashAction.MODE_ASK),
+            ChatSlashCommands.parse("/memory ask"),
+        )
+        assertEquals(
+            ChatSlashCommands.ParsedSlashCommand.ConfigureMemory(ChatSlashCommands.MemorySlashAction.MODE_READ_ONLY),
+            ChatSlashCommands.parse("/memory readonly"),
+        )
+        assertEquals(
+            ChatSlashCommands.ParsedSlashCommand.ConfigureMemory(ChatSlashCommands.MemorySlashAction.LOCK_NOW),
+            ChatSlashCommands.parse("/memory lock"),
+        )
+        assertEquals(
+            ChatSlashCommands.ParsedSlashCommand.QuickRemember("Tone :: Warm, direct, and technical"),
+            ChatSlashCommands.parse("/remember Tone :: Warm, direct, and technical"),
+        )
+
+        val (qKey, qTitle, qBody) = ChatPersonalMemory.parseQuickRemember("Tone :: Warm, direct, and technical")
+        assertEquals("tone", qKey)
+        assertEquals("Tone", qTitle)
+        assertEquals("Warm, direct, and technical", qBody)
+
+        val memories = listOf(
+            sh.haven.core.data.db.entities.ChatMemory(
+                id = "1",
+                profileId = "p1",
+                memoryKey = "core_bond",
+                shelf = "relationship",
+                title = "Core dynamic",
+                hook = "Trusted daily sounding board",
+                body = "Collaborates closely on software architecture and personal reflections.",
+                pinned = true,
+                updatedAt = 200L,
+            ),
+            sh.haven.core.data.db.entities.ChatMemory(
+                id = "2",
+                profileId = "p1",
+                memoryKey = "coffee_pref",
+                shelf = "preference",
+                title = "Coffee preference",
+                hook = "Black pour-over at 7am",
+                body = "Prefers Ethiopian light-roast pour-over, never sugar.",
+                pinned = false,
+                updatedAt = 100L,
+            ),
+        )
+
+        val prompt = ChatPersonalMemory.buildSystemPromptSection(memories, ChatMemoryMode.AUTO_NOTICE)!!
+        assertTrue(prompt.contains("### Pinned Core Memories"))
+        assertTrue(prompt.contains("Collaborates closely on software architecture"))
+        assertTrue(prompt.contains("- [coffee_pref] Coffee preference — Black pour-over at 7am"))
+        // Unpinned body stays out of the hot index until memory_read is called!
+        assertFalse(prompt.contains("Ethiopian light-roast"))
+
+        val readBody = ChatPersonalMemory.formatReadResult(memories, "coffee_pref")
+        assertTrue(readBody.contains("Ethiopian light-roast"))
+
+        assertEquals(
+            listOf("memory_read", "memory_search", "memory_save", "memory_delete"),
+            ChatPersonalMemory.buildToolSpecs(ChatMemoryMode.AUTO_NOTICE).map { it.name },
+        )
+        assertEquals(
+            listOf("memory_read", "memory_search"),
+            ChatPersonalMemory.buildToolSpecs(ChatMemoryMode.READ_ONLY).map { it.name },
+        )
+        assertTrue(ChatPersonalMemory.buildToolSpecs(ChatMemoryMode.OFF).isEmpty())
     }
 }

@@ -43,7 +43,25 @@ Type `/` in the composer to run local session controls instead of sending a prom
 - `/save` toggles encrypted local persistence for the current conversation.
 - `/system [<text>|clear|reset]` opens the system-prompt sheet, sets a session override, clears the prompt for this chat, or resets back to the profile default.
 - `/effort [<none|low|medium|high|xhigh|default>]` sets or resets the reasoning-effort tier for the session.
-- `/mcp` opens the remote MCP tool-server attachment sheet for tool-calling turns.
+- `/memory [auto|ask|readonly|off|lock]` opens the Personal Memory Vault sheet, switches the profile's memory policy, or locks a biometric-protected vault immediately.
+- `/remember [<title> :: ]<note>` saves a memory directly into the current profile's encrypted vault (enabling auto-save if the vault was off).
+- `/mcp [haven [on|off|lazy|categories]]` opens the MCP tool-server sheet or toggles Haven's built-in on-device MCP tools directly from the composer.
+
+## Personal memory vault
+
+Each AI connection profile has its own isolated **Personal memory** vault (the top-bar brain icon or `/memory`) so personal context, preferences, and ongoing relationship history built with a private local model are never shared with external cloud profiles:
+
+- **Encrypted at rest and in backups:** every memory's title, one-line hook, and full body are encrypted in SQLite with Android Keystore-backed Tink AEAD (`ENC:`), swept automatically if the connection profile is deleted, and re-encrypted inside `.enc` backups.
+- **Optional biometric lock:** enabling **Biometric lock** on a profile's vault requires biometric authentication (`BiometricGate`) before memories can be viewed, edited, injected into prompts, or queried by the model; tapping **Lock vault now** (or `/memory lock`) clears the session unlock immediately.
+- **Two-tier Hot Index + on-demand recall:** pinned core memories are included in full on every turn, while up to 60 recent unpinned memories are injected as a compact topical index (`Personal`, `Relationship`, `Preferences`, `Context`, `Reference` with `<=180`-char hooks). The model recalls full bodies or older archived entries on demand via built-in `memory_read` and `memory_search` tools.
+- **Three write policies:** **Auto-save (with notice)** lets the model curate memories via `memory_save` and `memory_delete` while showing a tappable `Remembered: <title>` / `Forgot: <title>` badge on the reply bubble; **Ask first** pauses for an explicit Allow/Deny dialog showing the exact memory text; **Read-only** disables model writes while keeping recall active.
+
+## On-device Haven MCP tools and external MCP servers
+
+Open **MCP tool servers** (the top-bar cable icon or `/mcp`) to attach tool servers to the active chat:
+
+- **Haven (this device)** turns on Haven's local loopback MCP endpoint if it is off, pairs the in-app `haven-chat` client automatically with a device-bound Bearer token, and dials `127.0.0.1` directly even when the AI profile routes through an SSH forward or userspace tunnel. Because exposing all 262 Haven tool schemas at once would consume roughly 72k tokens per turn, the card offers two scoping modes: **Selected groups** (category chips defaulting to Connections, Terminal, and Files with compacted descriptions) and **Lazy discovery (all tools)** (two meta-tools, `haven_list_tools` and `haven_call_tool`, covering all enabled Haven tools in roughly 600 tokens). Standard per-tool consent prompts still apply.
+- **External MCP servers** attach any streamable-HTTP (`http://` or `https://`) MCP 2025-06-18 server with an optional Bearer token.
 
 ## Vision and clipboard
 

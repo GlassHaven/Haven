@@ -6,6 +6,7 @@ import androidx.room.OnConflictStrategy
 import androidx.room.Query
 import kotlinx.coroutines.flow.Flow
 import sh.haven.core.data.db.entities.ChatConversation
+import sh.haven.core.data.db.entities.ChatMemory
 import sh.haven.core.data.db.entities.ChatMessage
 
 @Dao
@@ -54,4 +55,38 @@ interface ChatMessageDao {
             "(SELECT id FROM chat_conversations WHERE profileId = :profileId)",
     )
     suspend fun deleteMessagesByProfileId(profileId: String)
+}
+
+@Dao
+interface ChatMemoryDao {
+
+    @Query("SELECT * FROM chat_memories ORDER BY updatedAt DESC")
+    fun observeAll(): Flow<List<ChatMemory>>
+
+    @Query("SELECT * FROM chat_memories WHERE profileId = :profileId ORDER BY pinned DESC, updatedAt DESC")
+    fun observeByProfile(profileId: String): Flow<List<ChatMemory>>
+
+    @Query("SELECT * FROM chat_memories WHERE profileId = :profileId ORDER BY pinned DESC, updatedAt DESC")
+    suspend fun getByProfile(profileId: String): List<ChatMemory>
+
+    @Query("SELECT * FROM chat_memories ORDER BY updatedAt DESC")
+    suspend fun getAll(): List<ChatMemory>
+
+    @Query("SELECT * FROM chat_memories WHERE id = :id")
+    suspend fun getById(id: String): ChatMemory?
+
+    @Query("SELECT * FROM chat_memories WHERE profileId = :profileId AND memoryKey = :memoryKey LIMIT 1")
+    suspend fun getByKey(profileId: String, memoryKey: String): ChatMemory?
+
+    @Insert(onConflict = OnConflictStrategy.REPLACE)
+    suspend fun upsert(memory: ChatMemory)
+
+    @Query("DELETE FROM chat_memories WHERE id = :id")
+    suspend fun deleteById(id: String)
+
+    @Query("DELETE FROM chat_memories WHERE profileId = :profileId AND memoryKey = :memoryKey")
+    suspend fun deleteByKey(profileId: String, memoryKey: String): Int
+
+    @Query("DELETE FROM chat_memories WHERE profileId = :profileId")
+    suspend fun deleteByProfileId(profileId: String)
 }

@@ -6,17 +6,26 @@ import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dagger.hilt.android.qualifiers.ApplicationContext
+import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONArray
 import org.json.JSONObject
+import sh.haven.core.data.agent.McpStatusHolder
+import sh.haven.core.data.agent.McpToolCategory
 import sh.haven.core.data.db.entities.ChatConversation
+import sh.haven.core.data.db.entities.ChatMemory
 import sh.haven.core.data.db.entities.ChatMessage as SavedChatMessage
 import sh.haven.core.data.images.ChatImagePrep
+import sh.haven.core.data.keystore.BiometricGate
+import sh.haven.core.data.preferences.ChatHavenMcpConfig
+import sh.haven.core.data.preferences.ChatHavenMcpMode
 import sh.haven.core.data.preferences.ChatMcpServerConfig
 import sh.haven.core.data.preferences.UserPreferencesRepository
 import sh.haven.core.data.repository.ChatRepository
@@ -44,8 +53,23 @@ data class ChatUiMessage(
     val model: String? = null,
     /** Streamed or persisted reasoning / thinking trace (`to=self`), if any. */
     val reasoning: String = "",
+    /** Visible inline badges recording memory writes/deletes performed during this turn. */
+    val memoryNotices: List<String> = emptyList(),
     /** Images attached to this turn (vision). Empty for plain text turns. */
     val images: List<ChatImage> = emptyList(),
+)
+
+/** Interactive prompt surfaced when [ChatMemoryMode.ASK] gates a model-requested memory write/delete. */
+data class PendingMemoryApproval(
+    val id: String = UUID.randomUUID().toString(),
+    val isDelete: Boolean,
+    val isUpdate: Boolean = false,
+    val memoryKey: String,
+    val shelf: ChatMemoryShelf = ChatMemoryShelf.PERSONAL,
+    val title: String,
+    val hook: String = "",
+    val body: String = "",
+    val pinned: Boolean = false,
 )
 
 /** An image queued in the composer, not yet sent. [preview] is a small thumbnail for the staged row. */
@@ -75,6 +99,21 @@ data class ChatUiState(
     val saveEnabled: Boolean = false,
     val activeConversationId: String? = null,
     val savedConversations: List<ChatConversation> = emptyList(),
+    /** Per-profile Personal Memory Vault policy (`OFF`, `AUTO_NOTICE`, `ASK`, `READ_ONLY`). */
+    val memoryMode: ChatMemoryMode = ChatMemoryMode.OFF,
+    /** When true, reading, injecting, or editing memories requires an active BiometricGate unlock. */
+    val memoryBiometricLock: Boolean = false,
+    /** True when `!memoryBiometricLock` or unlocked for the active foreground session. */
+    val memoryUnlocked: Boolean = true,
+    /** Decrypted memories for [profileId]; empty while locked so titles/hooks fail closed. */
+    val memories: List<ChatMemory> = emptyList(),
+    /** Active model-initiated memory write/delete awaiting user confirmation in [ChatMemoryMode.ASK]. */
+    val pendingMemoryApproval: PendingMemoryApproval? = null,
+    /** Built-in on-device Haven MCP configuration (one-tap toggle + category / lazy scoping). */
+    val havenMcp: ChatHavenMcpConfig = ChatHavenMcpConfig(),
+    /** Live loopback URL published by Haven's running MCP server, if started. */
+    val havenMcpEndpointUrl: String? = null,
+    val havenMcpRunning: Boolean = false,
     /** External streamable-HTTP MCP servers configured for tool execution (#807). */
     val mcpServers: List<ChatMcpServerConfig> = emptyList(),
     /** Summary of the external MCP tool call currently running, if any (#807). */
@@ -123,6 +162,8 @@ class ChatViewModel private constructor(
     private val chatAttachBroker: sh.haven.core.data.attach.ChatAttachBroker,
     private val chatRemoteReader: sh.haven.core.data.attach.ChatRemoteReader,
     private val userPreferencesRepository: UserPreferencesRepository?,
+    private val mcpStatusHolder: McpStatusHolder?,
+    private val biometricGate: BiometricGate?,
     private val context: Context,
     unusedMarker: Boolean,
 ) : ViewModel() {
@@ -137,6 +178,8 @@ class ChatViewModel private constructor(
         chatAttachBroker: sh.haven.core.data.attach.ChatAttachBroker,
         chatRemoteReader: sh.haven.core.data.attach.ChatRemoteReader,
         userPreferencesRepository: UserPreferencesRepository,
+        mcpStatusHolder: McpStatusHolder,
+        biometricGate: BiometricGate,
         @ApplicationContext context: Context,
     ) : this(
         openAiSessionManager = openAiSessionManager,
@@ -147,6 +190,62 @@ class ChatViewModel private constructor(
         chatAttachBroker = chatAttachBroker,
         chatRemoteReader = chatRemoteReader,
         userPreferencesRepository = userPreferencesRepository,
+        mcpStatusHolder = mcpStatusHolder,
+        biometricGate = biometricGate,
+        context = context,
+        unusedMarker = true,
+    )
+
+    /** Secondary constructor for unit tests injecting [McpStatusHolder] and optional [BiometricGate]. */
+    constructor(
+        openAiSessionManager: OpenAiSessionManager,
+        connectionRepository: ConnectionRepository,
+        chatRepository: ChatRepository,
+        openAiClient: OpenAiClient,
+        tunnelResolver: TunnelResolver,
+        chatAttachBroker: sh.haven.core.data.attach.ChatAttachBroker,
+        chatRemoteReader: sh.haven.core.data.attach.ChatRemoteReader,
+        userPreferencesRepository: UserPreferencesRepository,
+        mcpStatusHolder: McpStatusHolder?,
+        context: Context,
+        biometricGate: BiometricGate? = null,
+    ) : this(
+        openAiSessionManager = openAiSessionManager,
+        connectionRepository = connectionRepository,
+        chatRepository = chatRepository,
+        openAiClient = openAiClient,
+        tunnelResolver = tunnelResolver,
+        chatAttachBroker = chatAttachBroker,
+        chatRemoteReader = chatRemoteReader,
+        userPreferencesRepository = userPreferencesRepository,
+        mcpStatusHolder = mcpStatusHolder,
+        biometricGate = biometricGate,
+        context = context,
+        unusedMarker = true,
+    )
+
+    /** Secondary constructor kept for unit tests that do not inject [McpStatusHolder]. */
+    constructor(
+        openAiSessionManager: OpenAiSessionManager,
+        connectionRepository: ConnectionRepository,
+        chatRepository: ChatRepository,
+        openAiClient: OpenAiClient,
+        tunnelResolver: TunnelResolver,
+        chatAttachBroker: sh.haven.core.data.attach.ChatAttachBroker,
+        chatRemoteReader: sh.haven.core.data.attach.ChatRemoteReader,
+        userPreferencesRepository: UserPreferencesRepository,
+        context: Context,
+    ) : this(
+        openAiSessionManager = openAiSessionManager,
+        connectionRepository = connectionRepository,
+        chatRepository = chatRepository,
+        openAiClient = openAiClient,
+        tunnelResolver = tunnelResolver,
+        chatAttachBroker = chatAttachBroker,
+        chatRemoteReader = chatRemoteReader,
+        userPreferencesRepository = userPreferencesRepository,
+        mcpStatusHolder = null,
+        biometricGate = null,
         context = context,
         unusedMarker = true,
     )
@@ -170,6 +269,8 @@ class ChatViewModel private constructor(
         chatAttachBroker = chatAttachBroker,
         chatRemoteReader = chatRemoteReader,
         userPreferencesRepository = null,
+        mcpStatusHolder = null,
+        biometricGate = null,
         context = context,
         unusedMarker = false,
     )
@@ -178,6 +279,7 @@ class ChatViewModel private constructor(
         val url: String,
         val bearerToken: String?,
         val tunnelConfigId: String?,
+        val readTimeoutSeconds: Long = 30,
     )
 
     private val _ui = MutableStateFlow(ChatUiState())
@@ -185,9 +287,14 @@ class ChatViewModel private constructor(
 
     private var streamJob: Job? = null
     private var conversationsJob: Job? = null
+    private var memoriesJob: Job? = null
     private var mcpServersJob: Job? = null
+    private var havenMcpJob: Job? = null
+    private var havenStatusJob: Job? = null
     private var conversationId: String? = null
     private val mcpClients = ConcurrentHashMap<McpClientCacheKey, ExternalMcpClient>()
+    private val unlockedMemoryProfiles = ConcurrentHashMap.newKeySet<String>()
+    @Volatile private var pendingMemoryDecision: CompletableDeferred<Boolean>? = null
 
     /** Composer staging cap; bounds the request payload a single send can reach. */
     private val maxStagedImages = 4
@@ -208,6 +315,28 @@ class ChatViewModel private constructor(
                     }
                 }
             }
+            havenMcpJob = viewModelScope.launch {
+                runCatching {
+                    prefs.chatHavenMcpConfig.collect { cfg ->
+                        _ui.update { it.copy(havenMcp = cfg) }
+                    }
+                }
+            }
+        }
+        val status = mcpStatusHolder
+        if (status != null) {
+            havenStatusJob = viewModelScope.launch {
+                launch {
+                    status.localEndpointUrl.collect { url ->
+                        _ui.update { it.copy(havenMcpEndpointUrl = url) }
+                    }
+                }
+                launch {
+                    status.activity.collect { act ->
+                        _ui.update { it.copy(havenMcpRunning = act.running) }
+                    }
+                }
+            }
         }
     }
 
@@ -220,6 +349,9 @@ class ChatViewModel private constructor(
         if (_ui.value.profileId == profileId) return
         streamJob?.cancel()
         conversationsJob?.cancel()
+        memoriesJob?.cancel()
+        pendingMemoryDecision?.complete(false)
+        pendingMemoryDecision = null
         conversationId = null
         val session = openAiSessionManager.getSessionsForProfile(profileId)
             .firstOrNull { it.status == OpenAiSessionManager.SessionState.Status.CONNECTED }
@@ -231,14 +363,33 @@ class ChatViewModel private constructor(
                 protocol = session?.protocol ?: AiProtocol.OPENAI,
                 models = session?.models.orEmpty(),
                 selectedModel = session?.models?.firstOrNull()?.id,
+                havenMcp = current.havenMcp,
+                havenMcpEndpointUrl = current.havenMcpEndpointUrl,
+                havenMcpRunning = current.havenMcpRunning,
                 mcpServers = current.mcpServers,
             )
         }
         viewModelScope.launch {
-            val savedPrompt = runCatching { connectionRepository.getById(profileId)?.openaiSystemPrompt }
-                .getOrNull()?.trim()?.takeIf { it.isNotEmpty() }
+            val prof = runCatching { connectionRepository.getById(profileId) }.getOrNull()
+            val savedPrompt = prof?.openaiSystemPrompt?.trim()?.takeIf { it.isNotEmpty() }
+            val memMode = ChatMemoryMode.fromStored(prof?.openaiMemoryMode)
+            val bioLock = prof?.openaiMemoryBiometricLock ?: false
+            val unlocked = !bioLock || (profileId in unlockedMemoryProfiles)
             _ui.update { s ->
-                if (s.profileId == profileId) s.copy(profileSystemPrompt = savedPrompt) else s
+                if (s.profileId == profileId) {
+                    s.copy(
+                        profileSystemPrompt = savedPrompt,
+                        memoryMode = memMode,
+                        memoryBiometricLock = bioLock,
+                        memoryUnlocked = unlocked,
+                        memories = if (unlocked) s.memories else emptyList(),
+                    )
+                } else {
+                    s
+                }
+            }
+            if (unlocked) {
+                startObservingMemories(profileId)
             }
         }
         conversationsJob = viewModelScope.launch {
@@ -246,6 +397,23 @@ class ChatViewModel private constructor(
                 chatRepository.observeAll().collect { all ->
                     _ui.update { s ->
                         s.copy(savedConversations = all.filter { it.profileId == profileId })
+                    }
+                }
+            }
+        }
+    }
+
+    private fun startObservingMemories(profileId: String) {
+        memoriesJob?.cancel()
+        memoriesJob = viewModelScope.launch {
+            runCatching {
+                chatRepository.observeMemories(profileId).collect { list ->
+                    _ui.update { s ->
+                        if (s.profileId == profileId && s.memoryUnlocked) {
+                            s.copy(memories = list)
+                        } else {
+                            s
+                        }
                     }
                 }
             }
@@ -297,6 +465,218 @@ class ChatViewModel private constructor(
         val (valid, normalized) = ChatReasoningEfforts.parseEffortArg(effort)
         if (!valid) return
         _ui.update { it.copy(reasoningEffort = normalized) }
+    }
+
+    /** Enable or disable Haven's built-in on-device MCP server for AI chat turns. */
+    fun setHavenMcpEnabled(enabled: Boolean) {
+        _ui.update { it.copy(havenMcp = it.havenMcp.copy(enabled = enabled)) }
+        userPreferencesRepository?.let { prefs ->
+            viewModelScope.launch {
+                val updated = prefs.setChatHavenMcpEnabled(enabled)
+                _ui.update { it.copy(havenMcp = updated) }
+            }
+        }
+    }
+
+    fun setHavenMcpMode(mode: ChatHavenMcpMode, alsoEnable: Boolean = false) {
+        _ui.update { s ->
+            s.copy(
+                havenMcp = s.havenMcp.copy(
+                    mode = mode,
+                    enabled = if (alsoEnable) true else s.havenMcp.enabled,
+                ),
+            )
+        }
+        userPreferencesRepository?.let { prefs ->
+            viewModelScope.launch {
+                val updated = prefs.setChatHavenMcpMode(mode, alsoEnable = alsoEnable)
+                _ui.update { it.copy(havenMcp = updated) }
+            }
+        }
+    }
+
+    fun toggleHavenMcpCategory(category: McpToolCategory) {
+        _ui.update { s ->
+            val current = s.havenMcp.categories
+            val next = if (category in current) current - category else current + category
+            s.copy(havenMcp = s.havenMcp.copy(categories = next))
+        }
+        userPreferencesRepository?.let { prefs ->
+            viewModelScope.launch {
+                val updated = prefs.toggleChatHavenMcpCategory(category)
+                _ui.update { it.copy(havenMcp = updated) }
+            }
+        }
+    }
+
+    fun handleHavenMcpSlash(action: ChatSlashCommands.HavenMcpSlashAction) {
+        when (action) {
+            ChatSlashCommands.HavenMcpSlashAction.TOGGLE -> setHavenMcpEnabled(!_ui.value.havenMcp.enabled)
+            ChatSlashCommands.HavenMcpSlashAction.ENABLE -> setHavenMcpEnabled(true)
+            ChatSlashCommands.HavenMcpSlashAction.DISABLE -> setHavenMcpEnabled(false)
+            ChatSlashCommands.HavenMcpSlashAction.MODE_LAZY -> setHavenMcpMode(ChatHavenMcpMode.LAZY, alsoEnable = true)
+            ChatSlashCommands.HavenMcpSlashAction.MODE_CATEGORIES ->
+                setHavenMcpMode(ChatHavenMcpMode.CATEGORIES, alsoEnable = true)
+        }
+    }
+
+    // ---- Per-profile Personal Memory Vault controls ----
+
+    fun setMemoryMode(mode: ChatMemoryMode) {
+        val profileId = _ui.value.profileId ?: return
+        _ui.update { it.copy(memoryMode = mode) }
+        viewModelScope.launch {
+            val existing = connectionRepository.getById(profileId) ?: return@launch
+            connectionRepository.save(existing.copy(openaiMemoryMode = mode.name))
+            if (mode.isEnabled && _ui.value.memoryBiometricLock && !_ui.value.memoryUnlocked) {
+                requestVaultUnlock(profileId, requireFresh = true)
+            }
+        }
+    }
+
+    fun setMemoryBiometricLock(enabled: Boolean) {
+        val profileId = _ui.value.profileId ?: return
+        viewModelScope.launch {
+            // Require biometric verification before toggling the lock (especially turning it off!).
+            val gate = biometricGate
+            if (gate != null) {
+                val label = runCatching {
+                    context.getString(R.string.chat_memory_biometric_prompt, _ui.value.label)
+                }.getOrDefault("Unlock Personal Memory Vault")
+                val decision = gate.request(label = label, requireFreshAuth = true)
+                if (decision != BiometricGate.Decision.ALLOW) return@launch
+            }
+            val existing = connectionRepository.getById(profileId) ?: return@launch
+            connectionRepository.save(existing.copy(openaiMemoryBiometricLock = enabled))
+            if (enabled) {
+                unlockedMemoryProfiles.add(profileId)
+            }
+            _ui.update { s ->
+                if (s.profileId == profileId) {
+                    s.copy(memoryBiometricLock = enabled, memoryUnlocked = true)
+                } else {
+                    s
+                }
+            }
+            startObservingMemories(profileId)
+        }
+    }
+
+    fun unlockMemoryVault() {
+        val profileId = _ui.value.profileId ?: return
+        viewModelScope.launch {
+            requestVaultUnlock(profileId, requireFresh = true)
+        }
+    }
+
+    fun lockMemoryVaultNow() {
+        val profileId = _ui.value.profileId ?: return
+        if (!_ui.value.memoryBiometricLock) return
+        unlockedMemoryProfiles.remove(profileId)
+        memoriesJob?.cancel()
+        memoriesJob = null
+        _ui.update { s ->
+            if (s.profileId == profileId) s.copy(memoryUnlocked = false, memories = emptyList()) else s
+        }
+    }
+
+    private suspend fun requestVaultUnlock(profileId: String, requireFresh: Boolean): Boolean {
+        val gate = biometricGate
+        if (gate != null) {
+            val label = runCatching {
+                context.getString(R.string.chat_memory_biometric_prompt, _ui.value.label)
+            }.getOrDefault("Unlock Personal Memory Vault")
+            val decision = gate.request(label = label, requireFreshAuth = requireFresh)
+            if (decision != BiometricGate.Decision.ALLOW) return false
+        }
+        unlockedMemoryProfiles.add(profileId)
+        _ui.update { s ->
+            if (s.profileId == profileId) s.copy(memoryUnlocked = true) else s
+        }
+        startObservingMemories(profileId)
+        return true
+    }
+
+    fun saveUserMemory(
+        existingId: String? = null,
+        title: String,
+        shelf: ChatMemoryShelf,
+        hook: String,
+        body: String,
+        pinned: Boolean,
+        explicitKey: String? = null,
+    ) {
+        val profileId = _ui.value.profileId ?: return
+        val cleanTitle = title.trim()
+        val cleanBody = body.trim().ifEmpty { cleanTitle }
+        if (cleanTitle.isEmpty()) return
+        val normKey = ChatPersonalMemory.normalizeKey(explicitKey?.takeIf { it.isNotBlank() } ?: cleanTitle)
+        val normHook = ChatPersonalMemory.normalizeHook(hook, cleanBody)
+
+        viewModelScope.launch {
+            if (_ui.value.memoryBiometricLock && !_ui.value.memoryUnlocked) {
+                if (!requestVaultUnlock(profileId, requireFresh = true)) return@launch
+            }
+            if (_ui.value.memoryMode == ChatMemoryMode.OFF) {
+                _ui.update { it.copy(memoryMode = ChatMemoryMode.AUTO_NOTICE) }
+                connectionRepository.getById(profileId)?.let { prof ->
+                    connectionRepository.save(prof.copy(openaiMemoryMode = ChatMemoryMode.AUTO_NOTICE.name))
+                }
+            }
+            if (existingId != null) {
+                val prev = _ui.value.memories.firstOrNull { it.id == existingId }
+                if (prev != null && prev.memoryKey != normKey) {
+                    chatRepository.deleteMemoryById(existingId)
+                }
+            }
+            chatRepository.upsertMemory(
+                ChatMemory(
+                    id = existingId ?: UUID.randomUUID().toString(),
+                    profileId = profileId,
+                    memoryKey = normKey,
+                    shelf = shelf.wireName,
+                    title = cleanTitle,
+                    hook = normHook,
+                    body = cleanBody,
+                    pinned = pinned,
+                ),
+            )
+            startObservingMemories(profileId)
+        }
+    }
+
+    fun quickRemember(rawNote: String) {
+        val (key, title, body) = ChatPersonalMemory.parseQuickRemember(rawNote)
+        saveUserMemory(
+            existingId = null,
+            title = title,
+            shelf = ChatMemoryShelf.PERSONAL,
+            hook = ChatPersonalMemory.normalizeHook(null, body),
+            body = body,
+            pinned = false,
+            explicitKey = key,
+        )
+    }
+
+    fun toggleMemoryPinned(memory: ChatMemory) {
+        val profileId = _ui.value.profileId ?: return
+        if (_ui.value.memoryBiometricLock && !_ui.value.memoryUnlocked) return
+        viewModelScope.launch {
+            chatRepository.upsertMemory(memory.copy(pinned = !memory.pinned, updatedAt = System.currentTimeMillis()))
+        }
+    }
+
+    fun deleteUserMemory(id: String) {
+        if (_ui.value.memoryBiometricLock && !_ui.value.memoryUnlocked) return
+        viewModelScope.launch {
+            chatRepository.deleteMemoryById(id)
+        }
+    }
+
+    fun resolvePendingMemoryApproval(approved: Boolean) {
+        _ui.update { it.copy(pendingMemoryApproval = null) }
+        pendingMemoryDecision?.complete(approved)
+        pendingMemoryDecision = null
     }
 
     fun addMcpServer(name: String, url: String, bearerToken: String?) {
@@ -520,6 +900,7 @@ class ChatViewModel private constructor(
         }
 
         val enabledMcpServers = state.mcpServers.filter { it.enabled }
+        val havenMcpSnap = state.havenMcp
         val requestedEffort = state.reasoningEffort
 
         streamJob = viewModelScope.launch {
@@ -527,10 +908,39 @@ class ChatViewModel private constructor(
                 fail("Profile disappeared")
                 return@launch
             }
-            val activeSystemPrompt = (
+            val effectiveMemoryMode = ChatMemoryMode.fromStored(
+                if (state.memoryMode != ChatMemoryMode.OFF || profile.openaiMemoryMode == null) {
+                    state.memoryMode.name
+                } else {
+                    profile.openaiMemoryMode
+                },
+            )
+            val bioLock = profile.openaiMemoryBiometricLock || state.memoryBiometricLock
+            val vaultReady = if (!effectiveMemoryMode.isEnabled) {
+                false
+            } else if (!bioLock || profileId in unlockedMemoryProfiles) {
+                true
+            } else {
+                requestVaultUnlock(profileId, requireFresh = false)
+            }
+            var currentMemories = if (vaultReady) {
+                chatRepository.getMemories(profileId)
+            } else {
+                emptyList()
+            }
+
+            val baseSystemPrompt = (
                 if (state.hasSessionSystemOverride) state.sessionSystemPrompt
                 else state.profileSystemPrompt ?: profile.openaiSystemPrompt
                 )?.trim()?.takeIf { it.isNotEmpty() }
+            val memorySystemSection = if (vaultReady) {
+                ChatPersonalMemory.buildSystemPromptSection(currentMemories, effectiveMemoryMode)
+            } else {
+                null
+            }
+            val activeSystemPrompt = listOfNotNull(baseSystemPrompt, memorySystemSection)
+                .joinToString("\n\n")
+                .takeIf { it.isNotBlank() }
             if (activeSystemPrompt != null && workingHistory.none { it.role == "system" }) {
                 workingHistory.add(0, ChatMessage(role = "system", content = activeSystemPrompt))
             }
@@ -562,36 +972,93 @@ class ChatViewModel private constructor(
                 val mcpHttpClient by lazy {
                     openAiClient.buildClient(if (routed) null else tunnelFactory)
                 }
+                val localLoopbackHttpClient by lazy {
+                    openAiClient.buildClient(null)
+                }
                 fun clientForServer(srv: ChatMcpServerConfig): ExternalMcpClient {
+                    val isBuiltInHaven = srv.id == ChatHavenMcpConfig.BUILTIN_SERVER_ID
+                    // Haven's built-in MCP server always runs on this device's 127.0.0.1 loopback
+                    // (never over a remote profile tunnel) and needs a 75s read timeout to cover
+                    // the 55s interactive per-tool consent sheet window.
+                    val timeoutSec = if (isBuiltInHaven) 75L else 30L
                     val key = McpClientCacheKey(
                         url = srv.url,
                         bearerToken = srv.bearerToken,
-                        tunnelConfigId = if (routed) null else profile.tunnelConfigId,
+                        tunnelConfigId = if (isBuiltInHaven || routed) null else profile.tunnelConfigId,
+                        readTimeoutSeconds = timeoutSec,
                     )
                     return mcpClients.getOrPut(key) {
                         ExternalMcpClient(
-                            httpClient = mcpHttpClient,
+                            httpClient = if (isBuiltInHaven) localLoopbackHttpClient else mcpHttpClient,
                             endpointUrl = srv.url,
                             bearerToken = srv.bearerToken,
+                            readTimeoutSeconds = timeoutSec,
                         )
                     }
                 }
 
-                val boundTools = if (enabledMcpServers.isEmpty()) {
+                var havenSyntheticServer: ChatMcpServerConfig? = null
+                var havenAllTools: List<sh.haven.core.openai.ChatToolSpec> = emptyList()
+                val discovered = mutableListOf<Pair<ChatMcpServerConfig, List<sh.haven.core.openai.ChatToolSpec>>>()
+
+                if (havenMcpSnap.enabled) {
+                    val pairedToken = userPreferencesRepository?.ensureChatHavenMcpPaired()
+                        ?.takeIf { it.isNotBlank() }
+                        ?: havenMcpSnap.bearerToken
+                    val liveUrl = mcpStatusHolder?.localEndpointUrl?.value?.takeIf { it.isNotBlank() }
+                        ?: withTimeoutOrNull(2_500L) {
+                            mcpStatusHolder?.localEndpointUrl?.first { !it.isNullOrBlank() }
+                        }
+                        ?: ChatHavenMcpConfig.DEFAULT_LOCAL_URL
+                    val havenSrv = ChatMcpServerConfig(
+                        id = ChatHavenMcpConfig.BUILTIN_SERVER_ID,
+                        name = ChatHavenMcpConfig.BUILTIN_SERVER_NAME,
+                        url = liveUrl,
+                        bearerToken = pairedToken,
+                        enabled = true,
+                    )
+                    havenSyntheticServer = havenSrv
+                    havenAllTools = try {
+                        clientForServer(havenSrv).listTools()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        throw IllegalStateException("${havenSrv.name}: ${e.message ?: e.javaClass.simpleName}", e)
+                    }
+                    val exposedHavenTools = when (havenMcpSnap.mode) {
+                        ChatHavenMcpMode.CATEGORIES ->
+                            ChatHavenMcpTools.filterAndCompactByCategories(havenAllTools, havenMcpSnap.categories)
+                        ChatHavenMcpMode.LAZY ->
+                            ChatHavenMcpTools.buildLazyMetaTools(havenAllTools)
+                    }
+                    if (exposedHavenTools.isNotEmpty()) {
+                        discovered += havenSrv to exposedHavenTools
+                    }
+                }
+
+                for (srv in enabledMcpServers) {
+                    val toolsForSrv = try {
+                        clientForServer(srv).listTools()
+                    } catch (e: kotlinx.coroutines.CancellationException) {
+                        throw e
+                    } catch (e: Exception) {
+                        throw IllegalStateException("${srv.name}: ${e.message ?: e.javaClass.simpleName}", e)
+                    }
+                    discovered += srv to toolsForSrv
+                }
+
+                val boundTools = if (discovered.isEmpty()) {
                     emptyMap()
                 } else {
-                    val discovered = enabledMcpServers.map { srv ->
-                        try {
-                            srv to clientForServer(srv).listTools()
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            throw IllegalStateException("${srv.name}: ${e.message ?: e.javaClass.simpleName}", e)
-                        }
-                    }
                     ChatMcpToolRouter.bindTools(discovered)
                 }
-                val toolSpecs = boundTools.values.map { it.spec }
+                val localMemoryTools = if (vaultReady) {
+                    ChatPersonalMemory.buildToolSpecs(effectiveMemoryMode)
+                } else {
+                    emptyList()
+                }
+                val localMemoryToolNames = localMemoryTools.map { it.name }.toSet()
+                val toolSpecs = localMemoryTools + boundTools.values.map { it.spec }
 
                 var round = 0
                 while (round < maxToolRounds) {
@@ -618,7 +1085,7 @@ class ChatViewModel private constructor(
                         }
                     }
 
-                    if (roundToolCalls.isEmpty() || boundTools.isEmpty()) {
+                    if (roundToolCalls.isEmpty() || toolSpecs.isEmpty()) {
                         break
                     }
 
@@ -632,8 +1099,28 @@ class ChatViewModel private constructor(
                     }
 
                     for (tc in roundToolCalls) {
+                        val argsObj = runCatching { JSONObject(tc.argumentsJson) }.getOrElse { JSONObject() }
+                        if (vaultReady && tc.name in ChatPersonalMemory.ALL_TOOL_NAMES) {
+                            _ui.update { it.copy(activeToolCallSummary = "Memory: ${tc.name}") }
+                            val memResult = executeLocalMemoryTool(
+                                profileId = profileId,
+                                assistantId = assistantId,
+                                mode = effectiveMemoryMode,
+                                currentMemoriesProvider = { currentMemories },
+                                onMemoriesChanged = { currentMemories = it },
+                                toolName = tc.name,
+                                args = argsObj,
+                            )
+                            workingHistory += ChatMessage(
+                                role = "tool",
+                                content = memResult,
+                                toolCallId = tc.id,
+                                toolName = tc.name,
+                            )
+                            continue
+                        }
                         val bound = boundTools[tc.name]
-                        if (bound == null) {
+                        if (bound == null && tc.name !in localMemoryToolNames) {
                             workingHistory += ChatMessage(
                                 role = "tool",
                                 content = "Unknown tool: ${tc.name}",
@@ -641,18 +1128,48 @@ class ChatViewModel private constructor(
                                 toolName = tc.name,
                             )
                             continue
+                        } else if (bound == null) {
+                            continue
                         }
-                        _ui.update {
-                            it.copy(activeToolCallSummary = "${bound.server.name}: ${bound.remoteToolName}")
-                        }
-                        val argsObj = runCatching { JSONObject(tc.argumentsJson) }.getOrElse { JSONObject() }
-                        val resultText = try {
-                            val mcpRes = clientForServer(bound.server).callTool(bound.remoteToolName, argsObj)
-                            if (mcpRes.isError) "Error: ${mcpRes.content}" else mcpRes.content
-                        } catch (e: kotlinx.coroutines.CancellationException) {
-                            throw e
-                        } catch (e: Exception) {
-                            "MCP error: ${e.message ?: e.javaClass.simpleName}"
+                        val isBuiltInLazy = bound.server.id == ChatHavenMcpConfig.BUILTIN_SERVER_ID &&
+                            havenMcpSnap.mode == ChatHavenMcpMode.LAZY
+
+                        val resultText = if (isBuiltInLazy && bound.remoteToolName == ChatHavenMcpTools.LIST_META_TOOL) {
+                            _ui.update {
+                                it.copy(activeToolCallSummary = "${bound.server.name}: ${ChatHavenMcpTools.LIST_META_TOOL}")
+                            }
+                            ChatHavenMcpTools.executeLazyListTools(havenAllTools, argsObj)
+                        } else if (isBuiltInLazy && bound.remoteToolName == ChatHavenMcpTools.CALL_META_TOOL) {
+                            val targetTool = argsObj.optString("name").trim()
+                            val targetArgs = argsObj.optJSONObject("arguments") ?: JSONObject()
+                            if (targetTool.isEmpty()) {
+                                "Error: '${ChatHavenMcpTools.CALL_META_TOOL}' requires a non-empty 'name' parameter."
+                            } else {
+                                _ui.update {
+                                    it.copy(activeToolCallSummary = "${bound.server.name}: $targetTool")
+                                }
+                                try {
+                                    val srv = havenSyntheticServer ?: bound.server
+                                    val mcpRes = clientForServer(srv).callTool(targetTool, targetArgs)
+                                    if (mcpRes.isError) "Error: ${mcpRes.content}" else mcpRes.content
+                                } catch (e: kotlinx.coroutines.CancellationException) {
+                                    throw e
+                                } catch (e: Exception) {
+                                    "MCP error: ${e.message ?: e.javaClass.simpleName}"
+                                }
+                            }
+                        } else {
+                            _ui.update {
+                                it.copy(activeToolCallSummary = "${bound.server.name}: ${bound.remoteToolName}")
+                            }
+                            try {
+                                val mcpRes = clientForServer(bound.server).callTool(bound.remoteToolName, argsObj)
+                                if (mcpRes.isError) "Error: ${mcpRes.content}" else mcpRes.content
+                            } catch (e: kotlinx.coroutines.CancellationException) {
+                                throw e
+                            } catch (e: Exception) {
+                                "MCP error: ${e.message ?: e.javaClass.simpleName}"
+                            }
                         }
                         workingHistory += ChatMessage(
                             role = "tool",
@@ -679,6 +1196,8 @@ class ChatViewModel private constructor(
     fun stopStreaming() {
         streamJob?.cancel()
         streamJob = null
+        pendingMemoryDecision?.complete(false)
+        pendingMemoryDecision = null
         val pending = _ui.value.messages.filter { it.pending }
         _ui.update { s ->
             s.copy(
@@ -689,6 +1208,160 @@ class ChatViewModel private constructor(
                 },
                 streaming = false,
                 activeToolCallSummary = null,
+                pendingMemoryApproval = null,
+            )
+        }
+    }
+
+    private suspend fun executeLocalMemoryTool(
+        profileId: String,
+        assistantId: String,
+        mode: ChatMemoryMode,
+        currentMemoriesProvider: () -> List<ChatMemory>,
+        onMemoriesChanged: (List<ChatMemory>) -> Unit,
+        toolName: String,
+        args: JSONObject,
+    ): String {
+        val current = currentMemoriesProvider()
+        return when (toolName) {
+            ChatPersonalMemory.TOOL_READ ->
+                ChatPersonalMemory.formatReadResult(current, args.optString("key"))
+            ChatPersonalMemory.TOOL_SEARCH ->
+                ChatPersonalMemory.formatSearchResult(
+                    current,
+                    args.optString("query"),
+                    args.optString("shelf"),
+                )
+            ChatPersonalMemory.TOOL_SAVE -> {
+                if (!mode.allowsModelWrites) {
+                    return "Error: Personal Memory Vault is in read-only mode."
+                }
+                val rawTitle = args.optString("title").trim()
+                val rawKey = args.optString("key").trim().ifEmpty { rawTitle }
+                val rawBody = args.optString("body").trim().ifEmpty { rawTitle }
+                if (rawKey.isEmpty() || rawTitle.isEmpty()) {
+                    return "Error: 'key' and 'title' are required for ${ChatPersonalMemory.TOOL_SAVE}."
+                }
+                val normKey = ChatPersonalMemory.normalizeKey(rawKey)
+                val shelf = ChatMemoryShelf.fromRaw(args.optString("shelf"))
+                val normHook = ChatPersonalMemory.normalizeHook(args.optString("hook"), rawBody)
+                val existing = current.firstOrNull { it.memoryKey == normKey }
+                val pinned = if (args.has("pinned")) args.optBoolean("pinned", false) else (existing?.pinned ?: false)
+
+                if (mode == ChatMemoryMode.ASK) {
+                    val approved = awaitMemoryApproval(
+                        PendingMemoryApproval(
+                            isDelete = false,
+                            isUpdate = existing != null,
+                            memoryKey = normKey,
+                            shelf = shelf,
+                            title = rawTitle,
+                            hook = normHook,
+                            body = rawBody,
+                            pinned = pinned,
+                        ),
+                    )
+                    if (!approved) {
+                        return "User declined saving memory '$rawTitle'."
+                    }
+                }
+
+                val (saved, wasUpdate) = chatRepository.upsertMemory(
+                    ChatMemory(
+                        profileId = profileId,
+                        memoryKey = normKey,
+                        shelf = shelf.wireName,
+                        title = rawTitle,
+                        hook = normHook,
+                        body = rawBody,
+                        pinned = pinned,
+                    ),
+                )
+                onMemoriesChanged(chatRepository.getMemories(profileId))
+                val notice = runCatching {
+                    if (wasUpdate) {
+                        context.getString(R.string.chat_memory_notice_updated, saved.title)
+                    } else {
+                        context.getString(R.string.chat_memory_notice_saved, saved.title)
+                    }
+                }.getOrNull()?.takeIf { it.isNotBlank() }
+                    ?: if (wasUpdate) "Updated memory: ${saved.title}" else "Remembered: ${saved.title}"
+                appendMemoryNotice(assistantId, notice)
+                if (wasUpdate) {
+                    "Updated memory '${saved.memoryKey}' (${shelf.wireName})."
+                } else {
+                    "Saved memory '${saved.memoryKey}' (${shelf.wireName})."
+                }
+            }
+            ChatPersonalMemory.TOOL_DELETE -> {
+                if (!mode.allowsModelWrites) {
+                    return "Error: Personal Memory Vault is in read-only mode."
+                }
+                val rawKey = args.optString("key").trim()
+                if (rawKey.isEmpty()) return "Error: 'key' is required for ${ChatPersonalMemory.TOOL_DELETE}."
+                val normKey = ChatPersonalMemory.normalizeKey(rawKey)
+                val target = current.firstOrNull {
+                    it.memoryKey.equals(rawKey, ignoreCase = true) ||
+                        it.memoryKey.equals(normKey, ignoreCase = true)
+                } ?: return "No memory found for key '$rawKey'."
+
+                if (mode == ChatMemoryMode.ASK) {
+                    val approved = awaitMemoryApproval(
+                        PendingMemoryApproval(
+                            isDelete = true,
+                            isUpdate = false,
+                            memoryKey = target.memoryKey,
+                            shelf = ChatMemoryShelf.fromRaw(target.shelf),
+                            title = target.title,
+                            hook = target.hook,
+                            body = target.body,
+                            pinned = target.pinned,
+                        ),
+                    )
+                    if (!approved) {
+                        return "User declined deleting memory '${target.title}'."
+                    }
+                }
+
+                chatRepository.deleteMemoryByKey(profileId, target.memoryKey)
+                onMemoriesChanged(chatRepository.getMemories(profileId))
+                val notice = runCatching {
+                    context.getString(R.string.chat_memory_notice_deleted, target.title)
+                }.getOrNull()?.takeIf { it.isNotBlank() } ?: "Forgot: ${target.title}"
+                appendMemoryNotice(assistantId, notice)
+                "Deleted memory '${target.memoryKey}'."
+            }
+            else -> "Unknown memory tool: $toolName"
+        }
+    }
+
+    private suspend fun awaitMemoryApproval(request: PendingMemoryApproval): Boolean {
+        val deferred = CompletableDeferred<Boolean>()
+        pendingMemoryDecision?.complete(false)
+        pendingMemoryDecision = deferred
+        _ui.update { it.copy(pendingMemoryApproval = request) }
+        return try {
+            withTimeoutOrNull(60_000L) { deferred.await() } ?: false
+        } finally {
+            if (pendingMemoryDecision === deferred) {
+                pendingMemoryDecision = null
+            }
+            _ui.update { s ->
+                if (s.pendingMemoryApproval?.id == request.id) s.copy(pendingMemoryApproval = null) else s
+            }
+        }
+    }
+
+    private fun appendMemoryNotice(assistantId: String, notice: String) {
+        _ui.update { s ->
+            s.copy(
+                messages = s.messages.map { m ->
+                    if (m.id == assistantId) {
+                        m.copy(memoryNotices = (m.memoryNotices + notice).distinct())
+                    } else {
+                        m
+                    }
+                },
             )
         }
     }
@@ -839,7 +1512,12 @@ class ChatViewModel private constructor(
     override fun onCleared() {
         streamJob?.cancel()
         conversationsJob?.cancel()
+        memoriesJob?.cancel()
         mcpServersJob?.cancel()
+        havenMcpJob?.cancel()
+        havenStatusJob?.cancel()
+        pendingMemoryDecision?.complete(false)
+        pendingMemoryDecision = null
         super.onCleared()
     }
 }

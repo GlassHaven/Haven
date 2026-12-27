@@ -94,6 +94,7 @@ class BackupServiceTest {
         coEvery { tunnelConfigRepository.getAllDecrypted() } returns emptyList()
         coEvery { sshIdentityRepository.getAllDecrypted() } returns emptyList()
         coEvery { chatRepository.getAllConversations() } returns emptyList()
+        coEvery { chatRepository.getAllMemories() } returns emptyList()
         coEvery { ageIdentityRepository.getAllDecrypted() } returns emptyList()
         coEvery { workspaceRepository.getAllWithItems() } returns emptyList()
         coEvery { syncProfileRepository.getAll() } returns emptyList()
@@ -855,9 +856,10 @@ class BackupServiceTest {
         val ds = PreferenceDataStoreFactory.create {
             File(tempFolder.root, "importer-${System.nanoTime()}.preferences_pb")
         }
+        val chatR = mockk<sh.haven.core.data.repository.ChatRepository>(relaxed = true)
         return BackupServicePair(
             service = BackupService(
-                cd, cr, cgd, skd, skr, khd, pfd, tcr, sir, mockk(relaxed = true), ds, mockk(relaxed = true),
+                cd, cr, cgd, skd, skr, khd, pfd, tcr, sir, mockk(relaxed = true), ds, chatR,
                 air, wr, spr, scar, ktcd, mrr,
             ),
             connectionRepository = cr,
@@ -871,6 +873,7 @@ class BackupServiceTest {
             stepCaConfigRepository = scar,
             knownTlsCertDao = ktcd,
             mailRuleRepository = mrr,
+            chatRepository = chatR,
         )
     }
 
@@ -887,6 +890,7 @@ class BackupServiceTest {
         val stepCaConfigRepository: sh.haven.core.data.repository.StepCaConfigRepository,
         val knownTlsCertDao: sh.haven.core.data.db.KnownTlsCertDao,
         val mailRuleRepository: sh.haven.core.data.repository.MailRuleRepository,
+        val chatRepository: sh.haven.core.data.repository.ChatRepository,
     )
 
     @Test
@@ -1272,6 +1276,8 @@ class BackupServiceTest {
             openaiPathPrefix = "/api",
             openaiApiKey = "sk-test-secret",
             openaiSystemPrompt = "Be concise.",
+            openaiMemoryMode = "ASK",
+            openaiMemoryBiometricLock = true,
             aiProtocol = "ANTHROPIC",
             aiRouteType = "SSH",
             aiRouteProfileId = "ssh-ai-99",
@@ -1323,7 +1329,7 @@ class BackupServiceTest {
         val defaults = ConnectionProfile(id = "default-id", label = "Default", host = "default.host", username = "default-user")
         val persistedFields = ConnectionProfile::class.java.declaredFields
             .filter { !java.lang.reflect.Modifier.isStatic(it.modifiers) && !it.isSynthetic && it.name != "ephemeral" }
-        assertEquals(132, persistedFields.size)
+        assertEquals(134, persistedFields.size)
         for (field in persistedFields) {
             field.isAccessible = true
             org.junit.Assert.assertNotEquals(
@@ -1607,5 +1613,37 @@ class BackupServiceTest {
         assertEquals(sshKey.copy(passphraseEncrypted = null), savedKey.captured)
         coVerify(exactly = 1) { b.sshKeyRepository.setStoredPassphrase("k-cert", "key-passphrase-plain") }
         assertEquals("c1", savedTunnel.captured.ownerProfileId)
+    }
+
+    @Test
+    fun `export and import roundtrips personal chat memories across devices`() = runTest {
+        val mem = sh.haven.core.data.db.entities.ChatMemory(
+            id = "mem-42",
+            profileId = "muse-local",
+            memoryKey = "shared_rapport",
+            shelf = "relationship",
+            title = "Shared rapport",
+            hook = "Direct, warm, empirical sounding board",
+            body = "Prefers candid technical dialogue and long-term personal continuity.",
+            pinned = true,
+            createdAt = 1700000200000L,
+            updatedAt = 1700000210000L,
+        )
+        coEvery { connectionRepository.getAll() } returns emptyList()
+        coEvery { sshKeyDao.getAll() } returns emptyList()
+        coEvery { sshKeyRepository.getAllDecrypted() } returns emptyList()
+        coEvery { knownHostDao.getAll() } returns emptyList()
+        coEvery { portForwardRuleDao.getAll() } returns emptyList()
+        coEvery { chatRepository.getAllMemories() } returns listOf(mem)
+
+        val encrypted = service.export("memory-backup-pass")
+
+        val importer = newImporterService()
+        val restoredMem = slot<sh.haven.core.data.db.entities.ChatMemory>()
+        coEvery { importer.chatRepository.restoreMemory(capture(restoredMem)) } returns Unit
+
+        val result = importer.service.import(encrypted, "memory-backup-pass")
+        assertTrue("Import errors: ${result.errors}", result.errors.isEmpty())
+        assertEquals(mem, restoredMem.captured)
     }
 }

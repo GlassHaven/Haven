@@ -280,6 +280,17 @@ data class ConnectionProfile @Ignore constructor(
      */
     val openaiSystemPrompt: String? = null,
     /**
+     * OPENAI: personal memory vault policy for this AI profile ("OFF" / null,
+     * "AUTO_NOTICE", "ASK", or "READ_ONLY"). Vault entries live in `chat_memories`
+     * isolated by [id] so memories never cross between local and cloud profiles.
+     */
+    val openaiMemoryMode: String? = null,
+    /**
+     * OPENAI: when true, reading, injecting, or editing this profile's personal
+     * memory vault requires an active `BiometricGate` unlock.
+     */
+    val openaiMemoryBiometricLock: Boolean = false,
+    /**
      * OPENAI: which wire protocol the endpoint speaks. Null/empty = OPENAI
      * (OpenAI-compatible `/v1/chat/completions`). Other values: OLLAMA
      * (Ollama's native /api), ANTHROPIC (Messages API), GEMINI
@@ -633,6 +644,8 @@ data class ConnectionProfile @Ignore constructor(
         openaiPathPrefix: String?,
         openaiApiKey: String?,
         openaiSystemPrompt: String?,
+        openaiMemoryMode: String?,
+        openaiMemoryBiometricLock: Boolean,
         aiProtocol: String?,
         aiRouteType: String?,
         aiRouteProfileId: String?,
@@ -766,6 +779,8 @@ data class ConnectionProfile @Ignore constructor(
         openaiPathPrefix = openaiPathPrefix,
         openaiApiKey = openaiApiKey,
         openaiSystemPrompt = openaiSystemPrompt,
+        openaiMemoryMode = openaiMemoryMode,
+        openaiMemoryBiometricLock = openaiMemoryBiometricLock,
         aiProtocol = aiProtocol,
         aiRouteType = aiRouteType,
         aiRouteProfileId = aiRouteProfileId,

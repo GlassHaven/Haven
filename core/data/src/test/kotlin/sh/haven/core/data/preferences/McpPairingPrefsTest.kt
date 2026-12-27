@@ -95,4 +95,41 @@ class McpPairingPrefsTest {
         assertTrue(repo.mcpAllowedClients.first().isEmpty())
         assertTrue(repo.mcpClientTokenHashes.first().isEmpty())
     }
+
+    @Test
+    fun enablingChatHavenMcpStartsEndpointMintsTokenAndRePairsAfterRevocation() = runBlocking {
+        val repo = repo()
+        assertFalse(repo.mcpAgentEndpointEnabled.first())
+        assertFalse(repo.chatHavenMcpConfig.first().enabled)
+
+        val enabledCfg = repo.setChatHavenMcpEnabled(true)
+        assertTrue(enabledCfg.enabled)
+        assertTrue(repo.mcpAgentEndpointEnabled.first())
+        assertTrue(repo.mcpAllowedClients.first().contains(ChatHavenMcpConfig.CLIENT_NAME))
+        val firstToken = enabledCfg.bearerToken!!
+        val expectedHash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(firstToken.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        assertEquals(expectedHash, repo.mcpClientTokenHashes.first()[ChatHavenMcpConfig.CLIENT_NAME])
+        assertEquals(ChatHavenMcpConfig.DEFAULT_CATEGORIES, enabledCfg.categories)
+        assertEquals(ChatHavenMcpMode.CATEGORIES, enabledCfg.mode)
+
+        // Revoking haven-chat in Settings drops its token hash; re-ensuring pairing rotates a fresh valid token.
+        repo.removeMcpAllowedClient(ChatHavenMcpConfig.CLIENT_NAME)
+        assertNull(repo.mcpClientTokenHashes.first()[ChatHavenMcpConfig.CLIENT_NAME])
+
+        val rotatedToken = repo.ensureChatHavenMcpPaired()
+        assertTrue(rotatedToken.isNotBlank())
+        assertFalse(rotatedToken == firstToken)
+        val rotatedHash = java.security.MessageDigest.getInstance("SHA-256")
+            .digest(rotatedToken.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+        assertEquals(rotatedHash, repo.mcpClientTokenHashes.first()[ChatHavenMcpConfig.CLIENT_NAME])
+
+        // Toggling mode and categories persists cleanly.
+        val lazyCfg = repo.setChatHavenMcpMode(ChatHavenMcpMode.LAZY)
+        assertEquals(ChatHavenMcpMode.LAZY, lazyCfg.mode)
+        val afterToggleCat = repo.toggleChatHavenMcpCategory(sh.haven.core.data.agent.McpToolCategory.DESKTOP)
+        assertTrue(sh.haven.core.data.agent.McpToolCategory.DESKTOP in afterToggleCat.categories)
+    }
 }

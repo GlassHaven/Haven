@@ -15,6 +15,7 @@ import sh.haven.core.data.db.SshKeyDao
 import sh.haven.core.data.db.entities.AgeIdentityEntity
 import sh.haven.core.data.db.entities.AgentAuditEvent
 import sh.haven.core.data.db.entities.ChatConversation
+import sh.haven.core.data.db.entities.ChatMemory
 import sh.haven.core.data.db.entities.ChatMessage
 import sh.haven.core.data.db.entities.ConnectionGroup
 import sh.haven.core.data.db.entities.ConnectionLog
@@ -219,6 +220,8 @@ class BackupService @Inject constructor(
                 put("openaiPathPrefix", p.openaiPathPrefix ?: JSONObject.NULL)
                 put("openaiApiKey", p.openaiApiKey ?: JSONObject.NULL)
                 put("openaiSystemPrompt", p.openaiSystemPrompt ?: JSONObject.NULL)
+                put("openaiMemoryMode", p.openaiMemoryMode ?: JSONObject.NULL)
+                put("openaiMemoryBiometricLock", p.openaiMemoryBiometricLock)
                 put("aiProtocol", p.aiProtocol ?: JSONObject.NULL)
                 put("aiRouteType", p.aiRouteType ?: JSONObject.NULL)
                 put("aiRouteProfileId", p.aiRouteProfileId ?: JSONObject.NULL)
@@ -485,6 +488,7 @@ class BackupService @Inject constructor(
                     put("role", msg.role)
                     put("content", msg.content)
                     put("model", msg.model ?: JSONObject.NULL)
+                    put("reasoning", msg.reasoning ?: JSONObject.NULL)
                     put("attachments", msg.attachments ?: JSONObject.NULL)
                     put("createdAt", msg.createdAt)
                 })
@@ -500,6 +504,26 @@ class BackupService @Inject constructor(
             })
         }
         json.put("chatConversations", chatConversations)
+
+        // Per-profile Personal Memory Vault entries (decrypted inside the .enc envelope)
+        val chatMemories = JSONArray()
+        chatRepository.getAllMemories().forEach { mem ->
+            chatMemories.put(JSONObject().apply {
+                put("id", mem.id)
+                put("profileId", mem.profileId)
+                put("memoryKey", mem.memoryKey)
+                put("shelf", mem.shelf)
+                put("title", mem.title)
+                put("hook", mem.hook)
+                put("body", mem.body)
+                put("pinned", mem.pinned)
+                put("createdAt", mem.createdAt)
+                put("updatedAt", mem.updatedAt)
+            })
+        }
+        if (chatMemories.length() > 0) {
+            json.put("chatMemories", chatMemories)
+        }
 
         // Settings (DataStore preferences)
         val settings = JSONObject()
@@ -891,6 +915,8 @@ class BackupService @Inject constructor(
                             openaiPathPrefix = c.optStringOrNull("openaiPathPrefix"),
                             openaiApiKey = c.optStringOrNull("openaiApiKey"),
                             openaiSystemPrompt = c.optStringOrNull("openaiSystemPrompt"),
+                            openaiMemoryMode = c.optStringOrNull("openaiMemoryMode"),
+                            openaiMemoryBiometricLock = c.optBoolean("openaiMemoryBiometricLock", false),
                             aiProtocol = c.optStringOrNull("aiProtocol"),
                             aiRouteType = c.optStringOrNull("aiRouteType"),
                             aiRouteProfileId = c.optStringOrNull("aiRouteProfileId"),
@@ -1105,6 +1131,7 @@ class BackupService @Inject constructor(
                                     role = m.getString("role"),
                                     content = m.getString("content"),
                                     model = m.optStringOrNull("model"),
+                                    reasoning = m.optStringOrNull("reasoning"),
                                     attachments = m.optStringOrNull("attachments"),
                                     createdAt = m.optLong("createdAt", System.currentTimeMillis()),
                                 ),
@@ -1113,6 +1140,33 @@ class BackupService @Inject constructor(
                     }
                 } catch (e: Exception) {
                     errors.add("ChatConversation ${i}: ${e.message}")
+                }
+            }
+        }
+
+        // Per-profile Personal Memory Vault entries
+        val chatMemoriesJson = json.optJSONArray("chatMemories")
+        if (chatMemoriesJson != null) {
+            for (i in 0 until chatMemoriesJson.length()) {
+                try {
+                    val m = chatMemoriesJson.getJSONObject(i)
+                    chatRepository.restoreMemory(
+                        ChatMemory(
+                            id = m.getString("id"),
+                            profileId = m.getString("profileId"),
+                            memoryKey = m.getString("memoryKey"),
+                            shelf = m.optString("shelf", "personal"),
+                            title = m.getString("title"),
+                            hook = m.optString("hook", ""),
+                            body = m.optString("body", ""),
+                            pinned = m.optBoolean("pinned", false),
+                            createdAt = m.optLong("createdAt", System.currentTimeMillis()),
+                            updatedAt = m.optLong("updatedAt", System.currentTimeMillis()),
+                        ),
+                    )
+                    count++
+                } catch (e: Exception) {
+                    errors.add("ChatMemory ${i}: ${e.message}")
                 }
             }
         }
@@ -1287,6 +1341,7 @@ class BackupService @Inject constructor(
             "tasker_plugin_secret",
             LAST_IMPORTED_BACKUP_CREATED_AT_KEY,
             sh.haven.core.data.preferences.ChatMcpServerConfig.PREF_KEY_NAME,
+            sh.haven.core.data.preferences.ChatHavenMcpConfig.TOKEN_PREF_KEY_NAME,
         )
 
         /**
@@ -1312,6 +1367,7 @@ class BackupService @Inject constructor(
             SshIdentity::class.java,
             ChatConversation::class.java,
             ChatMessage::class.java,
+            ChatMemory::class.java,
         )
 
         /**

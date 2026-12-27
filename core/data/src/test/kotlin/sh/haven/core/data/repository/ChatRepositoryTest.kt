@@ -163,4 +163,54 @@ class ChatRepositoryTest {
         coEvery { dao.getById("nope") } returns null
         assertNull(ChatRepository(dao, mockk(), context).getConversation("nope"))
     }
+
+    @Test
+    fun `personal memory title hook and body are ENC-encrypted at DAO boundary and upsert by key`() = runTest {
+        val memDao = mockk<sh.haven.core.data.db.ChatMemoryDao>(relaxUnitFun = true)
+        val captured = slot<sh.haven.core.data.db.entities.ChatMemory>()
+        coEvery { memDao.getByKey("prof-local", "morning_coffee") } returns null
+        coEvery { memDao.upsert(capture(captured)) } returns Unit
+
+        val repo = ChatRepository(mockk(relaxUnitFun = true), mockk(relaxUnitFun = true), memDao, context)
+        val (saved, wasUpdate) = repo.upsertMemory(
+            sh.haven.core.data.db.entities.ChatMemory(
+                id = "mem-1",
+                profileId = "prof-local",
+                memoryKey = "morning_coffee",
+                shelf = "preference",
+                title = "Morning coffee",
+                hook = "Prefers black pour-over coffee every morning",
+                body = "Drinks single-origin black pour-over around 7am while reading.",
+                pinned = true,
+                createdAt = 1000L,
+                updatedAt = 1000L,
+            ),
+        )
+        org.junit.Assert.assertFalse(wasUpdate)
+        assertEquals("Morning coffee", saved.title)
+
+        val rawStored = captured.captured
+        assertTrue(rawStored.title.startsWith("ENC:"))
+        assertTrue(rawStored.hook.startsWith("ENC:"))
+        assertTrue(rawStored.body.startsWith("ENC:"))
+
+        // Round-trip decrypt + in-place update preserving id & createdAt
+        coEvery { memDao.getByKey("prof-local", "morning_coffee") } returns rawStored
+        coEvery { memDao.getByProfile("prof-local") } returns listOf(rawStored)
+        val roundTripped = repo.getMemories("prof-local").single()
+        assertEquals("Morning coffee", roundTripped.title)
+        assertEquals("Prefers black pour-over coffee every morning", roundTripped.hook)
+        assertEquals("Drinks single-origin black pour-over around 7am while reading.", roundTripped.body)
+
+        val (updated, wasSecondUpdate) = repo.upsertMemory(
+            roundTripped.copy(id = "different-id", body = "Switched to oat cortado.", createdAt = 9999L),
+        )
+        assertTrue(wasSecondUpdate)
+        assertEquals("mem-1", updated.id)
+        assertEquals(1000L, updated.createdAt)
+
+        // Profile deletion sweeps memories too
+        repo.deleteByProfileId("prof-local")
+        coVerify { memDao.deleteByProfileId("prof-local") }
+    }
 }

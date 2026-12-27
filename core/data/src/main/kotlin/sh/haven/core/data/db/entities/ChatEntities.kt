@@ -54,3 +54,39 @@ data class ChatMessage(
     val attachments: String? = null,
     val createdAt: Long = System.currentTimeMillis(),
 )
+
+/**
+ * One entry in a connection profile's isolated, encrypted Personal Memory Vault.
+ *
+ * Scoped strictly to [profileId] so personal/relationship context built with a
+ * private local model is never sent to external cloud profiles. [title], [hook]
+ * (concise <=180-char hot-index summary), and [body] (full memory note recalled
+ * on demand or pinned) are `ENC:`-encrypted at rest via `CredentialEncryption`
+ * across `ChatRepository`, matching saved [ChatMessage] bodies.
+ */
+@Entity(
+    tableName = "chat_memories",
+    indices = [
+        Index(value = ["profileId", "memoryKey"], unique = true),
+        Index(value = ["profileId"]),
+    ],
+)
+data class ChatMemory(
+    @PrimaryKey
+    val id: String = UUID.randomUUID().toString(),
+    val profileId: String,
+    /** Stable lowercase slug (`a-z0-9_-`), unique per [profileId] for clean upserts. */
+    val memoryKey: String,
+    /** Topical shelf: `"personal"`, `"relationship"`, `"preference"`, `"context"`, or `"reference"`. */
+    val shelf: String = "personal",
+    /** Human title; plaintext in memory, `ENC:`-encrypted in SQLite. */
+    val title: String,
+    /** Concise <=180-char hot-index hook; plaintext in memory, `ENC:`-encrypted in SQLite. */
+    val hook: String,
+    /** Full memory body; plaintext in memory, `ENC:`-encrypted in SQLite. */
+    val body: String,
+    /** When true, full [body] is always injected alongside the hot index on every turn. */
+    val pinned: Boolean = false,
+    val createdAt: Long = System.currentTimeMillis(),
+    val updatedAt: Long = System.currentTimeMillis(),
+)

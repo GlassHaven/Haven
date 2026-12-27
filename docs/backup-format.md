@@ -69,6 +69,7 @@ subset present, all optional except `version`):
   "syncProfiles":      [ ... ],
   "mailRules":         [ ... ],
   "chatConversations": [ { "id": ..., "messages": [ ... ] }, ... ],
+  "chatMemories":      [ { "id": ..., "profileId": ..., "memoryKey": ..., ... }, ... ],
   "settings":          { ... }
 }
 ```

@@ -116,6 +116,11 @@ class UserPreferencesRepository @Inject constructor(
     private val taskerPluginSecretKey = stringPreferencesKey("tasker_plugin_secret")
     // External streamable-HTTP MCP servers for AI chat tool execution (#807).
     private val chatMcpServersKey = stringPreferencesKey(ChatMcpServerConfig.PREF_KEY_NAME)
+    // Built-in on-device Haven MCP toggle, scoping mode, categories, and device-bound pairing token for AI chat.
+    private val chatHavenMcpEnabledKey = booleanPreferencesKey("chat_haven_mcp_enabled")
+    private val chatHavenMcpModeKey = stringPreferencesKey("chat_haven_mcp_mode")
+    private val chatHavenMcpCategoriesKey = stringSetPreferencesKey("chat_haven_mcp_categories")
+    private val chatHavenMcpTokenKey = stringPreferencesKey(ChatHavenMcpConfig.TOKEN_PREF_KEY_NAME)
     // Session command for the Custom (X11) desktop (#361).
     private val customDesktopCommandKey = stringPreferencesKey("custom_desktop_command")
     // Which backend the Desktop screen's primary "Start" uses: "quick" (UML)
@@ -646,6 +651,128 @@ class UserPreferencesRepository @Inject constructor(
                 prefs[chatMcpServersKey] = encoded
             }
         }
+    }
+
+    /** Built-in on-device Haven MCP configuration for AI chat. */
+    val chatHavenMcpConfig: Flow<ChatHavenMcpConfig> = dataStore.data.map { prefs ->
+        decodeChatHavenMcpConfig(prefs)
+    }
+
+    private fun decodeChatHavenMcpConfig(prefs: Preferences): ChatHavenMcpConfig {
+        val enabled = prefs[chatHavenMcpEnabledKey] ?: false
+        val mode = ChatHavenMcpMode.fromStored(prefs[chatHavenMcpModeKey])
+        val storedCats = prefs[chatHavenMcpCategoriesKey]
+        val categories = if (storedCats == null) {
+            ChatHavenMcpConfig.DEFAULT_CATEGORIES
+        } else {
+            storedCats.mapNotNull { raw ->
+                sh.haven.core.data.agent.McpToolCategory.entries.firstOrNull {
+                    it.name.equals(raw.trim(), ignoreCase = true)
+                }
+            }.toCollection(LinkedHashSet())
+        }
+        val token = prefs[chatHavenMcpTokenKey]?.let(::decryptSyncPassphraseOrNull)
+        return ChatHavenMcpConfig(
+            enabled = enabled,
+            mode = mode,
+            categories = categories,
+            bearerToken = token,
+        )
+    }
+
+    private fun sha256Hex(raw: String): String =
+        java.security.MessageDigest.getInstance("SHA-256")
+            .digest(raw.toByteArray(Charsets.UTF_8))
+            .joinToString("") { "%02x".format(it) }
+
+    /**
+     * Enable or disable Haven's built-in MCP server for AI chat. When [enabled] is true,
+     * atomically turns on [mcpAgentEndpointEnabled] (so `HavenApp` starts `McpServer` if off)
+     * and pairs [ChatHavenMcpConfig.CLIENT_NAME] with a device-local Bearer token while
+     * leaving per-tool consent prompts intact.
+     */
+    suspend fun setChatHavenMcpEnabled(enabled: Boolean): ChatHavenMcpConfig {
+        if (!enabled) {
+            var out = ChatHavenMcpConfig()
+            dataStore.edit { prefs ->
+                prefs[chatHavenMcpEnabledKey] = false
+                out = decodeChatHavenMcpConfig(prefs)
+            }
+            return out
+        }
+        return pairAndEnableChatHavenMcp(markChatEnabled = true, overrideMode = null)
+    }
+
+    /**
+     * Ensure [ChatHavenMcpConfig.CLIENT_NAME] holds a valid pairing token and that
+     * [mcpAgentEndpointEnabled] is turned on, returning the plaintext Bearer token.
+     */
+    suspend fun ensureChatHavenMcpPaired(): String =
+        pairAndEnableChatHavenMcp(markChatEnabled = false, overrideMode = null).bearerToken.orEmpty()
+
+    suspend fun setChatHavenMcpMode(mode: ChatHavenMcpMode, alsoEnable: Boolean = false): ChatHavenMcpConfig {
+        if (alsoEnable) {
+            return pairAndEnableChatHavenMcp(markChatEnabled = true, overrideMode = mode)
+        }
+        var out = ChatHavenMcpConfig(mode = mode)
+        dataStore.edit { prefs ->
+            prefs[chatHavenMcpModeKey] = mode.name
+            out = decodeChatHavenMcpConfig(prefs)
+        }
+        return out
+    }
+
+    suspend fun toggleChatHavenMcpCategory(category: sh.haven.core.data.agent.McpToolCategory): ChatHavenMcpConfig {
+        var out = ChatHavenMcpConfig()
+        dataStore.edit { prefs ->
+            val current = decodeChatHavenMcpConfig(prefs).categories
+            val next = if (category in current) current - category else current + category
+            prefs[chatHavenMcpCategoriesKey] = next.map { it.name }.toSet()
+            out = decodeChatHavenMcpConfig(prefs)
+        }
+        return out
+    }
+
+    private suspend fun pairAndEnableChatHavenMcp(
+        markChatEnabled: Boolean,
+        overrideMode: ChatHavenMcpMode?,
+    ): ChatHavenMcpConfig {
+        val clientName = ChatHavenMcpConfig.CLIENT_NAME
+        var resolvedToken = ""
+        var out = ChatHavenMcpConfig()
+        dataStore.edit { prefs ->
+            if (markChatEnabled) {
+                prefs[chatHavenMcpEnabledKey] = true
+            }
+            if (overrideMode != null) {
+                prefs[chatHavenMcpModeKey] = overrideMode.name
+            }
+            prefs[mcpAgentEndpointEnabledKey] = true
+
+            val allowed = prefs[mcpAllowedClientsKey] ?: emptySet()
+            val hashEntries = prefs[mcpClientTokenHashesKey] ?: emptySet()
+            val existingPlain = prefs[chatHavenMcpTokenKey]?.let(::decryptSyncPassphraseOrNull)
+                ?.takeIf { it.isNotBlank() }
+            val existingHash = existingPlain?.let(::sha256Hex)
+            val hashMatches = existingHash != null &&
+                clientName in allowed &&
+                "$existingHash:$clientName" in hashEntries
+
+            if (hashMatches && existingPlain != null) {
+                resolvedToken = existingPlain
+            } else {
+                val bytes = ByteArray(32).also { java.security.SecureRandom().nextBytes(it) }
+                val fresh = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(bytes)
+                val freshHash = sha256Hex(fresh)
+                prefs[chatHavenMcpTokenKey] = CredentialEncryption.encrypt(context, fresh)
+                prefs[mcpAllowedClientsKey] = allowed + clientName
+                val keptHashes = hashEntries.filterNot { it.substringAfter(':') == clientName }
+                prefs[mcpClientTokenHashesKey] = (keptHashes + "$freshHash:$clientName").toSet()
+                resolvedToken = fresh
+            }
+            out = decodeChatHavenMcpConfig(prefs).copy(bearerToken = resolvedToken)
+        }
+        return out
     }
 
     /**

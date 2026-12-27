@@ -148,6 +148,7 @@ class BackupAutoSyncScheduler @Inject constructor(
     private val preferencesRepository: UserPreferencesRepository,
     private val connectionRepository: ConnectionRepository,
     private val sshKeyRepository: SshKeyRepository,
+    private val chatRepository: sh.haven.core.data.repository.ChatRepository,
 ) {
     fun start(scope: CoroutineScope) {
         scope.launch {
@@ -169,6 +170,8 @@ class BackupAutoSyncScheduler @Inject constructor(
                 merge(
                     connectionRepository.observeAll().drop(1).map { },
                     sshKeyRepository.observeAll().drop(1).map { },
+                    chatRepository.observeAll().drop(1).map { },
+                    chatRepository.observeAllMemoriesChanges().drop(1),
                     preferencesRepository.preferenceChanges.drop(1),
                 ).collect { BackupAutoSyncWorker.enqueueDebounced(context) }
             }

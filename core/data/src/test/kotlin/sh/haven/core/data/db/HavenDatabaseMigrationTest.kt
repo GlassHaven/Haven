@@ -75,6 +75,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_98_99,
                 HavenDatabase.MIGRATION_99_100,
                 HavenDatabase.MIGRATION_100_101,
+                HavenDatabase.MIGRATION_101_102,
             )
             .build()
 
@@ -120,6 +121,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_98_99,
                 HavenDatabase.MIGRATION_99_100,
                 HavenDatabase.MIGRATION_100_101,
+                HavenDatabase.MIGRATION_101_102,
             )
             .build()
 
@@ -180,6 +182,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_98_99,
                 HavenDatabase.MIGRATION_99_100,
                 HavenDatabase.MIGRATION_100_101,
+                HavenDatabase.MIGRATION_101_102,
             )
             .build()
 
@@ -247,6 +250,7 @@ class HavenDatabaseMigrationTest {
             .addMigrations(
                 HavenDatabase.MIGRATION_99_100,
                 HavenDatabase.MIGRATION_100_101,
+                HavenDatabase.MIGRATION_101_102,
             )
             .build()
 
@@ -290,7 +294,10 @@ class HavenDatabaseMigrationTest {
             HavenDatabase::class.java,
             dbName,
         )
-            .addMigrations(HavenDatabase.MIGRATION_100_101)
+            .addMigrations(
+                HavenDatabase.MIGRATION_100_101,
+                HavenDatabase.MIGRATION_101_102,
+            )
             .build()
 
         db.openHelper.writableDatabase
@@ -329,6 +336,61 @@ class HavenDatabaseMigrationTest {
                     ),
                 )
                 assertEquals("ENC:thought", msgDao.getMessages("conv-101").single().reasoning)
+            }
+        } finally {
+            db.close()
+        }
+    }
+
+    @Test
+    fun `migration 101 to 102 adds chat_memories table and profile memory policy columns`() {
+        val dbName = "migration-test-101.db"
+        helper.createDatabase(dbName, 101).close()
+
+        val db = Room.databaseBuilder(
+            ApplicationProvider.getApplicationContext(),
+            HavenDatabase::class.java,
+            dbName,
+        )
+            .addMigrations(HavenDatabase.MIGRATION_101_102)
+            .build()
+
+        db.openHelper.writableDatabase
+        try {
+            runBlocking {
+                val dao = db.connectionDao()
+                val profile = sh.haven.core.data.db.entities.ConnectionProfile(
+                    id = "muse-local",
+                    label = "Muse Glimmer",
+                    host = "127.0.0.1",
+                    port = 8092,
+                    username = "",
+                    connectionType = "OPENAI",
+                    openaiMemoryMode = "AUTO_NOTICE",
+                    openaiMemoryBiometricLock = true,
+                )
+                dao.upsert(profile)
+                val loaded = dao.getById("muse-local")
+                assertEquals("AUTO_NOTICE", loaded?.openaiMemoryMode)
+                assertEquals(true, loaded?.openaiMemoryBiometricLock)
+
+                val memDao = db.chatMemoryDao()
+                memDao.upsert(
+                    sh.haven.core.data.db.entities.ChatMemory(
+                        id = "mem-102",
+                        profileId = "muse-local",
+                        memoryKey = "morning_routine",
+                        shelf = "personal",
+                        title = "ENC:title",
+                        hook = "ENC:hook",
+                        body = "ENC:body",
+                        pinned = true,
+                    ),
+                )
+                val stored = memDao.getByKey("muse-local", "morning_routine")
+                assertEquals("mem-102", stored?.id)
+                assertEquals(true, stored?.pinned)
+                assertEquals("ENC:body", stored?.body)
             }
         } finally {
             db.close()
@@ -377,6 +439,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_98_99,
                 HavenDatabase.MIGRATION_99_100,
                 HavenDatabase.MIGRATION_100_101,
+                HavenDatabase.MIGRATION_101_102,
             )
             .build()
 
@@ -434,6 +497,7 @@ class HavenDatabaseMigrationTest {
                 HavenDatabase.MIGRATION_98_99,
                 HavenDatabase.MIGRATION_99_100,
                 HavenDatabase.MIGRATION_100_101,
+                HavenDatabase.MIGRATION_101_102,
             )
             .build()
 

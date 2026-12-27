@@ -10,6 +10,7 @@ import sh.haven.core.data.db.entities.AgentAuditEvent
 import sh.haven.core.data.db.entities.ConnectionGroup
 import sh.haven.core.data.db.entities.ConnectionLog
 import sh.haven.core.data.db.entities.ChatConversation
+import sh.haven.core.data.db.entities.ChatMemory
 import sh.haven.core.data.db.entities.ChatMessage
 import sh.haven.core.data.db.entities.ConnectionProfile
 import sh.haven.core.data.db.entities.KnownHost
@@ -57,8 +58,9 @@ import sh.haven.core.data.db.entities.WorkspaceProfile
         SshIdentity::class,
         ChatConversation::class,
         ChatMessage::class,
+        ChatMemory::class,
     ],
-    version = 101,
+    version = 102,
     exportSchema = true,
 )
 abstract class HavenDatabase : RoomDatabase() {
@@ -86,6 +88,7 @@ abstract class HavenDatabase : RoomDatabase() {
     abstract fun sshIdentityDao(): SshIdentityDao
     abstract fun chatConversationDao(): ChatConversationDao
     abstract fun chatMessageDao(): ChatMessageDao
+    abstract fun chatMemoryDao(): ChatMemoryDao
 
     companion object {
         val MIGRATION_1_2 = object : Migration(1, 2) {
@@ -1504,6 +1507,39 @@ abstract class HavenDatabase : RoomDatabase() {
             override fun migrate(db: SupportSQLiteDatabase) {
                 addColumnIfMissing(db, "connection_profiles", "openaiSystemPrompt", "TEXT DEFAULT NULL")
                 addColumnIfMissing(db, "chat_messages", "reasoning", "TEXT DEFAULT NULL")
+            }
+        }
+
+        /** Per-profile encrypted Personal Memory Vault (`chat_memories` + profile policy/biometric flags). */
+        val MIGRATION_101_102 = object : Migration(101, 102) {
+            override fun migrate(db: SupportSQLiteDatabase) {
+                addColumnIfMissing(db, "connection_profiles", "openaiMemoryMode", "TEXT DEFAULT NULL")
+                addColumnIfMissing(db, "connection_profiles", "openaiMemoryBiometricLock", "INTEGER NOT NULL DEFAULT 0")
+                db.execSQL(
+                    """
+                    CREATE TABLE IF NOT EXISTS `chat_memories` (
+                        `id` TEXT NOT NULL,
+                        `profileId` TEXT NOT NULL,
+                        `memoryKey` TEXT NOT NULL,
+                        `shelf` TEXT NOT NULL,
+                        `title` TEXT NOT NULL,
+                        `hook` TEXT NOT NULL,
+                        `body` TEXT NOT NULL,
+                        `pinned` INTEGER NOT NULL,
+                        `createdAt` INTEGER NOT NULL,
+                        `updatedAt` INTEGER NOT NULL,
+                        PRIMARY KEY(`id`)
+                    )
+                    """.trimIndent(),
+                )
+                db.execSQL(
+                    "CREATE UNIQUE INDEX IF NOT EXISTS `index_chat_memories_profileId_memoryKey` " +
+                        "ON `chat_memories` (`profileId`, `memoryKey`)",
+                )
+                db.execSQL(
+                    "CREATE INDEX IF NOT EXISTS `index_chat_memories_profileId` " +
+                        "ON `chat_memories` (`profileId`)",
+                )
             }
         }
 

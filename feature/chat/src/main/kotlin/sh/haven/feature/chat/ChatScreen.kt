@@ -15,6 +15,8 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -26,7 +28,9 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.AddPhotoAlternate
@@ -41,10 +45,15 @@ import androidx.compose.material.icons.filled.Delete
 import androidx.compose.material.icons.filled.History
 import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowRight
+import androidx.compose.material.icons.filled.Lock
+import androidx.compose.material.icons.filled.LockOpen
 import androidx.compose.material.icons.filled.Photo
+import androidx.compose.material.icons.filled.Psychology
+import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Send
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Tune
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.AssistChip
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenu
@@ -90,7 +99,11 @@ import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import java.io.File
 import kotlinx.coroutines.launch
+import sh.haven.core.data.agent.McpToolCategory
+import sh.haven.core.data.db.entities.ChatMemory
 import sh.haven.core.data.images.ChatImagePrep
+import sh.haven.core.data.preferences.ChatHavenMcpConfig
+import sh.haven.core.data.preferences.ChatHavenMcpMode
 
 /**
  * The chat surface for a CONNECTED OPENAI profile (Layer D). Reached by
@@ -119,9 +132,13 @@ fun ChatScreen(
     var attachSheetVisible by remember { mutableStateOf(false) }
     var modelSheetVisible by remember { mutableStateOf(false) }
     var systemSheetVisible by remember { mutableStateOf(false) }
+    var memoriesSheetVisible by remember { mutableStateOf(false) }
+    var editingMemory by remember { mutableStateOf<ChatMemory?>(null) }
+    var creatingNewMemory by remember { mutableStateOf(false) }
     var effortMenuExpanded by remember { mutableStateOf(false) }
     var historySheetVisible by remember { mutableStateOf(false) }
     var mcpSheetVisible by remember { mutableStateOf(false) }
+    val memorySavedToast = stringResource(R.string.chat_memory_saved_toast)
     var cameraOutputUri by remember { mutableStateOf<Uri?>(null) }
     val cameraLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.TakePicture(),
@@ -215,10 +232,24 @@ fun ChatScreen(
                         )
                     }
                     IconButton(
+                        onClick = { memoriesSheetVisible = true },
+                        enabled = ui.profileId != null,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Filled.Psychology,
+                            contentDescription = stringResource(R.string.chat_memory_title),
+                            tint = if (ui.memoryMode.isEnabled) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
+                        )
+                    }
+                    IconButton(
                         onClick = { mcpSheetVisible = true },
                         enabled = ui.profileId != null,
                     ) {
-                        val hasEnabledMcp = ui.mcpServers.any { it.enabled }
+                        val hasEnabledMcp = ui.havenMcp.enabled || ui.mcpServers.any { it.enabled }
                         Icon(
                             imageVector = Icons.Filled.Cable,
                             contentDescription = stringResource(R.string.chat_mcp_title),
@@ -300,6 +331,7 @@ fun ChatScreen(
             }
             MessageList(
                 messages = ui.messages,
+                onOpenMemories = { memoriesSheetVisible = true },
                 modifier = Modifier
                     .weight(1f)
                     .fillMaxWidth(),
@@ -336,6 +368,27 @@ fun ChatScreen(
                         ChatSlashCommands.ParsedSlashCommand.ToggleSave -> viewModel.toggleSave()
                         ChatSlashCommands.ParsedSlashCommand.OpenHistory -> historySheetVisible = true
                         ChatSlashCommands.ParsedSlashCommand.OpenMcpServers -> mcpSheetVisible = true
+                        is ChatSlashCommands.ParsedSlashCommand.ConfigureHavenMcp ->
+                            viewModel.handleHavenMcpSlash(cmd.action)
+                        is ChatSlashCommands.ParsedSlashCommand.ConfigureMemory -> {
+                            when (cmd.action) {
+                                ChatSlashCommands.MemorySlashAction.OPEN_SHEET -> memoriesSheetVisible = true
+                                ChatSlashCommands.MemorySlashAction.MODE_AUTO ->
+                                    viewModel.setMemoryMode(ChatMemoryMode.AUTO_NOTICE)
+                                ChatSlashCommands.MemorySlashAction.MODE_ASK ->
+                                    viewModel.setMemoryMode(ChatMemoryMode.ASK)
+                                ChatSlashCommands.MemorySlashAction.MODE_READ_ONLY ->
+                                    viewModel.setMemoryMode(ChatMemoryMode.READ_ONLY)
+                                ChatSlashCommands.MemorySlashAction.MODE_OFF ->
+                                    viewModel.setMemoryMode(ChatMemoryMode.OFF)
+                                ChatSlashCommands.MemorySlashAction.LOCK_NOW ->
+                                    viewModel.lockMemoryVaultNow()
+                            }
+                        }
+                        is ChatSlashCommands.ParsedSlashCommand.QuickRemember -> {
+                            viewModel.quickRemember(cmd.note)
+                            Toast.makeText(context, memorySavedToast, Toast.LENGTH_SHORT).show()
+                        }
                         is ChatSlashCommands.ParsedSlashCommand.SelectModel -> {
                             val arg = cmd.modelOrFlavour
                             when {
@@ -413,6 +466,12 @@ fun ChatScreen(
 
     if (mcpSheetVisible) {
         McpServersSheet(
+            havenMcp = ui.havenMcp,
+            havenMcpEndpointUrl = ui.havenMcpEndpointUrl,
+            havenMcpRunning = ui.havenMcpRunning,
+            onToggleHavenMcp = viewModel::setHavenMcpEnabled,
+            onSelectHavenMcpMode = { mode -> viewModel.setHavenMcpMode(mode) },
+            onToggleHavenMcpCategory = viewModel::toggleHavenMcpCategory,
             servers = ui.mcpServers,
             onDismiss = { mcpSheetVisible = false },
             onAddServer = viewModel::addMcpServer,
@@ -439,6 +498,61 @@ fun ChatScreen(
                 viewModel.resetSessionSystemPrompt()
                 systemSheetVisible = false
             },
+        )
+    }
+
+    if (memoriesSheetVisible) {
+        ChatMemoriesSheet(
+            profileLabel = ui.label,
+            memoryMode = ui.memoryMode,
+            biometricLock = ui.memoryBiometricLock,
+            unlocked = ui.memoryUnlocked,
+            memories = ui.memories,
+            onDismiss = { memoriesSheetVisible = false },
+            onSelectMode = viewModel::setMemoryMode,
+            onToggleBiometricLock = viewModel::setMemoryBiometricLock,
+            onUnlock = viewModel::unlockMemoryVault,
+            onLockNow = viewModel::lockMemoryVaultNow,
+            onNewMemory = {
+                editingMemory = null
+                creatingNewMemory = true
+            },
+            onEditMemory = { mem ->
+                editingMemory = mem
+                creatingNewMemory = false
+            },
+            onTogglePin = viewModel::toggleMemoryPinned,
+            onDeleteMemory = viewModel::deleteUserMemory,
+        )
+    }
+
+    if (creatingNewMemory || editingMemory != null) {
+        MemoryEditDialog(
+            initial = editingMemory,
+            onDismiss = {
+                creatingNewMemory = false
+                editingMemory = null
+            },
+            onSave = { existingId, title, shelf, hook, body, pinned ->
+                viewModel.saveUserMemory(
+                    existingId = existingId,
+                    title = title,
+                    shelf = shelf,
+                    hook = hook,
+                    body = body,
+                    pinned = pinned,
+                )
+                creatingNewMemory = false
+                editingMemory = null
+            },
+        )
+    }
+
+    ui.pendingMemoryApproval?.let { approval ->
+        MemoryApprovalDialog(
+            approval = approval,
+            onApprove = { viewModel.resolvePendingMemoryApproval(true) },
+            onDeny = { viewModel.resolvePendingMemoryApproval(false) },
         )
     }
 }
@@ -678,9 +792,18 @@ private fun ChatHistorySheet(
     }
 }
 
-@OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
+@OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    ExperimentalLayoutApi::class,
+)
 @Composable
 private fun McpServersSheet(
+    havenMcp: ChatHavenMcpConfig,
+    havenMcpEndpointUrl: String?,
+    havenMcpRunning: Boolean,
+    onToggleHavenMcp: (Boolean) -> Unit,
+    onSelectHavenMcpMode: (ChatHavenMcpMode) -> Unit,
+    onToggleHavenMcpCategory: (McpToolCategory) -> Unit,
     servers: List<sh.haven.core.data.preferences.ChatMcpServerConfig>,
     onDismiss: () -> Unit,
     onAddServer: (name: String, url: String, bearerToken: String?) -> Unit,
@@ -695,12 +818,104 @@ private fun McpServersSheet(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
             verticalArrangement = Arrangement.spacedBy(8.dp),
         ) {
             Text(
                 text = stringResource(R.string.chat_mcp_title),
                 style = MaterialTheme.typography.titleMedium,
+            )
+
+            // Built-in one-tap Haven MCP card (auto-starts local MCP endpoint + pairs haven-chat).
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(12.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f))
+                    .padding(12.dp),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Switch(
+                        checked = havenMcp.enabled,
+                        onCheckedChange = onToggleHavenMcp,
+                    )
+                    Column(modifier = Modifier.weight(1f)) {
+                        Text(
+                            text = stringResource(R.string.chat_mcp_haven_title),
+                            style = MaterialTheme.typography.titleSmall,
+                        )
+                        val activeUrl = havenMcpEndpointUrl?.takeIf { it.isNotBlank() }
+                            ?: ChatHavenMcpConfig.DEFAULT_LOCAL_URL
+                        Text(
+                            text = if (havenMcp.enabled || havenMcpRunning) {
+                                stringResource(R.string.chat_mcp_haven_subtitle_active, activeUrl)
+                            } else {
+                                stringResource(R.string.chat_mcp_haven_subtitle_off)
+                            },
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+
+                if (havenMcp.enabled) {
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        FilterChip(
+                            selected = havenMcp.mode == ChatHavenMcpMode.CATEGORIES,
+                            onClick = { onSelectHavenMcpMode(ChatHavenMcpMode.CATEGORIES) },
+                            label = { Text(stringResource(R.string.chat_mcp_haven_mode_categories)) },
+                        )
+                        FilterChip(
+                            selected = havenMcp.mode == ChatHavenMcpMode.LAZY,
+                            onClick = { onSelectHavenMcpMode(ChatHavenMcpMode.LAZY) },
+                            label = { Text(stringResource(R.string.chat_mcp_haven_mode_lazy)) },
+                        )
+                    }
+
+                    if (havenMcp.mode == ChatHavenMcpMode.CATEGORIES) {
+                        FlowRow(
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(2.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            ChatHavenMcpConfig.SELECTABLE_CATEGORIES.forEach { cat ->
+                                FilterChip(
+                                    selected = cat in havenMcp.categories,
+                                    onClick = { onToggleHavenMcpCategory(cat) },
+                                    label = { Text(stringResource(havenCategoryLabelRes(cat))) },
+                                )
+                            }
+                        }
+                        Text(
+                            text = stringResource(R.string.chat_mcp_haven_hint_categories),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    } else {
+                        Text(
+                            text = stringResource(R.string.chat_mcp_haven_hint_lazy),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider()
+
+            Text(
+                text = stringResource(R.string.chat_mcp_external_title),
+                style = MaterialTheme.typography.titleSmall,
             )
             if (servers.isEmpty()) {
                 Text(
@@ -710,12 +925,8 @@ private fun McpServersSheet(
                     modifier = Modifier.padding(vertical = 4.dp),
                 )
             } else {
-                LazyColumn(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .heightIn(max = 220.dp),
-                ) {
-                    items(servers, key = { it.id }) { srv ->
+                Column(modifier = Modifier.fillMaxWidth()) {
+                    servers.forEach { srv ->
                         ListItem(
                             headlineContent = { Text(srv.name) },
                             supportingContent = { Text(srv.url) },
@@ -737,7 +948,6 @@ private fun McpServersSheet(
                     }
                 }
             }
-            HorizontalDivider()
             OutlinedTextField(
                 value = name,
                 onValueChange = { name = it },
@@ -777,6 +987,21 @@ private fun McpServersSheet(
             }
         }
     }
+}
+
+private fun havenCategoryLabelRes(category: McpToolCategory): Int = when (category) {
+    McpToolCategory.TERMINAL -> R.string.chat_mcp_cat_terminal
+    McpToolCategory.CONNECTIONS -> R.string.chat_mcp_cat_connections
+    McpToolCategory.FILES -> R.string.chat_mcp_cat_files
+    McpToolCategory.DESKTOP -> R.string.chat_mcp_cat_desktop
+    McpToolCategory.GUEST -> R.string.chat_mcp_cat_guest
+    McpToolCategory.USB -> R.string.chat_mcp_cat_usb
+    McpToolCategory.KEYS -> R.string.chat_mcp_cat_keys
+    McpToolCategory.MAIL -> R.string.chat_mcp_cat_mail
+    McpToolCategory.RCLONE -> R.string.chat_mcp_cat_rclone
+    McpToolCategory.SENSES -> R.string.chat_mcp_cat_senses
+    McpToolCategory.AGENT -> R.string.chat_mcp_cat_agent
+    McpToolCategory.OTHER -> R.string.chat_mcp_cat_other
 }
 
 @OptIn(androidx.compose.material3.ExperimentalMaterial3Api::class)
@@ -840,9 +1065,421 @@ private fun SystemPromptSheet(
     }
 }
 
+@OptIn(
+    androidx.compose.material3.ExperimentalMaterial3Api::class,
+    ExperimentalLayoutApi::class,
+)
+@Composable
+private fun ChatMemoriesSheet(
+    profileLabel: String,
+    memoryMode: ChatMemoryMode,
+    biometricLock: Boolean,
+    unlocked: Boolean,
+    memories: List<ChatMemory>,
+    onDismiss: () -> Unit,
+    onSelectMode: (ChatMemoryMode) -> Unit,
+    onToggleBiometricLock: (Boolean) -> Unit,
+    onUnlock: () -> Unit,
+    onLockNow: () -> Unit,
+    onNewMemory: () -> Unit,
+    onEditMemory: (ChatMemory) -> Unit,
+    onTogglePin: (ChatMemory) -> Unit,
+    onDeleteMemory: (String) -> Unit,
+) {
+    var selectedShelf by remember { mutableStateOf<ChatMemoryShelf?>(null) }
+    var searchQuery by remember { mutableStateOf("") }
+
+    val filtered = remember(memories, selectedShelf, searchQuery) {
+        val q = searchQuery.trim().lowercase()
+        memories.filter { m ->
+            val shelfOk = selectedShelf == null || ChatMemoryShelf.fromRaw(m.shelf) == selectedShelf
+            val queryOk = q.isEmpty() ||
+                m.title.lowercase().contains(q) ||
+                m.hook.lowercase().contains(q) ||
+                m.body.lowercase().contains(q) ||
+                m.memoryKey.lowercase().contains(q)
+            shelfOk && queryOk
+        }
+    }
+
+    ModalBottomSheet(onDismissRequest = onDismiss) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .verticalScroll(rememberScrollState())
+                .imePadding()
+                .padding(horizontal = 16.dp, vertical = 8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.chat_memory_title),
+                        style = MaterialTheme.typography.titleMedium,
+                    )
+                    Text(
+                        text = stringResource(
+                            R.string.chat_memory_vault_subtitle,
+                            profileLabel.ifBlank { stringResource(R.string.chat_title) },
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (unlocked) {
+                    TextButton(onClick = onNewMemory) {
+                        Icon(Icons.Filled.Add, contentDescription = null)
+                        Text(stringResource(R.string.chat_memory_add))
+                    }
+                }
+            }
+
+            // Write/recall policy selector
+            FlowRow(
+                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                listOf(
+                    ChatMemoryMode.OFF to R.string.chat_memory_mode_off,
+                    ChatMemoryMode.AUTO_NOTICE to R.string.chat_memory_mode_auto,
+                    ChatMemoryMode.ASK to R.string.chat_memory_mode_ask,
+                    ChatMemoryMode.READ_ONLY to R.string.chat_memory_mode_readonly,
+                ).forEach { (mode, labelRes) ->
+                    FilterChip(
+                        selected = memoryMode == mode,
+                        onClick = { onSelectMode(mode) },
+                        label = { Text(stringResource(labelRes)) },
+                    )
+                }
+            }
+
+            // Biometric lock row
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.45f))
+                    .padding(horizontal = 12.dp, vertical = 6.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Switch(
+                    checked = biometricLock,
+                    onCheckedChange = onToggleBiometricLock,
+                )
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.chat_memory_biometric_title),
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                    Text(
+                        text = stringResource(R.string.chat_memory_biometric_desc),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (biometricLock && unlocked) {
+                    IconButton(onClick = onLockNow) {
+                        Icon(
+                            Icons.Filled.Lock,
+                            contentDescription = stringResource(R.string.chat_memory_lock_now),
+                        )
+                    }
+                }
+            }
+
+            HorizontalDivider()
+
+            if (biometricLock && !unlocked) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 16.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        Icons.Filled.Lock,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.primary,
+                        modifier = Modifier.size(32.dp),
+                    )
+                    Text(
+                        text = stringResource(R.string.chat_memory_locked_body),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                    TextButton(onClick = onUnlock) {
+                        Icon(Icons.Filled.LockOpen, contentDescription = null)
+                        Text(stringResource(R.string.chat_memory_unlock))
+                    }
+                }
+            } else {
+                LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                    item {
+                        FilterChip(
+                            selected = selectedShelf == null,
+                            onClick = { selectedShelf = null },
+                            label = { Text(stringResource(R.string.chat_memory_shelf_all)) },
+                        )
+                    }
+                    items(ChatMemoryShelf.entries) { shelf ->
+                        FilterChip(
+                            selected = selectedShelf == shelf,
+                            onClick = { selectedShelf = if (selectedShelf == shelf) null else shelf },
+                            label = { Text(stringResource(memoryShelfLabelRes(shelf))) },
+                        )
+                    }
+                }
+
+                if (memories.size > 3) {
+                    OutlinedTextField(
+                        value = searchQuery,
+                        onValueChange = { searchQuery = it },
+                        placeholder = { Text(stringResource(R.string.chat_memory_search_hint)) },
+                        singleLine = true,
+                        trailingIcon = {
+                            if (searchQuery.isNotEmpty()) {
+                                IconButton(onClick = { searchQuery = "" }) {
+                                    Icon(Icons.Filled.Close, contentDescription = null)
+                                }
+                            }
+                        },
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                }
+
+                if (filtered.isEmpty()) {
+                    Text(
+                        text = stringResource(R.string.chat_memory_empty),
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.padding(vertical = 12.dp),
+                    )
+                } else {
+                    filtered.forEach { mem ->
+                        val shelf = ChatMemoryShelf.fromRaw(mem.shelf)
+                        ListItem(
+                            headlineContent = {
+                                Text(mem.title)
+                            },
+                            overlineContent = {
+                                Text(stringResource(memoryShelfLabelRes(shelf)))
+                            },
+                            supportingContent = {
+                                Text(mem.hook.ifBlank { mem.body.take(140) })
+                            },
+                            trailingContent = {
+                                Row {
+                                    IconButton(onClick = { onTogglePin(mem) }) {
+                                        Icon(
+                                            imageVector = Icons.Filled.PushPin,
+                                            contentDescription = stringResource(
+                                                if (mem.pinned) R.string.chat_memory_unpin else R.string.chat_memory_pin,
+                                            ),
+                                            tint = if (mem.pinned) {
+                                                MaterialTheme.colorScheme.primary
+                                            } else {
+                                                MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.45f)
+                                            },
+                                        )
+                                    }
+                                    IconButton(onClick = { onDeleteMemory(mem.id) }) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Delete,
+                                            contentDescription = stringResource(R.string.chat_memory_delete),
+                                        )
+                                    }
+                                }
+                            },
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(8.dp))
+                                .clickable { onEditMemory(mem) },
+                        )
+                    }
+                }
+            }
+        }
+    }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun MemoryEditDialog(
+    initial: ChatMemory?,
+    onDismiss: () -> Unit,
+    onSave: (
+        existingId: String?,
+        title: String,
+        shelf: ChatMemoryShelf,
+        hook: String,
+        body: String,
+        pinned: Boolean,
+    ) -> Unit,
+) {
+    var title by remember(initial?.id) { mutableStateOf(initial?.title.orEmpty()) }
+    var shelf by remember(initial?.id) {
+        mutableStateOf(initial?.shelf?.let(ChatMemoryShelf::fromRaw) ?: ChatMemoryShelf.PERSONAL)
+    }
+    var hook by remember(initial?.id) { mutableStateOf(initial?.hook.orEmpty()) }
+    var body by remember(initial?.id) { mutableStateOf(initial?.body.orEmpty()) }
+    var pinned by remember(initial?.id) { mutableStateOf(initial?.pinned ?: false) }
+
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(
+                    if (initial == null) R.string.chat_memory_add else R.string.chat_memory_edit,
+                ),
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(8.dp),
+            ) {
+                OutlinedTextField(
+                    value = title,
+                    onValueChange = { title = it },
+                    placeholder = { Text(stringResource(R.string.chat_memory_title_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    ChatMemoryShelf.entries.forEach { s ->
+                        FilterChip(
+                            selected = shelf == s,
+                            onClick = { shelf = s },
+                            label = { Text(stringResource(memoryShelfLabelRes(s))) },
+                        )
+                    }
+                }
+                OutlinedTextField(
+                    value = hook,
+                    onValueChange = { hook = it.take(ChatPersonalMemory.MAX_HOOK_CHARS) },
+                    placeholder = { Text(stringResource(R.string.chat_memory_hook_hint)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = body,
+                    onValueChange = { body = it },
+                    placeholder = { Text(stringResource(R.string.chat_memory_body_hint)) },
+                    minLines = 3,
+                    maxLines = 7,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    Switch(checked = pinned, onCheckedChange = { pinned = it })
+                    Text(
+                        text = stringResource(R.string.chat_memory_pin_always),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(
+                onClick = { onSave(initial?.id, title, shelf, hook, body, pinned) },
+                enabled = title.isNotBlank(),
+            ) {
+                Text(stringResource(R.string.chat_memory_save_action))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(R.string.chat_memory_cancel_action))
+            }
+        },
+    )
+}
+
+@Composable
+private fun MemoryApprovalDialog(
+    approval: PendingMemoryApproval,
+    onApprove: () -> Unit,
+    onDeny: () -> Unit,
+) {
+    val headingRes = when {
+        approval.isDelete -> R.string.chat_memory_approve_delete_title
+        approval.isUpdate -> R.string.chat_memory_approve_update_title
+        else -> R.string.chat_memory_approve_save_title
+    }
+    AlertDialog(
+        onDismissRequest = onDeny,
+        title = { Text(stringResource(headingRes)) },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
+                Text(
+                    text = approval.title,
+                    style = MaterialTheme.typography.titleSmall,
+                )
+                Text(
+                    text = "${approval.memoryKey} · ${stringResource(memoryShelfLabelRes(approval.shelf))}",
+                    style = MaterialTheme.typography.labelSmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                if (approval.hook.isNotBlank()) {
+                    Text(
+                        text = approval.hook,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+                if (approval.body.isNotBlank()) {
+                    HorizontalDivider()
+                    Text(
+                        text = approval.body,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onApprove) {
+                Text(stringResource(R.string.chat_memory_approve_allow))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDeny) {
+                Text(stringResource(R.string.chat_memory_approve_deny))
+            }
+        },
+    )
+}
+
+private fun memoryShelfLabelRes(shelf: ChatMemoryShelf): Int = when (shelf) {
+    ChatMemoryShelf.PERSONAL -> R.string.chat_memory_shelf_personal
+    ChatMemoryShelf.RELATIONSHIP -> R.string.chat_memory_shelf_relationship
+    ChatMemoryShelf.PREFERENCE -> R.string.chat_memory_shelf_preference
+    ChatMemoryShelf.CONTEXT -> R.string.chat_memory_shelf_context
+    ChatMemoryShelf.REFERENCE -> R.string.chat_memory_shelf_reference
+}
+
 @Composable
 private fun MessageList(
     messages: List<ChatUiMessage>,
+    onOpenMemories: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -873,6 +1510,7 @@ private fun MessageList(
             MessageBubble(
                 message = message,
                 isLastCompletedAssistant = message.id == lastAssistantId,
+                onOpenMemories = onOpenMemories,
                 onCopyLastReply = if (message.id == lastAssistantId) {
                     {
                         clipboard?.setText(AnnotatedString(message.text))
@@ -891,6 +1529,7 @@ private fun MessageList(
 private fun MessageBubble(
     message: ChatUiMessage,
     isLastCompletedAssistant: Boolean = false,
+    onOpenMemories: () -> Unit = {},
     onCopyLastReply: (() -> Unit)? = null,
 ) {
     val isUser = message.role == "user"
@@ -997,6 +1636,36 @@ private fun MessageBubble(
                 CircularProgressIndicator(modifier = Modifier.size(16.dp))
             } else if (message.text.isNotEmpty()) {
                 Text(message.text)
+            }
+            if (message.memoryNotices.isNotEmpty()) {
+                Column(
+                    modifier = Modifier.padding(top = 6.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    message.memoryNotices.forEach { notice ->
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            modifier = Modifier
+                                .clip(RoundedCornerShape(8.dp))
+                                .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.12f))
+                                .clickable { onOpenMemories() }
+                                .padding(horizontal = 8.dp, vertical = 4.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Filled.Psychology,
+                                contentDescription = null,
+                                tint = MaterialTheme.colorScheme.primary,
+                                modifier = Modifier.size(14.dp),
+                            )
+                            Text(
+                                text = notice,
+                                style = MaterialTheme.typography.labelSmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                    }
+                }
             }
             if (isLastCompletedAssistant) {
                 IconButton(

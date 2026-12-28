@@ -42,6 +42,11 @@
     <string name="chat_mcp_add">সার্ভার যোগ করুন</string>
     <string name="chat_mcp_calling_tool">MCP টুল চলছে: %1$s</string>
     <string name="chat_tool_budget_exhausted">টুল ব্যবহারের সীমা শেষ (%1$d/%2$d ধাপ) — চালিয়ে যেতে উত্তর দিন</string>
+    <string name="chat_video">তৈরি করা ভিডিও</string>
+    <string name="chat_video_tap_to_play">MP4 · চালাতে ট্যাপ করুন</string>
+    <string name="chat_video_open_external">ভিডিও খুলুন</string>
+    <string name="chat_share_video">ভিডিও শেয়ার করুন</string>
+    <string name="chat_system_preset_video_director">প্রিসেট: ভিডিও ডিরেক্টর</string>
     <string name="chat_mcp_invalid_url">MCP এন্ডপয়েন্ট URL অবশ্যই http:// বা https:// দিয়ে শুরু হতে হবে</string>
     <string name="chat_system_prompt_title">সিস্টেম প্রম্পট</string>
     <string name="chat_system_prompt_hint">এই কথোপকথনের শুরুতে যুক্ত নির্দেশনা (না চাইলে খালি রাখুন)</string>

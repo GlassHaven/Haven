@@ -648,4 +648,125 @@ class ChatMcpExecutionTest {
         val finalToolContent = wrapMsgs.getJSONObject(wrapMsgs.length() - 1).getString("content")
         assertTrue(finalToolContent.contains("Tool budget reached (2/2 tool rounds used"))
     }
+
+    @Test
+    fun `ChatViewModel attaches inline MCP video resources and ChatSystemPresets resolves Video Director`() {
+        assertEquals(
+            ChatSystemPresets.VIDEO_DIRECTOR_PROMPT,
+            ChatSystemPresets.resolvePresetSlashArg("preset director"),
+        )
+        assertNull(ChatSystemPresets.resolvePresetSlashArg("Be concise"))
+
+        val fakeMp4B64 = "AAAAIGZ0eXBpc29tAAACAGlzb21pc28yYXZjMW1wNDEAAAAIZnJlZQ=="
+        mcpServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setHeader("Mcp-Session-Id", "vid-s1")
+                .setBody("""{"jsonrpc":"2.0","id":1,"result":{"protocolVersion":"2025-06-18","capabilities":{}}}"""),
+        )
+        mcpServer.enqueue(MockResponse().setResponseCode(202))
+        mcpServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"jsonrpc":"2.0","id":2,"result":{"tools":[""" +
+                        """{"name":"comfy_generate_video","description":"Render MP4","inputSchema":{"type":"object","properties":{"prompt":{"type":"string"}}}}""" +
+                        """]}}""",
+                ),
+        )
+        mcpServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"jsonrpc":"2.0","id":3,"result":{"content":[""" +
+                        """{"type":"text","text":"Rendered 768x448 video in 9.1s."},""" +
+                        """{"type":"resource","resource":{"uri":"file:///out/shot1.mp4","mimeType":"video/mp4","blob":"$fakeMp4B64"}}""" +
+                        """],"isError":false}}""",
+                ),
+        )
+
+        aiServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody(
+                    "data: {\"choices\":[{\"delta\":{\"tool_calls\":[{\"index\":0,\"id\":\"vc_1\",\"type\":\"function\",\"function\":{\"name\":\"comfy_generate_video\",\"arguments\":\"{\\\"prompt\\\":\\\"shuttle docking\\\"}\"}}]}}]}\n\n" +
+                        "data: {\"choices\":[{\"delta\":{},\"finish_reason\":\"tool_calls\"}]}\n\ndata: [DONE]\n\n",
+                ),
+        )
+        aiServer.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "text/event-stream")
+                .setBody(
+                    "data: {\"choices\":[{\"delta\":{\"content\":\"Shot 1 rendered and attached.\"},\"finish_reason\":\"stop\"}]}\n\ndata: [DONE]\n\n",
+                ),
+        )
+
+        val userPrefs = mockk<UserPreferencesRepository>(relaxed = true)
+        every { userPrefs.chatMcpServers } returns MutableStateFlow(
+            listOf(
+                ChatMcpServerConfig(
+                    id = "comfy-vid",
+                    name = "ComfyUI Studio",
+                    url = mcpServer.url("/mcp").toString(),
+                    enabled = true,
+                ),
+            ),
+        )
+        every { userPrefs.chatHavenMcpConfig } returns MutableStateFlow(sh.haven.core.data.preferences.ChatHavenMcpConfig())
+
+        val sessionManager = mockk<OpenAiSessionManager>()
+        every { sessionManager.getSessionsForProfile("prof-ai") } returns listOf(
+            OpenAiSessionManager.SessionState(
+                sessionId = "sess-ai",
+                profileId = "prof-ai",
+                label = "Muse Video Director",
+                baseUrl = aiServer.url("/").toString(),
+                status = OpenAiSessionManager.SessionState.Status.CONNECTED,
+                models = listOf(ModelInfo("muse-glimmer-1.5-30b")),
+            ),
+        )
+        val connRepo = mockk<ConnectionRepository>()
+        coEvery { connRepo.getById("prof-ai") } returns ConnectionProfile(
+            id = "prof-ai",
+            label = "Muse Video Director",
+            host = "127.0.0.1",
+            port = aiServer.port,
+            username = "",
+            connectionType = "OPENAI",
+        )
+        val chatRepo = mockk<ChatRepository>(relaxed = true)
+        every { chatRepo.observeAll() } returns flowOf(emptyList())
+
+        val vm = ChatViewModel(
+            openAiSessionManager = sessionManager,
+            connectionRepository = connRepo,
+            chatRepository = chatRepo,
+            openAiClient = OpenAiClient(),
+            tunnelResolver = mockk(relaxed = true) { coEvery { socketFactory(any()) } returns null },
+            chatAttachBroker = sh.haven.core.data.attach.ChatAttachBroker(),
+            chatRemoteReader = mockk(relaxed = true),
+            userPreferencesRepository = userPrefs,
+            context = mockk(relaxed = true),
+        )
+
+        vm.attach("prof-ai")
+        vm.send("Render shot 1")
+
+        val deadline = System.currentTimeMillis() + 3_000L
+        while ((vm.ui.value.streaming || vm.ui.value.messages.any { it.pending }) && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20)
+        }
+
+        val assistant = vm.ui.value.messages.last()
+        assertNull(vm.ui.value.error)
+        assertEquals("Shot 1 rendered and attached.", assistant.text)
+        assertEquals(1, assistant.videos.size)
+        assertEquals("video/mp4", assistant.videos[0].mimeType)
+        assertEquals(fakeMp4B64, assistant.videos[0].base64)
+        assertEquals("file:///out/shot1.mp4", assistant.videos[0].uri)
+
+        aiServer.takeRequest()
+        val round2Body = aiServer.takeRequest().body.readUtf8()
+        assertFalse("raw MP4 base64 must not bloat LLM context", round2Body.contains(fakeMp4B64))
+    }
 }

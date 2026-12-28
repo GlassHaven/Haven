@@ -42,6 +42,11 @@
     <string name="chat_mcp_add">添加服务器</string>
     <string name="chat_mcp_calling_tool">正在运行 MCP 工具：%1$s</string>
     <string name="chat_tool_budget_exhausted">工具调用额度已用尽（%1$d/%2$d 轮）— 回复以继续</string>
+    <string name="chat_video">生成的视频</string>
+    <string name="chat_video_tap_to_play">MP4 · 点击播放</string>
+    <string name="chat_video_open_external">打开视频</string>
+    <string name="chat_share_video">分享视频</string>
+    <string name="chat_system_preset_video_director">预设：视频导演</string>
     <string name="chat_mcp_invalid_url">MCP 端点 URL 必须以 http:// 或 https:// 开头</string>
     <string name="chat_system_prompt_title">系统提示词</string>
     <string name="chat_system_prompt_hint">附加在此对话开头的指令（留空表示无）</string>

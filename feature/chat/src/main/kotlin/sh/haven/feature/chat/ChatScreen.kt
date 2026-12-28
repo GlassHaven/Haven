@@ -3,8 +3,12 @@ package sh.haven.feature.chat
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
+import android.content.Intent
+import android.graphics.Bitmap
 import android.net.Uri
+import android.widget.MediaController
 import android.widget.Toast
+import android.widget.VideoView
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.ExperimentalFoundationApi
@@ -18,6 +22,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
@@ -29,6 +34,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
@@ -47,10 +53,14 @@ import androidx.compose.material.icons.filled.KeyboardArrowDown
 import androidx.compose.material.icons.filled.KeyboardArrowRight
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.LockOpen
+import androidx.compose.material.icons.filled.Movie
+import androidx.compose.material.icons.filled.OpenInNew
 import androidx.compose.material.icons.filled.Photo
+import androidx.compose.material.icons.filled.PlayArrow
 import androidx.compose.material.icons.filled.Psychology
 import androidx.compose.material.icons.filled.PushPin
 import androidx.compose.material.icons.filled.Send
+import androidx.compose.material.icons.filled.Share
 import androidx.compose.material.icons.filled.Stop
 import androidx.compose.material.icons.filled.Tune
 import androidx.compose.material.icons.filled.Warning
@@ -85,6 +95,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -93,6 +104,7 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.content.FileProvider
 import androidx.hilt.navigation.compose.hiltViewModel
 import androidx.lifecycle.Lifecycle
@@ -105,6 +117,7 @@ import sh.haven.core.data.db.entities.ChatMemory
 import sh.haven.core.data.images.ChatImagePrep
 import sh.haven.core.data.preferences.ChatHavenMcpConfig
 import sh.haven.core.data.preferences.ChatHavenMcpMode
+import sh.haven.core.openai.ChatVideo
 
 /**
  * The chat surface for a CONNECTED OPENAI profile (Layer D). Reached by
@@ -400,8 +413,10 @@ fun ChatScreen(
                         }
                         is ChatSlashCommands.ParsedSlashCommand.SystemPrompt -> {
                             val arg = cmd.argument
+                            val preset = ChatSystemPresets.resolvePresetSlashArg(arg)
                             when {
                                 arg == null -> systemSheetVisible = true
+                                preset != null -> viewModel.setSessionSystemPrompt(preset)
                                 arg.equals("clear", ignoreCase = true) ||
                                     arg.equals("off", ignoreCase = true) ||
                                     arg.equals("none", ignoreCase = true) -> viewModel.setSessionSystemPrompt("")
@@ -1028,6 +1043,22 @@ private fun SystemPromptSheet(
                 text = stringResource(R.string.chat_system_prompt_title),
                 style = MaterialTheme.typography.titleMedium,
             )
+            Row(
+                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                AssistChip(
+                    onClick = { draft = ChatSystemPresets.VIDEO_DIRECTOR_PROMPT },
+                    label = { Text(stringResource(R.string.chat_system_preset_video_director)) },
+                    leadingIcon = {
+                        Icon(
+                            imageVector = Icons.Filled.Movie,
+                            contentDescription = null,
+                            modifier = Modifier.size(16.dp),
+                        )
+                    },
+                )
+            }
             OutlinedTextField(
                 value = draft,
                 onValueChange = { draft = it },
@@ -1568,12 +1599,25 @@ private fun MessageBubble(
         ) {
             if (message.reasoning.isNotEmpty()) {
                 var thinkingExpanded by remember(message.id) { mutableStateOf(false) }
-                val activelyThinking = message.pending && message.text.isEmpty() && message.images.isEmpty()
+                val activelyThinking = message.pending &&
+                    message.text.isEmpty() &&
+                    message.images.isEmpty() &&
+                    message.videos.isEmpty()
                 val showReasoningBody = thinkingExpanded || activelyThinking
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(bottom = if (message.text.isNotEmpty() || message.images.isNotEmpty()) 6.dp else 0.dp)
+                        .padding(
+                            bottom = if (
+                                message.text.isNotEmpty() ||
+                                message.images.isNotEmpty() ||
+                                message.videos.isNotEmpty()
+                            ) {
+                                6.dp
+                            } else {
+                                0.dp
+                            },
+                        )
                         .clip(RoundedCornerShape(8.dp))
                         .background(MaterialTheme.colorScheme.surface.copy(alpha = 0.55f))
                         .clickable { thinkingExpanded = !thinkingExpanded }
@@ -1628,14 +1672,27 @@ private fun MessageBubble(
                         contentDescription = stringResource(R.string.chat_image),
                         contentScale = if (isUser) ContentScale.FillWidth else ContentScale.Fit,
                         modifier = Modifier
-                            .padding(bottom = if (message.text.isNotEmpty()) 6.dp else 0.dp)
+                            .padding(bottom = if (message.text.isNotEmpty() || message.videos.isNotEmpty()) 6.dp else 0.dp)
                             .fillMaxWidth(if (isUser) 0.8f else 0.95f)
                             .heightIn(max = if (isUser) 220.dp else 460.dp)
                             .clip(RoundedCornerShape(8.dp)),
                     )
                 }
             }
-            if (message.pending && message.text.isEmpty() && message.reasoning.isEmpty() && message.images.isEmpty()) {
+            message.videos.forEachIndexed { idx, vid ->
+                InlineChatVideoCard(
+                    messageId = message.id,
+                    index = idx,
+                    video = vid,
+                    modifier = Modifier.padding(bottom = if (message.text.isNotEmpty()) 6.dp else 0.dp),
+                )
+            }
+            if (message.pending &&
+                message.text.isEmpty() &&
+                message.reasoning.isEmpty() &&
+                message.images.isEmpty() &&
+                message.videos.isEmpty()
+            ) {
                 CircularProgressIndicator(modifier = Modifier.size(16.dp))
             } else if (message.text.isNotEmpty()) {
                 Text(message.text)
@@ -1746,10 +1803,185 @@ private fun MessageBubble(
                                 cm.setPrimaryClip(ClipData.newUri(context.contentResolver, copyImageLabel, uri))
                                 Toast.makeText(context, copiedImage, Toast.LENGTH_SHORT).show()
                             } else {
-                                Toast.makeText(context, copyImageFailed, Toast.LENGTH_SHORT).show()
+                                Toast.makeText(context, copyImageFailed, Toast.LENGTH_SHORT)
+                                    .show()
                             }
                         }
                     },
+                )
+            }
+            if (message.videos.isNotEmpty()) {
+                DropdownMenuItem(
+                    text = { Text(stringResource(R.string.chat_share_video)) },
+                    leadingIcon = { Icon(Icons.Filled.Share, contentDescription = null) },
+                    onClick = {
+                        showMenu = false
+                        val vid = message.videos.first()
+                        val key = "${message.id.take(8)}_0_${vid.base64.hashCode().toUInt().toString(16)}"
+                        scope.launch {
+                            val file = ChatImagePrep.decodeVideoToCache(context, vid.base64, vid.mimeType, key)
+                            val uri = file?.let { ChatImagePrep.toFileProviderUri(context, it) }
+                            if (uri != null) {
+                                val sendIntent = Intent(Intent.ACTION_SEND).apply {
+                                    type = vid.mimeType.ifBlank { "video/mp4" }
+                                    putExtra(Intent.EXTRA_STREAM, uri)
+                                    addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                                }
+                                runCatching {
+                                    context.startActivity(Intent.createChooser(sendIntent, null))
+                                }
+                            }
+                        }
+                    },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun InlineChatVideoCard(
+    messageId: String,
+    index: Int,
+    video: ChatVideo,
+    modifier: Modifier = Modifier,
+) {
+    val context = LocalContext.current
+    val cacheKey = remember(messageId, index, video.base64.hashCode()) {
+        "${messageId.take(8)}_${index}_${video.base64.hashCode().toUInt().toString(16)}"
+    }
+    var videoFile by remember(cacheKey) { mutableStateOf<File?>(null) }
+    var poster by remember(cacheKey) { mutableStateOf<Bitmap?>(null) }
+    var playing by remember(cacheKey) { mutableStateOf(false) }
+
+    LaunchedEffect(cacheKey) {
+        val f = ChatImagePrep.decodeVideoToCache(context, video.base64, video.mimeType, cacheKey)
+        videoFile = f
+        if (f != null) {
+            poster = ChatImagePrep.extractVideoPoster(f, maxDim = 768)
+        }
+    }
+
+    val aspect = remember(poster) {
+        val p = poster
+        if (p != null && p.height > 0) {
+            (p.width.toFloat() / p.height.toFloat()).coerceIn(0.55f, 2.35f)
+        } else {
+            16f / 9f
+        }
+    }
+
+    Box(
+        modifier = modifier
+            .fillMaxWidth(0.95f)
+            .heightIn(min = 160.dp, max = 420.dp)
+            .clip(RoundedCornerShape(8.dp))
+            .background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
+        val readyFile = videoFile
+        if (playing && readyFile != null) {
+            AndroidView(
+                factory = { ctx ->
+                    VideoView(ctx).apply {
+                        val mc = MediaController(ctx)
+                        mc.setAnchorView(this)
+                        setMediaController(mc)
+                        setVideoPath(readyFile.absolutePath)
+                        setOnPreparedListener { mp ->
+                            mp.isLooping = true
+                            start()
+                        }
+                    }
+                },
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(aspect),
+            )
+            IconButton(
+                onClick = {
+                    val uri = ChatImagePrep.toFileProviderUri(context, readyFile) ?: return@IconButton
+                    val viewIntent = Intent(Intent.ACTION_VIEW).apply {
+                        setDataAndType(uri, video.mimeType.ifBlank { "video/mp4" })
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+                    }
+                    runCatching { context.startActivity(viewIntent) }
+                },
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(6.dp)
+                    .size(32.dp)
+                    .clip(CircleShape)
+                    .background(Color.Black.copy(alpha = 0.55f)),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.OpenInNew,
+                    contentDescription = stringResource(R.string.chat_video_open_external),
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp),
+                )
+            }
+        } else {
+            poster?.let { bmp ->
+                Image(
+                    bitmap = bmp.asImageBitmap(),
+                    contentDescription = stringResource(R.string.chat_video),
+                    contentScale = ContentScale.Fit,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .aspectRatio(aspect)
+                        .clickable(enabled = readyFile != null) { playing = true },
+                )
+            } ?: Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .aspectRatio(aspect)
+                    .clickable(enabled = readyFile != null) { playing = true },
+            )
+
+            if (readyFile == null) {
+                CircularProgressIndicator(
+                    color = Color.White,
+                    modifier = Modifier.size(28.dp),
+                )
+            } else {
+                Box(
+                    modifier = Modifier
+                        .size(52.dp)
+                        .clip(CircleShape)
+                        .background(Color.Black.copy(alpha = 0.65f))
+                        .clickable { playing = true },
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Icon(
+                        imageVector = Icons.Filled.PlayArrow,
+                        contentDescription = stringResource(R.string.chat_video_tap_to_play),
+                        tint = Color.White,
+                        modifier = Modifier.size(32.dp),
+                    )
+                }
+            }
+
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .align(Alignment.BottomStart)
+                    .padding(8.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.Black.copy(alpha = 0.65f))
+                    .padding(horizontal = 8.dp, vertical = 3.dp),
+            ) {
+                Icon(
+                    imageVector = Icons.Filled.Movie,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(13.dp),
+                )
+                Text(
+                    text = stringResource(R.string.chat_video_tap_to_play),
+                    style = MaterialTheme.typography.labelSmall,
+                    color = Color.White,
                 )
             }
         }

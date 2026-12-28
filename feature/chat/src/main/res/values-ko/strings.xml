@@ -42,6 +42,11 @@
     <string name="chat_mcp_add">서버 추가</string>
     <string name="chat_mcp_calling_tool">MCP 도구 실행 중: %1$s</string>
     <string name="chat_tool_budget_exhausted">도구 호출 한도 소진 (%1$d/%2$d회) — 계속하려면 답장하세요</string>
+    <string name="chat_video">생성된 동영상</string>
+    <string name="chat_video_tap_to_play">MP4 · 탭하여 재생</string>
+    <string name="chat_video_open_external">동영상 열기</string>
+    <string name="chat_share_video">동영상 공유</string>
+    <string name="chat_system_preset_video_director">프리셋: 비디오 디렉터</string>
     <string name="chat_mcp_invalid_url">MCP 엔드포인트 URL은 http:// 또는 https://로 시작해야 합니다</string>
     <string name="chat_system_prompt_title">시스템 프롬프트</string>
     <string name="chat_system_prompt_hint">이 대화 앞에 추가할 지침 (없음으로 두려면 비워 두세요)</string>

@@ -42,6 +42,11 @@
     <string name="chat_mcp_add">Server hinzufügen</string>
     <string name="chat_mcp_calling_tool">MCP-Werkzeug wird ausgeführt: %1$s</string>
     <string name="chat_tool_budget_exhausted">Werkzeugbudget ausgeschöpft (%1$d/%2$d Runden) — zum Fortfahren antworten</string>
+    <string name="chat_video">Erzeugtes Video</string>
+    <string name="chat_video_tap_to_play">MP4 · Zum Abspielen tippen</string>
+    <string name="chat_video_open_external">Video öffnen</string>
+    <string name="chat_share_video">Video teilen</string>
+    <string name="chat_system_preset_video_director">Vorlage: Video-Regisseur</string>
     <string name="chat_mcp_invalid_url">Die MCP-Endpunkt-URL muss mit http:// oder https:// beginnen</string>
     <string name="chat_system_prompt_title">System-Prompt</string>
     <string name="chat_system_prompt_hint">Anweisungen am Anfang dieser Unterhaltung (leer lassen für keine)</string>

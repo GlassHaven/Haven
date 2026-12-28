@@ -35,6 +35,7 @@ import sh.haven.core.openai.ChatChunk
 import sh.haven.core.openai.ChatImage
 import sh.haven.core.openai.ChatMessage
 import sh.haven.core.openai.ChatToolCall
+import sh.haven.core.openai.ChatVideo
 import sh.haven.core.openai.ExternalMcpClient
 import sh.haven.core.openai.ModelInfo
 import sh.haven.core.openai.OpenAiClient
@@ -62,6 +63,8 @@ data class ChatUiMessage(
     val toolBudgetExhaustedRounds: Int? = null,
     /** Images attached to this turn (vision or inline MCP tool outputs). Empty for plain text turns. */
     val images: List<ChatImage> = emptyList(),
+    /** Playable video clips attached to this turn from MCP tools (e.g. ComfyUI MP4 renders). */
+    val videos: List<ChatVideo> = emptyList(),
 )
 
 /** Interactive prompt surfaced when [ChatMemoryMode.ASK] gates a model-requested memory write/delete. */
@@ -754,6 +757,7 @@ class ChatViewModel private constructor(
             if (conv.profileId != profileId) return@launch
             val savedMessages = chatRepository.getMessages(id)
             val uiMessages = savedMessages.map { m ->
+                val (restoredImages, restoredVideos) = deserializeAttachments(m.attachments)
                 ChatUiMessage(
                     id = m.id,
                     role = m.role,
@@ -761,7 +765,8 @@ class ChatViewModel private constructor(
                     pending = false,
                     model = m.model,
                     reasoning = m.reasoning.orEmpty(),
-                    images = deserializeAttachments(m.attachments),
+                    images = restoredImages,
+                    videos = restoredVideos,
                 )
             }
             val lastModel = savedMessages.lastOrNull { !it.model.isNullOrBlank() }?.model
@@ -986,10 +991,10 @@ class ChatViewModel private constructor(
                     // Haven's built-in MCP server always runs on this device's 127.0.0.1 loopback
                     // (never over a remote profile tunnel) and needs a 75s read timeout to cover
                     // the 55s interactive per-tool consent sheet window. External MCP servers
-                    // (e.g. local ComfyUI image generation over SSH port forwards) can take up to
-                    // 120-150s on cold model load, so use a 180s read timeout while keeping fast
-                    // 10s connect fail-over.
-                    val timeoutSec = if (isBuiltInHaven) 75L else 180L
+                    // (e.g. dual-GPU ComfyUI video diffusion over SSH port forwards) can take
+                    // several minutes on hero 720p renders, so use a 600s read timeout while
+                    // keeping fast 10s connect fail-over.
+                    val timeoutSec = if (isBuiltInHaven) 75L else 600L
                     val key = McpClientCacheKey(
                         url = srv.url,
                         bearerToken = srv.bearerToken,
@@ -1163,8 +1168,13 @@ class ChatViewModel private constructor(
                                 try {
                                     val srv = havenSyntheticServer ?: bound.server
                                     val mcpRes = clientForServer(srv).callTool(targetTool, targetArgs)
-                                    if (!mcpRes.isError && mcpRes.images.isNotEmpty()) {
-                                        appendAssistantImages(assistantId, prepareMcpImages(mcpRes.images))
+                                    if (!mcpRes.isError) {
+                                        if (mcpRes.images.isNotEmpty()) {
+                                            appendAssistantImages(assistantId, prepareMcpImages(mcpRes.images))
+                                        }
+                                        if (mcpRes.videos.isNotEmpty()) {
+                                            appendAssistantVideos(assistantId, mcpRes.videos)
+                                        }
                                     }
                                     if (mcpRes.isError) "Error: ${mcpRes.content}" else mcpRes.content
                                 } catch (e: kotlinx.coroutines.CancellationException) {
@@ -1179,8 +1189,13 @@ class ChatViewModel private constructor(
                             }
                             try {
                                 val mcpRes = clientForServer(bound.server).callTool(bound.remoteToolName, argsObj)
-                                if (!mcpRes.isError && mcpRes.images.isNotEmpty()) {
-                                    appendAssistantImages(assistantId, prepareMcpImages(mcpRes.images))
+                                if (!mcpRes.isError) {
+                                    if (mcpRes.images.isNotEmpty()) {
+                                        appendAssistantImages(assistantId, prepareMcpImages(mcpRes.images))
+                                    }
+                                    if (mcpRes.videos.isNotEmpty()) {
+                                        appendAssistantVideos(assistantId, mcpRes.videos)
+                                    }
                                 }
                                 if (mcpRes.isError) "Error: ${mcpRes.content}" else mcpRes.content
                             } catch (e: kotlinx.coroutines.CancellationException) {
@@ -1413,6 +1428,17 @@ class ChatViewModel private constructor(
         }
     }
 
+    private fun appendAssistantVideos(assistantId: String, newVideos: List<ChatVideo>) {
+        if (newVideos.isEmpty()) return
+        _ui.update { s ->
+            s.copy(
+                messages = s.messages.map { m ->
+                    if (m.id == assistantId) m.copy(videos = m.videos + newVideos) else m
+                },
+            )
+        }
+    }
+
     private fun markToolBudgetExhausted(assistantId: String, usedRounds: Int) {
         _ui.update { s ->
             s.copy(
@@ -1459,7 +1485,7 @@ class ChatViewModel private constructor(
                             content = m.text,
                             model = m.model,
                             reasoning = m.reasoning.takeIf { it.isNotBlank() },
-                            attachments = serializeAttachments(m.images),
+                            attachments = serializeAttachments(m.images, m.videos),
                         ),
                     )
                 }
@@ -1523,7 +1549,8 @@ class ChatViewModel private constructor(
         }
         val conversation = conversationId
         if (conversation != null && assistant != null &&
-            (assistant.text.isNotBlank() || assistant.reasoning.isNotBlank() || assistant.images.isNotEmpty())
+            (assistant.text.isNotBlank() || assistant.reasoning.isNotBlank() ||
+                assistant.images.isNotEmpty() || assistant.videos.isNotEmpty())
         ) {
             viewModelScope.launch {
                 chatRepository.saveMessage(
@@ -1533,7 +1560,7 @@ class ChatViewModel private constructor(
                         content = assistant.text,
                         model = model,
                         reasoning = assistant.reasoning.takeIf { it.isNotBlank() },
-                        attachments = serializeAttachments(assistant.images),
+                        attachments = serializeAttachments(assistant.images, assistant.videos),
                     ),
                 )
             }
@@ -1557,28 +1584,46 @@ class ChatViewModel private constructor(
             .firstOrNull { it.status == OpenAiSessionManager.SessionState.Status.CONNECTED }
             ?.baseUrl.orEmpty()
 
-    private fun serializeAttachments(images: List<ChatImage>): String? {
-        if (images.isEmpty()) return null
+    private fun serializeAttachments(
+        images: List<ChatImage>,
+        videos: List<ChatVideo> = emptyList(),
+    ): String? {
+        if (images.isEmpty() && videos.isEmpty()) return null
         return JSONArray().apply {
             images.forEach { img ->
-                put(JSONObject().put("mimeType", img.mimeType).put("base64", img.base64))
+                put(JSONObject().put("kind", "image").put("mimeType", img.mimeType).put("base64", img.base64))
+            }
+            videos.forEach { vid ->
+                put(
+                    JSONObject()
+                        .put("kind", "video")
+                        .put("mimeType", vid.mimeType)
+                        .put("base64", vid.base64)
+                        .apply { vid.uri?.let { put("uri", it) } },
+                )
             }
         }.toString()
     }
 
-    private fun deserializeAttachments(raw: String?): List<ChatImage> {
-        if (raw.isNullOrBlank()) return emptyList()
+    private fun deserializeAttachments(raw: String?): Pair<List<ChatImage>, List<ChatVideo>> {
+        if (raw.isNullOrBlank()) return emptyList<ChatImage>() to emptyList()
         return runCatching {
             val arr = JSONArray(raw)
-            buildList {
-                for (i in 0 until arr.length()) {
-                    val obj = arr.optJSONObject(i) ?: continue
-                    val mime = obj.optString("mimeType").takeIf { it.isNotBlank() } ?: continue
-                    val b64 = obj.optString("base64").takeIf { it.isNotBlank() } ?: continue
-                    add(ChatImage(mime, b64))
+            val imgs = mutableListOf<ChatImage>()
+            val vids = mutableListOf<ChatVideo>()
+            for (i in 0 until arr.length()) {
+                val obj = arr.optJSONObject(i) ?: continue
+                val mime = obj.optString("mimeType").takeIf { it.isNotBlank() } ?: continue
+                val b64 = obj.optString("base64").takeIf { it.isNotBlank() } ?: continue
+                val kind = obj.optString("kind")
+                if (kind == "video" || mime.startsWith("video/", ignoreCase = true)) {
+                    vids += ChatVideo(mime, b64, obj.optString("uri").takeIf { it.isNotBlank() })
+                } else {
+                    imgs += ChatImage(mime, b64)
                 }
             }
-        }.getOrDefault(emptyList())
+            imgs to vids
+        }.getOrDefault(emptyList<ChatImage>() to emptyList())
     }
 
     override fun onCleared() {

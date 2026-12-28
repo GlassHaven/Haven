@@ -389,5 +389,25 @@ class ExternalMcpAndToolsTest {
         assertEquals("[Returned 1 inline image(s)]", imageOnly.content)
         assertEquals(1, imageOnly.images.size)
         assertEquals("image/jpeg", imageOnly.images[0].mimeType)
+
+        // 3) Video resource blob (MCP video/mp4 resource)
+        server.enqueue(
+            MockResponse()
+                .setHeader("Content-Type", "application/json")
+                .setBody(
+                    """{"jsonrpc":"2.0","id":4,"result":{"content":[""" +
+                        """{"type":"text","text":"Rendered 768x448 video in 8.4s."},""" +
+                        """{"type":"resource","resource":{"uri":"file:///out/clip.mp4","mimeType":"video/mp4","blob":"AAAAIGZ0eXBpc29tAAACAGlzb21pc28y"}}""" +
+                        """],"isError":false}}""",
+                ),
+        )
+        val vidRes = mcp.callTool("comfy_generate_video", JSONObject().put("prompt", "dolly in"))
+        assertFalse(vidRes.isError)
+        assertEquals("Rendered 768x448 video in 8.4s.", vidRes.content)
+        assertFalse(vidRes.content.contains("AAAAIGZ0eXBpc29t"))
+        assertEquals(1, vidRes.videos.size)
+        assertEquals("video/mp4", vidRes.videos[0].mimeType)
+        assertEquals("file:///out/clip.mp4", vidRes.videos[0].uri)
+        assertTrue(vidRes.videos[0].base64.startsWith("AAAAIGZ0eXBpc29t"))
     }
 }

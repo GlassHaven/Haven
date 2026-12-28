@@ -42,6 +42,11 @@
     <string name="chat_mcp_add">Добавить сервер</string>
     <string name="chat_mcp_calling_tool">Выполнение инструмента MCP: %1$s</string>
     <string name="chat_tool_budget_exhausted">Лимит вызовов инструментов исчерпан (%1$d/%2$d) — ответьте, чтобы продолжить</string>
+    <string name="chat_video">Сгенерированное видео</string>
+    <string name="chat_video_tap_to_play">MP4 · Нажмите для воспроизведения</string>
+    <string name="chat_video_open_external">Открыть видео</string>
+    <string name="chat_share_video">Поделиться видео</string>
+    <string name="chat_system_preset_video_director">Шаблон: Видеорежиссёр</string>
     <string name="chat_mcp_invalid_url">URL конечной точки MCP должен начинаться с http:// или https://</string>
     <string name="chat_system_prompt_title">Системный промпт</string>
     <string name="chat_system_prompt_hint">Инструкции в начале этого диалога (оставьте пустым, если не нужно)</string>

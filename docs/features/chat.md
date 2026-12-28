@@ -26,7 +26,7 @@ Connecting verifies the endpoint by fetching its model list before opening the c
 
 ## System prompts
 
-Set a default system prompt on the connection profile for instructions that apply to every new session on that endpoint, or override it for the active session from the top-bar **System prompt** button (`Apply to chat`, `Save to profile`, `Use profile default`, `Clear`) and the `/system` slash command. When a system prompt is active, Haven prepends a `system` message (or protocol-equivalent system instruction) to outgoing requests and tints the top-bar icon.
+Set a default system prompt on the connection profile for instructions that apply to every new session on that endpoint, or override it for the active session from the top-bar **System prompt** button (`Apply to chat`, `Save to profile`, `Use profile default`, `Clear`, plus the one-tap **Preset: Video Director** template) and the `/system` slash command (`/system preset director`). When a system prompt is active, Haven prepends a `system` message (or protocol-equivalent system instruction) to outgoing requests and tints the top-bar icon.
 
 ## Reasoning effort and live thinking
 
@@ -70,7 +70,7 @@ Open **MCP tool servers** (the top-bar cable icon or `/mcp`) to attach tool serv
   - `run_in_uml` (enable the **Linux guest** chip or **Lazy discovery**) executes shell and Python/C scripts inside a real arm64 User-Mode Linux kernel (`libvmlinux.so`) on an ephemeral Copy-On-Write ext4 overlay (`persistent: false` by default) with an isolated scratch `/host` directory. `network` defaults to `"offline"` (air-gapped kernel with no NIC), or can be set to `"egress_consent"` (outbound proxy traffic confined strictly to Haven's `EgressGateProxy` with per-host approval) or `"online"` (`passt --no-map-gw`, keeping host `127.0.0.1` unreachable).
   - `run_in_proot` accepts `sandbox: true` (private per-job `/tmp` and stripped `/sdcard`, Shizuku, OCI, `/system`, and custom binds) plus `network: "offline"` or `"egress_consent"` (`--net-policy=lockdown;strict_loopback`) for fast cooperative guest tooling.
 - **External MCP servers** attach any streamable-HTTP (`http://` or `https://`) MCP 2025-06-18 server with an optional Bearer token (including remote services such as ComfyUI reachable over a saved SSH local port forward).
-- **Inline MCP tool images and tool-round budget:** when an MCP tool returns `{ "type": "image", "data": "<base64>", "mimeType": "..." }` (or an image-blob resource), Haven attaches the image directly to the assistant bubble and keeps raw base64 out of follow-up LLM context. Each user turn allows up to 20 tool-call rounds; if a turn uses its full budget, Haven runs one final tool-less summary completion and displays a `Tool budget used (20/20 rounds)` indicator on the bubble.
+- **Inline MCP tool images, videos, and tool-round budget:** when an MCP tool returns `{ "type": "image", "data": "<base64>", "mimeType": "..." }` or a `video/*` binary resource (`{ "type": "resource", "resource": { "mimeType": "video/mp4", "blob": "<base64>" } }`), Haven attaches the image or playable MP4 video card directly to the assistant bubble (with poster thumbnail, inline playback, external viewer button, and long-press **Share video**) while keeping raw base64 out of follow-up LLM context. Each user turn allows up to 20 tool-call rounds; if a turn uses its full budget, Haven runs one final tool-less summary completion and displays a `Tool budget used (20/20 rounds)` indicator on the bubble.
 
 ## Vision and clipboard
 

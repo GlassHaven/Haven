@@ -12406,6 +12406,106 @@
      }
     },
     {
+     "name": "chat_video",
+     "en": "Generated video",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "فيديو مُولَّد",
+      "bn": "তৈরি করা ভিডিও",
+      "de": "Erzeugtes Video",
+      "es": "Vídeo generado",
+      "fr": "Vidéo générée",
+      "hi": "जनरेट किया गया वीडियो",
+      "ja": "生成された動画",
+      "ko": "생성된 동영상",
+      "pt": "Vídeo gerado",
+      "ru": "Сгенерированное видео",
+      "sr": "Генерисани видео",
+      "zh": "生成的视频"
+     }
+    },
+    {
+     "name": "chat_video_tap_to_play",
+     "en": "MP4 · Tap to play",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "MP4 · انقر للتشغيل",
+      "bn": "MP4 · চালাতে ট্যাপ করুন",
+      "de": "MP4 · Zum Abspielen tippen",
+      "es": "MP4 · Toca para reproducir",
+      "fr": "MP4 · Appuyez pour lire",
+      "hi": "MP4 · चलाने के लिए टैप करें",
+      "ja": "MP4 · タップして再生",
+      "ko": "MP4 · 탭하여 재생",
+      "pt": "MP4 · Toque para reproduzir",
+      "ru": "MP4 · Нажмите для воспроизведения",
+      "sr": "MP4 · Додирните за пуштање",
+      "zh": "MP4 · 点击播放"
+     }
+    },
+    {
+     "name": "chat_video_open_external",
+     "en": "Open video",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "فتح الفيديو",
+      "bn": "ভিডিও খুলুন",
+      "de": "Video öffnen",
+      "es": "Abrir vídeo",
+      "fr": "Ouvrir la vidéo",
+      "hi": "वीडियो खोलें",
+      "ja": "動画を開く",
+      "ko": "동영상 열기",
+      "pt": "Abrir vídeo",
+      "ru": "Открыть видео",
+      "sr": "Отвори видео",
+      "zh": "打开视频"
+     }
+    },
+    {
+     "name": "chat_share_video",
+     "en": "Share video",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "مشاركة الفيديو",
+      "bn": "ভিডিও শেয়ার করুন",
+      "de": "Video teilen",
+      "es": "Compartir vídeo",
+      "fr": "Partager la vidéo",
+      "hi": "वीडियो साझा करें",
+      "ja": "動画を共有",
+      "ko": "동영상 공유",
+      "pt": "Compartilhar vídeo",
+      "ru": "Поделиться видео",
+      "sr": "Подели видео",
+      "zh": "分享视频"
+     }
+    },
+    {
+     "name": "chat_system_preset_video_director",
+     "en": "Preset: Video Director",
+     "comment": "",
+     "args": [],
+     "t": {
+      "ar": "إعداد مسبق: مخرج فيديو",
+      "bn": "প্রিসেট: ভিডিও ডিরেক্টর",
+      "de": "Vorlage: Video-Regisseur",
+      "es": "Preajuste: Director de vídeo",
+      "fr": "Préréglage : Réalisateur vidéo",
+      "hi": "प्रीसेट: वीडियो डायरेक्टर",
+      "ja": "プリセット: 映像ディレクター",
+      "ko": "프리셋: 비디오 디렉터",
+      "pt": "Predefinição: Diretor de vídeo",
+      "ru": "Шаблон: Видеорежиссёр",
+      "sr": "Шаблон: Видео режисер",
+      "zh": "预设：视频导演"
+     }
+    },
+    {
      "name": "chat_mcp_invalid_url",
      "en": "MCP endpoint URL must start with http:// or https://",
      "comment": "",

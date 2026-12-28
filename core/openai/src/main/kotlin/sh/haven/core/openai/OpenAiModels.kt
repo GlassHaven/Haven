@@ -32,6 +32,17 @@ data class ChatImage(
 )
 
 /**
+ * One inline video clip returned by an MCP tool (e.g. "video/mp4"),
+ * rendered as a playable video card on the assistant chat bubble.
+ */
+data class ChatVideo(
+    val mimeType: String,
+    /** Raw base64 (no data: prefix). */
+    val base64: String,
+    val uri: String? = null,
+)
+
+/**
  * Tool schema advertised to the model during chat completions (#807).
  * [inputSchemaJson] is a JSON Schema object string (`{"type":"object",...}`).
  */

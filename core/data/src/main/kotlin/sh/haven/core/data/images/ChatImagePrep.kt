@@ -161,6 +161,67 @@ object ChatImagePrep {
         runCatching { toShareUri(file) }.getOrNull()
     }
 
+    /**
+     * Materialize an inline base64 chat video (`video/mp4` or `video/webm`) into
+     * `cacheDir/chat/` (which is covered by Haven's FileProvider) for inline
+     * `VideoView` playback and external sharing. Reuses an existing non-empty file
+     * for the same [cacheKey].
+     */
+    suspend fun decodeVideoToCache(
+        context: Context,
+        base64: String,
+        mimeType: String,
+        cacheKey: String,
+    ): File? = withContext(Dispatchers.IO) {
+        val ext = when {
+            mimeType.contains("webm", ignoreCase = true) -> "webm"
+            mimeType.contains("quicktime", ignoreCase = true) || mimeType.contains("mov", ignoreCase = true) -> "mov"
+            else -> "mp4"
+        }
+        val safeKey = cacheKey.filter { it.isLetterOrDigit() || it == '_' || it == '-' }.ifEmpty { "clip" }
+        val dir = File(context.cacheDir, "chat").apply { mkdirs() }
+        val file = File(dir, "chat_vid_$safeKey.$ext")
+        if (file.isFile && file.length() > 0L) return@withContext file
+        val bytes = runCatching { Base64.decode(base64, Base64.DEFAULT) }.getOrNull()
+            ?: return@withContext null
+        if (bytes.isEmpty()) return@withContext null
+        val tmp = File(dir, "chat_vid_$safeKey.$ext.tmp")
+        val ok = runCatching {
+            tmp.writeBytes(bytes)
+            tmp.renameTo(file) || run {
+                file.writeBytes(bytes)
+                tmp.delete()
+                true
+            }
+        }.getOrDefault(false)
+        if (ok && file.isFile) file else null
+    }
+
+    /** Extract a representative poster thumbnail from [videoFile] using [android.media.MediaMetadataRetriever]. */
+    suspend fun extractVideoPoster(videoFile: File, maxDim: Int = 640): Bitmap? = withContext(Dispatchers.IO) {
+        val retriever = android.media.MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(videoFile.absolutePath)
+            val raw = retriever.getFrameAtTime(200_000L, android.media.MediaMetadataRetriever.OPTION_CLOSEST_SYNC)
+                ?: retriever.getFrameAtTime(0L)
+                ?: return@withContext null
+            scaleDown(raw, maxDim)
+        } catch (_: Throwable) {
+            null
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }
+
+    /** Build a `content://` share URI for [file] under `cacheDir/chat/`. */
+    fun toFileProviderUri(context: Context, file: File): Uri? = runCatching {
+        androidx.core.content.FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.fileprovider",
+            file,
+        )
+    }.getOrNull()
+
     private fun scaleDown(bitmap: Bitmap, maxDim: Int): Bitmap {
         val longest = maxOf(bitmap.width, bitmap.height)
         if (longest <= maxDim) return bitmap

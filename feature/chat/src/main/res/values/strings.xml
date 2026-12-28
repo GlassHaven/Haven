@@ -42,6 +42,11 @@
     <string name="chat_mcp_add">Add server</string>
     <string name="chat_mcp_calling_tool">Running MCP tool: %1$s</string>
     <string name="chat_tool_budget_exhausted">Tool budget used (%1$d/%2$d rounds) — reply to continue</string>
+    <string name="chat_video">Generated video</string>
+    <string name="chat_video_tap_to_play">MP4 · Tap to play</string>
+    <string name="chat_video_open_external">Open video</string>
+    <string name="chat_share_video">Share video</string>
+    <string name="chat_system_preset_video_director">Preset: Video Director</string>
     <string name="chat_mcp_invalid_url">MCP endpoint URL must start with http:// or https://</string>
     <string name="chat_system_prompt_title">System prompt</string>
     <string name="chat_system_prompt_hint">Instructions prepended to this conversation (leave blank for none)</string>

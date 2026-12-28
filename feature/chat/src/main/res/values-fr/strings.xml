@@ -42,6 +42,11 @@
     <string name="chat_mcp_add">Ajouter un serveur</string>
     <string name="chat_mcp_calling_tool">Exécution de l\'outil MCP : %1$s</string>
     <string name="chat_tool_budget_exhausted">Budget d\'outils atteint (%1$d/%2$d tours) — répondez pour continuer</string>
+    <string name="chat_video">Vidéo générée</string>
+    <string name="chat_video_tap_to_play">MP4 · Appuyez pour lire</string>
+    <string name="chat_video_open_external">Ouvrir la vidéo</string>
+    <string name="chat_share_video">Partager la vidéo</string>
+    <string name="chat_system_preset_video_director">Préréglage : Réalisateur vidéo</string>
     <string name="chat_mcp_invalid_url">L\'URL du point d\'accès MCP doit commencer par http:// ou https://</string>
     <string name="chat_system_prompt_title">Invite système</string>
     <string name="chat_system_prompt_hint">Instructions ajoutées au début de cette conversation (laisser vide pour aucune)</string>

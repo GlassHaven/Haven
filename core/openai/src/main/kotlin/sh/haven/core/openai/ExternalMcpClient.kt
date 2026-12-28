@@ -23,6 +23,7 @@ data class McpToolResult(
     val content: String,
     val isError: Boolean = false,
     val images: List<ChatImage> = emptyList(),
+    val videos: List<ChatVideo> = emptyList(),
 )
 
 /**
@@ -85,6 +86,7 @@ class ExternalMcpClient(
         val isError = result.optBoolean("isError", false)
         val contentArr = result.optJSONArray("content")
         val extractedImages = mutableListOf<ChatImage>()
+        val extractedVideos = mutableListOf<ChatVideo>()
         val rendered = when {
             contentArr != null && contentArr.length() > 0 -> {
                 val textParts = buildList {
@@ -99,12 +101,23 @@ class ExternalMcpClient(
                                     extractedImages += ChatImage(mimeType = mime, base64 = data)
                                 }
                             }
+                            "video" -> {
+                                val data = optTextField(block, "data").trim()
+                                val mime = optTextField(block, "mimeType").trim().ifEmpty { "video/mp4" }
+                                if (data.isNotEmpty()) {
+                                    extractedVideos += ChatVideo(mimeType = mime, base64 = data)
+                                }
+                            }
                             "resource" -> {
                                 val res = block.optJSONObject("resource")
                                 val resMime = optTextField(res, "mimeType").trim()
                                 val resBlob = optTextField(res, "blob").trim()
+                                val resUri = optTextField(res, "uri").trim().takeIf { it.isNotEmpty() }
                                 if (resBlob.isNotEmpty() && resMime.startsWith("image/", ignoreCase = true)) {
                                     extractedImages += ChatImage(mimeType = resMime, base64 = resBlob)
+                                    optTextField(res, "text").takeIf { it.isNotEmpty() }?.let { add(it) }
+                                } else if (resBlob.isNotEmpty() && resMime.startsWith("video/", ignoreCase = true)) {
+                                    extractedVideos += ChatVideo(mimeType = resMime, base64 = resBlob, uri = resUri)
                                     optTextField(res, "text").takeIf { it.isNotEmpty() }?.let { add(it) }
                                 } else {
                                     add(optTextField(res, "text").ifEmpty { block.toString() })
@@ -114,8 +127,10 @@ class ExternalMcpClient(
                         }
                     }
                 }
-                if (textParts.isEmpty() && extractedImages.isNotEmpty()) {
+                if (textParts.isEmpty() && extractedImages.isNotEmpty() && extractedVideos.isEmpty()) {
                     "[Returned ${extractedImages.size} inline image(s)]"
+                } else if (textParts.isEmpty() && extractedVideos.isNotEmpty()) {
+                    "[Returned ${extractedVideos.size} inline video(s)]"
                 } else {
                     textParts.joinToString("\n")
                 }
@@ -123,7 +138,7 @@ class ExternalMcpClient(
             result.has("structuredContent") -> result.opt("structuredContent")?.toString().orEmpty()
             else -> result.toString()
         }
-        McpToolResult(content = rendered, isError = isError, images = extractedImages)
+        McpToolResult(content = rendered, isError = isError, images = extractedImages, videos = extractedVideos)
     }
 
     private fun ensureSession() {

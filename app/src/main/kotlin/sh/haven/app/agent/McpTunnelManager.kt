@@ -20,7 +20,9 @@ import sh.haven.core.ssh.ConnectionConfig
 import sh.haven.core.ssh.HostKeyResult
 import sh.haven.core.ssh.HostKeyVerifier
 import sh.haven.core.ssh.SessionManager
-import sh.haven.core.ssh.SshClient
+import sh.haven.core.ssh.SshConnection
+import sh.haven.core.ssh.SshConnectionFactory
+import sh.haven.core.ssh.SshCryptoPolicy
 import sh.haven.core.ssh.SshSessionManager
 import sh.haven.core.fido.FidoAuthenticator
 import javax.inject.Inject
@@ -90,6 +92,13 @@ class McpTunnelManager @Inject constructor(
     private var job: Job? = null
     @Volatile private var sessionId: String? = null
     @Volatile private var currentPort: Int = 0
+
+    internal var clientFactory: (ConnectionConfig) -> SshConnection = { cfg ->
+        SshConnectionFactory.create(cfg).apply {
+            fidoAuthenticator = this@McpTunnelManager.fidoAuthenticator
+            hardwareKeySigner = this@McpTunnelManager.keystoreSshKeySigner
+        }
+    }
 
     /**
      * Establish (or re-establish) the reverse tunnel forwarding
@@ -357,9 +366,9 @@ class McpTunnelManager @Inject constructor(
         sessionId = null
     }
 
-    private enum class Outcome { ESTABLISHED, RETRY, FATAL }
+    internal enum class Outcome { ESTABLISHED, RETRY, FATAL }
 
-    private suspend fun establish(mcpPort: Int): Outcome {
+    internal suspend fun establish(mcpPort: Int): Outcome {
         val profileId = preferencesRepository.mcpTunnelEndpointProfileId.first()
         if (profileId.isNullOrBlank()) {
             Log.i(TAG, "No MCP tunnel endpoint configured — endpoint is on-device only")
@@ -411,7 +420,7 @@ class McpTunnelManager @Inject constructor(
             port = profile.port,
             username = profile.username,
             authMethod = auth,
-            sshOptions = ConnectionConfig.parseSshOptions(profile.sshOptions),
+            sshOptions = SshCryptoPolicy.effectiveOptions(profile.sshOptions, preferencesRepository),
             addressFamily = ConnectionConfig.AddressFamily.valueOf(profile.addressFamilyEnum.name),
             bindAddress = profile.bindAddress,
             // Unlimited self-healing: a headless tunnel that holds the MCP
@@ -423,10 +432,7 @@ class McpTunnelManager @Inject constructor(
             ),
         )
 
-        val client = SshClient().apply {
-            fidoAuthenticator = this@McpTunnelManager.fidoAuthenticator
-            hardwareKeySigner = this@McpTunnelManager.keystoreSshKeySigner
-        }
+        val client = clientFactory(config)
         val sid = sshSessionManager.registerSession(
             profileId = profile.id,
             label = "MCP tunnel: ${profile.label}",

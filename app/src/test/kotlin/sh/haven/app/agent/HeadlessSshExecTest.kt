@@ -52,6 +52,7 @@ class HeadlessSshExecTest {
         },
         hostKeyVerifier: HostKeyVerifier = mockk(),
         client: SshClient = mockk(relaxed = true),
+        preferencesRepository: sh.haven.core.data.preferences.UserPreferencesRepository? = null,
     ): HeadlessSshExec = HeadlessSshExec(
         connectionRepository = connectionRepository,
         sshSessionManager = sshSessionManager,
@@ -61,6 +62,7 @@ class HeadlessSshExecTest {
         hostRediscovery = mockk(relaxed = true) {
             coEvery { rediscover(any()) } returns null
         },
+        preferencesRepository = preferencesRepository,
     ).apply { clientFactory = { client } }
 
     private fun expectMcpError(contains: String, block: suspend () -> Unit) {
@@ -272,5 +274,72 @@ class HeadlessSshExecTest {
             keyRepo,
         )
         assertTrue(passwordOnly is sh.haven.core.ssh.ConnectionConfig.AuthMethod.Password)
+    }
+
+    @Test
+    fun `headless connect merges global RequirePqKex and RefuseRsa defaults`() = runBlocking {
+        val cfgSlot = io.mockk.slot<sh.haven.core.ssh.ConnectionConfig>()
+        val client = mockk<SshClient>(relaxed = true) {
+            coEvery {
+                connect(capture(cfgSlot), any(), any(), any(), any(), any(), any(), any(), any())
+            } returns mockk<KnownHostEntry>()
+            coEvery { execCommand("uptime", 5_000) } returns ExecResult(0, "up", "")
+        }
+        val repo = mockk<ConnectionRepository> { coEvery { getById("p1") } returns sshProfile }
+        val verifier = mockk<HostKeyVerifier> {
+            coEvery { verify(any()) } returns HostKeyResult.Trusted
+            coEvery { trustedHostCaKeys() } returns emptyList()
+        }
+        val prefs = mockk<sh.haven.core.data.preferences.UserPreferencesRepository>(relaxed = true) {
+            every { sshRequirePqKex } returns kotlinx.coroutines.flow.flowOf(true)
+            every { sshRefuseRsa } returns kotlinx.coroutines.flow.flowOf(true)
+        }
+        val exec = newExec(
+            connectionRepository = repo,
+            hostKeyVerifier = verifier,
+            client = client,
+            preferencesRepository = prefs,
+        )
+
+        val outcome = exec.run("p1", "uptime", 5_000)
+
+        assertFalse(outcome.reusedLiveConnection)
+        assertEquals("yes", cfgSlot.captured.sshOptions["HavenRequirePqKex"])
+        assertEquals("yes", cfgSlot.captured.sshOptions["HavenRefuseRsa"])
+    }
+
+    @Test
+    fun `headless connect preserves explicit per-profile overrides when global defaults are enabled`() = runBlocking {
+        val cfgSlot = io.mockk.slot<sh.haven.core.ssh.ConnectionConfig>()
+        val client = mockk<SshClient>(relaxed = true) {
+            coEvery {
+                connect(capture(cfgSlot), any(), any(), any(), any(), any(), any(), any(), any())
+            } returns mockk<KnownHostEntry>()
+            coEvery { execCommand("uptime", 5_000) } returns ExecResult(0, "up", "")
+        }
+        val profileWithOverride = sshProfile.copy(
+            sshOptions = "HavenRequirePqKex no\nServerAliveInterval 20",
+        )
+        val repo = mockk<ConnectionRepository> { coEvery { getById("p1") } returns profileWithOverride }
+        val verifier = mockk<HostKeyVerifier> {
+            coEvery { verify(any()) } returns HostKeyResult.Trusted
+            coEvery { trustedHostCaKeys() } returns emptyList()
+        }
+        val prefs = mockk<sh.haven.core.data.preferences.UserPreferencesRepository>(relaxed = true) {
+            every { sshRequirePqKex } returns kotlinx.coroutines.flow.flowOf(true)
+            every { sshRefuseRsa } returns kotlinx.coroutines.flow.flowOf(true)
+        }
+        val exec = newExec(
+            connectionRepository = repo,
+            hostKeyVerifier = verifier,
+            client = client,
+            preferencesRepository = prefs,
+        )
+
+        exec.run("p1", "uptime", 5_000)
+
+        assertEquals("no", cfgSlot.captured.sshOptions["HavenRequirePqKex"])
+        assertEquals("yes", cfgSlot.captured.sshOptions["HavenRefuseRsa"])
+        assertEquals("20", cfgSlot.captured.sshOptions["ServerAliveInterval"])
     }
 }

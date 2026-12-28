@@ -1,10 +1,15 @@
 package sh.haven.core.ssh
 
+import io.mockk.every
+import io.mockk.mockk
+import kotlinx.coroutines.flow.flowOf
+import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import sh.haven.core.data.preferences.UserPreferencesRepository
 import java.io.ByteArrayOutputStream
 import java.io.DataOutputStream
 import java.math.BigInteger
@@ -96,6 +101,36 @@ class SshCryptoAuditAndPolicyTest {
         val cleared = SshCryptoPolicy.setRefuseRsaInOptions(rewritten, false)
         assertFalse(SshCryptoPolicy.isRefuseRsaFromText(cleared))
         assertEquals("ServerAliveInterval 15", cleared)
+    }
+
+    @Test
+    fun `SshCryptoPolicy effectiveOptions merges UserPreferencesRepository defaults and tolerates null or empty flows`() = runBlocking {
+        assertEquals(
+            mapOf("ServerAliveInterval" to "15"),
+            SshCryptoPolicy.effectiveOptions("ServerAliveInterval 15", preferencesRepository = null),
+        )
+
+        val relaxedPrefs = mockk<UserPreferencesRepository>(relaxed = true)
+        assertEquals(
+            mapOf("ServerAliveInterval" to "15"),
+            SshCryptoPolicy.effectiveOptions("ServerAliveInterval 15", relaxedPrefs),
+        )
+
+        val strictPrefs = mockk<UserPreferencesRepository>(relaxed = true) {
+            every { sshRefuseRsa } returns flowOf(true)
+            every { sshRequirePqKex } returns flowOf(true)
+        }
+        val mergedBlank = SshCryptoPolicy.effectiveOptions("", strictPrefs)
+        assertEquals("yes", mergedBlank[SshCryptoPolicy.DIRECTIVE_REFUSE_RSA])
+        assertEquals("yes", mergedBlank[SshCryptoPolicy.DIRECTIVE_REQUIRE_PQ_KEX])
+
+        val mergedOverride = SshCryptoPolicy.effectiveOptions(
+            "HavenRequirePqKex no\nServerAliveInterval 20",
+            strictPrefs,
+        )
+        assertEquals("no", mergedOverride[SshCryptoPolicy.DIRECTIVE_REQUIRE_PQ_KEX])
+        assertEquals("yes", mergedOverride[SshCryptoPolicy.DIRECTIVE_REFUSE_RSA])
+        assertEquals("20", mergedOverride["ServerAliveInterval"])
     }
 
     @Test

@@ -2442,4 +2442,165 @@ class ConnectionsViewModelSessionTest {
             seenProfile?.let { sh.haven.core.ssh.sshEngineFromOptionsText(it.sshOptions) },
         )
     }
+
+    @Test
+    fun `deployKey merges global RequirePqKex and RefuseRsa and profile sshOptions`() = runTest {
+        every { preferencesRepository.sshRequirePqKex } returns flowOf(true)
+        every { preferencesRepository.sshRefuseRsa } returns flowOf(true)
+        val deployKeyEntity = SshKey(
+            id = "k-deploy",
+            label = "deploy",
+            keyType = "ssh-ed25519",
+            privateKeyBytes = ByteArray(0),
+            publicKeyOpenSsh = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITest user@host",
+            fingerprintSha256 = "SHA256:test",
+        )
+        coEvery { sshKeyRepository.getById("k-deploy") } returns deployKeyEntity
+        val profile = ConnectionProfile(
+            id = "deploy-1",
+            label = "server",
+            host = "10.0.0.5",
+            username = "u",
+            connectionType = "SSH",
+            authMethods = "PASSWORD",
+            sshPassword = "pw",
+            sshOptions = "ServerAliveInterval 25",
+        )
+        val done = java.util.concurrent.CountDownLatch(1)
+        val cfgSlot = slot<ConnectionConfig>()
+        val mockClient = mockk<sh.haven.core.ssh.SshConnection>(relaxed = true) {
+            coEvery {
+                connect(capture(cfgSlot), any(), any(), any(), any(), any(), any(), any(), any())
+            } returns null
+            coEvery { execCommand(any(), any()) } returns sh.haven.core.ssh.ExecResult(0, "", "")
+            every { disconnect() } answers { done.countDown() }
+        }
+        viewModel.clientFactory = { mockClient }
+
+        viewModel.deployKey(profile, "k-deploy", "pw")
+        val deadline = System.currentTimeMillis() + 5_000
+        while (done.count > 0 && System.currentTimeMillis() < deadline) {
+            testDispatcher.scheduler.advanceUntilIdle()
+            Thread.sleep(10)
+        }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue("Expected deployKey to call client.connect", cfgSlot.isCaptured)
+        assertEquals("yes", cfgSlot.captured.sshOptions["HavenRequirePqKex"])
+        assertEquals("yes", cfgSlot.captured.sshOptions["HavenRefuseRsa"])
+        assertEquals("25", cfgSlot.captured.sshOptions["ServerAliveInterval"])
+    }
+
+    @Test
+    fun `deployKey honours explicit per-profile HavenRequirePqKex no override`() = runTest {
+        every { preferencesRepository.sshRequirePqKex } returns flowOf(true)
+        every { preferencesRepository.sshRefuseRsa } returns flowOf(true)
+        val deployKeyEntity = SshKey(
+            id = "k-deploy-2",
+            label = "deploy2",
+            keyType = "ssh-ed25519",
+            privateKeyBytes = ByteArray(0),
+            publicKeyOpenSsh = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAITest2 user@host",
+            fingerprintSha256 = "SHA256:test2",
+        )
+        coEvery { sshKeyRepository.getById("k-deploy-2") } returns deployKeyEntity
+        val profile = ConnectionProfile(
+            id = "deploy-2",
+            label = "server2",
+            host = "10.0.0.6",
+            username = "u",
+            connectionType = "SSH",
+            authMethods = "PASSWORD",
+            sshPassword = "pw",
+            sshOptions = "HavenRequirePqKex no",
+        )
+        val done = java.util.concurrent.CountDownLatch(1)
+        val cfgSlot = slot<ConnectionConfig>()
+        val mockClient = mockk<sh.haven.core.ssh.SshConnection>(relaxed = true) {
+            coEvery {
+                connect(capture(cfgSlot), any(), any(), any(), any(), any(), any(), any(), any())
+            } returns null
+            coEvery { execCommand(any(), any()) } returns sh.haven.core.ssh.ExecResult(0, "", "")
+            every { disconnect() } answers { done.countDown() }
+        }
+        viewModel.clientFactory = { mockClient }
+
+        viewModel.deployKey(profile, "k-deploy-2", "pw")
+        val deadline = System.currentTimeMillis() + 5_000
+        while (done.count > 0 && System.currentTimeMillis() < deadline) {
+            testDispatcher.scheduler.advanceUntilIdle()
+            Thread.sleep(10)
+        }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue("Expected deployKey to call client.connect", cfgSlot.isCaptured)
+        assertEquals("no", cfgSlot.captured.sshOptions["HavenRequirePqKex"])
+        assertEquals("yes", cfgSlot.captured.sshOptions["HavenRefuseRsa"])
+    }
+
+    @Test
+    fun `maybeAutoDeployKey passes merged global and profile sshOptions on probe and deploy connects`() = runTest {
+        every { preferencesRepository.sshRequirePqKex } returns flowOf(true)
+        every { preferencesRepository.sshRefuseRsa } returns flowOf(true)
+        val localKey = SshKey(
+            id = "k-auto",
+            label = "auto",
+            keyType = "ssh-ed25519",
+            privateKeyBytes = byteArrayOf(1, 2, 3),
+            publicKeyOpenSsh = "ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIAuto user@host",
+            fingerprintSha256 = "SHA256:auto",
+            enabledForAuth = true,
+        )
+        every { sshKeyRepository.observeAll() } returns flowOf(listOf(localKey))
+        coEvery { sshKeyRepository.getById("k-auto") } returns localKey
+        coEvery { sshKeyRepository.getCertificateBytes("k-auto") } returns null
+        coEvery { sshKeyRepository.fetchKeyMaterial("k-auto") } returns
+            KeyMaterial.Available(byteArrayOf(1, 2, 3))
+        coEvery { sshKeyRepository.getAllDecryptedDetailed() } returns
+            DecryptedKeys(keys = listOf(localKey), declined = emptyList())
+
+        val localProfile = ConnectionProfile(
+            id = "local-vm",
+            label = "vm",
+            host = "127.0.0.1",
+            username = "u",
+            connectionType = "SSH",
+            sshOptions = "ServerAliveInterval 10",
+        )
+
+        val seenConfigs = java.util.concurrent.CopyOnWriteArrayList<ConnectionConfig>()
+        val disconnects = java.util.concurrent.CountDownLatch(2)
+        viewModel.clientFactory = { _ ->
+            val callIndex = seenConfigs.size
+            mockk<sh.haven.core.ssh.SshConnection>(relaxed = true) {
+                coEvery {
+                    connect(any(), any(), any(), any(), any(), any(), any(), any(), any())
+                } coAnswers {
+                    val cfg = firstArg<ConnectionConfig>()
+                    seenConfigs += cfg
+                    if (callIndex == 0) {
+                        throw com.jcraft.jsch.JSchException("Auth fail")
+                    }
+                    null
+                }
+                coEvery { execCommand(any(), any()) } returns sh.haven.core.ssh.ExecResult(0, "", "")
+                every { disconnect() } answers { disconnects.countDown() }
+            }
+        }
+
+        viewModel.maybeAutoDeployKey(localProfile, "pw")
+        val deadline = System.currentTimeMillis() + 5_000
+        while (disconnects.count > 0 && System.currentTimeMillis() < deadline) {
+            testDispatcher.scheduler.advanceUntilIdle()
+            Thread.sleep(10)
+        }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertEquals("Expected probe connect followed by deploy connect", 2, seenConfigs.size)
+        for ((idx, cfg) in seenConfigs.withIndex()) {
+            assertEquals("connect[$idx] HavenRequirePqKex", "yes", cfg.sshOptions["HavenRequirePqKex"])
+            assertEquals("connect[$idx] HavenRefuseRsa", "yes", cfg.sshOptions["HavenRefuseRsa"])
+            assertEquals("connect[$idx] ServerAliveInterval", "10", cfg.sshOptions["ServerAliveInterval"])
+        }
+    }
 }

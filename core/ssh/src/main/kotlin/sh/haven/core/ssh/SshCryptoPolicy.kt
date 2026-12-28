@@ -1,5 +1,9 @@
 package sh.haven.core.ssh
 
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.flow.firstOrNull
+import sh.haven.core.data.preferences.UserPreferencesRepository
+
 /**
  * Opt-in strict SSH cryptographic directives carried inside `sshOptions`
  * (zero Room DB schema changes; mirrors [LegacyHostKeyFallback] and
@@ -62,6 +66,38 @@ object SshCryptoPolicy {
             merged[DIRECTIVE_REQUIRE_PQ_KEX] = "yes"
         }
         return merged
+    }
+
+    /**
+     * Parses [rawOptions] and merges global Settings defaults (`sshRefuseRsa`,
+     * `sshRequirePqKex`) from [preferencesRepository], preserving any explicit
+     * per-profile `HavenRefuseRsa` / `HavenRequirePqKex` directives.
+     */
+    suspend fun effectiveOptions(
+        rawOptions: String?,
+        preferencesRepository: UserPreferencesRepository?,
+    ): Map<String, String> {
+        val parsed = ConnectionConfig.parseSshOptions(rawOptions)
+        if (preferencesRepository == null) return parsed
+        val globalRefuseRsa = try {
+            preferencesRepository.sshRefuseRsa.firstOrNull() ?: false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            false
+        }
+        val globalRequirePq = try {
+            preferencesRepository.sshRequirePqKex.firstOrNull() ?: false
+        } catch (e: CancellationException) {
+            throw e
+        } catch (_: Throwable) {
+            false
+        }
+        return withGlobalDefaults(
+            options = parsed,
+            globalRefuseRsa = globalRefuseRsa,
+            globalRequirePqKex = globalRequirePq,
+        )
     }
 
     fun setRefuseRsaInOptions(options: String, enabled: Boolean): String =

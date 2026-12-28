@@ -60,6 +60,7 @@ class HeadlessSshExec @Inject constructor(
     // #777: honour SOCKS/HTTP proxy and tunnel routing on headless exec too;
     // default null keeps existing unit-test constructors unchanged.
     private val tunnelResolver: sh.haven.core.tunnel.TunnelResolver? = null,
+    private val preferencesRepository: sh.haven.core.data.preferences.UserPreferencesRepository? = null,
 ) {
     private val defaultClientFactory: () -> sh.haven.core.ssh.SshConnection = {
         SshClient().apply {
@@ -109,7 +110,10 @@ class HeadlessSshExec @Inject constructor(
             port = profile.port,
             username = profile.username,
             authMethod = auth,
-            sshOptions = ConnectionConfig.parseSshOptions(profile.sshOptions),
+            sshOptions = sh.haven.core.ssh.SshCryptoPolicy.effectiveOptions(
+                profile.sshOptions,
+                preferencesRepository,
+            ),
             addressFamily = ConnectionConfig.AddressFamily.valueOf(profile.addressFamilyEnum.name),
             bindAddress = profile.bindAddress,
             reconnectPolicy = ConnectionConfig.ReconnectPolicy(autoReconnect = false),

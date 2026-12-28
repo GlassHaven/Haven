@@ -562,16 +562,8 @@ class ConnectionsViewModel @Inject constructor(
     val defaultAddressFamily: StateFlow<String> = preferencesRepository.defaultAddressFamily
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "AUTO")
 
-    internal suspend fun effectiveSshOptions(rawOptions: String?): Map<String, String> {
-        val parsed = ConnectionConfig.parseSshOptions(rawOptions)
-        val globalRefuseRsa = runCatching { preferencesRepository.sshRefuseRsa.first() }.getOrDefault(false)
-        val globalRequirePq = runCatching { preferencesRepository.sshRequirePqKex.first() }.getOrDefault(false)
-        return sh.haven.core.ssh.SshCryptoPolicy.withGlobalDefaults(
-            options = parsed,
-            globalRefuseRsa = globalRefuseRsa,
-            globalRequirePqKex = globalRequirePq,
-        )
-    }
+    internal suspend fun effectiveSshOptions(rawOptions: String?): Map<String, String> =
+        sh.haven.core.ssh.SshCryptoPolicy.effectiveOptions(rawOptions, preferencesRepository)
 
     val batteryPromptDismissed: StateFlow<Boolean> = preferencesRepository.batteryPromptDismissed
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), true) // default true to avoid flash
@@ -7557,27 +7549,10 @@ class ConnectionsViewModel @Inject constructor(
     }
 
     /**
-     * A fresh [SshClient] with this ViewModel's hardware-ceremony wiring
-     * pre-attached: the FIDO2 authenticator and the security-chip signer.
-     * Any connect whose auth comes from [resolveAuthMethods] /
-     * [resolveAuthMethod] can fold either credential in, and SshClient
-     * throws at assembly time when its collaborator is missing — an
-     * unwired client turned "deploy a key" into an IllegalStateException
-     * the moment the pool held a chip key. All construction sites in this
-     * class go through here (a few legacy ones wire the full ceremony by
-     * hand — connectSsh and connectSshSilent — see #732, deploy-key).
-     */
-    private fun newSshClient(): SshClient = SshClient().apply {
-        fidoAuthenticator = this@ConnectionsViewModel.fidoAuthenticator
-        hardwareKeySigner = keystoreSshKeySigner
-        openKeychainClients = OpenKeychainClientFactory.from(appContext)
-    }
-
-    /**
      * Auto-deploy the first SSH key to a localhost/VM profile after a successful
      * password-based connect. Only fires if keys exist and haven't been deployed yet.
      */
-    private fun maybeAutoDeployKey(profile: ConnectionProfile, password: String) {
+    internal fun maybeAutoDeployKey(profile: ConnectionProfile, password: String) {
         val isLocalVm = profile.host in listOf("localhost", "127.0.0.1") ||
             profile.host == localVmStatus.value.directIp
         if (!isLocalVm) return
@@ -7589,7 +7564,12 @@ class ConnectionsViewModel @Inject constructor(
             // Check if key is already deployed by trying key auth
             // (security-chip keys can be in the pool resolveAuthMethod builds,
             // so the signer must be wired before connect).
-            val testClient = newSshClient()
+            val engineProfile = resolveEffectiveEngineProfile(profile)
+            val testClient = clientFactory(engineProfile).apply {
+                fidoAuthenticator = this@ConnectionsViewModel.fidoAuthenticator
+                hardwareKeySigner = keystoreSshKeySigner
+                openKeychainClients = OpenKeychainClientFactory.from(appContext)
+            }
             try {
                 val keyAuth = resolveAuthMethod(profile, "")
                 if (keyAuth is ConnectionConfig.AuthMethod.Password) return@launch // no keys to deploy
@@ -7598,6 +7578,9 @@ class ConnectionsViewModel @Inject constructor(
                     port = profile.port,
                     username = profile.username,
                     authMethod = keyAuth,
+                    sshOptions = effectiveSshOptions(engineProfile.sshOptions),
+                    addressFamily = profile.addressFamilyForSsh,
+                    bindAddress = profile.bindAddress,
                 )
                 withContext(Dispatchers.IO) {
                     val proxy = tunnelResolver.havenProxy(profile)
@@ -7612,13 +7595,20 @@ class ConnectionsViewModel @Inject constructor(
 
             // Key auth failed — deploy the first key
             val key = keys.first()
-            val deployClient = newSshClient()
+            val deployClient = clientFactory(profile).apply {
+                fidoAuthenticator = this@ConnectionsViewModel.fidoAuthenticator
+                hardwareKeySigner = keystoreSshKeySigner
+                openKeychainClients = OpenKeychainClientFactory.from(appContext)
+            }
             try {
                 val config = ConnectionConfig(
                     host = profile.host,
                     port = profile.port,
                     username = profile.username,
                     authMethod = ConnectionConfig.AuthMethod.Password(password),
+                    sshOptions = effectiveSshOptions(profile.sshOptions),
+                    addressFamily = profile.addressFamilyForSsh,
+                    bindAddress = profile.bindAddress,
                 )
                 withContext(Dispatchers.IO) {
                     val proxy = tunnelResolver.havenProxy(profile)
@@ -7658,7 +7648,7 @@ class ConnectionsViewModel @Inject constructor(
             // resolveAuthMethods can fold a security-chip key (or a pinned
             // FIDO key) into the chain — the factory wires both ceremonies.
             val engineProfile = resolveEffectiveEngineProfile(profile)
-            val client = SshConnectionFactory.create(sshEngineFromOptionsText(engineProfile.sshOptions)).apply {
+            val client = clientFactory(engineProfile).apply {
                 fidoAuthenticator = this@ConnectionsViewModel.fidoAuthenticator
                 hardwareKeySigner = keystoreSshKeySigner
                 openKeychainClients = OpenKeychainClientFactory.from(appContext)
@@ -7682,6 +7672,9 @@ class ConnectionsViewModel @Inject constructor(
                     port = profile.port,
                     username = profile.username,
                     authMethod = resolveAuthMethods(profile, password),
+                    sshOptions = effectiveSshOptions(engineProfile.sshOptions),
+                    addressFamily = profile.addressFamilyForSsh,
+                    bindAddress = profile.bindAddress,
                 )
                 val proxy = withContext(Dispatchers.IO) {
                     resolveDeployProxy(profile, password) { autoCreated ->

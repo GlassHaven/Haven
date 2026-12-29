@@ -1,6 +1,12 @@
 --- a/ext/ZeroTierOne/node/Topology.cpp
 +++ b/ext/ZeroTierOne/node/Topology.cpp
-@@ -44,10 +44,6 @@
+@@ -13,0 +14,5 @@
++/*
++ * Modified by Haven for the Android userspace ZeroTier tunnel.
++ * See core/zerotier/libzt.patch for the complete change set.
++ */
++
+@@ -44,10 +49,6 @@
  	}
  
 -	World defaultPlanet;
@@ -15,34 +21,40 @@
  
 --- a/src/NodeService.hpp
 +++ b/src/NodeService.hpp
-@@ -31,4 +31,5 @@
+@@ -13,0 +14,5 @@
++/*
++ * Modified by Haven for the Android userspace ZeroTier tunnel.
++ * See core/zerotier/libzt.patch for the complete change set.
++ */
++
+@@ -31,4 +36,5 @@
  #include "version.h"
  
 +#include <atomic>
  #include <string>
  #include <vector>
-@@ -154,5 +155,5 @@
+@@ -154,5 +160,5 @@
      Node* _node;
  
 -    uint64_t _nodeId;
 +    std::atomic<uint64_t> _nodeId;
      unsigned int _primaryPort;
      unsigned int _secondaryPort;
-@@ -240,5 +241,5 @@
+@@ -240,5 +246,5 @@
      Mutex _run_m;
      // Set to false to force service to stop
 -    volatile bool _run;
 +    std::atomic<bool> _run;
      /** Lock to control access to termination reason */
      Mutex _termReason_m;
-@@ -268,5 +269,5 @@
+@@ -268,5 +274,5 @@
  
      /** Whether the node has successfully come online */
 -    bool _nodeIsOnline;
 +    std::atomic<bool> _nodeIsOnline;
  
      /** Whether we allow the NodeService to generate events for the user */
-@@ -417,4 +418,5 @@
+@@ -417,4 +423,5 @@
  
      /** Return whether the NodeService is running */
 +    void prepareStart() { _run = true; }
@@ -50,19 +62,25 @@
  
 --- a/src/NodeService.cpp
 +++ b/src/NodeService.cpp
-@@ -213,5 +213,4 @@
+@@ -13,0 +14,5 @@
++/*
++ * Modified by Haven for the Android userspace ZeroTier tunnel.
++ * See core/zerotier/libzt.patch for the complete change set.
++ */
++
+@@ -213,5 +218,4 @@
  NodeService::ReasonForTermination NodeService::run()
  {
 -    _run = true;
      try {
          // Create home path (if necessary)
-@@ -252,4 +251,5 @@
+@@ -252,4 +256,5 @@
              cb.pathLookupFunction = SnodePathLookupFunction;
              _node = new Node(this, (void*)0, &cb, OSUtils::now());
 +            _nodeId = _node->address();
          }
  
-@@ -553,15 +553,5 @@
+@@ -553,15 +558,5 @@
      _run = false;
      _run_m.unlock();
 -    _nodeId = 0x0;
@@ -79,7 +97,7 @@
 +    // The worker still owns the identity, caches and home path until join.
      _phy.whack();
  }
-@@ -1248,6 +1238,6 @@
+@@ -1248,6 +1243,6 @@
          return false;
      }
 -    auto netState = n->second;
@@ -88,7 +106,7 @@
 +    return state.config.assignedAddressCount > 0 && state.tap && state.tap->addressesReady();
  }
  
-@@ -1486,5 +1476,5 @@
+@@ -1486,5 +1481,5 @@
          return 0x0;
      }
 -    return _node ? _node->address() : 0x0;
@@ -97,7 +115,13 @@
  
 --- a/src/VirtualTap.hpp
 +++ b/src/VirtualTap.hpp
-@@ -94,4 +94,6 @@
+@@ -13,0 +14,5 @@
++/*
++ * Modified by Haven for the Android userspace ZeroTier tunnel.
++ * See core/zerotier/libzt.patch for the complete change set.
++ */
++
+@@ -94,4 +99,6 @@
      bool hasIpv6Addr();
  
 +    bool addressesReady() const;
@@ -106,7 +130,13 @@
       * Adds an address to the user-space stack interface associated with
 --- a/src/VirtualTap.cpp
 +++ b/src/VirtualTap.cpp
-@@ -154,4 +154,20 @@
+@@ -13,0 +14,5 @@
++/*
++ * Modified by Haven for the Android userspace ZeroTier tunnel.
++ * See core/zerotier/libzt.patch for the complete change set.
++ */
++
+@@ -154,4 +159,20 @@
  }
  
 +// A managed IPv6 address is initially tentative. Returning it before lwIP
@@ -129,7 +159,13 @@
  {
 --- a/src/Controls.cpp
 +++ b/src/Controls.cpp
-@@ -560,4 +560,9 @@
+@@ -13,0 +14,5 @@
++/*
++ * Modified by Haven for the Android userspace ZeroTier tunnel.
++ * See core/zerotier/libzt.patch for the complete change set.
++ */
++
+@@ -560,4 +565,9 @@
  }
  
 +// Haven serializes node lifetimes. Never reuse the singleton until its
@@ -139,7 +175,7 @@
 +
  int zts_node_start()
  {
-@@ -589,6 +594,12 @@
+@@ -589,6 +599,12 @@
      // TODO: Check success
  #else
 -    pthread_t service_thread;
@@ -154,7 +190,7 @@
 +    joinable = true;
  #endif
  #if defined(__linux__)
-@@ -622,10 +632,12 @@
+@@ -622,10 +637,12 @@
  int zts_node_stop()
  {
 -    ACQUIRE_SERVICE(ZTS_ERR_SERVICE);
@@ -175,7 +211,13 @@
  }
 --- a/include/ZeroTierSockets.h
 +++ b/include/ZeroTierSockets.h
-@@ -198,5 +198,5 @@
+@@ -13,0 +14,5 @@
++/*
++ * Modified by Haven for the Android userspace ZeroTier tunnel.
++ * See core/zerotier/libzt.patch for the complete change set.
++ */
++
+@@ -198,5 +203,5 @@
   * Error variable set after each `zts_*` socket call. Provides additional error context.
   */
 -extern int zts_errno;
@@ -184,7 +226,13 @@
  typedef enum {
 --- a/src/Sockets.cpp
 +++ b/src/Sockets.cpp
-@@ -29,5 +29,5 @@
+@@ -13,0 +14,5 @@
++/*
++ * Modified by Haven for the Android userspace ZeroTier tunnel.
++ * See core/zerotier/libzt.patch for the complete change set.
++ */
++
+@@ -29,5 +34,5 @@
  #endif
  
 -int zts_errno;
@@ -193,7 +241,13 @@
  namespace ZeroTier {
 --- a/ext/lwip/src/api/sockets.c
 +++ b/ext/lwip/src/api/sockets.c
-@@ -40,5 +40,5 @@
+@@ -39,0 +40,5 @@
++/*
++ * Modified by Haven for the Android userspace ZeroTier tunnel.
++ * See core/zerotier/libzt.patch for the complete change set.
++ */
++
+@@ -40,5 +45,5 @@
  #include "lwip/opt.h"
  
 -extern int zts_errno;

@@ -183,6 +183,7 @@ Output: `app/build/outputs/apk/debug/haven-*-debug.apk`
 | [ConnectBot termlib](https://github.com/connectbot/connectbot) | Terminal emulator | Apache-2.0 |
 | [reticulum-kt](https://github.com/GlassOnTin/reticulum-kt) | Reticulum mesh network transport (Kotlin) | MPL-2.0 |
 | [rnsh-kt](https://github.com/GlassOnTin/rnsh-kt) | Reticulum remote shell client (Kotlin) | AGPL-3.0 |
+| [ZeroTier/libzt](https://github.com/zerotier/libzt) | Per-connection ZeroTier mesh tunnel with pinned ZeroTierOne and lwIP sources | Apache-2.0 after the pinned BSL 1.1 change dates; BSD/MIT notices bundled |
 | [FFmpeg](https://ffmpeg.org) | Media conversion and streaming | LGPL-2.1 / GPL-2.0 |
 | [PRoot](https://proot-me.github.io) | Local Linux shell (userspace chroot) | GPL-2.0 |
 | [Linux UML](https://user-mode-linux.sourceforge.net) | Linux Guest kernel (real kernel as an app process) | GPL-2.0 |

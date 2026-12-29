@@ -8,9 +8,9 @@ The last decade convinced us that "desktop" and "files" are local nouns. The nex
 
 ## Identity
 
-The strongest identity Haven has is: **the open-source, privacy-first mobile workspace.** Haven is the only active GPL-licensed terminal app with modern Compose UI, hardware key support, a local Linux environment, a unified cloud file browser, a real media toolchain, and a native GPU-accelerated Wayland desktop — in one APK, no accounts, no telemetry.
+The strongest identity Haven has is: **the open-source, privacy-first mobile workspace.** Haven is the only active AGPL-licensed terminal app with modern Compose UI, hardware key support, a local Linux environment, a unified cloud file browser, a real media toolchain, and a native GPU-accelerated Wayland desktop — in one APK, no accounts, no telemetry.
 
-The GPL/privacy audience chooses Haven *because* it's open source. Every security choice — encrypted credentials, biometric lock, TOFU host keys, FIDO2 support, local storage only — reinforces this identity. That is the moat and the brand.
+The AGPL/privacy audience chooses Haven *because* it's open source. Every security choice — encrypted credentials, biometric lock, TOFU host keys, FIDO2 support, local storage only — reinforces this identity. That is the moat and the brand.
 
 ## The four primitives
 
@@ -299,7 +299,7 @@ A tight scope is how a small project stays coherent. Haven deliberately does not
 - **Reimplement comms protocols as native connection types** — IRC, Matrix, XMPP and friends belong in PRoot (a `weechat`/`irssi` shell), not as first-party clients. The build-vs-delegate rule decides it: a protocol earns a native type only when native-ness *brokers a boundary the runtime can't* — credentials and message bodies kept on-device under Haven's keystore and consent/MCP surface, a brokered device cap, transport reach. Embedded email clears that bar; IRC does not — PRoot `weechat` is the same security posture minus a year of persistent-socket, `specialUse` FGS, and SASL code — so the right work is making *IRC-in-PRoot* pleasant (a one-tap install-and-autojoin snippet), not building a chat UI. The community itself lives **off-app**: a user-owned Matrix room or similar, with GitHub remaining the single source of truth for issues and development, and community links landing via PR to the README (or a `COMMUNITY.md`). This boundary came out of the community-channel request, #249.
 - **Optimise for tablets/desktops first** — get the phone-in-one-hand experience right before chasing form factors.
 - **Ship an AI assistant** — Haven provides the substrate agents run on. It ships no model, no API, no assistant persona, and no default endpoint; the chat screen is a client the user points at their own endpoints (OpenAI-compatible, Ollama, Anthropic, Gemini), and the model choice is stored config, not a bundled service. The user brings the agent.
-- **Bundle, advertise, or name any specific vendor's agent CLI** — no "Install Claude Code" button, no vendor onboarding flow, no Anthropic/OpenAI/Google branding or endorsements anywhere in the app, the docs, or the README. Protocol names in the chat-screen endpoint picker are configuration options, not endorsements. Haven is a generic Linux environment plus a generic MCP endpoint; what you point at it is your private choice and none of the app's business. Corporate neutrality is part of the GPL/privacy identity and is non-negotiable.
+- **Bundle, advertise, or name any specific vendor's agent CLI** — no "Install Claude Code" button, no vendor onboarding flow, no Anthropic/OpenAI/Google branding or endorsements anywhere in the app, the docs, or the README. Protocol names in the chat-screen endpoint picker are configuration options, not endorsements. Haven is a generic Linux environment plus a generic MCP endpoint; what you point at it is your private choice and none of the app's business. Corporate neutrality is part of the AGPL/privacy identity and is non-negotiable.
 
 ## Architectural direction
 

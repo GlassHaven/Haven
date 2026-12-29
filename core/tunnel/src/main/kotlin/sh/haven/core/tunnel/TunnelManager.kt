@@ -87,6 +87,7 @@ internal fun underlayTunnelIdOf(config: TunnelConfig): String? = when (config.ty
  *  - [TunnelConfigType.TAILSCALE] → [TailscaleTunnel] (tsnet, same .so).
  *  - [TunnelConfigType.ANYCONNECT] → [AnyConnectTunnel] (ocbridge: Cisco
  *    AnyConnect / ocserv over CSTP into a gVisor netstack, same .so).
+ *  - [TunnelConfigType.ZEROTIER] → [ZeroTierTunnel] (native ZeroTier overlay).
  *
  * Tailscale needs a per-config writable state directory for node keys +
  * cert cache. Created under `<filesDir>/tailscale-<configId>/` the first
@@ -120,7 +121,7 @@ class TunnelManager @Inject constructor(
     /** True when at least one standalone tunnel or port-forward rule holds a live tunnel (#792). */
     val hasStandaloneDependents: Boolean get() = _hasStandaloneDependents
 
-    /** Observe saved standalone tunnels (WireGuard, Tailscale, OpenVPN, AnyConnect, NetBird) (#835). */
+    /** Observe saved standalone tunnels (WireGuard, Tailscale, ZeroTier, OpenVPN, AnyConnect, NetBird) (#835). */
     fun observeStandaloneConfigs(): kotlinx.coroutines.flow.Flow<List<TunnelConfig>> =
         tunnelConfigRepository.observeStandalone()
 
@@ -442,7 +443,7 @@ class TunnelManager @Inject constructor(
      * Acquire an already-live inbound-capable tunnel (`listenTcp` + `localAddress`)
      * for MCP hosting, preferring [preferredConfigId] when specified and live,
      * and otherwise selecting the first live inbound-capable tunnel (`WIREGUARD`,
-     * `TAILSCALE`, `NETBIRD`, `YGGDRASIL`, `OPENVPN`, `ANYCONNECT`, or test fake).
+     * `TAILSCALE`, `ZEROTIER`, `NETBIRD`, `YGGDRASIL`, `OPENVPN`, `ANYCONNECT`, or test fake).
      */
     suspend fun acquireInboundTunnel(
         profileId: String,

@@ -16,7 +16,7 @@ Haven also provides a resizable Saved Connections home-screen widget (with optio
 
 **Per-app WireGuard and Tailscale tunnels** — each profile can route its connection through its own userspace tunnel, with no system VPN slot taken, so other apps keep using the direct network.
 
-**ZeroTier with a custom Planet** — in **Settings → Tunnels**, add **ZeroTier**, enter the 16-digit hexadecimal network ID and choose a trusted binary `planet` file (up to 4096 bytes, not a Moon or JSON). The Planet selects the roots; the network ID selects the network. Connect, authorize the reported 10-digit node ID on your controller if required, then reconnect. Choose this tunnel on the connection and use the peer's ZeroTier IPv4 or IPv6 address. Hostnames are not sent to Android DNS. A failed join does not switch to a direct connection or to public roots.
+**ZeroTier with a custom Planet** — in **Settings → Tunnels**, add **ZeroTier**, enter the 16-digit hexadecimal network ID and choose a trusted binary `planet` file (up to 4096 bytes, not a Moon or JSON). The Planet selects the roots; the network ID selects the network. Connect, authorize the reported 10-digit node ID on your controller if required, then reconnect. Choose this tunnel on the connection and use the peer's ZeroTier IPv4 or IPv6 address; SOCKS5 domain requests are rejected because ZeroTier does not resolve hostnames. Hostnames are not sent to Android DNS. A failed join does not switch to a direct connection or to public roots.
 
 Multiple connections can share the same ZeroTier tunnel. Disconnect it before starting a different ZeroTier configuration. Haven backups carry the network ID and Planet, not the node's private identity: authorize a new device separately.
 

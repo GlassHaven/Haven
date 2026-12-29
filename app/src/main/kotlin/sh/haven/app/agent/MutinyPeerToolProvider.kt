@@ -26,7 +26,7 @@ internal class MutinyPeerToolProvider(
 
     override fun tools(): Map<String, ToolHandler> = toolMapOf(
         "pair_mutiny_peer" to ToolHandler(
-            description = "Pair Haven with a desktop Mutiny terminal (`mutiny --http-bind <ip>:<port>`) over any Haven userspace tunnel (WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN, AnyConnect — zero Android VpnService needed when `tunnelId` is supplied) or an SSH local forward (`http://127.0.0.1:8730/mcp`). When `token` is omitted, sends an unauthenticated `initialize` handshake (65 s timeout) that raises Mutiny's inline Pairing Bar on the desktop and stores the minted `mty_...` bearer token Tink-encrypted at rest.",
+            description = "Pair Haven with a desktop Mutiny terminal (`mutiny --http-bind <ip>:<port>`) over any Haven userspace tunnel (WireGuard, Tailscale, ZeroTier, NetBird, Yggdrasil, OpenVPN, AnyConnect — zero Android VpnService needed when `tunnelId` is supplied) or an SSH local forward (`http://127.0.0.1:8730/mcp`). When `token` is omitted, sends an unauthenticated `initialize` handshake (65 s timeout) that raises Mutiny's inline Pairing Bar on the desktop and stores the minted `mty_...` bearer token Tink-encrypted at rest.",
             inputSchema = objectSchema {
                 string("label", "Human-readable peer label (e.g. \"Workstation\" or \"Studio\").", required = true)
                 string("url", "Mutiny HTTP MCP URL (e.g. \"http://100.64.0.10:8730/mcp\" or \"http://[200:...]:8730/mcp\").", required = true)

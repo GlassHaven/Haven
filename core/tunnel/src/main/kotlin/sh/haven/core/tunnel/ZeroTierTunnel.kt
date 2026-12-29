@@ -90,7 +90,7 @@ internal class ZeroTierTunnel(private val node: ZeroTierNode) : ProcessBoundTunn
                     it.soTimeout = 10_000
                     val input = it.getInputStream()
                     val output = it.getOutputStream()
-                    serveSocks5Connect(it, input, output, { host, port -> Connection(node.dial(host, port, 30_000)) }) { remote ->
+                    serveSocks5Connect(it, input, output, { host, port -> Connection(node.dial(host, port, 30_000)) }, allowDomainNames = false, bridge = { remote ->
                         synchronized(clients) {
                             if (server.isClosed) return@serveSocks5Connect
                             workers.execute {
@@ -104,7 +104,7 @@ internal class ZeroTierTunnel(private val node: ZeroTierNode) : ProcessBoundTunn
                             }
                         }
                         remote.inputStream.copyTo(output)
-                    }
+                    })
                 }
             } catch (_: IOException) {
                 // A disconnected client or failed tunnel affects this relay only.

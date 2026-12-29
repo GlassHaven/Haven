@@ -18,15 +18,21 @@ internal class ZeroTierRuntime(
     private val now: () -> Long = System::nanoTime,
     private val sleep: (Long) -> Unit = Thread::sleep,
 ) {
-    private var active = false
+    private enum class Lifecycle { IDLE, STARTING, ACTIVE, STOP_PENDING }
+
+    private var lifecycle = Lifecycle.IDLE
 
     @Synchronized
     fun open(home: File, network: Long, planet: ByteArray): ZeroTierNode {
-        if (active) throw IOException("Disconnect the active ZeroTier tunnel before using another configuration")
+        // A failed stop must complete before another native service can start.
+        if (lifecycle == Lifecycle.STOP_PENDING) stop()
+        if (lifecycle != Lifecycle.IDLE) {
+            throw IOException("Disconnect the active ZeroTier tunnel before using another configuration")
+        }
         if (!home.isDirectory && !home.mkdirs()) throw IOException("Cannot create ZeroTier identity directory")
-        api.start(home.absolutePath, planet)
-        active = true
+        lifecycle = Lifecycle.STARTING
         try {
+            api.start(home.absolutePath, planet)
             val deadline = now() + 45_000_000_000L
             var joined = false
             while (true) {
@@ -40,7 +46,13 @@ internal class ZeroTierRuntime(
                 if (joined) {
                     when (val status = api.status(network)) {
                         -4, 0 -> Unit // no config yet, or requesting configuration
-                        1 -> api.address(network)?.let { return ZeroTierNode(this, api, network, it) }
+                        1 -> {
+                            val address = api.address(network)
+                            if (address != null) {
+                                lifecycle = Lifecycle.ACTIVE
+                                return ZeroTierNode(this, api, network, address)
+                            }
+                        }
                         2 -> throw IOException("Access denied: authorize $node on the network controller and reconnect")
                         3 -> throw IOException("ZeroTier network not found for $node; check the network ID and Planet")
                         4 -> throw IOException("$node could not open the network port")
@@ -62,17 +74,27 @@ internal class ZeroTierRuntime(
                 }
             }
         } catch (failure: Throwable) {
-            stop()
+            try {
+                stop()
+            } catch (cleanup: Throwable) {
+                failure.addSuppressed(cleanup)
+            }
             throw failure
         }
     }
 
     @Synchronized
     fun stop() {
+        if (lifecycle == Lifecycle.IDLE) return
         // The pinned bridge joins the service worker before we hand out the slot.
         // zts_node_free would permanently disable libzt for this process.
-        api.stop()
-        active = false
+        try {
+            api.stop()
+            lifecycle = Lifecycle.IDLE
+        } catch (failure: Throwable) {
+            lifecycle = Lifecycle.STOP_PENDING
+            throw failure
+        }
     }
 }
 
@@ -160,13 +182,26 @@ class ZeroTierNode internal constructor(
 
     override fun close() {
         val pending = synchronized(this) {
-            if (closed) return
-            closed = true
-            sockets.toList()
+            if (closed) emptyList() else {
+                closed = true
+                sockets.toList()
+            }
         }
+        var failure: Throwable? = null
         // close() waits for each outstanding poll. Do not hold the registry
         // monitor here: completion of an in-flight accept may need it.
-        pending.forEach { it.close() }
-        runtime.stop()
+        pending.forEach { socket ->
+            try {
+                socket.close()
+            } catch (error: Throwable) {
+                if (failure == null) failure = error else failure!!.addSuppressed(error)
+            }
+        }
+        try {
+            runtime.stop()
+        } catch (error: Throwable) {
+            if (failure == null) failure = error else failure!!.addSuppressed(error)
+        }
+        failure?.let { throw it }
     }
 }

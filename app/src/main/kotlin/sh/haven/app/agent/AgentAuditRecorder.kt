@@ -118,6 +118,8 @@ class AgentAuditRecorder @Inject constructor(
 private val SECRET_KEY_PATTERNS = listOf(
     "password", "passwd", "secret", "token", "credential",
     "apikey", "api_key", "privatekey", "private_key", "passphrase",
+    // A Planet contains root identities and endpoints, so keep it out of audit rows.
+    "zerotierplanetbase64",
 )
 
 private fun isSecretKey(name: String): Boolean {

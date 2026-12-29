@@ -20,7 +20,7 @@ import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.Socket
 
-/** Supply ztPlanetBase64, ztNetworkId, ztPeerIp and ztEchoPort (TCP + UDP echo) via am instrument -e. */
+/** Supply ztPlanetBase64, ztNetworkId, ztPeerIp, ztTcpEchoPort and ztUdpEchoPort via am instrument -e. */
 @RunWith(AndroidJUnit4::class)
 class ZeroTierDeviceTunnelTest {
     @Test fun authorizedPlanetCarriesDirectTcpUdpAndSocks() {
@@ -30,7 +30,8 @@ class ZeroTierDeviceTunnelTest {
             args.getString("ztNetworkId").orEmpty(), args.getString("ztPlanetBase64").orEmpty(),
         ))
         val peer = requireNotNull(args.getString("ztPeerIp"))
-        val port = requireNotNull(args.getString("ztEchoPort")).toInt()
+        val tcpEchoPort = requireNotNull(args.getString("ztTcpEchoPort")).toInt()
+        val udpEchoPort = requireNotNull(args.getString("ztUdpEchoPort")).toInt()
         val context = InstrumentationRegistry.getInstrumentation().targetContext
         val factory = DefaultTunnelFactory(context, OkHttpClient(), TunnelAuthBroker(context), SystemVpnAddressProbe(context))
         val config = TunnelConfig(id = "device-zerotier", label = "Test", type = TunnelConfigType.ZEROTIER.name, configText = blob.encode())
@@ -39,7 +40,7 @@ class ZeroTierDeviceTunnelTest {
             assertTrue(!tunnel.localAddress().isNullOrEmpty())
             val bytes = "haven-zerotier".toByteArray()
             val buf = ByteArray(bytes.size)
-            val connection = tunnel.dial(peer, port, 5000)
+            val connection = tunnel.dial(peer, tcpEchoPort, 5000)
             try {
                 connection.setSoTimeoutMs(5000)
                 connection.outputStream.write(bytes)
@@ -49,10 +50,10 @@ class ZeroTierDeviceTunnelTest {
             val udp = checkNotNull(tunnel.listenUdp())
             try {
                 buf.fill(0)
-                udp.send(bytes, peer, port)
+                udp.send(bytes, peer, udpEchoPort)
                 val packet = checkNotNull(udp.receive(buf, 5000))
                 assertEquals(bytes.size, packet.length)
-                assertEquals(port, packet.srcPort)
+                assertEquals(udpEchoPort, packet.srcPort)
                 assertArrayEquals(bytes, buf)
             } finally { udp.close() }
             val address = checkNotNull(tunnel.socksAddress())
@@ -61,7 +62,7 @@ class ZeroTierDeviceTunnelTest {
             Socket(Proxy(Proxy.Type.SOCKS, address)).use {
                 buf.fill(0)
                 it.soTimeout = 5000
-                it.connect(InetSocketAddress.createUnresolved(peer, port), 5000)
+                it.connect(InetSocketAddress.createUnresolved(peer, tcpEchoPort), 5000)
                 it.getOutputStream().write(bytes)
                 DataInputStream(it.getInputStream()).readFully(buf)
                 assertArrayEquals(bytes, buf)

@@ -9,7 +9,7 @@ title: AI chat
   <img src="../hero-ai-chat.jpg" width="300" alt="Haven Chat running Muse Glimmer 1.5 30B over SSH and rendering a ComfyUI MCP poster inline" />
 </p>
 
-Chat with models you host yourself or access over an API: `llama-server`, Basalt, vLLM, Ollama, CLIProxyAPI, OpenRouter, or the Anthropic and Gemini APIs. Each endpoint is a regular connection profile, so it can route directly, over a saved SSH profile, through any in-app userspace tunnel (WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN, AnyConnect, Cloudflare Access, or `stunnel`), or via a SOCKS4/SOCKS5/HTTP proxy with port knocking and fwknop SPA.
+Chat with models you host yourself or access over an API: `llama-server`, Basalt, vLLM, Ollama, CLIProxyAPI, OpenRouter, or the Anthropic and Gemini APIs. Each endpoint is a regular connection profile, so it can route directly, over a saved SSH profile, through any in-app userspace tunnel (WireGuard, Tailscale, ZeroTier, NetBird, Yggdrasil, OpenVPN, AnyConnect, Cloudflare Access, or `stunnel`), or via a SOCKS4/SOCKS5/HTTP proxy with port knocking and fwknop SPA.
 
 ## Endpoints
 

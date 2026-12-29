@@ -45,4 +45,18 @@ class Socks5ConnectTest {
         }
         assertArrayEquals(byteArrayOf(5, 0, 5, 1, 0, 1, 0, 0, 0, 0, 0, 0), output.toByteArray())
     }
+
+    @Test fun domainNamesCanBeRejectedWithoutDialing() {
+        val input = ByteArrayInputStream(byteArrayOf(5, 1, 0, 5, 1, 0, 0, 3, 9) + "localhost".toByteArray() + byteArrayOf(0, 22))
+        val output = ByteArrayOutputStream()
+        var dialCalls = 0
+        Socket().use { client ->
+            serveSocks5Connect<TunneledConnection>(client, input, output, { _, _ ->
+                dialCalls++
+                error("Domain name must not be dialed")
+            }, bridge = { error("Unexpected relay") }, allowDomainNames = false)
+        }
+        assertEquals(0, dialCalls)
+        assertArrayEquals(byteArrayOf(5, 0, 5, 8, 0, 1, 0, 0, 0, 0, 0, 0), output.toByteArray())
+    }
 }

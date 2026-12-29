@@ -139,13 +139,14 @@
 +
  int zts_node_start()
  {
-@@ -589,6 +594,11 @@
+@@ -589,6 +594,12 @@
      // TODO: Check success
  #else
 -    pthread_t service_thread;
 -    if ((res = pthread_create(&service_thread, NULL, _runNodeService, (void*)NULL)) != 0) {}
 +    zts_service->prepareStart();
 +    if (pthread_create(&service_thread, NULL, _runNodeService, NULL) != 0) {
++        zts_lwip_driver_shutdown();
 +        delete zts_service;
 +        zts_service = NULL;
 +        return ZTS_ERR_SERVICE;

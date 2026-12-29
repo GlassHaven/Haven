@@ -48,6 +48,30 @@ class ZeroTierRuntimeTest {
         verify(exactly = 2) { api.stop() }
     }
 
+    @Test fun failedNodeCloseLeavesStopRetryableForTheNextOpen() {
+        var stops = 0
+        every { api.stop() } answers {
+            if (stops++ == 0) throw IOException("stop failed")
+        }
+        val first = open()
+        assertThrows(IOException::class.java) { first.close() }
+        open().use { node -> assertEquals("10.12.34.56", node.localAddress) }
+        verify(exactly = 3) { api.stop() }
+        verify(exactly = 2) { api.start(temp.root.absolutePath, planet) }
+    }
+
+    @Test fun failedStartCleansUpAndAllowsLaterOpen() {
+        var starts = 0
+        every { api.start(any(), any()) } answers {
+            if (starts++ == 0) throw IOException("start failed")
+        }
+        assertThrows(IOException::class.java) { open() }
+        verify(exactly = 1) { api.stop() }
+        open().use { node -> assertEquals("10.12.34.56", node.localAddress) }
+        verify(exactly = 2) { api.start(temp.root.absolutePath, planet) }
+        verify(exactly = 2) { api.stop() }
+    }
+
     @Test fun offlineAndUnassignedNodesHaveBoundedWaitAndDoNotPoisonReconnection() {
         every { api.online() } returns false
         assertThrows(SocketTimeoutException::class.java) { open() }

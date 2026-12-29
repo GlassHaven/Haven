@@ -101,9 +101,7 @@ import java.util.Locale
  * Referenced from [ConnectionsViewModel]'s profile edit flow via the
  * tunnel dropdown's "Manage tunnels..." link, and from Settings.
  *
- * WireGuard is the only backend wired at launch. Tailscale shares the
- * screen but its "Add" path is disabled until the tsnet bridge lands —
- * surfacing as a greyed option communicates the roadmap.
+ * Lists every configured tunnel backend from the shared tunnel configuration model.
  */
 @Composable
 fun TunnelsScreen(

@@ -7,12 +7,16 @@ import java.io.OutputStream
 import java.net.InetAddress
 import java.net.Socket
 
-/** Loopback SOCKS5 CONNECT only. Destination names are always passed to the tunnel, never resolved here. */
+/**
+ * Loopback SOCKS5 CONNECT only. Names are passed to the tunnel when allowed;
+ * this helper never resolves them or silently falls back to a direct socket.
+ */
 internal fun <T : TunneledConnection> serveSocks5Connect(
     client: Socket,
     input: InputStream,
     output: OutputStream,
     dial: (String, Int) -> T,
+    allowDomainNames: Boolean = true,
     bridge: (T) -> Unit,
 ) {
     val source = DataInputStream(input)
@@ -34,7 +38,10 @@ internal fun <T : TunneledConnection> serveSocks5Connect(
     if (version != 5 || command != 1) return reply(7)
     val host = when (type) {
         1 -> InetAddress.getByAddress(bytes(4)).hostAddress!!
-        3 -> String(bytes(source.readUnsignedByte()), Charsets.UTF_8)
+        3 -> {
+            if (!allowDomainNames) return reply(8)
+            String(bytes(source.readUnsignedByte()), Charsets.UTF_8)
+        }
         4 -> InetAddress.getByAddress(bytes(16)).hostAddress!!
         else -> return reply(8)
     }

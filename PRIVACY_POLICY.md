@@ -40,7 +40,7 @@ Haven does not use any third-party analytics, crash reporting, or advertising SD
 
 ## Open Source
 
-Haven is open source software licensed under the GNU General Public License v3.0. The source code is available at https://github.com/GlassHaven/Haven.
+Haven is open source software licensed under the GNU Affero General Public License v3.0. The source code is available at https://github.com/GlassHaven/Haven.
 
 If concerned, build it yourself, or ask an AI to build it for you.
 

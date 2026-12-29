@@ -707,4 +707,5 @@
     <string name="connections_pf_tls_raw_note">يعيد التوجيه مباشرة إلى الخادم الخلفي الثابت المكون على خادم stunnel البعيد (وضع RAW_TCP).</string>
     <string name="connections_field_openai_system_prompt">توجيه النظام (اختياري)</string>
     <string name="connections_field_openai_system_prompt_hint">تعليمات افتراضية تُضاف في بداية المحادثات الجديدة على هذه النقطة</string>
+    <string name="connections_new_zerotier">+ نفق ZeroTier جديد</string>
 </resources>

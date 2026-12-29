@@ -402,7 +402,7 @@
     <string name="app_desktop_routing_mode_socks5">사용자 지정 SOCKS5</string>
     <string name="app_desktop_routing_mode_http">사용자 지정 HTTP(S)</string>
     <string name="app_desktop_routing_tunnel_select">터널 선택…</string>
-    <string name="app_desktop_routing_no_tunnels">저장된 단독 터널이 없습니다. 설정 → 터널에서 WireGuard, Tailscale, OpenVPN 또는 AnyConnect 터널을 추가하세요.</string>
+    <string name="app_desktop_routing_no_tunnels">저장된 단독 터널이 없습니다. 설정 → 터널에서 터널을 추가하세요.</string>
     <string name="app_desktop_routing_proxy_label">프록시 URL</string>
     <string name="app_desktop_routing_no_proxy_label">우회 호스트 (NO_PROXY)</string>
     <string name="app_desktop_routing_proxychains_title">proxychains4로 감싸기</string>

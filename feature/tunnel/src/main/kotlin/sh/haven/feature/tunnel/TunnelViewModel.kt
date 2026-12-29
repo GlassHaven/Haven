@@ -26,6 +26,7 @@ import sh.haven.core.tunnel.AnyConnectSessionController
 import sh.haven.core.tunnel.CloudflareAccessTunnel
 import sh.haven.core.tunnel.StunnelClientAuthMode
 import sh.haven.core.tunnel.StunnelConfigBlob
+import sh.haven.core.tunnel.ZeroTierConfigBlob
 import sh.haven.core.tunnel.StunnelTrustMode
 import sh.haven.core.tunnel.StunnelTunnel
 import sh.haven.core.tunnel.StunnelUpstreamMode
@@ -464,6 +465,26 @@ class TunnelViewModel @Inject constructor(
     val message: StateFlow<String?> = _message.asStateFlow()
     fun dismissMessage() {
         _message.value = null
+    }
+
+    fun addZeroTierConfig(label: String, networkId: String, planetBytes: ByteArray) {
+        val blob = validateZeroTier(label, networkId, planetBytes) ?: return
+        save(label, TunnelConfigType.ZEROTIER, blob.encode())
+    }
+
+    fun updateZeroTierConfig(id: String, label: String, networkId: String, planetBytes: ByteArray) {
+        val blob = validateZeroTier(label, networkId, planetBytes) ?: return
+        update(id, label, blob.encode())
+    }
+
+    private fun validateZeroTier(label: String, networkId: String, planetBytes: ByteArray): ZeroTierConfigBlob? {
+        if (label.isBlank()) {
+            _error.value = "Label is required"
+            return null
+        }
+        return ZeroTierConfigBlob.create(networkId, planetBytes).also {
+            if (it == null) _error.value = "Invalid ZeroTier network ID or Planet file"
+        }
     }
 
     /**

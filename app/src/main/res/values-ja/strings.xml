@@ -392,7 +392,7 @@
     <string name="app_desktop_routing_mode_socks5">カスタム SOCKS5</string>
     <string name="app_desktop_routing_mode_http">カスタム HTTP(S)</string>
     <string name="app_desktop_routing_tunnel_select">トンネルを選択…</string>
-    <string name="app_desktop_routing_no_tunnels">保存済みのトンネルがありません。「設定 → トンネル」で WireGuard、Tailscale、OpenVPN、または AnyConnect トンネルを追加してください。</string>
+    <string name="app_desktop_routing_no_tunnels">保存済みのトンネルがありません。「設定 → トンネル」でトンネルを追加してください。</string>
     <string name="app_desktop_routing_proxy_label">プロキシ URL</string>
     <string name="app_desktop_routing_no_proxy_label">除外ホスト (NO_PROXY)</string>
     <string name="app_desktop_routing_proxychains_title">proxychains4 でラップする</string>

@@ -707,4 +707,5 @@
     <string name="connections_pf_tls_raw_note">Transfère directement vers le backend fixe configuré sur le serveur stunnel distant (mode RAW_TCP).</string>
     <string name="connections_field_openai_system_prompt">Invite système (facultatif)</string>
     <string name="connections_field_openai_system_prompt_hint">Instructions par défaut ajoutées au début des nouveaux chats sur ce point de terminaison</string>
+    <string name="connections_new_zerotier">+ Nouveau tunnel ZeroTier</string>
 </resources>

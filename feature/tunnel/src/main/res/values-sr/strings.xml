@@ -2,7 +2,7 @@
 <resources>
     <string name="tunnel_add">Додај тунел</string>
     <string name="tunnel_empty_title">Још увек није подешен ниједан тунел</string>
-    <string name="tunnel_empty_subtitle">Додаје WireGuard конфигурацију да се кроз њега рутирају поједини профили везе — није потребан VPN на нивоу система.</string>
+    <string name="tunnel_empty_subtitle">Додајте тунел за усмеравање појединачних профила везе — није потребан VPN на нивоу система.</string>
     <string name="tunnel_row_subtitle">%1$s · додат %2$s</string>
     <string name="tunnel_type_unknown">непознато</string>
     <string name="tunnel_cf_sign_in_again">Пријавите се поново</string>
@@ -147,5 +147,10 @@
     <string name="tunnel_stunnel_client_p12_none">Није увезен .p12 / .pfx фајл</string>
     <string name="tunnel_stunnel_client_p12_pass_label">PKCS#12 лозинка (опционо)</string>
     <string name="tunnel_stunnel_client_p12_too_large">Фајл сертификата прелази ограничење од 256 KiB</string>
+    <string name="tunnel_zerotier_help">Само изабране везе користе ZeroTier. Унесите ZeroTier IP адресу другог уређаја и по потреби одобрите чвор на контролеру.</string>
+    <string name="tunnel_zerotier_network_id_label">ID мреже (16 хексадецималних цифара)</string>
+    <string name="tunnel_zerotier_planet_pick">Изаберите датотеку Planet</string>
+    <string name="tunnel_zerotier_planet_selected">Изабрано: %1$s (%2$d бајтова)</string>
+    <string name="tunnel_zerotier_planet_error">Читање није успело. Изаберите бинарну датотеку Planet до 4096 бајтова.</string>
 </resources>
 

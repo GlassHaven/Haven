@@ -357,7 +357,7 @@
     <string name="settings_reverse_tunnel_subtitle_unset">غير مضبوط — نقطة النهاية قابلة للوصول على الجهاز فقط</string>
     <string name="settings_reverse_tunnel_none">بلا (على الجهاز فقط)</string>
     <string name="settings_mcp_wireguard_title">إتاحة عبر نفق Haven</string>
-    <string name="settings_mcp_wireguard_subtitle_on">مُفعّل — يمكن الوصول إليه عبر نفق WireGuard أو Tailscale أو NetBird أو Yggdrasil أو OpenVPN أو AnyConnect المحدد</string>
+    <string name="settings_mcp_wireguard_subtitle_on">مُفعّل — يمكن الوصول إليه عبر نفق Haven المحدد</string>
     <string name="settings_mcp_wireguard_subtitle_off">مُعطّل — فعّله لتقديم MCP عبر نفق Haven</string>
     <string name="settings_mcp_lan_title">الإتاحة عبر Wi-Fi/LAN</string>
     <string name="settings_mcp_lan_subtitle_on">مفعّل — قابل للوصول أيضًا عبر &lt;device-lan-ip&gt;:8730 على الشبكة المحلية</string>
@@ -678,7 +678,7 @@
     <string name="settings_agent_sign_biometric">بصمة الإصبع أو قفل الشاشة</string>
     <string name="settings_section_tunnels">الأنفاق</string>
     <string name="settings_manage_tunnels_title">إدارة الأنفاق</string>
-    <string name="settings_manage_tunnels_subtitle">تهيئة أنفاق WireGuard وTailscale وNetBird وOpenVPN وAnyConnect وYggdrasil وstunnel (TLS) والوكلاء المحليين</string>
+    <string name="settings_manage_tunnels_subtitle">تهيئة أنفاق WireGuard وZeroTier وTailscale وNetBird وOpenVPN وAnyConnect وYggdrasil وstunnel (TLS) والوكلاء المحليين</string>
     <string name="settings_proxy_bypass_title">قائمة استثناءات الوكيل</string>
     <string name="settings_proxy_bypass_subtitle_empty">لا توجد استثناءات — تمر حركة المرور عبر الوكيل أو النفق المحدد</string>
     <string name="settings_proxy_bypass_subtitle_count">تتصل %1$d قاعدة مباشرة</string>

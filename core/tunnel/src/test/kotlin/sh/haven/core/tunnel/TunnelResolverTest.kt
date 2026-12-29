@@ -38,6 +38,16 @@ class TunnelResolverTest {
     }
 
     @Test
+    fun zeroTierJoinFailureNeverReturnsTheDirectDialSentinel() = runTest {
+        val denied = java.io.IOException("ZeroTier access denied")
+        val manager = mockk<TunnelManager> { coEvery { acquire("zt", any()) } throws denied }
+        val resolver = TunnelResolver(manager)
+        val profile = profile(tunnelConfigId = "zt")
+        assertSame(denied, runCatching { resolver.dial(profile, "10.0.0.5", 22, 1000) }.exceptionOrNull())
+        assertSame(denied, runCatching { resolver.socksEndpoint(profile) }.exceptionOrNull())
+    }
+
+    @Test
     fun dialDelegatesToTunnelWhenConfigPresent() = runTest {
         val conn = stubConn()
         val tunnel = mockk<Tunnel> {

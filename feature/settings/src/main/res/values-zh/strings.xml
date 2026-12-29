@@ -356,7 +356,7 @@
     <string name="settings_reverse_tunnel_subtitle_unset">未设置——端点仅在设备本地可访问</string>
     <string name="settings_reverse_tunnel_none">无（仅设备本地）</string>
     <string name="settings_mcp_wireguard_title">在 Haven 隧道上公开</string>
-    <string name="settings_mcp_wireguard_subtitle_on">已启用 — 可通过所选 WireGuard、Tailscale、NetBird、Yggdrasil、OpenVPN 或 AnyConnect 隧道访问</string>
+    <string name="settings_mcp_wireguard_subtitle_on">已启用 — 可通过所选的 Haven 隧道访问</string>
     <string name="settings_mcp_wireguard_subtitle_off">已禁用 — 开启以通过 Haven 用户态隧道提供 MCP</string>
     <string name="settings_mcp_lan_title">在 Wi-Fi/LAN 上暴露</string>
     <string name="settings_mcp_lan_subtitle_on">已启用——也可通过本地网络的 &lt;device-lan-ip&gt;:8730 访问</string>
@@ -672,7 +672,7 @@ Haven 中已存储的每一个私钥都需要重新导入或生成。它们已�
     <string name="settings_agent_sign_biometric">指纹或屏幕锁定</string>
     <string name="settings_section_tunnels">隧道</string>
     <string name="settings_manage_tunnels_title">管理隧道</string>
-    <string name="settings_manage_tunnels_subtitle">配置 WireGuard、Tailscale、NetBird、OpenVPN、AnyConnect、Yggdrasil 和 stunnel (TLS) 隧道及本地代理</string>
+    <string name="settings_manage_tunnels_subtitle">配置 WireGuard、ZeroTier、Tailscale、NetBird、OpenVPN、AnyConnect、Yggdrasil 和 stunnel (TLS) 隧道及本地代理</string>
     <string name="settings_proxy_bypass_title">代理绕过列表</string>
     <string name="settings_proxy_bypass_subtitle_empty">无排除规则 — 流量通过已配置的代理或隧道转发</string>
     <string name="settings_proxy_bypass_subtitle_count">%1$d 条规则直连</string>

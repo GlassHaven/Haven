@@ -57,6 +57,7 @@ import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -71,6 +72,9 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import androidx.hilt.navigation.compose.hiltViewModel
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import sh.haven.core.data.db.entities.TunnelConfig
 import sh.haven.core.data.db.entities.TunnelConfigType
 import sh.haven.core.data.db.entities.typeEnum
@@ -85,6 +89,7 @@ import sh.haven.core.tunnel.TailscaleExitNode
 import sh.haven.core.tunnel.UnderlayNetworkPreference
 import sh.haven.core.tunnel.WireguardUnderlayConfig
 import sh.haven.core.tunnel.YggdrasilConfigBlob
+import sh.haven.core.tunnel.ZeroTierConfigBlob
 import sh.haven.core.tunnel.TunnelForwardProtocol
 import sh.haven.core.tunnel.TunnelPortForwardRule
 import java.text.SimpleDateFormat
@@ -96,9 +101,7 @@ import java.util.Locale
  * Referenced from [ConnectionsViewModel]'s profile edit flow via the
  * tunnel dropdown's "Manage tunnels..." link, and from Settings.
  *
- * WireGuard is the only backend wired at launch. Tailscale shares the
- * screen but its "Add" path is disabled until the tsnet bridge lands —
- * surfacing as a greyed option communicates the roadmap.
+ * Lists every configured tunnel backend from the shared tunnel configuration model.
  */
 @Composable
 fun TunnelsScreen(
@@ -350,6 +353,10 @@ fun TunnelsScreen(
                 viewModel.resetStunnelProbe()
                 showAddDialog = false
             },
+            onSubmitZeroTier = { label, networkId, planetBytes ->
+                viewModel.addZeroTierConfig(label, networkId, planetBytes)
+                showAddDialog = false
+            },
         )
     } else {
         editTarget?.let { existing ->
@@ -397,6 +404,10 @@ fun TunnelsScreen(
                 onSubmitStunnel = { label, form ->
                     viewModel.updateStunnelConfig(existing.id, label, form)
                     viewModel.resetStunnelProbe()
+                    editTarget = null; pendingEditId = null
+                },
+                onSubmitZeroTier = { label, networkId, planetBytes ->
+                    viewModel.updateZeroTierConfig(existing.id, label, networkId, planetBytes)
                     editTarget = null; pendingEditId = null
                 },
             )
@@ -817,6 +828,7 @@ private fun AddTunnelDialog(
     onSubmitOpenVpn: (label: String, ovpnConfigText: String, username: String, password: String) -> Unit,
     onSubmitAnyConnect: (label: String, form: AnyConnectForm) -> Unit,
     onSubmitStunnel: (label: String, form: StunnelForm) -> Unit = { _, _ -> },
+    onSubmitZeroTier: (label: String, networkId: String, planetBytes: ByteArray) -> Unit,
 ) {
     var type by remember { mutableStateOf(initialType) }
     var typeExpanded by remember { mutableStateOf(false) }
@@ -940,7 +952,41 @@ private fun AddTunnelDialog(
             ),
         )
     }
+    val existingZeroTier = remember(existing?.id, existing?.configText) {
+        existing?.takeIf { it.typeEnum == TunnelConfigType.ZEROTIER }?.let { ZeroTierConfigBlob.parse(it.configText) }
+    }
+    var zeroTierNetworkId by remember(existing?.id) { mutableStateOf(existingZeroTier?.networkId.orEmpty()) }
+    var zeroTierPlanetBytes by remember(existing?.id) { mutableStateOf(existingZeroTier?.planetBytes ?: ByteArray(0)) }
+    var zeroTierPlanetName by remember(existing?.id) { mutableStateOf("planet") }
+    var planetLoading by remember { mutableStateOf(false) }
+    var planetError by remember { mutableStateOf(false) }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
+    val zeroTierPlanetLauncher = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { uri ->
+        if (uri == null) return@rememberLauncherForActivityResult
+        planetLoading = true
+        planetError = false
+        // Clear the old selection before reading, so a failed replacement can never
+        // silently save the previous Planet with a newly entered network ID.
+        zeroTierPlanetBytes = ByteArray(0)
+        scope.launch {
+            val bytes = withContext(Dispatchers.IO) {
+                try {
+                    context.contentResolver.openInputStream(uri)?.use { ZeroTierConfigBlob.readPlanet(it) }
+                } catch (_: java.io.IOException) {
+                    null
+                } catch (_: SecurityException) {
+                    null
+                }
+            }
+            planetLoading = false
+            planetError = bytes == null
+            if (bytes != null) {
+                zeroTierPlanetBytes = bytes
+                zeroTierPlanetName = uri.lastPathSegment?.substringAfterLast('/')?.ifBlank { "planet" } ?: "planet"
+            }
+        }
+    }
 
     val stunnelCaFileLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocument(),
@@ -1407,6 +1453,43 @@ private fun AddTunnelDialog(
                             .weight(1f),
                     )
                 }
+                TunnelConfigType.ZEROTIER -> {
+                    Column(
+                        Modifier.fillMaxWidth().weight(1f).verticalScroll(rememberScrollState()),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
+                    ) {
+                        Text(
+                            stringResource(R.string.tunnel_zerotier_help),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        )
+                        OutlinedTextField(
+                            value = zeroTierNetworkId,
+                            onValueChange = { zeroTierNetworkId = it.trim() },
+                            isError = zeroTierNetworkId.isNotEmpty() && !ZeroTierConfigBlob.validNetworkId(zeroTierNetworkId),
+                            label = { Text(stringResource(R.string.tunnel_zerotier_network_id_label)) },
+                            singleLine = true,
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                        OutlinedButton(
+                            onClick = { zeroTierPlanetLauncher.launch(arrayOf("*/*")) },
+                            enabled = !planetLoading,
+                            modifier = Modifier.fillMaxWidth(),
+                        ) {
+                            Icon(Icons.Filled.FileOpen, contentDescription = null)
+                            Spacer(Modifier.width(8.dp))
+                            Text(stringResource(R.string.tunnel_zerotier_planet_pick))
+                        }
+                        if (planetError) {
+                            Text(stringResource(R.string.tunnel_zerotier_planet_error), color = MaterialTheme.colorScheme.error)
+                        } else if (zeroTierPlanetBytes.isNotEmpty()) {
+                            Text(
+                                stringResource(R.string.tunnel_zerotier_planet_selected, zeroTierPlanetName, zeroTierPlanetBytes.size),
+                                style = MaterialTheme.typography.bodySmall,
+                            )
+                        }
+                    }
+                }
                 TunnelConfigType.CLOUDFLARE_ACCESS -> {
                     // Retired from this dialog (GH #154). Filtered out of
                     // the type dropdown above, so this branch is unreachable in
@@ -1436,6 +1519,7 @@ private fun AddTunnelDialog(
                             (stunnel.trustMode != StunnelTrustMode.PINNED_CERT || stunnel.pinnedSha256.isNotBlank()) &&
                             (stunnel.clientAuthMode != sh.haven.core.tunnel.StunnelClientAuthMode.KEYCHAIN || stunnel.clientKeyChainAlias.isNotBlank()) &&
                             (stunnel.clientAuthMode != sh.haven.core.tunnel.StunnelClientAuthMode.PKCS12 || stunnel.clientP12Base64.isNotBlank())
+                    TunnelConfigType.ZEROTIER -> ZeroTierConfigBlob.validNetworkId(zeroTierNetworkId) && zeroTierPlanetBytes.isNotEmpty()
                     TunnelConfigType.CLOUDFLARE_ACCESS -> false
                 }
                 Button(
@@ -1455,6 +1539,7 @@ private fun AddTunnelDialog(
                                 onSubmitAnyConnect(label, anyConnect)
                             TunnelConfigType.STUNNEL ->
                                 onSubmitStunnel(label, stunnel)
+                            TunnelConfigType.ZEROTIER -> onSubmitZeroTier(label, zeroTierNetworkId, zeroTierPlanetBytes)
                             TunnelConfigType.CLOUDFLARE_ACCESS -> Unit
                         }
                     },
@@ -1475,6 +1560,7 @@ private fun tunnelTypeLabel(t: TunnelConfigType): String =
         TunnelConfigType.OPENVPN -> "OpenVPN"
         TunnelConfigType.ANYCONNECT -> "AnyConnect"
         TunnelConfigType.STUNNEL -> "stunnel (TLS)"
+        TunnelConfigType.ZEROTIER -> "ZeroTier"
         TunnelConfigType.CLOUDFLARE_ACCESS -> "Cloudflare Tunnel"
     }
 

@@ -7,6 +7,7 @@ import sh.haven.core.data.db.entities.TunnelConfig
 import sh.haven.core.data.db.entities.TunnelConfigType
 import sh.haven.core.data.repository.TunnelConfigRepository
 import sh.haven.core.tunnel.TunnelManager
+import sh.haven.core.tunnel.ZeroTierConfigBlob
 
 /**
  * The saved-tunnel MCP tools (#mcp-backbone Stage 5, Layer E): CRUD over
@@ -26,7 +27,7 @@ internal class TunnelToolProvider(
 
     override fun tools(): Map<String, ToolHandler> = toolMapOf(
         "list_tunnels" to ToolHandler(
-            description = "List saved WireGuard / Tailscale tunnel configs available for Route-through on connection profiles. Returns id, label, type (WIREGUARD or TAILSCALE), and createdAt for each. The encrypted configText (wg-quick payload or Tailscale authkey blob) is NOT returned.",
+            description = "List saved tunnels available for Route-through on connection profiles. Returns id, label, type and createdAt, plus non-secret stunnel client authentication metadata. No configText, credentials or ZeroTier Planet bytes.",
             inputSchema = emptyObjectSchema(),
         ) { _ -> listTunnels() },
 
@@ -36,13 +37,15 @@ internal class TunnelToolProvider(
         ) { _ -> listLiveTunnels() },
 
         "create_tunnel" to ToolHandler(
-            description = "Add a new WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN, AnyConnect, stunnel (TLS), or Cloudflare Tunnel config. WIREGUARD: pass `configText` (wg-quick INI body). TAILSCALE: pass `tailscaleAuthKey` (and optional `tailscaleControlUrl` for Headscale). NETBIRD: pass `netbirdSetupKey` (and optional `netbirdManagementUrl` for a self-hosted management server, `netbirdRosenpass` for peers requiring post-quantum Rosenpass key exchange). YGGDRASIL: pass `yggdrasilPeers` (whitespace-separated outbound peer URIs like tls://host:port); optional `yggdrasilPrivateKey` (hex ed25519; empty generates a fresh identity), `yggdrasilListen` (whitespace-separated inbound peering URIs), `yggdrasilIfMTU`, and `yggdrasilGroupPassword` for a private sub-network. The mesh is a decentralized IPv6 overlay (200::/7) with no coordination server; backends dial mesh IPv6 literals through it. OPENVPN: pass `ovpnConfigText` (a full .ovpn profile); optional `ovpnUsername`/`ovpnPassword` when the profile uses auth-user-pass without inline credentials. ANYCONNECT (Cisco AnyConnect or ocserv): pass `anyconnectServer` and `anyconnectUsername`, usually `anyconnectPassword`; optional `anyconnectGroup`, a second factor via `anyconnectOtpSecret` (TOTP) or `anyconnectSecondaryPassword` (e.g. push), and `anyconnectServerCert` (pin-sha256:...) for self-signed gateways. STUNNEL (client-mode TLS wrapper for server-side stunnel, #937): pass `stunnelServer` (host or host:port, default 443); optional `stunnelSni` (custom SNI), `stunnelUpstreamMode` (SOCKS5 [default], HTTP_PROXY, or RAW_TCP), `stunnelLocalPort` (0 = ephemeral or fixed 1..65535 on 127.0.0.1), `stunnelTrustMode` (SYSTEM_CA [default], CUSTOM_CA, or PINNED_CERT), `stunnelCaPem`, `stunnelPinnedSha256` (64-hex SHA-256 or pin-sha256:<base64>), `stunnelVerifyHostname` (default true), `stunnelProxyUsername`/`stunnelProxyPassword`, `stunnelUnderlayTunnelId`, `stunnelUnderlayNetwork`, and optional mTLS client certs (`stunnelClientAuthMode`: NONE [default], KEYCHAIN + `stunnelClientKeyChainAlias`, or PKCS12 + `stunnelClientP12Base64` + optional `stunnelClientP12Password`). CLOUDFLARE_ACCESS: pass `accessHostname`; for Access-protected routes also pass `accessJwt` (from `cloudflared access token --app https://<host>`); optional `accessJumpDestination` for bastion-mode multi-target tunnels. Returns the new tunnel id, which can then be passed to set_profile_routing.",
+            description = "Add a new WireGuard, Tailscale, ZeroTier, NetBird, Yggdrasil, OpenVPN, AnyConnect, stunnel (TLS), or Cloudflare Tunnel config. WIREGUARD: pass `configText` (wg-quick INI body). TAILSCALE: pass `tailscaleAuthKey` (and optional `tailscaleControlUrl` for Headscale). NETBIRD: pass `netbirdSetupKey` (and optional `netbirdManagementUrl` for a self-hosted management server, `netbirdRosenpass` for peers requiring post-quantum Rosenpass key exchange). YGGDRASIL: pass `yggdrasilPeers` (whitespace-separated outbound peer URIs like tls://host:port); optional `yggdrasilPrivateKey` (hex ed25519; empty generates a fresh identity), `yggdrasilListen` (whitespace-separated inbound peering URIs), `yggdrasilIfMTU`, and `yggdrasilGroupPassword` for a private sub-network. The mesh is a decentralized IPv6 overlay (200::/7) with no coordination server; backends dial mesh IPv6 literals through it. OPENVPN: pass `ovpnConfigText` (a full .ovpn profile); optional `ovpnUsername`/`ovpnPassword` when the profile uses auth-user-pass without inline credentials. ANYCONNECT (Cisco AnyConnect or ocserv): pass `anyconnectServer` and `anyconnectUsername`, usually `anyconnectPassword`; optional `anyconnectGroup`, a second factor via `anyconnectOtpSecret` (TOTP) or `anyconnectSecondaryPassword` (e.g. push), and `anyconnectServerCert` (pin-sha256:...) for self-signed gateways. STUNNEL (client-mode TLS wrapper for server-side stunnel, #937): pass `stunnelServer` (host or host:port, default 443); optional `stunnelSni` (custom SNI), `stunnelUpstreamMode` (SOCKS5 [default], HTTP_PROXY, or RAW_TCP), `stunnelLocalPort` (0 = ephemeral or fixed 1..65535 on 127.0.0.1), `stunnelTrustMode` (SYSTEM_CA [default], CUSTOM_CA, or PINNED_CERT), `stunnelCaPem`, `stunnelPinnedSha256` (64-hex SHA-256 or pin-sha256:<base64>), `stunnelVerifyHostname` (default true), `stunnelProxyUsername`/`stunnelProxyPassword`, `stunnelUnderlayTunnelId`, `stunnelUnderlayNetwork`, and optional mTLS client certs (`stunnelClientAuthMode`: NONE [default], KEYCHAIN + `stunnelClientKeyChainAlias`, or PKCS12 + `stunnelClientP12Base64` + optional `stunnelClientP12Password`). CLOUDFLARE_ACCESS: pass `accessHostname`; for Access-protected routes also pass `accessJwt` (from `cloudflared access token --app https://<host>`); optional `accessJumpDestination` for bastion-mode multi-target tunnels. Returns the new tunnel id, which can then be passed to set_profile_routing.",
             inputSchema = objectSchema {
                 string("label", "User-facing label (also used to derive the tunnel hostname).", required = true)
-                string("type", "WIREGUARD, TAILSCALE, NETBIRD, YGGDRASIL, OPENVPN, ANYCONNECT, STUNNEL, or CLOUDFLARE_ACCESS.", required = true)
+                string("type", "WIREGUARD, TAILSCALE, ZEROTIER, NETBIRD, YGGDRASIL, OPENVPN, ANYCONNECT, STUNNEL, or CLOUDFLARE_ACCESS.", required = true)
                 string("configText", "WireGuard wg-quick INI body. Required when type=WIREGUARD.")
                 string("wireguardUnderlayNetwork", "Optional physical Android network to bind WireGuard underlay UDP sockets and endpoint DNS resolution to when the phone's default route points elsewhere (#876): WIFI, CELLULAR, or ETHERNET (omit or DEFAULT for system default route).")
                 string("tailscaleAuthKey", "Tailscale single-use authkey (tskey-auth-...). Required when type=TAILSCALE.")
+                string("zeroTierNetworkId", "ZeroTier network ID (exactly 16 hexadecimal characters). Required when type=ZEROTIER.")
+                string("zeroTierPlanetBase64", "Standard Base64 of a binary Planet (up to ${ZeroTierConfigBlob.MAX_PLANET_BYTES} bytes). Required for ZEROTIER; use literal peer IPs.")
                 string("tailscaleControlUrl", "Self-hosted Headscale coordination URL. Optional — empty defaults to controlplane.tailscale.com.")
                 string("tailscaleExitNodeId", "Stable node id of a tailnet exit node to route this tunnel traffic out through (#985). Optional — empty means direct. Fetch candidates with the Tailscale exit-node list in the app dialog, or from `tailscale exit-node list` on any tailnet device.")
                 string("netbirdSetupKey", "NetBird setup key from the NetBird dashboard. Required when type=NETBIRD.")
@@ -162,6 +165,7 @@ internal class TunnelToolProvider(
         val type = when (typeRaw) {
             "WIREGUARD" -> TunnelConfigType.WIREGUARD
             "TAILSCALE" -> TunnelConfigType.TAILSCALE
+            "ZEROTIER" -> TunnelConfigType.ZEROTIER
             "NETBIRD" -> TunnelConfigType.NETBIRD
             "YGGDRASIL" -> TunnelConfigType.YGGDRASIL
             "OPENVPN" -> TunnelConfigType.OPENVPN
@@ -169,7 +173,7 @@ internal class TunnelToolProvider(
             "STUNNEL" -> TunnelConfigType.STUNNEL
             "CLOUDFLARE_ACCESS" -> TunnelConfigType.CLOUDFLARE_ACCESS
             else -> throw IllegalArgumentException(
-                "type must be WIREGUARD, TAILSCALE, NETBIRD, YGGDRASIL, OPENVPN, ANYCONNECT, STUNNEL, or CLOUDFLARE_ACCESS"
+                "type must be WIREGUARD, TAILSCALE, ZEROTIER, NETBIRD, YGGDRASIL, OPENVPN, ANYCONNECT, STUNNEL, or CLOUDFLARE_ACCESS"
             )
         }
         val configBytes: ByteArray = when (type) {
@@ -230,6 +234,15 @@ internal class TunnelToolProvider(
                 val controlUrl = args.optString("tailscaleControlUrl")
                 val exitNodeId = args.optString("tailscaleExitNodeId")
                 sh.haven.core.tunnel.TailscaleConfigBlob(authKey, controlUrl, exitNodeId).encode()
+            }
+            TunnelConfigType.ZEROTIER -> {
+                val networkId = args.optString("zeroTierNetworkId").trim()
+                require(ZeroTierConfigBlob.validNetworkId(networkId)) {
+                    "zeroTierNetworkId must be 16 hexadecimal characters and nonzero"
+                }
+                requireNotNull(ZeroTierConfigBlob.fromBase64(networkId, args.optString("zeroTierPlanetBase64"))) {
+                    "zeroTierPlanetBase64 must encode a binary Planet of at most ${ZeroTierConfigBlob.MAX_PLANET_BYTES} bytes"
+                }.encode()
             }
             TunnelConfigType.NETBIRD -> {
                 val setupKey = args.optString("netbirdSetupKey")

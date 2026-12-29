@@ -357,7 +357,7 @@
     <string name="settings_reverse_tunnel_subtitle_unset">Não configurado — endpoint acessível somente no dispositivo</string>
     <string name="settings_reverse_tunnel_none">Nenhum (somente no dispositivo)</string>
     <string name="settings_mcp_wireguard_title">Expor no túnel do Haven</string>
-    <string name="settings_mcp_wireguard_subtitle_on">Ativado — acessível pelo túnel WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN ou AnyConnect selecionado</string>
+    <string name="settings_mcp_wireguard_subtitle_on">Ativado — acessível pelo túnel do Haven selecionado</string>
     <string name="settings_mcp_wireguard_subtitle_off">Desativado — ative para servir MCP em um túnel do Haven</string>
     <string name="settings_mcp_lan_title">Expor no Wi-Fi/LAN</string>
     <string name="settings_mcp_lan_subtitle_on">Ativado — também acessível em &lt;device-lan-ip&gt;:8730 na rede local</string>
@@ -674,7 +674,7 @@ Cada chave privada já armazenada no Haven precisará ser importada ou gerada no
     <string name="settings_agent_sign_biometric">Impressão digital ou bloqueio de tela</string>
     <string name="settings_section_tunnels">Túneis</string>
     <string name="settings_manage_tunnels_title">Gerenciar túneis</string>
-    <string name="settings_manage_tunnels_subtitle">Configurar túneis WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil e stunnel (TLS) e proxies locais</string>
+    <string name="settings_manage_tunnels_subtitle">Configurar túneis WireGuard, ZeroTier, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil e stunnel (TLS) e proxies locais</string>
     <string name="settings_proxy_bypass_title">Lista de exceções de proxy</string>
     <string name="settings_proxy_bypass_subtitle_empty">Sem exceções — o tráfego usa o proxy ou túnel configurado</string>
     <string name="settings_proxy_bypass_subtitle_count">%1$d regra(s) conectam diretamente</string>

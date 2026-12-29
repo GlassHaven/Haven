@@ -707,4 +707,5 @@
     <string name="connections_pf_tls_raw_note">Перенаправляет напрямую на фиксированный бэкенд удалённого сервера stunnel (режим RAW_TCP).</string>
     <string name="connections_field_openai_system_prompt">Системный промпт (необязательно)</string>
     <string name="connections_field_openai_system_prompt_hint">Инструкции по умолчанию в начале новых чатов для этой конечной точки</string>
+    <string name="connections_new_zerotier">+ Новый туннель ZeroTier</string>
 </resources>

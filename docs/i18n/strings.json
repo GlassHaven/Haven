@@ -7413,22 +7413,22 @@
     },
     {
      "name": "app_desktop_routing_no_tunnels",
-     "en": "No standalone tunnels saved yet. Add a WireGuard, Tailscale, OpenVPN, or AnyConnect tunnel in Settings → Tunnels.",
+     "en": "No standalone tunnels saved yet. Add a tunnel in Settings → Tunnels.",
      "comment": "Per-distro PRoot routing (#835)",
      "args": [],
      "t": {
-      "ar": "لا توجد أنفاق مستقلة محفوظة بعد. أضف نفق WireGuard أو Tailscale أو OpenVPN أو AnyConnect من الإعدادات ← الأنفاق.",
-      "bn": "এখনও কোনো স্বতন্ত্র টানেল সংরক্ষিত নেই। সেটিংস → টানেলস থেকে WireGuard, Tailscale, OpenVPN বা AnyConnect টানেল যোগ করুন।",
-      "de": "Noch keine eigenständigen Tunnel gespeichert. Fügen Sie unter Einstellungen → Tunnel einen WireGuard-, Tailscale-, OpenVPN- oder AnyConnect-Tunnel hinzu.",
-      "es": "Aún no hay túneles independientes guardados. Añade un túnel WireGuard, Tailscale, OpenVPN o AnyConnect en Ajustes → Túneles.",
-      "fr": "Aucun tunnel autonome enregistré. Ajoutez un tunnel WireGuard, Tailscale, OpenVPN ou AnyConnect dans Paramètres → Tunnels.",
-      "hi": "अभी कोई स्टैंडअलोन टनल सहेजा नहीं गया है। सेटिंग्स → टनल्स में WireGuard, Tailscale, OpenVPN या AnyConnect टनल जोड़ें।",
-      "ja": "保存済みのトンネルがありません。「設定 → トンネル」で WireGuard、Tailscale、OpenVPN、または AnyConnect トンネルを追加してください。",
-      "ko": "저장된 단독 터널이 없습니다. 설정 → 터널에서 WireGuard, Tailscale, OpenVPN 또는 AnyConnect 터널을 추가하세요.",
-      "pt": "Nenhum túnel autônomo salvo ainda. Adicione um túnel WireGuard, Tailscale, OpenVPN ou AnyConnect em Configurações → Túneis.",
-      "ru": "Автономные туннели ещё не сохранены. Добавьте туннель WireGuard, Tailscale, OpenVPN или AnyConnect в разделе Настройки → Туннели.",
-      "sr": "Нема сачуваних самосталних тунела. Додајте WireGuard, Tailscale, OpenVPN или AnyConnect тунел у Подешавања → Тунели.",
-      "zh": "尚未保存独立隧道。请在“设置 → 隧道”中添加 WireGuard、Tailscale、OpenVPN 或 AnyConnect 隧道。"
+      "ar": "لا توجد أنفاق مستقلة محفوظة بعد. أضف نفقًا من الإعدادات ← الأنفاق.",
+      "bn": "এখনও কোনো স্বতন্ত্র টানেল সংরক্ষিত নেই। সেটিংস → টানেলস থেকে একটি টানেল যোগ করুন।",
+      "de": "Noch keine eigenständigen Tunnel gespeichert. Fügen Sie unter Einstellungen → Tunnel einen Tunnel hinzu.",
+      "es": "Aún no hay túneles independientes guardados. Añade un túnel en Ajustes → Túneles.",
+      "fr": "Aucun tunnel autonome enregistré. Ajoutez un tunnel dans Paramètres → Tunnels.",
+      "hi": "अभी कोई स्टैंडअलोन टनल सहेजा नहीं गया है। सेटिंग्स → टनल्स में एक टनल जोड़ें।",
+      "ja": "保存済みのトンネルがありません。「設定 → トンネル」でトンネルを追加してください。",
+      "ko": "저장된 단독 터널이 없습니다. 설정 → 터널에서 터널을 추가하세요.",
+      "pt": "Nenhum túnel autônomo salvo ainda. Adicione um túnel em Configurações → Túneis.",
+      "ru": "Автономные туннели ещё не сохранены. Добавьте туннель в разделе Настройки → Туннели.",
+      "sr": "Нема сачуваних самосталних тунела. Додајте тунел у Подешавања → Тунели.",
+      "zh": "尚未保存独立隧道。请在“设置 → 隧道”中添加隧道。"
      }
     },
     {
@@ -26960,6 +26960,26 @@
       "sr": "Подразумевана упутства додата на почетак нових ћаскања на овој тачки",
       "zh": "在此端点的新对话开头默认附加的指令"
      }
+    },
+    {
+     "name": "connections_new_zerotier",
+     "en": "+ New ZeroTier tunnel",
+     "comment": "Bulk SSH host import (#933)",
+     "args": [],
+     "t": {
+      "ar": "+ نفق ZeroTier جديد",
+      "bn": "+ নতুন ZeroTier টানেল",
+      "de": "+ Neuer ZeroTier-Tunnel",
+      "es": "+ Nuevo túnel ZeroTier",
+      "fr": "+ Nouveau tunnel ZeroTier",
+      "hi": "+ नई ZeroTier टनल",
+      "ja": "+ 新しい ZeroTier トンネル",
+      "ko": "+ 새 ZeroTier 터널",
+      "pt": "+ Novo túnel ZeroTier",
+      "ru": "+ Новый туннель ZeroTier",
+      "sr": "+ Нови ZeroTier тунел",
+      "zh": "+ 新建 ZeroTier 隧道"
+     }
     }
    ]
   },
@@ -44113,22 +44133,22 @@
     },
     {
      "name": "settings_mcp_wireguard_subtitle_on",
-     "en": "Enabled — reachable over the selected WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN, or AnyConnect tunnel",
+     "en": "Enabled — reachable over the selected Haven tunnel",
      "comment": "MCP agent endpoint",
      "args": [],
      "t": {
-      "ar": "مُفعّل — يمكن الوصول إليه عبر نفق WireGuard أو Tailscale أو NetBird أو Yggdrasil أو OpenVPN أو AnyConnect المحدد",
-      "bn": "সক্রিয় — নির্বাচিত WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN বা AnyConnect টানেলে পৌঁছানো যাবে",
-      "de": "Aktiviert — über den gewählten WireGuard-, Tailscale-, NetBird-, Yggdrasil-, OpenVPN- oder AnyConnect-Tunnel erreichbar",
-      "es": "Activado: accesible por el túnel WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN o AnyConnect seleccionado",
-      "fr": "Activé — joignable via le tunnel WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN ou AnyConnect sélectionné",
-      "hi": "सक्रिय — चयनित WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN या AnyConnect टनल पर उपलब्ध",
-      "ja": "有効 — 選択した WireGuard / Tailscale / NetBird / Yggdrasil / OpenVPN / AnyConnect トンネル経由で到達可能",
-      "ko": "활성화됨 — 선택한 WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN 또는 AnyConnect 터널에서 접근 가능",
-      "pt": "Ativado — acessível pelo túnel WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN ou AnyConnect selecionado",
-      "ru": "Включено — доступно через выбранный туннель WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN или AnyConnect",
-      "sr": "Укључено — такође је доступно на &lt;wg-ip&gt;:8730 на активном WireGuard тунелу",
-      "zh": "已启用 — 可通过所选 WireGuard、Tailscale、NetBird、Yggdrasil、OpenVPN 或 AnyConnect 隧道访问"
+      "ar": "مُفعّل — يمكن الوصول إليه عبر نفق Haven المحدد",
+      "bn": "সক্রিয় — নির্বাচিত Haven টানেলের মাধ্যমে পৌঁছানো যাবে",
+      "de": "Aktiviert — über den gewählten Haven-Tunnel erreichbar",
+      "es": "Activado: accesible por el túnel de Haven seleccionado",
+      "fr": "Activé — joignable via le tunnel Haven sélectionné",
+      "hi": "सक्रिय — चयनित Haven टनल पर उपलब्ध",
+      "ja": "有効 — 選択した Haven トンネル経由でアクセスできます",
+      "ko": "활성화됨 — 선택한 Haven 터널을 통해 접근 가능",
+      "pt": "Ativado — acessível pelo túnel do Haven selecionado",
+      "ru": "Включено — доступно через выбранный туннель Haven",
+      "sr": "Укључено — доступно преко изабраног Haven тунела",
+      "zh": "已启用 — 可通过所选的 Haven 隧道访问"
      }
     },
     {
@@ -48501,22 +48521,22 @@
     },
     {
      "name": "settings_manage_tunnels_subtitle",
-     "en": "Configure WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil, and stunnel (TLS) tunnels and local proxies",
+     "en": "Configure WireGuard, ZeroTier, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil, and stunnel (TLS) tunnels and local proxies",
      "comment": "Offline user guide (#833)",
      "args": [],
      "t": {
-      "ar": "تهيئة أنفاق WireGuard وTailscale وNetBird وOpenVPN وAnyConnect وYggdrasil وstunnel (TLS) والوكلاء المحليين",
-      "bn": "WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil এবং stunnel (TLS) টানেল ও স্থানীয় প্রক্সি কনফিগার করুন",
-      "de": "WireGuard-, Tailscale-, NetBird-, OpenVPN-, AnyConnect-, Yggdrasil- und stunnel-(TLS-)Tunnel sowie lokale Proxys konfigurieren",
-      "es": "Configurar túneles WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil y stunnel (TLS) y proxies locales",
-      "fr": "Configurer les tunnels WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil et stunnel (TLS) ainsi que les proxys locaux",
-      "hi": "WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil और stunnel (TLS) टनल तथा स्थानीय प्रॉक्सी कॉन्फ़िगर करें",
-      "ja": "WireGuard、Tailscale、NetBird、OpenVPN、AnyConnect、Yggdrasil、stunnel (TLS) トンネルとローカルプロキシを設定",
-      "ko": "WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil, stunnel (TLS) 터널 및 로컬 프록시 구성",
-      "pt": "Configurar túneis WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil e stunnel (TLS) e proxies locais",
-      "ru": "Настройка туннелей WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil и stunnel (TLS), а также локальных прокси",
-      "sr": "Подешавање WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil и stunnel (TLS) тунела и локалних проксија",
-      "zh": "配置 WireGuard、Tailscale、NetBird、OpenVPN、AnyConnect、Yggdrasil 和 stunnel (TLS) 隧道及本地代理"
+      "ar": "تهيئة أنفاق WireGuard وZeroTier وTailscale وNetBird وOpenVPN وAnyConnect وYggdrasil وstunnel (TLS) والوكلاء المحليين",
+      "bn": "WireGuard, ZeroTier, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil এবং stunnel (TLS) টানেল ও স্থানীয় প্রক্সি কনফিগার করুন",
+      "de": "WireGuard-, ZeroTier-, Tailscale-, NetBird-, OpenVPN-, AnyConnect-, Yggdrasil- und stunnel-(TLS-)Tunnel sowie lokale Proxys konfigurieren",
+      "es": "Configurar túneles WireGuard, ZeroTier, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil y stunnel (TLS) y proxies locales",
+      "fr": "Configurer les tunnels WireGuard, ZeroTier, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil et stunnel (TLS) ainsi que les proxys locaux",
+      "hi": "WireGuard, ZeroTier, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil और stunnel (TLS) टनल तथा स्थानीय प्रॉक्सी कॉन्फ़िगर करें",
+      "ja": "WireGuard、ZeroTier、Tailscale、NetBird、OpenVPN、AnyConnect、Yggdrasil、stunnel (TLS) トンネルとローカルプロキシを設定",
+      "ko": "WireGuard, ZeroTier, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil, stunnel (TLS) 터널 및 로컬 프록시 구성",
+      "pt": "Configurar túneis WireGuard, ZeroTier, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil e stunnel (TLS) e proxies locais",
+      "ru": "Настройка туннелей WireGuard, ZeroTier, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil и stunnel (TLS), а также локальных прокси",
+      "sr": "Подешавање WireGuard, ZeroTier, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil и stunnel (TLS) тунела и локалних проксија",
+      "zh": "配置 WireGuard、ZeroTier、Tailscale、NetBird、OpenVPN、AnyConnect、Yggdrasil 和 stunnel (TLS) 隧道及本地代理"
      }
     },
     {
@@ -58641,22 +58661,22 @@
     },
     {
      "name": "tunnel_empty_subtitle",
-     "en": "Add a WireGuard config to route individual connection profiles through it — no system-wide VPN required.",
+     "en": "Add a tunnel to route individual connection profiles through it — no system-wide VPN required.",
      "comment": "Tunnels list",
      "args": [],
      "t": {
-      "ar": "أضِف إعداد WireGuard لتوجيه ملفات اتصال فردية عبره — دون الحاجة إلى VPN على مستوى النظام.",
-      "bn": "পৃথক সংযোগ প্রোফাইলকে এর মাধ্যমে রুট করতে একটি WireGuard কনফিগ যোগ করুন — কোনো সিস্টেম-ব্যাপী VPN-এর প্রয়োজন নেই।",
-      "de": "Füge eine WireGuard-Konfiguration hinzu, um einzelne Verbindungsprofile darüber zu leiten — kein systemweites VPN erforderlich.",
-      "es": "Agrega una configuración de WireGuard para enrutar perfiles de conexión concretos a través de ella — sin necesidad de una VPN en todo el sistema.",
-      "fr": "Ajoutez une config WireGuard pour acheminer des profils de connexion individuels à travers elle — aucun VPN système requis.",
-      "hi": "अलग-अलग कनेक्शन प्रोफ़ाइल को इसके माध्यम से रूट करने के लिए एक WireGuard config जोड़ें — किसी सिस्टम-व्यापी VPN की ज़रूरत नहीं।",
-      "ja": "WireGuard の設定を追加すると、個々の接続プロファイルをそのトンネル経由でルーティングできます — システム全体の VPN は不要です。",
-      "ko": "WireGuard 구성을 추가하면 개별 연결 프로필을 그 터널로 라우팅할 수 있습니다 — 시스템 전체 VPN이 필요하지 않습니다.",
-      "pt": "Adicione uma configuração WireGuard para rotear perfis de conexão individuais por ela — sem necessidade de VPN para todo o sistema.",
-      "ru": "Добавьте конфигурацию WireGuard, чтобы направлять через неё отдельные профили подключений — общесистемный VPN не требуется.",
-      "sr": "Додаје WireGuard конфигурацију да се кроз њега рутирају поједини профили везе — није потребан VPN на нивоу система.",
-      "zh": "添加一个 WireGuard 配置，将单个连接配置文件经其路由——无需系统级 VPN。"
+      "ar": "أضِف نفقًا لتوجيه ملفات اتصال محددة عبره دون الحاجة إلى VPN على مستوى النظام.",
+      "bn": "পৃথক সংযোগ প্রোফাইল রুট করতে একটি টানেল যোগ করুন — কোনো সিস্টেম-ব্যাপী VPN-এর প্রয়োজন নেই।",
+      "de": "Füge einen Tunnel für einzelne Verbindungsprofile hinzu — kein systemweites VPN erforderlich.",
+      "es": "Agrega un túnel para enrutar perfiles de conexión concretos sin necesidad de una VPN en todo el sistema.",
+      "fr": "Ajoutez un tunnel pour y acheminer les connexions de profils individuels sans VPN système.",
+      "hi": "अलग-अलग कनेक्शन प्रोफ़ाइल को रूट करने के लिए एक टनल जोड़ें — किसी सिस्टम-व्यापी VPN की ज़रूरत नहीं।",
+      "ja": "トンネルを追加すると、個々の接続プロファイルをそのトンネル経由でルーティングできます。システム全体の VPN は不要です。",
+      "ko": "터널을 추가하면 개별 연결 프로필을 그 터널로 라우팅할 수 있습니다. 시스템 전체 VPN이 필요하지 않습니다.",
+      "pt": "Adicione um túnel para rotear perfis de conexão individuais sem precisar de uma VPN para todo o sistema.",
+      "ru": "Добавьте туннель, чтобы направлять через него отдельные профили подключений — общесистемный VPN не требуется.",
+      "sr": "Додајте тунел за усмеравање појединачних профила везе — није потребан VPN на нивоу система.",
+      "zh": "添加隧道后，可为单个连接指定隧道，无需开启系统级 VPN。"
      }
     },
     {
@@ -58862,6 +58882,109 @@
       "ru": "Метка",
       "sr": "Ознака",
       "zh": "标签"
+     }
+    },
+    {
+     "name": "tunnel_zerotier_help",
+     "en": "Only connections using this tunnel go through ZeroTier. Use the peer’s ZeroTier IP address. Authorize the node on your controller if prompted.",
+     "comment": "Add tunnel dialog",
+     "args": [],
+     "t": {
+      "ar": "تستخدم الاتصالات المحددة فقط نفق ZeroTier. استخدم عنوان IP للنظير في ZeroTier واسمح للعقدة في وحدة التحكم عند الطلب.",
+      "bn": "শুধু নির্বাচিত সংযোগগুলি ZeroTier ব্যবহার করে। অপর প্রান্তের ZeroTier IP ঠিকানা দিন। প্রয়োজনে কন্ট্রোলারে নোডটি অনুমোদন করুন।",
+      "de": "Nur ausgewählte Verbindungen nutzen ZeroTier. Verwende die ZeroTier-IP der Gegenstelle und autorisiere den Knoten bei Bedarf im Controller.",
+      "es": "Solo las conexiones seleccionadas usan ZeroTier. Usa la IP de ZeroTier del otro equipo y autoriza el nodo en el controlador si se te solicita.",
+      "fr": "Seules les connexions sélectionnées utilisent ZeroTier. Indiquez l’adresse IP ZeroTier du pair et autorisez le nœud sur le contrôleur si nécessaire.",
+      "hi": "केवल चुने हुए कनेक्शन ZeroTier का उपयोग करते हैं। दूसरे डिवाइस का ZeroTier IP पता दें और ज़रूरत पड़ने पर कंट्रोलर में नोड को अनुमति दें।",
+      "ja": "選択した接続のみが ZeroTier を使用します。接続先の ZeroTier IP アドレスを指定し、必要に応じてコントローラーでノードを承認してください。",
+      "ko": "선택한 연결만 ZeroTier를 사용합니다. 상대의 ZeroTier IP 주소를 입력하고 필요한 경우 컨트롤러에서 노드를 승인하세요.",
+      "pt": "Apenas as conexões selecionadas usam o ZeroTier. Use o IP ZeroTier do outro dispositivo e autorize o nó no controlador se solicitado.",
+      "ru": "Только выбранные подключения используют ZeroTier. Укажите IP-адрес узла в ZeroTier и при необходимости разрешите доступ на контроллере.",
+      "sr": "Само изабране везе користе ZeroTier. Унесите ZeroTier IP адресу другог уређаја и по потреби одобрите чвор на контролеру.",
+      "zh": "仅选择此隧道的连接使用 ZeroTier。请填写对端的 ZeroTier IP 地址。若提示未授权，请在控制器中批准此节点。"
+     }
+    },
+    {
+     "name": "tunnel_zerotier_network_id_label",
+     "en": "Network ID (16 hex characters)",
+     "comment": "Add tunnel dialog",
+     "args": [],
+     "t": {
+      "ar": "معرّف الشبكة (16 خانة ست عشرية)",
+      "bn": "নেটওয়ার্ক আইডি (১৬টি হেক্স অঙ্ক)",
+      "de": "Netzwerk-ID (16 Hex-Zeichen)",
+      "es": "ID de red (16 dígitos hexadecimales)",
+      "fr": "ID réseau (16 caractères hexadécimaux)",
+      "hi": "नेटवर्क आईडी (16 हेक्स अंक)",
+      "ja": "ネットワーク ID（16 桁の 16 進数）",
+      "ko": "네트워크 ID(16자리 16진수)",
+      "pt": "ID de rede (16 dígitos hexadecimais)",
+      "ru": "ID сети (16 шестнадцатеричных цифр)",
+      "sr": "ID мреже (16 хексадецималних цифара)",
+      "zh": "网络 ID（16 位十六进制）"
+     }
+    },
+    {
+     "name": "tunnel_zerotier_planet_pick",
+     "en": "Choose Planet file",
+     "comment": "Add tunnel dialog",
+     "args": [],
+     "t": {
+      "ar": "اختيار ملف Planet",
+      "bn": "Planet ফাইল বাছুন",
+      "de": "Planet-Datei auswählen",
+      "es": "Elegir archivo Planet",
+      "fr": "Choisir un fichier Planet",
+      "hi": "Planet फ़ाइल चुनें",
+      "ja": "Planet ファイルを選択",
+      "ko": "Planet 파일 선택",
+      "pt": "Escolher arquivo Planet",
+      "ru": "Выбрать файл Planet",
+      "sr": "Изаберите датотеку Planet",
+      "zh": "选择 Planet 文件"
+     }
+    },
+    {
+     "name": "tunnel_zerotier_planet_selected",
+     "en": "Selected: %1$s (%2$d bytes)",
+     "comment": "Add tunnel dialog",
+     "args": [
+      "%1$s",
+      "%2$d"
+     ],
+     "t": {
+      "ar": "المحدد: %1$s (%2$d بايت)",
+      "bn": "নির্বাচিত: %1$s (%2$d বাইট)",
+      "de": "Ausgewählt: %1$s (%2$d Byte)",
+      "es": "Selección: %1$s (%2$d bytes)",
+      "fr": "Sélection : %1$s (%2$d octets)",
+      "hi": "चयनित: %1$s (%2$d बाइट)",
+      "ja": "選択中：%1$s（%2$d バイト）",
+      "ko": "선택: %1$s(%2$d바이트)",
+      "pt": "Selecionado: %1$s (%2$d bytes)",
+      "ru": "Выбрано: %1$s (%2$d байт)",
+      "sr": "Изабрано: %1$s (%2$d бајтова)",
+      "zh": "已选择：%1$s（%2$d 字节）"
+     }
+    },
+    {
+     "name": "tunnel_zerotier_planet_error",
+     "en": "Cannot read this Planet. Choose a binary Planet file up to 4096 bytes.",
+     "comment": "Add tunnel dialog",
+     "args": [],
+     "t": {
+      "ar": "تعذرت قراءة Planet. اختر ملف Planet ثنائياً لا يتجاوز 4096 بايت.",
+      "bn": "Planet পড়া যায়নি। সর্বোচ্চ ৪০৯৬ বাইটের বাইনারি Planet ফাইল বাছুন।",
+      "de": "Planet nicht lesbar. Wähle eine binäre Planet-Datei mit höchstens 4096 Byte.",
+      "es": "No se puede leer el archivo. Elige un Planet binario de hasta 4096 bytes.",
+      "fr": "Lecture impossible. Choisissez un fichier Planet binaire de 4096 octets maximum.",
+      "hi": "Planet को पढ़ नहीं सके। अधिकतम 4096 बाइट की बाइनरी Planet फ़ाइल चुनें।",
+      "ja": "読み取れません。4096 バイト以下のバイナリ Planet ファイルを選択してください。",
+      "ko": "읽을 수 없습니다. 4096바이트 이하의 바이너리 Planet 파일을 선택하세요.",
+      "pt": "Não foi possível ler o arquivo. Escolha um Planet binário de até 4096 bytes.",
+      "ru": "Не удалось прочитать Planet. Выберите двоичный файл Planet размером до 4096 байт.",
+      "sr": "Читање није успело. Изаберите бинарну датотеку Planet до 4096 бајтова.",
+      "zh": "无法读取此 Planet。请选择不超过 4096 字节的二进制 Planet 文件。"
      }
     },
     {

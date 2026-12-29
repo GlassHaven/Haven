@@ -639,5 +639,6 @@
     <string name="connections_pf_tls_raw_note">Прослеђује директно на фиксни бекенд подешен на удаљеном stunnel серверу (RAW_TCP режим).</string>
     <string name="connections_field_openai_system_prompt">Системско упутство (опционо)</string>
     <string name="connections_field_openai_system_prompt_hint">Подразумевана упутства додата на почетак нових ћаскања на овој тачки</string>
+    <string name="connections_new_zerotier">+ Нови ZeroTier тунел</string>
 </resources>
 

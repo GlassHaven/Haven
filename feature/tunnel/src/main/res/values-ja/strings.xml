@@ -3,7 +3,7 @@
     <!-- Tunnels list -->
     <string name="tunnel_add">トンネルを追加</string>
     <string name="tunnel_empty_title">トンネルはまだ設定されていません</string>
-    <string name="tunnel_empty_subtitle">WireGuard の設定を追加すると、個々の接続プロファイルをそのトンネル経由でルーティングできます — システム全体の VPN は不要です。</string>
+    <string name="tunnel_empty_subtitle">トンネルを追加すると、個々の接続プロファイルをそのトンネル経由でルーティングできます。システム全体の VPN は不要です。</string>
     <!-- %1$s = tunnel type (e.g. WireGuard), %2$s = date added -->
     <string name="tunnel_row_subtitle">%1$s · %2$s に追加</string>
     <string name="tunnel_type_unknown">不明</string>
@@ -163,4 +163,9 @@
     <string name="tunnel_stunnel_client_p12_none">.p12 / .pfx ファイルが未インポートです</string>
     <string name="tunnel_stunnel_client_p12_pass_label">PKCS#12 パスワード（任意）</string>
     <string name="tunnel_stunnel_client_p12_too_large">証明書ファイルが 256 KiB の上限を超えています</string>
+    <string name="tunnel_zerotier_help">選択した接続のみが ZeroTier を使用します。接続先の ZeroTier IP アドレスを指定し、必要に応じてコントローラーでノードを承認してください。</string>
+    <string name="tunnel_zerotier_network_id_label">ネットワーク ID（16 桁の 16 進数）</string>
+    <string name="tunnel_zerotier_planet_pick">Planet ファイルを選択</string>
+    <string name="tunnel_zerotier_planet_selected">選択中：%1$s（%2$d バイト）</string>
+    <string name="tunnel_zerotier_planet_error">読み取れません。4096 バイト以下のバイナリ Planet ファイルを選択してください。</string>
 </resources>

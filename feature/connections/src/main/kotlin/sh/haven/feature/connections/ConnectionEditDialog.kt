@@ -792,6 +792,18 @@ fun ConnectionEditDialog(
                                 DropdownMenuItem(
                                     text = {
                                         Text(
+                                            stringResource(R.string.connections_new_zerotier),
+                                            color = MaterialTheme.colorScheme.primary,
+                                        )
+                                    },
+                                    onClick = {
+                                        proxyExpanded = false
+                                        onManageTunnels(sh.haven.core.data.db.entities.TunnelConfigType.ZEROTIER)
+                                    },
+                                )
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
                                             "+ New OpenVPN tunnel",
                                             color = MaterialTheme.colorScheme.primary,
                                         )
@@ -5290,6 +5302,7 @@ private fun friendlyTunnelTypeLabel(t: sh.haven.core.data.db.entities.TunnelConf
         sh.haven.core.data.db.entities.TunnelConfigType.TAILSCALE -> "Tailscale"
         sh.haven.core.data.db.entities.TunnelConfigType.CLOUDFLARE_ACCESS -> "Cloudflare Tunnel"
         sh.haven.core.data.db.entities.TunnelConfigType.NETBIRD -> "NetBird"
+        sh.haven.core.data.db.entities.TunnelConfigType.ZEROTIER -> "ZeroTier"
         sh.haven.core.data.db.entities.TunnelConfigType.YGGDRASIL -> "Yggdrasil"
         sh.haven.core.data.db.entities.TunnelConfigType.OPENVPN -> "OpenVPN"
         sh.haven.core.data.db.entities.TunnelConfigType.ANYCONNECT -> "AnyConnect"

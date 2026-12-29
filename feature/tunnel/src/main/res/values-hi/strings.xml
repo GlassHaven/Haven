@@ -3,7 +3,7 @@
     <!-- Tunnels list -->
     <string name="tunnel_add">टनल जोड़ें</string>
     <string name="tunnel_empty_title">अभी तक कोई टनल कॉन्फ़िगर नहीं किया गया</string>
-    <string name="tunnel_empty_subtitle">अलग-अलग कनेक्शन प्रोफ़ाइल को इसके माध्यम से रूट करने के लिए एक WireGuard config जोड़ें — किसी सिस्टम-व्यापी VPN की ज़रूरत नहीं।</string>
+    <string name="tunnel_empty_subtitle">अलग-अलग कनेक्शन प्रोफ़ाइल को रूट करने के लिए एक टनल जोड़ें — किसी सिस्टम-व्यापी VPN की ज़रूरत नहीं।</string>
     <!-- %1$s = tunnel type (e.g. WireGuard), %2$s = date added -->
     <string name="tunnel_row_subtitle">%1$s · %2$s को जोड़ा गया</string>
     <string name="tunnel_type_unknown">अज्ञात</string>
@@ -163,4 +163,9 @@
     <string name="tunnel_stunnel_client_p12_none">कोई .p12 / .pfx फ़ाइल आयात नहीं की गई</string>
     <string name="tunnel_stunnel_client_p12_pass_label">PKCS#12 पासवर्ड (वैकल्पिक)</string>
     <string name="tunnel_stunnel_client_p12_too_large">प्रमाणपत्र फ़ाइल 256 KiB सीमा से अधिक है</string>
+    <string name="tunnel_zerotier_help">केवल चुने हुए कनेक्शन ZeroTier का उपयोग करते हैं। दूसरे डिवाइस का ZeroTier IP पता दें और ज़रूरत पड़ने पर कंट्रोलर में नोड को अनुमति दें।</string>
+    <string name="tunnel_zerotier_network_id_label">नेटवर्क आईडी (16 हेक्स अंक)</string>
+    <string name="tunnel_zerotier_planet_pick">Planet फ़ाइल चुनें</string>
+    <string name="tunnel_zerotier_planet_selected">चयनित: %1$s (%2$d बाइट)</string>
+    <string name="tunnel_zerotier_planet_error">Planet को पढ़ नहीं सके। अधिकतम 4096 बाइट की बाइनरी Planet फ़ाइल चुनें।</string>
 </resources>

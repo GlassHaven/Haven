@@ -2,7 +2,7 @@
 <resources>
     <string name="tunnel_add">터널 추가</string>
     <string name="tunnel_empty_title">아직 구성된 터널이 없습니다</string>
-    <string name="tunnel_empty_subtitle">WireGuard 구성을 추가하면 개별 연결 프로필을 그 터널로 라우팅할 수 있습니다 — 시스템 전체 VPN이 필요하지 않습니다.</string>
+    <string name="tunnel_empty_subtitle">터널을 추가하면 개별 연결 프로필을 그 터널로 라우팅할 수 있습니다. 시스템 전체 VPN이 필요하지 않습니다.</string>
     <string name="tunnel_row_subtitle">%1$s · %2$s에 추가됨</string>
     <string name="tunnel_type_unknown">알 수 없음</string>
     <string name="tunnel_cf_sign_in_again">다시 로그인</string>
@@ -154,4 +154,9 @@
     <string name="tunnel_stunnel_client_p12_none">가져온 .p12 / .pfx 파일 없음</string>
     <string name="tunnel_stunnel_client_p12_pass_label">PKCS#12 비밀번호 (선택)</string>
     <string name="tunnel_stunnel_client_p12_too_large">인증서 파일이 256 KiB 제한을 초과합니다</string>
+    <string name="tunnel_zerotier_help">선택한 연결만 ZeroTier를 사용합니다. 상대의 ZeroTier IP 주소를 입력하고 필요한 경우 컨트롤러에서 노드를 승인하세요.</string>
+    <string name="tunnel_zerotier_network_id_label">네트워크 ID(16자리 16진수)</string>
+    <string name="tunnel_zerotier_planet_pick">Planet 파일 선택</string>
+    <string name="tunnel_zerotier_planet_selected">선택: %1$s(%2$d바이트)</string>
+    <string name="tunnel_zerotier_planet_error">읽을 수 없습니다. 4096바이트 이하의 바이너리 Planet 파일을 선택하세요.</string>
 </resources>

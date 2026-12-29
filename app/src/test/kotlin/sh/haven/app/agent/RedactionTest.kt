@@ -57,6 +57,7 @@ class RedactionTest {
             .put("mimeType", "video/mp4")
             .put("ruleId", "r-42")
             .put("path", "/tmp/x")
+            .put("zeroTierNetworkId", "8056c2e21c")
 
         val out = redactJson(args)
         assertEquals("abc-123", out.optString("profileId"))
@@ -68,6 +69,16 @@ class RedactionTest {
         assertEquals("video/mp4", out.optString("mimeType"))
         assertEquals("r-42", out.optString("ruleId"))
         assertEquals("/tmp/x", out.optString("path"))
+        assertEquals("8056c2e21c", out.optString("zeroTierNetworkId"))
+    }
+
+    @Test
+    fun `zero tier planet material is redacted`() {
+        val out = redactJson(JSONObject()
+            .put("zeroTierPlanetBase64", "sensitive-root-signing-material")
+            .put("zeroTierNetworkId", "8056c2e21c"))
+        assertEquals("<redacted>", out.optString("zeroTierPlanetBase64"))
+        assertEquals("8056c2e21c", out.optString("zeroTierNetworkId"))
     }
 
     @Test

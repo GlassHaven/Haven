@@ -357,7 +357,7 @@
     <string name="settings_reverse_tunnel_subtitle_unset">सेट नहीं — endpoint केवल on-device उपलब्ध है</string>
     <string name="settings_reverse_tunnel_none">कोई नहीं (केवल on-device)</string>
     <string name="settings_mcp_wireguard_title">Haven टनल पर उपलब्ध कराएं</string>
-    <string name="settings_mcp_wireguard_subtitle_on">सक्रिय — चयनित WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN या AnyConnect टनल पर उपलब्ध</string>
+    <string name="settings_mcp_wireguard_subtitle_on">सक्रिय — चयनित Haven टनल पर उपलब्ध</string>
     <string name="settings_mcp_wireguard_subtitle_off">निष्क्रिय — Haven टनल पर MCP चलाने के लिए चालू करें</string>
     <string name="settings_mcp_lan_title">Wi-Fi/LAN पर expose करें</string>
     <string name="settings_mcp_lan_subtitle_on">चालू — local network पर भी &lt;device-lan-ip&gt;:8730 पर पहुँचा जा सकता है</string>
@@ -674,7 +674,7 @@ Haven में पहले से संग्रहीत प्रत्य�
     <string name="settings_agent_sign_biometric">फ़िंगरप्रिंट या स्क्रीन लॉक</string>
     <string name="settings_section_tunnels">टनल्स</string>
     <string name="settings_manage_tunnels_title">टनल प्रबंधित करें</string>
-    <string name="settings_manage_tunnels_subtitle">WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil और stunnel (TLS) टनल तथा स्थानीय प्रॉक्सी कॉन्फ़िगर करें</string>
+    <string name="settings_manage_tunnels_subtitle">WireGuard, ZeroTier, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil और stunnel (TLS) टनल तथा स्थानीय प्रॉक्सी कॉन्फ़िगर करें</string>
     <string name="settings_proxy_bypass_title">प्रॉक्सी बायपास सूची</string>
     <string name="settings_proxy_bypass_subtitle_empty">कोई अपवाद नहीं — ट्रैफ़िक कॉन्फ़िगर प्रॉक्सी या टनल से जाता है</string>
     <string name="settings_proxy_bypass_subtitle_count">%1$d नियम सीधे कनेक्ट होते हैं</string>

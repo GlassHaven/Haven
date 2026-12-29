@@ -5,6 +5,8 @@ import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.runInterruptible
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -37,6 +39,9 @@ interface TunnelFactory {
         create(config)
     fun checkConflict(tunnel: Tunnel): WireGuardSystemVpnConflict? = null
 }
+
+/** A backend whose process-wide resource must be released before another factory call. */
+internal interface ProcessBoundTunnel : Tunnel
 
 /**
  * Extract the optional one-hop underlay carrier tunnel id configured on
@@ -82,6 +87,7 @@ internal fun underlayTunnelIdOf(config: TunnelConfig): String? = when (config.ty
  *  - [TunnelConfigType.TAILSCALE] → [TailscaleTunnel] (tsnet, same .so).
  *  - [TunnelConfigType.ANYCONNECT] → [AnyConnectTunnel] (ocbridge: Cisco
  *    AnyConnect / ocserv over CSTP into a gVisor netstack, same .so).
+ *  - [TunnelConfigType.ZEROTIER] → [ZeroTierTunnel] (native ZeroTier overlay).
  *
  * Tailscale needs a per-config writable state directory for node keys +
  * cert cache. Created under `<filesDir>/tailscale-<configId>/` the first
@@ -115,7 +121,7 @@ class TunnelManager @Inject constructor(
     /** True when at least one standalone tunnel or port-forward rule holds a live tunnel (#792). */
     val hasStandaloneDependents: Boolean get() = _hasStandaloneDependents
 
-    /** Observe saved standalone tunnels (WireGuard, Tailscale, OpenVPN, AnyConnect, NetBird) (#835). */
+    /** Observe saved standalone tunnels (WireGuard, Tailscale, ZeroTier, OpenVPN, AnyConnect, NetBird) (#835). */
     fun observeStandaloneConfigs(): kotlinx.coroutines.flow.Flow<List<TunnelConfig>> =
         tunnelConfigRepository.observeStandalone()
 
@@ -179,7 +185,7 @@ class TunnelManager @Inject constructor(
             // than handed out.
             liveTunnels[configId]?.takeIf { it.isDead }?.let { dead ->
                 liveTunnels.remove(configId)
-                staleToClose.add(dead)
+                retire(dead, staleToClose)
                 val carrierHoldKey = "underlay:$configId"
                 acquiredBy[carrierHoldKey]?.let { heldCarrier ->
                     staleToClose.addAll(internalRelease(heldCarrier, carrierHoldKey))
@@ -231,12 +237,10 @@ class TunnelManager @Inject constructor(
                     }
                     liveTunnels[carrierId]?.takeIf { it.isDead }?.let { deadCarrier ->
                         liveTunnels.remove(carrierId)
-                        staleToClose.add(deadCarrier)
+                        retire(deadCarrier, staleToClose)
                     }
                     val carrierTunnel = try {
-                        liveTunnels[carrierId] ?: withContext(Dispatchers.IO) {
-                            tunnelFactory.create(carrierConfig)
-                        }.also { liveTunnels[carrierId] = it }
+                        liveTunnels[carrierId] ?: createOnIo(carrierConfig, null).also { liveTunnels[carrierId] = it }
                     } catch (t: Throwable) {
                         startErrorToThrow = t
                         return@withLock null
@@ -265,13 +269,7 @@ class TunnelManager @Inject constructor(
                 // and for AnyConnect possibly a user typing an SMS code into a
                 // dialog that the main thread has to be free to draw).
                 val created = try {
-                    withContext(Dispatchers.IO) {
-                        if (carrierSocks != null) {
-                            tunnelFactory.create(config, carrierSocks)
-                        } else {
-                            tunnelFactory.create(config)
-                        }
-                    }
+                    createOnIo(config, carrierSocks)
                 } catch (t: Throwable) {
                     if (carrierId != null) {
                         staleToClose.addAll(internalRelease(carrierId, carrierHoldKey))
@@ -294,14 +292,37 @@ class TunnelManager @Inject constructor(
         return acquired
     }
 
+    private suspend fun createOnIo(config: TunnelConfig, carrier: java.net.InetSocketAddress?): Tunnel {
+        if (config.typeEnum != TunnelConfigType.ZEROTIER) return withContext(Dispatchers.IO) {
+            if (carrier == null) tunnelFactory.create(config) else tunnelFactory.create(config, carrier)
+        }
+        // Cancellation can discard a successfully created result on dispatch back
+        // to the caller. Don't leave the only node slot occupied by an orphan.
+        var started: Tunnel? = null
+        try {
+            return runInterruptible(Dispatchers.IO) { tunnelFactory.create(config).also { started = it } }
+        } catch (failure: Throwable) {
+            started?.let { withContext(NonCancellable + Dispatchers.IO) { it.close() } }
+            throw failure
+        }
+    }
+
+    /** Most backends close outside the lock. An exclusive one must finish first,
+     * including a profile switching tunnels in a single acquire() call. */
+    private suspend fun retire(tunnel: Tunnel, deferred: MutableList<Tunnel>) {
+        if (tunnel is ProcessBoundTunnel) {
+            withContext(NonCancellable + Dispatchers.IO) { tunnel.close() }
+        } else {
+            deferred.add(tunnel)
+        }
+    }
+
     /**
      * Release whatever tunnel [profileId] currently holds. Tears down the
      * underlying tunnel only if this was its last dependent. No-op if the
      * profile has no live acquire.
      *
-     * The actual tunnel close happens *outside* the manager's lock — close
-     * may make a native call (gomobile) and we don't want to hold the lock
-     * for that.
+     * Except for [ProcessBoundTunnel], closing is deferred until after unlocking.
      */
     suspend fun release(profileId: String) {
         val toClose = mutex.withLock {
@@ -317,7 +338,7 @@ class TunnelManager @Inject constructor(
      * outside the lock if this drained the dependent set (including any
      * auto-acquired underlay carrier whose own dependent set also drained).
      */
-    private fun internalRelease(configId: String, profileId: String): List<Tunnel> {
+    private suspend fun internalRelease(configId: String, profileId: String): List<Tunnel> {
         acquiredBy.remove(profileId)
         val deps = dependents[configId] ?: return emptyList()
         deps.remove(profileId)
@@ -327,12 +348,12 @@ class TunnelManager @Inject constructor(
             // with no dependents until disconnect(); the next acquire reuses it.
             if (liveTunnels[configId]?.lingerAfterRelease == true) return emptyList()
             val closed = mutableListOf<Tunnel>()
-            liveTunnels.remove(configId)?.let { closed.add(it) }
+            liveTunnels.remove(configId)?.let { retire(it, closed) }
             val carrierHoldKey = "underlay:$configId"
             acquiredBy[carrierHoldKey]?.let { heldCarrierId ->
                 closed.addAll(internalRelease(heldCarrierId, carrierHoldKey))
             }
-            if (closed.isNotEmpty()) publish()
+            publish()
             return closed
         }
         return emptyList()
@@ -349,16 +370,19 @@ class TunnelManager @Inject constructor(
     suspend fun disconnect(configId: String, signOut: Boolean = false): Boolean {
         val extraToClose = mutableListOf<Tunnel>()
         val tunnel = mutex.withLock {
-            val t = liveTunnels.remove(configId) ?: return@withLock null
+            val t = liveTunnels.remove(configId) ?: return false
             dependents.remove(configId)?.forEach { acquiredBy.remove(it) }
             val carrierHoldKey = "underlay:$configId"
             acquiredBy[carrierHoldKey]?.let { heldCarrierId ->
                 extraToClose.addAll(internalRelease(heldCarrierId, carrierHoldKey))
             }
             publish()
-            t
-        } ?: return false
-        if (signOut && tunnel is AnyConnectTunnel) tunnel.signOut() else tunnel.close()
+            if (t is ProcessBoundTunnel) {
+                retire(t, extraToClose)
+                null
+            } else t
+        }
+        if (signOut && tunnel is AnyConnectTunnel) tunnel.signOut() else tunnel?.close()
         extraToClose.forEach { runCatching { it.close() } }
         return true
     }
@@ -419,7 +443,7 @@ class TunnelManager @Inject constructor(
      * Acquire an already-live inbound-capable tunnel (`listenTcp` + `localAddress`)
      * for MCP hosting, preferring [preferredConfigId] when specified and live,
      * and otherwise selecting the first live inbound-capable tunnel (`WIREGUARD`,
-     * `TAILSCALE`, `NETBIRD`, `YGGDRASIL`, `OPENVPN`, `ANYCONNECT`, or test fake).
+     * `TAILSCALE`, `ZEROTIER`, `NETBIRD`, `YGGDRASIL`, `OPENVPN`, `ANYCONNECT`, or test fake).
      */
     suspend fun acquireInboundTunnel(
         profileId: String,
@@ -543,6 +567,13 @@ class DefaultTunnelFactory @Inject constructor(
         config: TunnelConfig,
         carrierSocksAddr: java.net.InetSocketAddress?,
     ): Tunnel = when (config.typeEnum) {
+        TunnelConfigType.ZEROTIER -> {
+            val blob = ZeroTierConfigBlob.parse(config.configText)
+                ?: throw IOException("Invalid ZeroTier network ID or Planet — edit the tunnel")
+            ZeroTierTunnel(sh.haven.core.zerotier.ZeroTierNode.open(
+                context.noBackupFilesDir, config.id, blob.networkIdLong(), blob.planetBytes,
+            ))
+        }
         TunnelConfigType.WIREGUARD -> {
             val text = String(config.configText, Charsets.UTF_8)
             // Refuse to run a second WG device on a key the phone's system

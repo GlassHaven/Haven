@@ -396,7 +396,7 @@
     <string name="app_desktop_routing_mode_socks5">SOCKS5 personalizado</string>
     <string name="app_desktop_routing_mode_http">HTTP(S) personalizado</string>
     <string name="app_desktop_routing_tunnel_select">Selecionar túnel…</string>
-    <string name="app_desktop_routing_no_tunnels">Nenhum túnel autônomo salvo ainda. Adicione um túnel WireGuard, Tailscale, OpenVPN ou AnyConnect em Configurações → Túneis.</string>
+    <string name="app_desktop_routing_no_tunnels">Nenhum túnel autônomo salvo ainda. Adicione um túnel em Configurações → Túneis.</string>
     <string name="app_desktop_routing_proxy_label">URL do proxy</string>
     <string name="app_desktop_routing_no_proxy_label">Hosts ignorados (NO_PROXY)</string>
     <string name="app_desktop_routing_proxychains_title">Encapsular com proxychains4</string>

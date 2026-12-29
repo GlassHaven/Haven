@@ -410,7 +410,7 @@
     <string name="app_desktop_routing_mode_socks5">Свой SOCKS5</string>
     <string name="app_desktop_routing_mode_http">Свой HTTP(S)</string>
     <string name="app_desktop_routing_tunnel_select">Выберите туннель…</string>
-    <string name="app_desktop_routing_no_tunnels">Автономные туннели ещё не сохранены. Добавьте туннель WireGuard, Tailscale, OpenVPN или AnyConnect в разделе Настройки → Туннели.</string>
+    <string name="app_desktop_routing_no_tunnels">Автономные туннели ещё не сохранены. Добавьте туннель в разделе Настройки → Туннели.</string>
     <string name="app_desktop_routing_proxy_label">URL прокси</string>
     <string name="app_desktop_routing_no_proxy_label">Исключения (NO_PROXY)</string>
     <string name="app_desktop_routing_proxychains_title">Запускать через proxychains4</string>

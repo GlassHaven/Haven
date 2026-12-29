@@ -120,6 +120,39 @@ class McpFeatureParityTest {
     }
 
     @Test
+    fun `ZeroTier creation validates both inputs and never returns Planet bytes`() = runTest {
+        val saved = mutableListOf<TunnelConfig>()
+        val repo = mockk<TunnelConfigRepository>()
+        coEvery { repo.save(any()) } answers { saved += firstArg<TunnelConfig>() }
+        coEvery { repo.getAll() } answers { saved.toList() }
+        val tools = newTools(tunnelConfigRepository = repo)
+        val bytes = ByteArray(257).apply {
+            this[0] = 1; this[8] = 1; this[177] = 1; this[178] = 1
+            this[249] = 1; this[250] = 4; this[251] = 127; this[254] = 1; this[256] = 1
+        }
+        val planet = Base64.getEncoder().encodeToString(bytes)
+        val args = JSONObject().put("label", "Lab").put("type", "ZEROTIER")
+            .put("zeroTierNetworkId", "fedcba9876543210")
+        for (bad in listOf("", "@@@", "$planet!", "A".repeat(5465))) {
+            val error = runCatching { tools.call("create_tunnel", args.put("zeroTierPlanetBase64", bad)) }.exceptionOrNull()
+            assertTrue(error is IllegalArgumentException)
+        }
+        args.put("zeroTierPlanetBase64", planet).put("zeroTierNetworkId", "0")
+        assertTrue(runCatching { tools.call("create_tunnel", args) }.exceptionOrNull() is IllegalArgumentException)
+        assertTrue(saved.isEmpty())
+        val result = tools.call("create_tunnel", args.put("zeroTierNetworkId", "fedcba9876543210"))
+        val blob = sh.haven.core.tunnel.ZeroTierConfigBlob.parse(saved.single().configText)!!
+        assertTrue(bytes.contentEquals(blob.planetBytes))
+        val listing = tools.call("list_tunnels", JSONObject()).getJSONArray("tunnels").getJSONObject(0)
+        for (row in listOf(result, listing)) {
+            assertEquals("ZEROTIER", row.getString("type"))
+            assertFalse(row.has("configText"))
+            assertFalse(row.toString().contains(planet))
+            assertFalse(row.toString().contains(blob.networkId))
+        }
+    }
+
+    @Test
     fun `create_tunnel stunnel supports KEYCHAIN and PKCS12 mTLS without leaking secrets in list_tunnels`() = runTest {
         val saved = mutableListOf<TunnelConfig>()
         val repo = mockk<TunnelConfigRepository>()

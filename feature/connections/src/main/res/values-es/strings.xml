@@ -707,4 +707,5 @@
     <string name="connections_pf_tls_raw_note">Reenvía directamente al backend fijo configurado en el servidor stunnel remoto (modo RAW_TCP).</string>
     <string name="connections_field_openai_system_prompt">Instrucción del sistema (opcional)</string>
     <string name="connections_field_openai_system_prompt_hint">Instrucciones predeterminadas al inicio de nuevos chats en este endpoint</string>
+    <string name="connections_new_zerotier">+ Nuevo túnel ZeroTier</string>
 </resources>

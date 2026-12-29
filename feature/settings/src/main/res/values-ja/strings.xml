@@ -357,7 +357,7 @@
     <string name="settings_reverse_tunnel_subtitle_unset">未設定 — エンドポイントはデバイス上のみでアクセス可能</string>
     <string name="settings_reverse_tunnel_none">なし（デバイス上のみ）</string>
     <string name="settings_mcp_wireguard_title">Haven トンネルで公開</string>
-    <string name="settings_mcp_wireguard_subtitle_on">有効 — 選択した WireGuard / Tailscale / NetBird / Yggdrasil / OpenVPN / AnyConnect トンネル経由で到達可能</string>
+    <string name="settings_mcp_wireguard_subtitle_on">有効 — 選択した Haven トンネル経由でアクセスできます</string>
     <string name="settings_mcp_wireguard_subtitle_off">無効 — オンにすると Haven トンネル経由で MCP を公開します</string>
     <string name="settings_mcp_lan_title">Wi-Fi/LAN で公開</string>
     <string name="settings_mcp_lan_subtitle_on">有効 — ローカルネットワークの &lt;device-lan-ip&gt;:8730 でもアクセス可能</string>
@@ -673,7 +673,7 @@ Haven にすでに保存されているすべての秘密鍶は、再びイン�
     <string name="settings_agent_sign_biometric">指紋または画面ロック</string>
     <string name="settings_section_tunnels">トンネル</string>
     <string name="settings_manage_tunnels_title">トンネルを管理</string>
-    <string name="settings_manage_tunnels_subtitle">WireGuard、Tailscale、NetBird、OpenVPN、AnyConnect、Yggdrasil、stunnel (TLS) トンネルとローカルプロキシを設定</string>
+    <string name="settings_manage_tunnels_subtitle">WireGuard、ZeroTier、Tailscale、NetBird、OpenVPN、AnyConnect、Yggdrasil、stunnel (TLS) トンネルとローカルプロキシを設定</string>
     <string name="settings_proxy_bypass_title">プロキシ除外リスト</string>
     <string name="settings_proxy_bypass_subtitle_empty">除外なし — 設定されたプロキシまたはトンネルを使用</string>
     <string name="settings_proxy_bypass_subtitle_count">%1$d 件のルールが直接接続</string>

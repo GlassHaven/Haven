@@ -351,7 +351,7 @@
     <string name="app_desktop_routing_mode_socks5">Прилагођени SOCKS5</string>
     <string name="app_desktop_routing_mode_http">Прилагођени HTTP(S)</string>
     <string name="app_desktop_routing_tunnel_select">Изаберите тунел…</string>
-    <string name="app_desktop_routing_no_tunnels">Нема сачуваних самосталних тунела. Додајте WireGuard, Tailscale, OpenVPN или AnyConnect тунел у Подешавања → Тунели.</string>
+    <string name="app_desktop_routing_no_tunnels">Нема сачуваних самосталних тунела. Додајте тунел у Подешавања → Тунели.</string>
     <string name="app_desktop_routing_proxy_label">URL проксија</string>
     <string name="app_desktop_routing_no_proxy_label"> Заобиђи хостове (NO_PROXY)</string>
     <string name="app_desktop_routing_proxychains_title">Покрени уз proxychains4</string>

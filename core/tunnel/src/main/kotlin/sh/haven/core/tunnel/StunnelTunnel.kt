@@ -391,74 +391,10 @@ class StunnelTunnel(
     }
 
     private fun handleLocalSocks5ViaDial(client: Socket, ins: InputStream, out: OutputStream) {
-        val ver = readExactByte(ins)
-        if (ver != 0x05) return
-        val nmethods = readExactByte(ins)
-        val methods = ByteArray(nmethods)
-        readFullyExact(ins, methods)
-        if (methods.none { it.toInt() == 0x00 }) {
-            out.write(byteArrayOf(0x05, 0xFF.toByte()))
-            out.flush()
-            return
-        }
-        out.write(byteArrayOf(0x05, 0x00))
-        out.flush()
-
-        val reqVer = readExactByte(ins)
-        val cmd = readExactByte(ins)
-        readExactByte(ins) // RSV
-        val atyp = readExactByte(ins)
-        if (reqVer != 0x05 || cmd != 0x01) {
-            writeSocks5Reply(out, 0x07)
-            return
-        }
-        val destHost = when (atyp) {
-            0x01 -> {
-                val raw = ByteArray(4)
-                readFullyExact(ins, raw)
-                InetAddress.getByAddress(raw).hostAddress ?: "0.0.0.0"
-            }
-            0x03 -> {
-                val len = readExactByte(ins)
-                val raw = ByteArray(len)
-                readFullyExact(ins, raw)
-                String(raw, Charsets.UTF_8)
-            }
-            0x04 -> {
-                val raw = ByteArray(16)
-                readFullyExact(ins, raw)
-                InetAddress.getByAddress(raw).hostAddress ?: "::"
-            }
-            else -> {
-                writeSocks5Reply(out, 0x08)
-                return
-            }
-        }
-        val destPort = (readExactByte(ins) shl 8) or readExactByte(ins)
-        val remote = try {
-            dial(destHost, destPort, DEFAULT_TIMEOUT_MS) as SslTunneledConnection
-        } catch (e: Throwable) {
-            val rep = when {
-                e.message?.contains("refused", ignoreCase = true) == true -> 0x05
-                e.message?.contains("unreachable", ignoreCase = true) == true -> 0x03
-                else -> 0x01
-            }
-            writeSocks5Reply(out, rep)
-            return
-        }
-        try {
-            writeSocks5Reply(out, 0x00)
-            client.soTimeout = 0
-            bridgeStreams(
-                client = client,
-                clientIn = ins,
-                clientOut = out,
-                tlsSocket = remote.sslSocket,
-                tlsIn = remote.inputStream,
-                tlsOut = remote.outputStream,
-            )
-        } finally {
-            remote.close()
+        serveSocks5Connect(client, ins, out, { host, port ->
+            dial(host, port, DEFAULT_TIMEOUT_MS) as SslTunneledConnection
+        }) { remote ->
+            bridgeStreams(client, ins, out, remote.sslSocket, remote.inputStream, remote.outputStream)
         }
     }
 
@@ -1749,24 +1685,6 @@ class StunnelTunnel(
                 return Triple(hp.first, hp.second, requestTarget)
             }
             return null
-        }
-
-        private fun writeSocks5Reply(out: OutputStream, rep: Int) {
-            out.write(
-                byteArrayOf(
-                    0x05,
-                    rep.toByte(),
-                    0x00,
-                    0x01,
-                    0x00,
-                    0x00,
-                    0x00,
-                    0x00,
-                    0x00,
-                    0x00,
-                ),
-            )
-            out.flush()
         }
 
         private fun writeHttpError(out: OutputStream, status: Int, reason: String) {

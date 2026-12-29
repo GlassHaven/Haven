@@ -707,4 +707,5 @@
     <string name="connections_pf_tls_raw_note">リモート stunnel サーバーに設定された固定バックエンドへ直接転送します（RAW_TCP モード）。</string>
     <string name="connections_field_openai_system_prompt">システムプロンプト（任意）</string>
     <string name="connections_field_openai_system_prompt_hint">このエンドポイントの新しいチャット先頭に付加する既定の指示</string>
+    <string name="connections_new_zerotier">+ 新しい ZeroTier トンネル</string>
 </resources>

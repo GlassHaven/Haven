@@ -357,7 +357,7 @@
     <string name="settings_reverse_tunnel_subtitle_unset">Не задана — конечная точка доступна только на устройстве</string>
     <string name="settings_reverse_tunnel_none">Нет (только на устройстве)</string>
     <string name="settings_mcp_wireguard_title">Открыть через туннель Haven</string>
-    <string name="settings_mcp_wireguard_subtitle_on">Включено — доступно через выбранный туннель WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN или AnyConnect</string>
+    <string name="settings_mcp_wireguard_subtitle_on">Включено — доступно через выбранный туннель Haven</string>
     <string name="settings_mcp_wireguard_subtitle_off">Отключено — включите для работы MCP через туннель Haven</string>
     <string name="settings_mcp_lan_title">Открыть через Wi-Fi/LAN</string>
     <string name="settings_mcp_lan_subtitle_on">Включено — также доступно по адресу &lt;device-lan-ip&gt;:8730 в локальной сети</string>
@@ -676,7 +676,7 @@
     <string name="settings_agent_sign_biometric">Отпечаток пальца или блокировка экрана</string>
     <string name="settings_section_tunnels">Туннели</string>
     <string name="settings_manage_tunnels_title">Управление туннелями</string>
-    <string name="settings_manage_tunnels_subtitle">Настройка туннелей WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil и stunnel (TLS), а также локальных прокси</string>
+    <string name="settings_manage_tunnels_subtitle">Настройка туннелей WireGuard, ZeroTier, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil и stunnel (TLS), а также локальных прокси</string>
     <string name="settings_proxy_bypass_title">Исключения прокси</string>
     <string name="settings_proxy_bypass_subtitle_empty">Без исключений — трафик идёт через настроенный прокси или туннель</string>
     <string name="settings_proxy_bypass_subtitle_count">Напрямую: %1$d правил(а)</string>

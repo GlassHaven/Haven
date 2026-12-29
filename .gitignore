@@ -75,6 +75,7 @@ wayland-android/jniLibs/
 core/wayland/src/main/jniLibs/*/*.so
 core/tunnel/jniLibs-openvpn3/
 openvpn3-core/.deps/
+core/zerotier/.deps/
 openvpn3-core/build-*/
 openvpn3-core/host-test-lib/
 

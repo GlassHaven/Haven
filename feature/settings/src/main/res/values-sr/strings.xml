@@ -359,7 +359,7 @@
     <string name="settings_reverse_tunnel_status_active">У близини (SSH): води се %1$s — повезано</string>
     <string name="settings_reverse_tunnel_status_inactive">У близини (SSH): није повезано — отворите %1$s да укључите</string>
     <string name="settings_mcp_wireguard_title">Изложи на WireGuard тунелу</string>
-    <string name="settings_mcp_wireguard_subtitle_on">Укључено — такође је доступно на &lt;wg-ip&gt;:8730 на активном WireGuard тунелу</string>
+    <string name="settings_mcp_wireguard_subtitle_on">Укључено — доступно преко изабраног Haven тунела</string>
     <string name="settings_mcp_wireguard_subtitle_off">Искључено — укључите да приступите крајњој тачки преко активног WireGuard тунела</string>
     <string name="settings_mcp_wireguard_collision">Неки други VPN (%1$s) користи %2$s — исту адресу за коју се везује ова крајња тачка, тако да је она заклоњена и равноправни чланови не могу да дођу до ње. Зауставите тај VPN, или уместо тога, управите свој MCP клијент на крајњу тачку повратне петље (127.0.0.1).</string>
     <string name="settings_mcp_lan_title">Изложи на Wi-Fi/LAN</string>
@@ -580,7 +580,7 @@
     <string name="settings_agent_sign_biometric">Отисак прста или закључавање екрана</string>
     <string name="settings_section_tunnels">Тунели</string>
     <string name="settings_manage_tunnels_title">Управљање тунелима</string>
-    <string name="settings_manage_tunnels_subtitle">Подешавање WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil и stunnel (TLS) тунела и локалних проксија</string>
+    <string name="settings_manage_tunnels_subtitle">Подешавање WireGuard, ZeroTier, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil и stunnel (TLS) тунела и локалних проксија</string>
     <string name="settings_proxy_bypass_title">Листа изузетака проксија</string>
     <string name="settings_proxy_bypass_subtitle_empty">Без изузетака — саобраћај користи подешени прокси или тунел</string>
     <string name="settings_proxy_bypass_subtitle_count">%1$d правила се повезују директно</string>

@@ -2381,6 +2381,8 @@ Builds:
       # build phase. Keep .deps/sources in the prepared source tarball.
       - bash ../openvpn3-core/fetch-deps.sh
       - rm -rf ../openvpn3-core/.deps/downloads
+      - bash ../core/zerotier/fetch-deps.sh
+      - rm -rf ../core/zerotier/.deps/downloads
     scandelete:
       - spice-kotlin/jniLibs
       - wayland-android

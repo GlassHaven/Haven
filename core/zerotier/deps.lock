@@ -1,0 +1,6 @@
+# SHA-256 of https://codeload.github.com/<repo>/tar.gz/<commit>.
+# name|repo|commit|sha256 — libzt and the three submodules at its pin.
+libzt|zerotier/libzt|a707ea6ae0910efdc1125d04758c411e2e9ea4f9|4aeabe808c477d23c9699a765030fae6b1121805d591f63eb40cc2df018405a0
+ZeroTierOne|zerotier/ZeroTierOne|c53c6bd9c320ea839c525972d8afba448a58606e|2993872877da1fa1b64d0043b071e54eb152e5ae1338e5810cbba32607d244bc
+lwip|joseph-henry/lwip|32708c0a8b140efb545cc35101ee5fdeca6d6489|49e5a5a1c5b4eedcc749abd60e839d4552618fbbe72a6920447e7dcacb3ea4bf
+lwip-contrib|joseph-henry/lwip-contrib|4fd612c9c72dfcd1db6618bd59c1a17d9f5b55f8|8d0f2c9c54dc2f51e213afc52ebc3be1615a2269d4aa0f93198de86ac67178f3

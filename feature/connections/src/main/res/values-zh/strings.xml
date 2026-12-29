@@ -705,4 +705,5 @@
     <string name="connections_pf_tls_raw_note">直接转发到远端 stunnel 服务器配置的固定后端（RAW_TCP 模式）。</string>
     <string name="connections_field_openai_system_prompt">系统提示词（可选）</string>
     <string name="connections_field_openai_system_prompt_hint">在此端点的新对话开头默认附加的指令</string>
+    <string name="connections_new_zerotier">+ 新建 ZeroTier 隧道</string>
 </resources>

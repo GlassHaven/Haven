@@ -712,17 +712,26 @@ class BackupServiceTest {
         coEvery { sshKeyRepository.getAllDecrypted() } returns emptyList()
         coEvery { knownHostDao.getAll() } returns emptyList()
         coEvery { portForwardRuleDao.getAll() } returns emptyList()
-        coEvery { tunnelConfigRepository.getAllDecrypted() } returns listOf(tunnel)
+        // Backup must carry opaque bytes across devices without interpreting a
+        // network ID as a signed number or re-encoding the Planet itself.
+        val zeroTier = TunnelConfig(
+            id = "tun-2", label = "Private Planet", type = "ZEROTIER",
+            configText = """{"version":1,"networkId":"fedcba9876543210","planetBase64":"AAH/+w=="}""".toByteArray(),
+        )
+        coEvery { tunnelConfigRepository.getAllDecrypted() } returns listOf(tunnel, zeroTier)
 
         val encrypted = service.export("pw")
 
-        val captured = slot<TunnelConfig>()
+        val captured = mutableListOf<TunnelConfig>()
         coEvery { tunnelConfigRepository.save(capture(captured)) } returns Unit
 
         val result = service.import(encrypted, "pw")
         assertTrue("Import errors: ${result.errors}", result.errors.isEmpty())
 
-        val imported = captured.captured
+        val restored = captured.single { it.id == zeroTier.id }
+        assertEquals(zeroTier.type, restored.type)
+        assertArrayEquals(zeroTier.configText, restored.configText)
+        val imported = captured.single { it.id == tunnel.id }
         assertEquals("tun-1", imported.id)
         assertEquals("Home WG", imported.label)
         assertEquals("WIREGUARD", imported.type)

@@ -28,7 +28,9 @@ data class TunnelConfig(
      *  [TunnelConfigType.NETBIRD] it's the setup key + management URL JSON;
      *  for [TunnelConfigType.OPENVPN] it's the `.ovpn` profile text +
      *  optional auth-user-pass credentials JSON;
-     *  for [TunnelConfigType.ANYCONNECT] it's the gateway + credentials JSON. */
+     *  for [TunnelConfigType.ANYCONNECT] it's the gateway + credentials JSON;
+     *  for [TunnelConfigType.ZEROTIER] it's the network ID and binary Planet
+     *  in JSON, never the device's node identity. */
     val configText: ByteArray,
     val createdAt: Long = System.currentTimeMillis(),
     /**
@@ -91,6 +93,11 @@ enum class TunnelConfigType {
      *  [sh.haven.core.tunnel.YggdrasilConfigBlob] JSON. */
     YGGDRASIL,
 
+    /** ZeroTier userspace TCP/UDP stack via libzt. The encrypted config stores
+     *  a Network ID plus opaque custom Planet bytes; runtime node identity is
+     *  kept separately in an app-private per-config directory. */
+    ZEROTIER,
+
     /** Client-mode `stunnel` TLS tunnel wrapping SOCKS5, HTTP proxy, or raw TCP
      *  streams in TLS 1.2/1.3 (custom SNI, system or custom/self-signed CA PEM,
      *  SHA-256 certificate pinning, and shared-context + Conscrypt session-ticket
@@ -104,7 +111,7 @@ enum class TunnelConfigType {
     /** True when the userspace tunnel backend supports inbound `listenTcp(port)` for MCP hosting. */
     val supportsInboundListenTcp: Boolean
         get() = when (this) {
-            WIREGUARD, TAILSCALE, NETBIRD, YGGDRASIL, OPENVPN, ANYCONNECT -> true
+            WIREGUARD, TAILSCALE, NETBIRD, YGGDRASIL, ZEROTIER, OPENVPN, ANYCONNECT -> true
             CLOUDFLARE_ACCESS, STUNNEL -> false
         }
 
@@ -114,7 +121,7 @@ enum class TunnelConfigType {
      */
     val isEndToEndEncryptedOverlay: Boolean
         get() = when (this) {
-            WIREGUARD, TAILSCALE, NETBIRD, YGGDRASIL -> true
+            WIREGUARD, TAILSCALE, NETBIRD, YGGDRASIL, ZEROTIER -> true
             OPENVPN, ANYCONNECT, CLOUDFLARE_ACCESS, STUNNEL -> false
         }
 

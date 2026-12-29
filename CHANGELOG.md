@@ -7,6 +7,7 @@ compare link is appended automatically — don't add it here.
 
 ## v6.1.2
 
+- Route individual connections over ZeroTier with a custom Planet file and network ID, without taking Android's VPN slot.
 - Add built-in Haven MCP setup and encrypted personal memory vaults to the chat feature (`a52a297c4`).
 - Add SSRF-guarded egress proxy, `web_fetch`, `run_in_uml`, and PRoot sandbox modes for the agent (`09d62ed8d`).
 

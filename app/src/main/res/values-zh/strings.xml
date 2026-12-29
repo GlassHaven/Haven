@@ -392,7 +392,7 @@
     <string name="app_desktop_routing_mode_socks5">自定义 SOCKS5</string>
     <string name="app_desktop_routing_mode_http">自定义 HTTP(S)</string>
     <string name="app_desktop_routing_tunnel_select">选择隧道…</string>
-    <string name="app_desktop_routing_no_tunnels">尚未保存独立隧道。请在“设置 → 隧道”中添加 WireGuard、Tailscale、OpenVPN 或 AnyConnect 隧道。</string>
+    <string name="app_desktop_routing_no_tunnels">尚未保存独立隧道。请在“设置 → 隧道”中添加隧道。</string>
     <string name="app_desktop_routing_proxy_label">代理地址</string>
     <string name="app_desktop_routing_no_proxy_label">绕过主机 (NO_PROXY)</string>
     <string name="app_desktop_routing_proxychains_title">使用 proxychains4 包装</string>

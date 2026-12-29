@@ -2,7 +2,7 @@
 <resources>
     <string name="tunnel_add">Agregar túnel</string>
     <string name="tunnel_empty_title">Aún no hay túneles configurados</string>
-    <string name="tunnel_empty_subtitle">Agrega una configuración de WireGuard para enrutar perfiles de conexión concretos a través de ella — sin necesidad de una VPN en todo el sistema.</string>
+    <string name="tunnel_empty_subtitle">Agrega un túnel para enrutar perfiles de conexión concretos sin necesidad de una VPN en todo el sistema.</string>
     <string name="tunnel_row_subtitle">%1$s · agregado %2$s</string>
     <string name="tunnel_type_unknown">desconocido</string>
     <string name="tunnel_cf_sign_in_again">Volver a iniciar sesión</string>
@@ -154,4 +154,9 @@
     <string name="tunnel_stunnel_client_p12_none">Ningún archivo .p12 / .pfx importado</string>
     <string name="tunnel_stunnel_client_p12_pass_label">Contraseña de PKCS#12 (opcional)</string>
     <string name="tunnel_stunnel_client_p12_too_large">El archivo del certificado supera el límite de 256 KiB</string>
+    <string name="tunnel_zerotier_help">Solo las conexiones seleccionadas usan ZeroTier. Usa la IP de ZeroTier del otro equipo y autoriza el nodo en el controlador si se te solicita.</string>
+    <string name="tunnel_zerotier_network_id_label">ID de red (16 dígitos hexadecimales)</string>
+    <string name="tunnel_zerotier_planet_pick">Elegir archivo Planet</string>
+    <string name="tunnel_zerotier_planet_selected">Selección: %1$s (%2$d bytes)</string>
+    <string name="tunnel_zerotier_planet_error">No se puede leer el archivo. Elige un Planet binario de hasta 4096 bytes.</string>
 </resources>

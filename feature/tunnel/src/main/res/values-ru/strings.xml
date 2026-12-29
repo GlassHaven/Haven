@@ -3,7 +3,7 @@
     <!-- Tunnels list -->
     <string name="tunnel_add">Добавить туннель</string>
     <string name="tunnel_empty_title">Туннели ещё не настроены</string>
-    <string name="tunnel_empty_subtitle">Добавьте конфигурацию WireGuard, чтобы направлять через неё отдельные профили подключений — общесистемный VPN не требуется.</string>
+    <string name="tunnel_empty_subtitle">Добавьте туннель, чтобы направлять через него отдельные профили подключений — общесистемный VPN не требуется.</string>
     <!-- %1$s = tunnel type (e.g. WireGuard), %2$s = date added -->
     <string name="tunnel_row_subtitle">%1$s · добавлено %2$s</string>
     <string name="tunnel_type_unknown">неизвестно</string>
@@ -163,4 +163,9 @@
     <string name="tunnel_stunnel_client_p12_none">Файл .p12 / .pfx не импортирован</string>
     <string name="tunnel_stunnel_client_p12_pass_label">Пароль PKCS#12 (необязательно)</string>
     <string name="tunnel_stunnel_client_p12_too_large">Размер файла сертификата превышает лимит 256 КиБ</string>
+    <string name="tunnel_zerotier_help">Только выбранные подключения используют ZeroTier. Укажите IP-адрес узла в ZeroTier и при необходимости разрешите доступ на контроллере.</string>
+    <string name="tunnel_zerotier_network_id_label">ID сети (16 шестнадцатеричных цифр)</string>
+    <string name="tunnel_zerotier_planet_pick">Выбрать файл Planet</string>
+    <string name="tunnel_zerotier_planet_selected">Выбрано: %1$s (%2$d байт)</string>
+    <string name="tunnel_zerotier_planet_error">Не удалось прочитать Planet. Выберите двоичный файл Planet размером до 4096 байт.</string>
 </resources>

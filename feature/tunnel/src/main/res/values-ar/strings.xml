@@ -2,7 +2,7 @@
 <resources>
     <string name="tunnel_add">إضافة نفق</string>
     <string name="tunnel_empty_title">لم يُهيَّأ أي نفق بعد</string>
-    <string name="tunnel_empty_subtitle">أضِف إعداد WireGuard لتوجيه ملفات اتصال فردية عبره — دون الحاجة إلى VPN على مستوى النظام.</string>
+    <string name="tunnel_empty_subtitle">أضِف نفقًا لتوجيه ملفات اتصال محددة عبره دون الحاجة إلى VPN على مستوى النظام.</string>
     <string name="tunnel_row_subtitle">%1$s · أُضيف %2$s</string>
     <string name="tunnel_type_unknown">غير معروف</string>
     <string name="tunnel_cf_sign_in_again">تسجيل الدخول مجددًا</string>
@@ -156,4 +156,9 @@
     <string name="tunnel_stunnel_client_p12_none">لم يتم استيراد ملف .p12 / .pfx</string>
     <string name="tunnel_stunnel_client_p12_pass_label">كلمة مرور PKCS#12 (اختياري)</string>
     <string name="tunnel_stunnel_client_p12_too_large">حجم ملف الشهادة يتجاوز حد 256 كيلوبايت</string>
+    <string name="tunnel_zerotier_help">تستخدم الاتصالات المحددة فقط نفق ZeroTier. استخدم عنوان IP للنظير في ZeroTier واسمح للعقدة في وحدة التحكم عند الطلب.</string>
+    <string name="tunnel_zerotier_network_id_label">معرّف الشبكة (16 خانة ست عشرية)</string>
+    <string name="tunnel_zerotier_planet_pick">اختيار ملف Planet</string>
+    <string name="tunnel_zerotier_planet_selected">المحدد: %1$s (%2$d بايت)</string>
+    <string name="tunnel_zerotier_planet_error">تعذرت قراءة Planet. اختر ملف Planet ثنائياً لا يتجاوز 4096 بايت.</string>
 </resources>

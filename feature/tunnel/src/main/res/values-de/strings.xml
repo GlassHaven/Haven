@@ -3,7 +3,7 @@
     <!-- Tunnels list -->
     <string name="tunnel_add">Tunnel hinzufügen</string>
     <string name="tunnel_empty_title">Noch keine Tunnel konfiguriert</string>
-    <string name="tunnel_empty_subtitle">Füge eine WireGuard-Konfiguration hinzu, um einzelne Verbindungsprofile darüber zu leiten — kein systemweites VPN erforderlich.</string>
+    <string name="tunnel_empty_subtitle">Füge einen Tunnel für einzelne Verbindungsprofile hinzu — kein systemweites VPN erforderlich.</string>
     <!-- %1$s = tunnel type (e.g. WireGuard), %2$s = date added -->
     <string name="tunnel_row_subtitle">%1$s · hinzugefügt %2$s</string>
     <string name="tunnel_type_unknown">unbekannt</string>
@@ -163,4 +163,9 @@
     <string name="tunnel_stunnel_client_p12_none">Keine .p12 / .pfx-Datei importiert</string>
     <string name="tunnel_stunnel_client_p12_pass_label">PKCS#12-Passwort (optional)</string>
     <string name="tunnel_stunnel_client_p12_too_large">Zertifikatsdatei überschreitet das Limit von 256 KiB</string>
+    <string name="tunnel_zerotier_help">Nur ausgewählte Verbindungen nutzen ZeroTier. Verwende die ZeroTier-IP der Gegenstelle und autorisiere den Knoten bei Bedarf im Controller.</string>
+    <string name="tunnel_zerotier_network_id_label">Netzwerk-ID (16 Hex-Zeichen)</string>
+    <string name="tunnel_zerotier_planet_pick">Planet-Datei auswählen</string>
+    <string name="tunnel_zerotier_planet_selected">Ausgewählt: %1$s (%2$d Byte)</string>
+    <string name="tunnel_zerotier_planet_error">Planet nicht lesbar. Wähle eine binäre Planet-Datei mit höchstens 4096 Byte.</string>
 </resources>

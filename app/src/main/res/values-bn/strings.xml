@@ -396,7 +396,7 @@
     <string name="app_desktop_routing_mode_socks5">কাস্টম SOCKS5</string>
     <string name="app_desktop_routing_mode_http">কাস্টম HTTP(S)</string>
     <string name="app_desktop_routing_tunnel_select">টানেল নির্বাচন করুন…</string>
-    <string name="app_desktop_routing_no_tunnels">এখনও কোনো স্বতন্ত্র টানেল সংরক্ষিত নেই। সেটিংস → টানেলস থেকে WireGuard, Tailscale, OpenVPN বা AnyConnect টানেল যোগ করুন।</string>
+    <string name="app_desktop_routing_no_tunnels">এখনও কোনো স্বতন্ত্র টানেল সংরক্ষিত নেই। সেটিংস → টানেলস থেকে একটি টানেল যোগ করুন।</string>
     <string name="app_desktop_routing_proxy_label">প্রক্সি URL</string>
     <string name="app_desktop_routing_no_proxy_label">বাইপাস হোস্ট (NO_PROXY)</string>
     <string name="app_desktop_routing_proxychains_title">proxychains4 দিয়ে চালান</string>

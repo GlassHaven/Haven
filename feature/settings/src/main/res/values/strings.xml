@@ -465,7 +465,7 @@
     <string name="settings_reverse_tunnel_status_active">Near (SSH): riding %1$s — connected</string>
     <string name="settings_reverse_tunnel_status_inactive">Near (SSH): not connected — open %1$s to enable</string>
     <string name="settings_mcp_wireguard_title">Expose on Haven tunnel</string>
-    <string name="settings_mcp_wireguard_subtitle_on">Enabled — reachable over the selected WireGuard, Tailscale, NetBird, Yggdrasil, OpenVPN, or AnyConnect tunnel</string>
+    <string name="settings_mcp_wireguard_subtitle_on">Enabled — reachable over the selected Haven tunnel</string>
     <string name="settings_mcp_wireguard_subtitle_off">Disabled — turn on to serve MCP over a Haven userspace tunnel</string>
     <string name="settings_mcp_wireguard_collision">Another VPN (%1$s) is using %2$s — the same address this endpoint binds, so it\'s shadowed and unreachable from peers. Stop that VPN, or point your MCP client at the loopback (127.0.0.1) endpoint instead.</string>
     <string name="settings_mcp_lan_title">Expose on Wi-Fi/LAN</string>
@@ -719,7 +719,7 @@ Every private key already stored in Haven will need to be imported or generated 
     <string name="settings_agent_sign_biometric">Fingerprint or screen lock</string>
     <string name="settings_section_tunnels">Tunnels</string>
     <string name="settings_manage_tunnels_title">Manage tunnels</string>
-    <string name="settings_manage_tunnels_subtitle">Configure WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil, and stunnel (TLS) tunnels and local proxies</string>
+    <string name="settings_manage_tunnels_subtitle">Configure WireGuard, ZeroTier, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil, and stunnel (TLS) tunnels and local proxies</string>
     <string name="settings_proxy_bypass_title">Proxy bypass list</string>
     <string name="settings_proxy_bypass_subtitle_empty">No exclusions — routed traffic uses the configured proxy or tunnel</string>
     <string name="settings_proxy_bypass_subtitle_count">%1$d rule(s) connect directly</string>

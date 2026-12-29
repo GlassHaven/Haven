@@ -412,7 +412,7 @@
     <string name="app_desktop_routing_mode_socks5">SOCKS5 مخصّص</string>
     <string name="app_desktop_routing_mode_http">HTTP(S) مخصّص</string>
     <string name="app_desktop_routing_tunnel_select">اختر نفقًا…</string>
-    <string name="app_desktop_routing_no_tunnels">لا توجد أنفاق مستقلة محفوظة بعد. أضف نفق WireGuard أو Tailscale أو OpenVPN أو AnyConnect من الإعدادات ← الأنفاق.</string>
+    <string name="app_desktop_routing_no_tunnels">لا توجد أنفاق مستقلة محفوظة بعد. أضف نفقًا من الإعدادات ← الأنفاق.</string>
     <string name="app_desktop_routing_proxy_label">عنوان الوكيل (URL)</string>
     <string name="app_desktop_routing_no_proxy_label">المضيفات المستثناة (NO_PROXY)</string>
     <string name="app_desktop_routing_proxychains_title">التغليف عبر proxychains4</string>

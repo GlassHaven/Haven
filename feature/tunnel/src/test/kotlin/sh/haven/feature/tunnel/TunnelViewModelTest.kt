@@ -80,6 +80,36 @@ class TunnelViewModelTest {
     )
 
     @Test
+    fun zeroTierRejectsInvalidInputsAndPreservesTheSavedNodeOnEdit() = runTest {
+        val planet = ByteArray(257).apply {
+            // One public root with one IPv4 endpoint, no embedded private key.
+            this[0] = 1; this[8] = 1; this[177] = 1; this[178] = 1
+            this[249] = 1; this[250] = 4; this[251] = 127; this[254] = 1; this[256] = 1
+        }
+        viewModel.addZeroTierConfig("Home", "0000000000000000", planet)
+        viewModel.addZeroTierConfig("Home", "fedcba9876543210", byteArrayOf(1))
+        advanceUntilIdle()
+        coVerify(exactly = 0) { repository.save(any()) }
+
+        val rows = mutableListOf<TunnelConfig>()
+        coEvery { repository.save(capture(rows)) } just runs
+        viewModel.addZeroTierConfig("Home", "FEDCBA9876543210", planet)
+        advanceUntilIdle()
+        val first = rows.single()
+        assertEquals("ZEROTIER", first.type)
+        coEvery { repository.getById(first.id) } returns first
+        viewModel.updateZeroTierConfig(first.id, "Lab", "8123456789abcdef", planet)
+        advanceUntilIdle()
+        val edited = rows.last()
+        assertEquals(first.id, edited.id)
+        assertEquals(first.createdAt, edited.createdAt)
+        assertEquals("Lab", edited.label)
+        val blob = sh.haven.core.tunnel.ZeroTierConfigBlob.parse(edited.configText)!!
+        assertEquals("8123456789abcdef", blob.networkId)
+        assertTrue(planet.contentEquals(blob.planetBytes))
+    }
+
+    @Test
     fun updateWireguard_blankLabel_setsErrorAndSkipsSave() = runTest {
         viewModel.updateWireguardConfig("t1", "  ", "[Interface]")
         advanceUntilIdle()

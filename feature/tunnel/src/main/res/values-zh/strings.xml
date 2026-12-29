@@ -2,7 +2,7 @@
 <resources>
     <string name="tunnel_add">添加隧道</string>
     <string name="tunnel_empty_title">尚未配置任何隧道</string>
-    <string name="tunnel_empty_subtitle">添加一个 WireGuard 配置，将单个连接配置文件经其路由——无需系统级 VPN。</string>
+    <string name="tunnel_empty_subtitle">添加隧道后，可为单个连接指定隧道，无需开启系统级 VPN。</string>
     <string name="tunnel_row_subtitle">%1$s · 添加于 %2$s</string>
     <string name="tunnel_type_unknown">未知</string>
     <string name="tunnel_cf_sign_in_again">重新登录</string>
@@ -156,4 +156,9 @@
     <string name="tunnel_stunnel_client_p12_none">未导入 .p12 / .pfx 文件</string>
     <string name="tunnel_stunnel_client_p12_pass_label">PKCS#12 密码（可选）</string>
     <string name="tunnel_stunnel_client_p12_too_large">证书文件超过 256 KiB 限制</string>
+    <string name="tunnel_zerotier_help">仅选择此隧道的连接使用 ZeroTier。请填写对端的 ZeroTier IP 地址。若提示未授权，请在控制器中批准此节点。</string>
+    <string name="tunnel_zerotier_network_id_label">网络 ID（16 位十六进制）</string>
+    <string name="tunnel_zerotier_planet_pick">选择 Planet 文件</string>
+    <string name="tunnel_zerotier_planet_selected">已选择：%1$s（%2$d 字节）</string>
+    <string name="tunnel_zerotier_planet_error">无法读取此 Planet。请选择不超过 4096 字节的二进制 Planet 文件。</string>
 </resources>

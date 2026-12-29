@@ -107,6 +107,33 @@ class TunnelManagerTest {
     }
 
     @Test
+    fun switchingProcessBoundTunnelsClosesOnlyAfterLastDependentAndBeforeRestart() = runTest {
+        val repo = mockk<TunnelConfigRepository>()
+        coEvery { repo.getById(any()) } answers {
+            wgConfig(firstArg()).copy(type = TunnelConfigType.ZEROTIER.name)
+        }
+        val events = mutableListOf<String>()
+        val manager = TunnelManager(repo, object : TunnelFactory {
+            override fun create(config: TunnelConfig): Tunnel {
+                events.add("start:${config.id}")
+                return object : ProcessBoundTunnel {
+                    override fun dial(host: String, port: Int, timeoutMs: Int) = error("Unexpected dial")
+                    override fun close() { events.add("stop:${config.id}") }
+                }
+            }
+        })
+        val first = manager.acquire("a", "one")
+        assertSame(first, manager.acquire("a", "two"))
+        manager.release("two")
+        assertEquals(listOf("start:a"), events)
+        manager.acquire("b", "one")
+        assertEquals(listOf("start:a", "stop:a", "start:b"), events)
+        manager.disconnect("b")
+        assertEquals("stop:b", events.last())
+        assertTrue(manager.live.value.isEmpty())
+    }
+
+    @Test
     fun releaseUnknownProfileIsNoOp() = runTest {
         val repo = mockk<TunnelConfigRepository>()
         val factory = CountingFactory()

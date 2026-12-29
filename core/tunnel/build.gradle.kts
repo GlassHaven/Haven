@@ -38,6 +38,7 @@ dependencies {
     implementation(project(":core:session"))
     implementation(project(":core:ssh"))
     implementation(project(":core:data"))
+    implementation(project(":core:zerotier"))
     // The gomobile wgbridge package (wireguard-go + gVisor netstack) lives
     // inside the rclone-transport jar — they share a single libgojni.so to
     // avoid runtime-class collisions. See rclone-android/go/wgbridge/.

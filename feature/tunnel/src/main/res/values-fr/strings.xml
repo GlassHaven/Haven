@@ -2,7 +2,7 @@
 <resources>
     <string name="tunnel_add">Ajouter un tunnel</string>
     <string name="tunnel_empty_title">Aucun tunnel configuré pour l\'instant</string>
-    <string name="tunnel_empty_subtitle">Ajoutez une config WireGuard pour acheminer des profils de connexion individuels à travers elle — aucun VPN système requis.</string>
+    <string name="tunnel_empty_subtitle">Ajoutez un tunnel pour y acheminer les connexions de profils individuels sans VPN système.</string>
     <string name="tunnel_row_subtitle">%1$s · ajouté %2$s</string>
     <string name="tunnel_type_unknown">inconnu</string>
     <string name="tunnel_cf_sign_in_again">Se reconnecter</string>
@@ -154,4 +154,9 @@
     <string name="tunnel_stunnel_client_p12_none">Aucun fichier .p12 / .pfx importé</string>
     <string name="tunnel_stunnel_client_p12_pass_label">Mot de passe PKCS#12 (optionnel)</string>
     <string name="tunnel_stunnel_client_p12_too_large">Le fichier du certificat dépasse la limite de 256 Kio</string>
+    <string name="tunnel_zerotier_help">Seules les connexions sélectionnées utilisent ZeroTier. Indiquez l’adresse IP ZeroTier du pair et autorisez le nœud sur le contrôleur si nécessaire.</string>
+    <string name="tunnel_zerotier_network_id_label">ID réseau (16 caractères hexadécimaux)</string>
+    <string name="tunnel_zerotier_planet_pick">Choisir un fichier Planet</string>
+    <string name="tunnel_zerotier_planet_selected">Sélection : %1$s (%2$d octets)</string>
+    <string name="tunnel_zerotier_planet_error">Lecture impossible. Choisissez un fichier Planet binaire de 4096 octets maximum.</string>
 </resources>

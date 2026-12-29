@@ -1,0 +1,201 @@
+--- a/ext/ZeroTierOne/node/Topology.cpp
++++ b/ext/ZeroTierOne/node/Topology.cpp
+@@ -44,10 +44,6 @@
+ 	}
+ 
+-	World defaultPlanet;
+-	{
+-		Buffer<ZT_DEFAULT_WORLD_LENGTH> wtmp(ZT_DEFAULT_WORLD,ZT_DEFAULT_WORLD_LENGTH);
+-		defaultPlanet.deserialize(wtmp,0); // throws on error, which would indicate a bad static variable up top
+-	}
+-	addWorld(tPtr,defaultPlanet,false);
++	// Haven never falls back to public roots, even on failed deserialization.
++	if (!_planet) throw ZT_EXCEPTION_INVALID_SERIALIZED_DATA_INVALID_TYPE;
+ }
+ 
+--- a/src/NodeService.hpp
++++ b/src/NodeService.hpp
+@@ -31,4 +31,5 @@
+ #include "version.h"
+ 
++#include <atomic>
+ #include <string>
+ #include <vector>
+@@ -154,5 +155,5 @@
+     Node* _node;
+ 
+-    uint64_t _nodeId;
++    std::atomic<uint64_t> _nodeId;
+     unsigned int _primaryPort;
+     unsigned int _secondaryPort;
+@@ -240,5 +241,5 @@
+     Mutex _run_m;
+     // Set to false to force service to stop
+-    volatile bool _run;
++    std::atomic<bool> _run;
+     /** Lock to control access to termination reason */
+     Mutex _termReason_m;
+@@ -268,5 +269,5 @@
+ 
+     /** Whether the node has successfully come online */
+-    bool _nodeIsOnline;
++    std::atomic<bool> _nodeIsOnline;
+ 
+     /** Whether we allow the NodeService to generate events for the user */
+@@ -417,4 +418,5 @@
+ 
+     /** Return whether the NodeService is running */
++    void prepareStart() { _run = true; }
+     int isRunning() const;
+ 
+--- a/src/NodeService.cpp
++++ b/src/NodeService.cpp
+@@ -213,5 +213,4 @@
+ NodeService::ReasonForTermination NodeService::run()
+ {
+-    _run = true;
+     try {
+         // Create home path (if necessary)
+@@ -252,4 +251,5 @@
+             cb.pathLookupFunction = SnodePathLookupFunction;
+             _node = new Node(this, (void*)0, &cb, OSUtils::now());
++            _nodeId = _node->address();
+         }
+ 
+@@ -553,15 +553,5 @@
+     _run = false;
+     _run_m.unlock();
+-    _nodeId = 0x0;
+-    _primaryPort = 0;
+-    _homePath.clear();
+-    _allowNetworkCaching = true;
+-    _allowPeerCaching = true;
+-    _allowIdentityCaching = true;
+-    _allowRootSetCaching = true;
+-    memset(_publicIdStr, 0, ZT_IDENTITY_STRING_BUFFER_LENGTH);
+-    memset(_secretIdStr, 0, ZT_IDENTITY_STRING_BUFFER_LENGTH);
+-    _interfacePrefixBlacklist.clear();
+-    _events->disable();
++    // The worker still owns the identity, caches and home path until join.
+     _phy.whack();
+ }
+@@ -1248,6 +1238,6 @@
+         return false;
+     }
+-    auto netState = n->second;
+-    return netState.config.assignedAddressCount > 0;
++    const auto& state = n->second;
++    return state.config.assignedAddressCount > 0 && state.tap && state.tap->addressesReady();
+ }
+ 
+@@ -1486,5 +1476,5 @@
+         return 0x0;
+     }
+-    return _node ? _node->address() : 0x0;
++    return _nodeId;
+ }
+ 
+--- a/src/VirtualTap.hpp
++++ b/src/VirtualTap.hpp
+@@ -94,4 +94,6 @@
+     bool hasIpv6Addr();
+ 
++    bool addressesReady() const;
++
+     /**
+      * Adds an address to the user-space stack interface associated with
+--- a/src/VirtualTap.cpp
++++ b/src/VirtualTap.cpp
+@@ -154,4 +154,20 @@
+ }
+ 
++// A managed IPv6 address is initially tentative. Returning it before lwIP
++// finishes duplicate-address detection makes the first connect fail ERR_RTE.
++// Slot zero is the link-local address, not the assigned network address.
++bool VirtualTap::addressesReady() const
++{
++    if (!netif6) return netif4 != nullptr;
++    const auto* n = static_cast<const struct netif*>(netif6);
++    LOCK_TCPIP_CORE();
++    bool ready = false;
++    for (int i = 1; i < LWIP_IPV6_NUM_ADDRESSES; ++i) {
++        ready |= ip6_addr_isvalid(netif_ip6_addr_state(n, i)) && netif_ip6_addr_isstatic(n, i);
++    }
++    UNLOCK_TCPIP_CORE();
++    return ready;
++}
++
+ bool VirtualTap::addIp(const InetAddress& ip)
+ {
+--- a/src/Controls.cpp
++++ b/src/Controls.cpp
+@@ -560,4 +560,9 @@
+ }
+ 
++// Haven serializes node lifetimes. Never reuse the singleton until its
++// service worker has finished deleting it and disabling the old event queue.
++static pthread_t service_thread;
++static bool joinable = false;
++
+ int zts_node_start()
+ {
+@@ -589,6 +594,11 @@
+     // TODO: Check success
+ #else
+-    pthread_t service_thread;
+-    if ((res = pthread_create(&service_thread, NULL, _runNodeService, (void*)NULL)) != 0) {}
++    zts_service->prepareStart();
++    if (pthread_create(&service_thread, NULL, _runNodeService, NULL) != 0) {
++        delete zts_service;
++        zts_service = NULL;
++        return ZTS_ERR_SERVICE;
++    }
++    joinable = true;
+ #endif
+ #if defined(__linux__)
+@@ -622,10 +632,12 @@
+ int zts_node_stop()
+ {
+-    ACQUIRE_SERVICE(ZTS_ERR_SERVICE);
+-    zts_events->clrState(ZTS_STATE_NODE_RUNNING);
+-    zts_service->terminate();
+-#if defined(__WINDOWS__)
+-    WSACleanup();
+-#endif
++    if (!joinable) return ZTS_ERR_OK;
++    {
++        Mutex::Lock lock(service_m);
++        if (zts_service) zts_service->terminate();
++    }
++    // _runNodeService itself takes service_m during cleanup.
++    if (pthread_join(service_thread, NULL) != 0) return ZTS_ERR_SERVICE;
++    joinable = false;
+     return ZTS_ERR_OK;
+ }
+--- a/include/ZeroTierSockets.h
++++ b/include/ZeroTierSockets.h
+@@ -198,5 +198,5 @@
+  * Error variable set after each `zts_*` socket call. Provides additional error context.
+  */
+-extern int zts_errno;
++extern __thread int zts_errno;
+ 
+ typedef enum {
+--- a/src/Sockets.cpp
++++ b/src/Sockets.cpp
+@@ -29,5 +29,5 @@
+ #endif
+ 
+-int zts_errno;
++__thread int zts_errno;
+ 
+ namespace ZeroTier {
+--- a/ext/lwip/src/api/sockets.c
++++ b/ext/lwip/src/api/sockets.c
+@@ -40,5 +40,5 @@
+ #include "lwip/opt.h"
+ 
+-extern int zts_errno;
++extern __thread int zts_errno;
+ 
+ #if LWIP_SOCKET /* don't build if not configured for use in lwipopts.h */

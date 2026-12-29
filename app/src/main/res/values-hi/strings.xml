@@ -396,7 +396,7 @@
     <string name="app_desktop_routing_mode_socks5">कस्टम SOCKS5</string>
     <string name="app_desktop_routing_mode_http">कस्टम HTTP(S)</string>
     <string name="app_desktop_routing_tunnel_select">टनल चुनें…</string>
-    <string name="app_desktop_routing_no_tunnels">अभी कोई स्टैंडअलोन टनल सहेजा नहीं गया है। सेटिंग्स → टनल्स में WireGuard, Tailscale, OpenVPN या AnyConnect टनल जोड़ें।</string>
+    <string name="app_desktop_routing_no_tunnels">अभी कोई स्टैंडअलोन टनल सहेजा नहीं गया है। सेटिंग्स → टनल्स में एक टनल जोड़ें।</string>
     <string name="app_desktop_routing_proxy_label">प्रॉक्सी URL</string>
     <string name="app_desktop_routing_no_proxy_label">बाईपास होस्ट (NO_PROXY)</string>
     <string name="app_desktop_routing_proxychains_title">proxychains4 के साथ चलाएँ</string>

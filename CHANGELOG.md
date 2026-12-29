@@ -7,6 +7,8 @@ compare link is appended automatically — don't add it here.
 
 ## v6.1.2
 
+- Fix the global `Require post-quantum KEX` and `Refuse RSA` settings being ignored on headless SSH (`HeadlessSshExec`), the MCP reverse tunnel (`McpTunnelManager`, including stored reconnect configs), and `Deploy SSH key` / auto-deploy (which also omitted per-profile `sshOptions`), and route `McpTunnelManager` through `SshConnectionFactory` so `ssh-mldsa*` endpoint keys and `HavenSshEngine sshlib` select `sshlib` (GHSA-8gfw-h6g6-vg42, thanks liuyi-academic).
+- Render inline MCP tool images and inline Media3 video player cards in AI chat, add the `Video Director` system prompt preset, and surface a warning when a chat turn exhausts its MCP tool-call budget (`670aeb0a5`, `0fdb2a494`).
 - Add built-in Haven MCP setup and encrypted personal memory vaults to the chat feature (`a52a297c4`).
 - Add SSRF-guarded egress proxy, `web_fetch`, `run_in_uml`, and PRoot sandbox modes for the agent (`09d62ed8d`).
 

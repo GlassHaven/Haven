@@ -1246,6 +1246,7 @@ class GlkvmClient private constructor(
         closedClient = true
         closeStreamSession()
         http.dispatcher.cancelAll()
+        http.connectionPool.evictAll()
         http.dispatcher.executorService.shutdown()
     }
 

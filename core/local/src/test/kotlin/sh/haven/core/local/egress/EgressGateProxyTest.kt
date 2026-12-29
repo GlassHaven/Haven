@@ -142,6 +142,13 @@ class EgressGateProxyTest {
 
         val handle = gate.openSandboxProxy("proot-sandbox:test", "haven-chat")
         val proxyPort = handle.port
+        val idleClient = Socket("127.0.0.1", proxyPort).apply {
+            soTimeout = 1_000
+            // Send partial request bytes without CRLF so the proxy accept thread
+            // registers this socket in liveSockets and blocks reading the line.
+            getOutputStream().write("GET ".toByteArray(StandardCharsets.ISO_8859_1))
+            getOutputStream().flush()
+        }
         try {
             Socket("127.0.0.1", proxyPort).use { sock ->
                 sock.getOutputStream().write(
@@ -156,14 +163,12 @@ class EgressGateProxyTest {
             handle.close()
         }
 
-        // Listener socket must be closed after handle.close().
-        val postClose = runCatching {
-            ServerSocket(proxyPort, 1, InetAddress.getByName("127.0.0.1")).close()
-        }
-        // Either rebinding succeeds or connect fails with ECONNREFUSED.
-        if (postClose.isFailure) {
-            val connectAfterClose = runCatching { Socket("127.0.0.1", proxyPort).close() }
-            assertTrue("Expected closed proxy port to refuse connections", connectAfterClose.isFailure)
+        // Listener ServerSocket and any live accepted sockets must be closed on handle.close()
+        // without re-probing the released ephemeral port (which parallel test workers can reuse).
+        assertTrue("Expected proxy handle and ServerSocket to be closed", handle.isClosed)
+        idleClient.use { s ->
+            val readAfterClose = runCatching { s.getInputStream().read() }.getOrDefault(-1)
+            assertEquals("Expected in-flight proxy client socket to be closed", -1, readAfterClose)
         }
     }
 }

@@ -526,11 +526,24 @@ class GlkvmClientTest {
     @Test(timeout = 10_000)
     fun `the input websocket is opened with Nagle off`() {
         val srv = MockWebServer()
+        val serverWsClosed = java.util.concurrent.CountDownLatch(1)
         srv.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse =
                 when (request.requestUrl?.encodedPath) {
                     "/api/auth/login" -> MockResponse().setBody("""{"ok":true,"result":{"token":"t"}}""")
-                    "/api/ws" -> MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {})
+                    "/api/ws" -> MockResponse().withWebSocketUpgrade(object : okhttp3.WebSocketListener() {
+                        override fun onClosing(webSocket: okhttp3.WebSocket, code: Int, reason: String) {
+                            webSocket.close(code, reason)
+                        }
+
+                        override fun onClosed(webSocket: okhttp3.WebSocket, code: Int, reason: String) {
+                            serverWsClosed.countDown()
+                        }
+
+                        override fun onFailure(webSocket: okhttp3.WebSocket, t: Throwable, response: okhttp3.Response?) {
+                            serverWsClosed.countDown()
+                        }
+                    })
                     else -> MockResponse().setResponseCode(404)
                 }
         }
@@ -556,6 +569,7 @@ class GlkvmClientTest {
             assertTrue("websocket socket must have TCP_NODELAY", sockets.last().tcpNoDelay)
         } finally {
             client.close()
+            serverWsClosed.await(2, java.util.concurrent.TimeUnit.SECONDS)
             srv.shutdown()
         }
     }
@@ -1382,6 +1396,10 @@ class GlkvmClientTest {
                         override fun onMessage(webSocket: okhttp3.WebSocket, bytes: okio.ByteString) {
                             binFrames.add(bytes.toByteArray())
                             expectedFramesLatch.countDown()
+                        }
+
+                        override fun onClosing(webSocket: okhttp3.WebSocket, code: Int, reason: String) {
+                            webSocket.close(code, reason)
                         }
                     })
                     else -> {

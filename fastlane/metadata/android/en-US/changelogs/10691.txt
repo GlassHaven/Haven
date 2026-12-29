@@ -1,2 +1,3 @@
-- Add built-in Haven MCP setup and encrypted personal memory vaults to the chat feature (`a52a297c4`).
-- Add SSRF-guarded egress proxy, `web_fetch`, `run_in_uml`, and PRoot sandbox modes for the agent (`09d62ed8d`).
+- Fix global Require post-quantum KEX and Refuse RSA settings on headless SSH, MCP tunnel, and Deploy SSH key, and support sshlib/ML-DSA tunnel keys (GHSA-8gfw-h6g6-vg42).
+- Add inline MCP image and video player cards, Video Director preset, built-in Haven MCP setup, and encrypted personal memory vaults in AI chat.
+- Add SSRF-guarded egress proxy, web_fetch, run_in_uml, and PRoot sandbox modes for the agent.

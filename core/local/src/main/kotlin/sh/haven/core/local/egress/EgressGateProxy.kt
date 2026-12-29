@@ -153,6 +153,7 @@ class EgressGateProxy(
 
         val handle = SandboxProxyHandle(
             port = server.localPort,
+            isClosedProvider = { closed.get() && server.isClosed },
             onClose = {
                 if (closed.compareAndSet(false, true)) {
                     runCatching { server.close() }
@@ -200,8 +201,10 @@ class EgressGateProxy(
 
     class SandboxProxyHandle internal constructor(
         val port: Int,
+        private val isClosedProvider: () -> Boolean = { false },
         private val onClose: () -> Unit,
     ) : Closeable {
+        val isClosed: Boolean get() = isClosedProvider()
         val loopbackProxyUrl: String get() = "http://127.0.0.1:$port"
         /** `169.254.2.2` is passt's local-mode gateway address inside UML. */
         val umlGuestProxyUrl: String get() = "http://169.254.2.2:$port"

@@ -23,7 +23,7 @@ ironrdp-core = "0.3"
 ironrdp-egfx = "0.6"
 x509-cert = { version = "0.3", default-features = false }
 bitflags = "2"
-smallvec = "1"
+smallvec = "2"
 log = "0.4"
 android_logger = "0.15"
 # uniffi 0.32's cargo_metadata dep would pull cargo-platform 0.3.3, which needs

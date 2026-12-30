@@ -310,6 +310,23 @@ class TunnelPortForwardManager(
         remotePort: Int,
     ) = withContext(ioDispatcher) {
         client.tcpNoDelay = true
+        val clientInput = client.getInputStream()
+        var initialBuf: ByteArray? = null
+        var initialLen = 0
+        if (tunnel is StunnelTunnel) {
+            // Server-side stunnel connects to its local backend as soon as the TLS
+            // tunnel opens and drops zero-data connections after timeout (#937); wait
+            // until the local client sends data before dialing upstream.
+            val firstChunk = ByteArray(16 * 1024)
+            val n = try {
+                clientInput.read(firstChunk)
+            } catch (_: IOException) {
+                return@withContext
+            }
+            if (n <= 0) return@withContext
+            initialBuf = firstChunk
+            initialLen = n
+        }
         val remote = try {
             tunnel.dial(remoteHost, remotePort, 30_000)
         } catch (e: Throwable) {
@@ -317,13 +334,16 @@ class TunnelPortForwardManager(
             return@withContext
         }
         try {
+            if (initialBuf != null && initialLen > 0) {
+                remote.outputStream.write(initialBuf, 0, initialLen)
+                remote.outputStream.flush()
+            }
             val upJob = launch {
                 try {
                     val buf = ByteArray(16 * 1024)
-                    val input = client.getInputStream()
                     val output = remote.outputStream
                     while (isActive) {
-                        val n = input.read(buf)
+                        val n = clientInput.read(buf)
                         if (n < 0) break
                         if (n > 0) {
                             output.write(buf, 0, n)

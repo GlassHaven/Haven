@@ -34,6 +34,7 @@ import java.security.SecureRandom
 import java.security.cert.CertificateException
 import java.security.cert.CertificateFactory
 import java.security.cert.X509Certificate
+import java.security.interfaces.ECPublicKey
 import java.util.Base64
 import java.util.Locale
 import java.util.concurrent.CopyOnWriteArraySet
@@ -121,16 +122,35 @@ class StunnelTunnel(
 ) : Tunnel {
 
     private val closed = AtomicBoolean(false)
-    private val sslContext: SSLContext = buildSslContext(
-        config = config,
-        systemTrustManagerOverride = systemTrustManagerOverride,
-        useBcJsse = false,
-        keyChainResolver = keyChainResolver,
-    )
-    private val preferBcJsse = AtomicBoolean(false)
+    private val initialPreferBc = shouldPreferBcJsseInitially(config)
+    private val preferBcJsse = AtomicBoolean(initialPreferBc)
+    private val firstHandshakeSettled = AtomicBoolean(initialPreferBc)
+    private val firstHandshakeLock = Any()
 
     @Volatile
-    private var bcSslContext: SSLContext? = null
+    private var primarySslContext: SSLContext? = if (initialPreferBc) {
+        null
+    } else {
+        buildSslContext(
+            config = config,
+            systemTrustManagerOverride = systemTrustManagerOverride,
+            useBcJsse = false,
+            keyChainResolver = keyChainResolver,
+        )
+    }
+    private val primarySslContextLock = Any()
+
+    @Volatile
+    private var bcSslContext: SSLContext? = if (initialPreferBc) {
+        buildSslContext(
+            config = config,
+            systemTrustManagerOverride = systemTrustManagerOverride,
+            useBcJsse = true,
+            keyChainResolver = keyChainResolver,
+        )
+    } else {
+        null
+    }
     private val bcSslContextLock = Any()
     private val activeConnections = CopyOnWriteArraySet<Closeable>()
     private val executor = Executors.newCachedThreadPool { r ->
@@ -232,16 +252,6 @@ class StunnelTunnel(
     }
 
     /**
-     * Perform an immediate TLS handshake and trust/pin check against the remote
-     * `stunnel` listener (#937), warming the shared [SSLContext] session cache so
-     * subsequent port-forward streams resume in 1-RTT.
-     */
-    internal fun verifyHandshake(timeoutMs: Int = DEFAULT_TIMEOUT_MS) {
-        if (closed.get()) throw IOException("stunnel tunnel is closed")
-        openTlsSocket(timeoutMs).use { }
-    }
-
-    /**
      * Dispatch an accepted `-D` (`DYNAMIC`) proxy client socket onto this
      * tunnel's dual-protocol SOCKS4/5 + HTTP proxy handler (#937).
      */
@@ -296,18 +306,34 @@ class StunnelTunnel(
 
     private fun handleLocalClient(client: Socket) {
         client.tcpNoDelay = true
-        client.soTimeout = DEFAULT_TIMEOUT_MS
+        // Wait with no read timeout until the local client actually sends data so idle
+        // preconnected sockets neither trigger premature upstream TLS tunnels nor churn
+        // every 30 s (#937). `client` is tracked in `activeConnections`, so `close()`
+        // unblocks this read immediately when the tunnel stops.
+        client.soTimeout = 0
 
         if (config.upstreamMode == StunnelUpstreamMode.RAW_TCP) {
+            val clientIn = client.getInputStream()
+            val initialBuf = ByteArray(16 * 1024)
+            val initialLen = try {
+                clientIn.read(initialBuf)
+            } catch (_: IOException) {
+                return
+            }
+            if (initialLen <= 0) return
+
             val tlsSocket = openTlsSocket(DEFAULT_TIMEOUT_MS)
             val tlsHandle = Closeable { runCatching { tlsSocket.close() } }
             activeConnections.add(tlsHandle)
             try {
+                tlsSocket.soTimeout = DEFAULT_TIMEOUT_MS
+                tlsSocket.outputStream.write(initialBuf, 0, initialLen)
+                tlsSocket.outputStream.flush()
                 client.soTimeout = 0
                 tlsSocket.soTimeout = 0
                 bridgeStreams(
                     client = client,
-                    clientIn = client.getInputStream(),
+                    clientIn = clientIn,
                     clientOut = client.getOutputStream(),
                     tlsSocket = tlsSocket,
                     tlsIn = tlsSocket.inputStream,
@@ -321,14 +347,18 @@ class StunnelTunnel(
         }
 
         val pushback = PushbackInputStream(BufferedInputStream(client.getInputStream(), 16 * 1024), 16)
-        val first = pushback.read()
+        val first = try {
+            pushback.read()
+        } catch (_: IOException) {
+            return
+        }
         if (first < 0) return
+        client.soTimeout = DEFAULT_TIMEOUT_MS
 
         when (config.upstreamMode) {
             StunnelUpstreamMode.SOCKS5 -> {
-                if ((first == 0x05 || first == 0x04) && config.proxyUsername.isEmpty()) {
-                    // Direct SOCKS4/4a/5 passthrough over TLS (matches stunnel `protocol = socks`
-                    // as well as unauthenticated remote SOCKS5 daemons with zero extra RTT).
+                if (first == 0x04 && config.proxyUsername.isEmpty()) {
+                    // SOCKS4/4a sends its CONNECT destination in the very first packet.
                     pushback.unread(first)
                     val tlsSocket = openTlsSocket(DEFAULT_TIMEOUT_MS)
                     val tlsHandle = Closeable { runCatching { tlsSocket.close() } }
@@ -360,30 +390,9 @@ class StunnelTunnel(
                 if (first == 0x05) {
                     pushback.unread(first)
                     handleLocalSocks5ViaDial(client, pushback, client.getOutputStream())
-                } else if (config.proxyUsername.isEmpty()) {
-                    // Direct HTTP proxy passthrough over TLS.
-                    pushback.unread(first)
-                    val tlsSocket = openTlsSocket(DEFAULT_TIMEOUT_MS)
-                    val tlsHandle = Closeable { runCatching { tlsSocket.close() } }
-                    activeConnections.add(tlsHandle)
-                    try {
-                        client.soTimeout = 0
-                        tlsSocket.soTimeout = 0
-                        bridgeStreams(
-                            client = client,
-                            clientIn = pushback,
-                            clientOut = client.getOutputStream(),
-                            tlsSocket = tlsSocket,
-                            tlsIn = tlsSocket.inputStream,
-                            tlsOut = tlsSocket.outputStream,
-                        )
-                    } finally {
-                        activeConnections.remove(tlsHandle)
-                        runCatching { tlsSocket.close() }
-                    }
                 } else {
                     pushback.unread(first)
-                    handleAuthenticatedHttpPassthrough(client, pushback)
+                    handleHttpProxyPassthrough(client, pushback)
                 }
             }
             StunnelUpstreamMode.RAW_TCP -> Unit
@@ -562,12 +571,12 @@ class StunnelTunnel(
         }
     }
 
-    private fun handleAuthenticatedHttpPassthrough(client: Socket, ins: InputStream) {
+    private fun handleHttpProxyPassthrough(client: Socket, ins: InputStream) {
         val requestLine = readHttpLine(ins) ?: return
         val headers = mutableListOf<String>()
         var hasProxyAuth = false
         while (true) {
-            val line = readHttpLine(ins) ?: break
+            val line = readHttpLine(ins) ?: return
             if (line.isEmpty()) break
             if (line.startsWith("Proxy-Authorization:", ignoreCase = true)) {
                 hasProxyAuth = true
@@ -659,6 +668,21 @@ class StunnelTunnel(
         }
     }
 
+    private fun ensurePrimarySslContext(): SSLContext {
+        primarySslContext?.let { return it }
+        synchronized(primarySslContextLock) {
+            primarySslContext?.let { return it }
+            return buildSslContext(
+                config = config,
+                systemTrustManagerOverride = systemTrustManagerOverride,
+                useBcJsse = false,
+                keyChainResolver = keyChainResolver,
+            ).also {
+                primarySslContext = it
+            }
+        }
+    }
+
     private fun ensureBcSslContext(): SSLContext {
         bcSslContext?.let { return it }
         synchronized(bcSslContextLock) {
@@ -675,20 +699,36 @@ class StunnelTunnel(
     }
 
     internal fun openTlsSocket(timeoutMs: Int): SSLSocket {
+        if (preferBcJsse.get() || firstHandshakeSettled.get()) {
+            return openTlsSocketOnce(timeoutMs)
+        }
+        // Serialize only the cold first handshake on an uncached endpoint so concurrent
+        // initial streams neither trigger parallel Conscrypt signature-algorithm rejections
+        // (#937) nor race full handshakes before a session ticket is cached.
+        synchronized(firstHandshakeLock) {
+            return openTlsSocketOnce(timeoutMs)
+        }
+    }
+
+    private fun openTlsSocketOnce(timeoutMs: Int): SSLSocket {
         if (preferBcJsse.get()) {
             return openTlsSocketWithContext(
                 ctx = ensureBcSslContext(),
                 isPrimary = false,
                 timeoutMs = timeoutMs,
-            )
+            ).also {
+                firstHandshakeSettled.set(true)
+            }
         }
         policyRejectedOnCurrentThread.set(false)
         try {
             return openTlsSocketWithContext(
-                ctx = sslContext,
+                ctx = ensurePrimarySslContext(),
                 isPrimary = true,
                 timeoutMs = timeoutMs,
-            )
+            ).also {
+                firstHandshakeSettled.set(true)
+            }
         } catch (e: SSLException) {
             val rejectedByPolicy = policyRejectedOnCurrentThread.get() == true
             policyRejectedOnCurrentThread.remove()
@@ -713,6 +753,8 @@ class StunnelTunnel(
                 throw fallbackErr
             }
             preferBcJsse.set(true)
+            rememberBcJsseEndpoint(config)
+            firstHandshakeSettled.set(true)
             return fallbackSocket
         } finally {
             policyRejectedOnCurrentThread.remove()
@@ -830,6 +872,100 @@ class StunnelTunnel(
         private const val HALF_CLOSE_DRAIN_MS = 1_500
         private const val SESSION_CACHE_SIZE = 64
         private const val SESSION_TIMEOUT_SECONDS = 3_600
+        private const val MAX_BCJSSE_ENDPOINT_CACHE = 256
+
+        private data class BcJsseEndpointKey(
+            val host: String,
+            val port: Int,
+            val sni: String,
+        )
+
+        private val bcJssePreferredEndpoints =
+            object : LinkedHashMap<BcJsseEndpointKey, Boolean>(64, 0.75f, true) {
+                override fun removeEldestEntry(
+                    eldest: MutableMap.MutableEntry<BcJsseEndpointKey, Boolean>?,
+                ): Boolean = size > MAX_BCJSSE_ENDPOINT_CACHE
+            }
+
+        private val bcOnlyOids = setOf(
+            "1.3.101.112", // Ed25519
+            "1.3.101.113", // Ed448
+            "1.2.840.113549.1.1.10", // RSASSA-PSS
+        )
+
+        private fun bcEndpointKey(config: StunnelConfigBlob): BcJsseEndpointKey =
+            BcJsseEndpointKey(
+                host = config.host.trim().lowercase(Locale.ROOT),
+                port = config.port,
+                sni = config.effectiveSniHost().lowercase(Locale.ROOT),
+            )
+
+        private fun isBcJsseCachedForEndpoint(config: StunnelConfigBlob): Boolean =
+            synchronized(bcJssePreferredEndpoints) {
+                bcJssePreferredEndpoints[bcEndpointKey(config)] == true
+            }
+
+        private fun rememberBcJsseEndpoint(config: StunnelConfigBlob) {
+            if (config.clientAuthMode == StunnelClientAuthMode.KEYCHAIN) return
+            synchronized(bcJssePreferredEndpoints) {
+                bcJssePreferredEndpoints[bcEndpointKey(config)] = true
+            }
+        }
+
+        /**
+         * True when [cert] uses a public-key or signature algorithm omitted from
+         * Android Conscrypt/BoringSSL's `ClientHello.signature_algorithms`
+         * (`Ed25519`, `Ed448`, `ECDSA P-521`, `RSASSA-PSS`), allowing Haven to
+         * select `BCJSSE` before dialing and avoid triggering OpenSSL
+         * `error:0A000076: no suitable signature algorithm` on server-side `stunnel` (#937).
+         */
+        internal fun certificateRequiresBcJsse(cert: X509Certificate): Boolean {
+            val keyAlg = cert.publicKey.algorithm.uppercase(Locale.ROOT)
+            if (keyAlg == "ED25519" ||
+                keyAlg == "ED448" ||
+                keyAlg == "EDDSA" ||
+                keyAlg == "RSASSA-PSS" ||
+                keyAlg in bcOnlyOids
+            ) {
+                return true
+            }
+            val sigAlg = cert.sigAlgName.uppercase(Locale.ROOT)
+            if (sigAlg.contains("ED25519") ||
+                sigAlg.contains("ED448") ||
+                sigAlg.contains("EDDSA") ||
+                sigAlg.contains("PSS") ||
+                cert.sigAlgOID in bcOnlyOids
+            ) {
+                return true
+            }
+            val ecKey = cert.publicKey as? ECPublicKey
+            if (ecKey != null && ecKey.params.curve.field.fieldSize > 384) {
+                return true
+            }
+            return false
+        }
+
+        internal fun shouldPreferBcJsseInitially(config: StunnelConfigBlob): Boolean {
+            // Android KeyChain keys may be hardware-backed opaque references that only
+            // platform Conscrypt can sign with; always try primary first for KEYCHAIN.
+            if (config.clientAuthMode == StunnelClientAuthMode.KEYCHAIN) return false
+            if (isBcJsseCachedForEndpoint(config)) return true
+            if (config.trustMode == StunnelTrustMode.CUSTOM_CA) {
+                val customRequiresBc = runCatching {
+                    parsePemCertificates(config.caPem).any(::certificateRequiresBcJsse)
+                }.getOrDefault(false)
+                if (customRequiresBc) return true
+            }
+            if (config.clientAuthMode == StunnelClientAuthMode.PKCS12) {
+                val p12RequiresBc = runCatching {
+                    loadPkcs12Identity(config.clientP12Base64, config.clientP12Password)
+                        .second
+                        .any(::certificateRequiresBcJsse)
+                }.getOrDefault(false)
+                if (p12RequiresBc) return true
+            }
+            return false
+        }
 
         private val bcCryptoProvider: BouncyCastleProvider by lazy { BouncyCastleProvider() }
         private val bcJsseProvider: BouncyCastleJsseProvider by lazy {
@@ -1129,14 +1265,14 @@ class StunnelTunnel(
             primarySocketCustomizer: ((SSLSocket) -> Unit)? = null,
             keyChainResolver: StunnelKeyChainResolver? = null,
         ): StunnelProbeResult {
-            var usingBcJsse = false
+            var usingBcJsse = shouldPreferBcJsseInitially(config)
             val certRequested = AtomicBoolean(false)
             val certSent = AtomicBoolean(false)
             var probeSslContext = createProbeSslContext(
                 config = config,
                 verifyTrust = verifyTrust,
                 systemTrustManagerOverride = systemTrustManagerOverride,
-                useBcJsse = false,
+                useBcJsse = usingBcJsse,
                 keyChainResolver = keyChainResolver,
                 certRequested = certRequested,
                 certSent = certSent,
@@ -1227,6 +1363,7 @@ class StunnelTunnel(
                     }
                     probeSslContext = bcCtx
                     usingBcJsse = true
+                    rememberBcJsseEndpoint(config)
                     return fallback
                 } finally {
                     policyRejectedOnCurrentThread.remove()

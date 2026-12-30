@@ -257,8 +257,9 @@ class StunnelBcJsseFallbackTest {
             } finally {
                 tunnel.close()
             }
-            // Primary socket should be tried at most once before StunnelTunnel latches onto BCJSSE.
-            assertEquals(1, primaryAttempts.get())
+            // Primary socket should be tried at most once before StunnelTunnel latches onto BCJSSE
+            // (0 when probeServer already cached BCJSSE for this endpoint).
+            assertTrue("Expected <= 1 primary attempt, got ${primaryAttempts.get()}", primaryAttempts.get() <= 1)
 
             // 5. Wrong pin on Ed25519 server MUST still fail closed!
             val badPin = "0".repeat(64)
@@ -326,6 +327,128 @@ class StunnelBcJsseFallbackTest {
                 )
                 assertEquals("Pin mismatch for $label", fetched.leafSha256, verified.leafSha256)
             }
+        }
+    }
+
+    @Test
+    fun `BCJSSE preference is cached across StunnelTunnel instances and preselected for Ed25519 CUSTOM_CA`() {
+        // 1. Fresh Ed25519 server configured via CUSTOM_CA: cert inspection already knows Ed25519
+        //    is unsupported by Android BoringSSL, so primary socket must be attempted 0 times.
+        startOpenSslServer("ed25519-custom-ca", listOf("-newkey", "ed25519")).use { srv ->
+            val primaryAttempts = AtomicInteger(0)
+            val customCaConfig = StunnelConfigBlob(
+                host = "127.0.0.1",
+                port = srv.port,
+                sni = "stunnel-ed.example.test",
+                upstreamMode = StunnelUpstreamMode.RAW_TCP,
+                trustMode = StunnelTrustMode.CUSTOM_CA,
+                caPem = srv.certPem,
+                verifyHostname = true,
+            )
+            val probe = StunnelTunnel.probeServer(
+                config = customCaConfig,
+                verifyTrust = true,
+                checkResumption = false,
+                primarySocketCustomizer = { restrictToBoringSslSigAlgs(it, primaryAttempts) },
+            )
+            assertEquals(64, probe.leafSha256.length)
+            assertEquals(
+                "Ed25519 CUSTOM_CA probeServer should go straight to BCJSSE with 0 primary attempts",
+                0,
+                primaryAttempts.get(),
+            )
+
+            val tunnel = StunnelTunnel(
+                config = customCaConfig,
+                primarySocketCustomizer = { restrictToBoringSslSigAlgs(it, primaryAttempts) },
+            )
+            try {
+                val conn = tunnel.dial("127.0.0.1", srv.port, 5_000)
+                try {
+                    conn.outputStream.write("GET / HTTP/1.0\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
+                    conn.outputStream.flush()
+                    assertTrue(conn.inputStream.bufferedReader(Charsets.ISO_8859_1).readText().contains("s_server"))
+                } finally {
+                    conn.close()
+                }
+            } finally {
+                tunnel.close()
+            }
+            assertEquals(
+                "Ed25519 CUSTOM_CA StunnelTunnel should go straight to BCJSSE with 0 primary attempts",
+                0,
+                primaryAttempts.get(),
+            )
+        }
+
+        // 2. Fresh Ed25519 server configured via PINNED_CERT (no PEM cert upfront):
+        //    First StunnelTunnel instance tries primary once and caches BCJSSE for the endpoint;
+        //    concurrent streams and recreated StunnelTunnel instances must NOT retry primary.
+        startOpenSslServer("ed25519-pinned-cache", listOf("-newkey", "ed25519")).use { srv ->
+            val certSha256 = StunnelTunnel.sha256Hex(
+                StunnelTunnel.parsePemCertificates(srv.certPem).single().encoded,
+            )
+            val pinnedConfig = StunnelConfigBlob(
+                host = "127.0.0.1",
+                port = srv.port,
+                sni = "stunnel-ed.example.test",
+                upstreamMode = StunnelUpstreamMode.RAW_TCP,
+                trustMode = StunnelTrustMode.PINNED_CERT,
+                pinnedSha256 = certSha256,
+            )
+            val primaryAttempts = AtomicInteger(0)
+
+            // Instance 1: 4 concurrent initial dials should serialize the cold probe so primary is hit only once.
+            val tunnel1 = StunnelTunnel(
+                config = pinnedConfig,
+                primarySocketCustomizer = { restrictToBoringSslSigAlgs(it, primaryAttempts) },
+            )
+            try {
+                val pool = java.util.concurrent.Executors.newFixedThreadPool(4)
+                try {
+                    val futures = (1..4).map {
+                        pool.submit<Boolean> {
+                            val conn = tunnel1.dial("127.0.0.1", srv.port, 5_000)
+                            try {
+                                conn.outputStream.write("GET / HTTP/1.0\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
+                                conn.outputStream.flush()
+                                conn.inputStream.bufferedReader(Charsets.ISO_8859_1).readText().contains("s_server")
+                            } finally {
+                                conn.close()
+                            }
+                        }
+                    }
+                    futures.forEach { assertTrue(it.get(10, TimeUnit.SECONDS)) }
+                } finally {
+                    pool.shutdownNow()
+                }
+            } finally {
+                tunnel1.close()
+            }
+            assertEquals("Concurrent cold dials must hit primary at most once", 1, primaryAttempts.get())
+
+            // Instance 2 (simulating tunnel release and later re-acquire): must remember BCJSSE (still 1 total!).
+            val tunnel2 = StunnelTunnel(
+                config = pinnedConfig,
+                primarySocketCustomizer = { restrictToBoringSslSigAlgs(it, primaryAttempts) },
+            )
+            try {
+                val conn = tunnel2.dial("127.0.0.1", srv.port, 5_000)
+                try {
+                    conn.outputStream.write("GET / HTTP/1.0\r\n\r\n".toByteArray(Charsets.ISO_8859_1))
+                    conn.outputStream.flush()
+                    assertTrue(conn.inputStream.bufferedReader(Charsets.ISO_8859_1).readText().contains("s_server"))
+                } finally {
+                    conn.close()
+                }
+            } finally {
+                tunnel2.close()
+            }
+            assertEquals(
+                "Recreated StunnelTunnel instance must reuse cached BCJSSE preference without hitting BoringSSL again",
+                1,
+                primaryAttempts.get(),
+            )
         }
     }
 }

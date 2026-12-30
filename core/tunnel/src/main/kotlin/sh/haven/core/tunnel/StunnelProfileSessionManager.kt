@@ -209,26 +209,14 @@ class StunnelProfileSessionManager(
             val stunnel = runtime.tunnel as? StunnelTunnel
             val upstreamMode = stunnel?.config?.upstreamMode ?: StunnelUpstreamMode.SOCKS5
             val remote = LogRedact.host(stunnel?.config?.host, stunnel?.config?.port ?: 0)
-            // The row may only go green once the TLS handshake is known to succeed.
-            val verified = runCatching { stunnel?.verifyHandshake() }
-            val rules = verified.fold(
-                onSuccess = {
-                    runCatching { portForwardRepository.observeForProfile(runtime.profileId).first() }
-                        .onFailure { Log.w(TAG, "Could not read port forwards for carried TLS profile ${runtime.profileId}: ${it.message}") }
-                        .getOrDefault(emptyList())
-                },
-                onFailure = { emptyList() },
-            )
-            // The handshake runs outside the lock; binds and the publish take it so a
-            // tap that tears this runtime down cannot collide with its forward ports.
+            // Do not open an immediate probe handshake here (#937): server-side stunnel
+            // connects to its local backend service as soon as a TLS tunnel is established
+            // and drops idle zero-data connections. Wait for real forwarded-port traffic.
+            val rules = runCatching { portForwardRepository.observeForProfile(runtime.profileId).first() }
+                .onFailure { Log.w(TAG, "Could not read port forwards for carried TLS profile ${runtime.profileId}: ${it.message}") }
+                .getOrDefault(emptyList())
             mutex.withLock {
                 if (runtimes[runtime.profileId] !== runtime) return@withLock
-                verified.exceptionOrNull()?.let { e ->
-                    Log.w(TAG, "Not carrying TLS profile ${runtime.profileId} ($remote): ${e.message}")
-                    runtimes.remove(runtime.profileId)
-                    dismissedCarriers[runtime.profileId] = runtime.tunnel
-                    return@withLock
-                }
 
                 val bound = mutableListOf<SshSessionManager.PortForwardInfo>()
                 for (rule in rules) {
@@ -279,13 +267,6 @@ class StunnelProfileSessionManager(
 
             val stunnel = tunnel as? StunnelTunnel
             val upstreamMode = stunnel?.config?.upstreamMode ?: StunnelUpstreamMode.SOCKS5
-
-            try {
-                stunnel?.verifyHandshake()
-            } catch (e: Throwable) {
-                tunnelManager.release(depId)
-                throw e
-            }
 
             val runtime = ActiveProfileRuntime(
                 profileId = profileId,
@@ -506,13 +487,28 @@ class StunnelProfileSessionManager(
         activeStreams: MutableSet<Closeable>,
     ) {
         client.tcpNoDelay = true
+        client.soTimeout = 0
+        val clientIn = client.getInputStream()
+        val initialBuf = ByteArray(16 * 1024)
+        // Wait for initial data on the forwarded port before establishing the upstream
+        // stunnel TLS tunnel (#937) so idle preconnected sockets or liveness probes do
+        // not trigger server-side backend timeouts and connect/disconnect loops.
+        val initialLen = try {
+            clientIn.read(initialBuf)
+        } catch (_: IOException) {
+            return
+        }
+        if (initialLen <= 0) return
+
         val remote = tunnel.dial(targetHost, targetPort, DEFAULT_DIAL_TIMEOUT_MS)
         val remoteHandle = Closeable { runCatching { remote.close() } }
         activeStreams.add(remoteHandle)
         try {
+            remote.outputStream.write(initialBuf, 0, initialLen)
+            remote.outputStream.flush()
             val upDone = Thread({
                 try {
-                    client.getInputStream().copyTo(remote.outputStream)
+                    clientIn.copyTo(remote.outputStream)
                     runCatching { remote.outputStream.flush() }
                 } catch (_: IOException) {
                 } finally {

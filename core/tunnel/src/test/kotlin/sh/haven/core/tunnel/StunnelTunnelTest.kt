@@ -809,6 +809,96 @@ class StunnelTunnelTest {
         }
     }
 
+    @Test
+    fun `RAW_TCP local listener and TunnelPortForwardManager wait for client data before opening TLS tunnel`() = kotlinx.coroutines.runBlocking {
+        // Simulate server-side stunnel fronting a local service that closes idle connections after 200 ms.
+        FakeStunnelServer(selfSignedLeafKeyStore) { ssl ->
+            ssl.soTimeout = 200
+            val line = readLineAscii(ssl.inputStream)
+            if (line.isEmpty()) return@FakeStunnelServer
+            ssl.outputStream.write("BACKEND:$line\n".toByteArray(Charsets.UTF_8))
+            ssl.outputStream.flush()
+        }.use { server ->
+            val cfg = StunnelConfigBlob(
+                host = "127.0.0.1",
+                port = server.port,
+                sni = "stunnel-box.local",
+                localPort = 0,
+                upstreamMode = StunnelUpstreamMode.RAW_TCP,
+                trustMode = StunnelTrustMode.CUSTOM_CA,
+                caPem = selfSignedLeafPem,
+                verifyHostname = true,
+            )
+            // Force raw listener bind via a free port: bind ephemeral port via TunnelPortForwardManager first,
+            // and also test StunnelTunnel's own RAW_TCP localPort > 0 listener.
+            val freePort = java.net.ServerSocket(0).use { it.localPort }
+            val rawTunnel = StunnelTunnel(cfg.copy(localPort = freePort))
+            try {
+                assertEquals(0, server.observedSnis.size)
+                val listenAddr = requireNotNull(rawTunnel.localListenAddress())
+                Socket("127.0.0.1", listenAddr.port).use { idleClient ->
+                    idleClient.soTimeout = 3_000
+                    // Hold socket open longer than the server backend's 200 ms idle timeout before sending data.
+                    Thread.sleep(350)
+                    assertEquals(
+                        "RAW_TCP listener must not open TLS tunnel before client writes data",
+                        0,
+                        server.observedSnis.size,
+                    )
+                    idleClient.getOutputStream().write("delayed-raw\n".toByteArray(Charsets.UTF_8))
+                    idleClient.getOutputStream().flush()
+                    assertEquals("BACKEND:delayed-raw", readLineAscii(idleClient.getInputStream()))
+                    assertEquals(1, server.observedSnis.size)
+                }
+            } finally {
+                rawTunnel.close()
+            }
+
+            // Now verify standalone TunnelPortForwardManager TCP forward over StunnelTunnel.
+            val repo = io.mockk.mockk<sh.haven.core.data.repository.TunnelConfigRepository>()
+            io.mockk.coEvery { repo.getById("st-fwd-1") } returns sh.haven.core.data.db.entities.TunnelConfig(
+                id = "st-fwd-1",
+                label = "Stunnel Raw",
+                type = sh.haven.core.data.db.entities.TunnelConfigType.STUNNEL.name,
+                configText = cfg.encode(),
+            )
+            val tm = TunnelManager(
+                tunnelConfigRepository = repo,
+                tunnelFactory = object : TunnelFactory {
+                    override fun create(config: sh.haven.core.data.db.entities.TunnelConfig): Tunnel =
+                        StunnelTunnel(requireNotNull(StunnelConfigBlob.parse(config.configText)))
+                },
+            )
+            val fwdMgr = TunnelPortForwardManager(tunnelManager = tm)
+            val rule = fwdMgr.addRule(
+                tunnelConfigId = "st-fwd-1",
+                protocol = TunnelForwardProtocol.TCP,
+                localPort = 0,
+                remoteHost = "127.0.0.1",
+                remotePort = server.port,
+            )
+            try {
+                val snisBefore = server.observedSnis.size
+                val boundPort = requireNotNull(fwdMgr.boundPorts.value[rule.id])
+                Socket("127.0.0.1", boundPort).use { idleClient ->
+                    idleClient.soTimeout = 3_000
+                    Thread.sleep(350)
+                    assertEquals(
+                        "TunnelPortForwardManager must wait for client data on StunnelTunnel forwards",
+                        snisBefore,
+                        server.observedSnis.size,
+                    )
+                    idleClient.getOutputStream().write("delayed-fwd\n".toByteArray(Charsets.UTF_8))
+                    idleClient.getOutputStream().flush()
+                    assertEquals("BACKEND:delayed-fwd", readLineAscii(idleClient.getInputStream()))
+                    assertEquals(snisBefore + 1, server.observedSnis.size)
+                }
+            } finally {
+                fwdMgr.removeRule(rule.id)
+            }
+        }
+    }
+
     private fun handleFakeSocks5Backend(ssl: SSLSocket, targetsOut: MutableList<String>) {
         val ins = DataInputStream(ssl.inputStream)
         val out = DataOutputStream(ssl.outputStream)

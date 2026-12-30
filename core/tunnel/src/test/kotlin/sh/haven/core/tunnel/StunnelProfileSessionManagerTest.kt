@@ -31,6 +31,7 @@ import java.nio.file.Files
 import java.security.KeyStore
 import java.security.SecureRandom
 import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicInteger
 import javax.net.ssl.KeyManagerFactory
 import javax.net.ssl.SSLContext
 import javax.net.ssl.SSLHandshakeException
@@ -113,6 +114,7 @@ class StunnelProfileSessionManagerTest {
             Thread(r, "tls-socks5-test").apply { isDaemon = true }
         }
         private val serverSocket: SSLServerSocket
+        val acceptedTlsConnections = AtomicInteger(0)
 
         val port: Int get() = serverSocket.localPort
 
@@ -135,6 +137,7 @@ class StunnelProfileSessionManagerTest {
                     } catch (_: Throwable) {
                         break
                     }
+                    acceptedTlsConnections.incrementAndGet()
                     pool.execute {
                         try {
                             s.startHandshake()
@@ -324,13 +327,108 @@ class StunnelProfileSessionManagerTest {
     }
 
     @Test
-    fun `connect fails immediately and releases tunnel when TLS certificate verification fails`() = runBlocking {
+    fun `connect and carried sessions wait for forwarded-port connections and data before opening upstream TLS`() = runBlocking {
+        TlsSocks5TestServer(serverKeyStore).use { server ->
+            val blob = StunnelConfigBlob(
+                host = "127.0.0.1",
+                port = server.port,
+                sni = "stunnel.example.test",
+                upstreamMode = StunnelUpstreamMode.SOCKS5,
+                trustMode = StunnelTrustMode.CUSTOM_CA,
+                caPem = serverPem,
+            )
+            val tunnelRow = TunnelConfig(
+                id = "t-stunnel-lazy",
+                label = "Lazy TLS Gateway",
+                type = TunnelConfigType.STUNNEL.name,
+                configText = blob.encode(),
+                ownerProfileId = "p-tls-lazy",
+            )
+            val repo = mockk<TunnelConfigRepository> {
+                coEvery { getById("t-stunnel-lazy") } returns tunnelRow
+            }
+            val ruleLocal = dbRule("p-tls-lazy")
+            val ruleDyn = PortForwardRule(
+                id = "r-dyn-socks",
+                profileId = "p-tls-lazy",
+                type = PortForwardRule.Type.DYNAMIC,
+                bindAddress = "127.0.0.1",
+                bindPort = 0,
+            )
+            val forwards = mockk<PortForwardRepository> {
+                every { observeForProfile("p-tls-lazy") } returns flowOf(listOf(ruleLocal, ruleDyn))
+            }
+            val tunnelManager = TunnelManager(repo, stunnelFactory())
+            val manager = StunnelProfileSessionManager(tunnelManager, repo, forwards)
+
+            try {
+                // 1. Direct connect: must bind local ports without dialing server-side stunnel.
+                val state = manager.connect(
+                    profileId = "p-tls-lazy",
+                    label = "Lazy TLS Gateway",
+                    tunnelConfigId = "t-stunnel-lazy",
+                    rules = listOf(ruleLocal, ruleDyn),
+                )
+                assertEquals(StunnelProfileSessionManager.SessionState.Status.CONNECTED, state.status)
+                assertEquals(0, server.acceptedTlsConnections.get())
+
+                val localPort = state.activeForwards.first { it.ruleId == ruleLocal.id }.actualBoundPort
+                val dynPort = state.activeForwards.first { it.ruleId == ruleDyn.id }.actualBoundPort
+
+                // 2. Empty TCP connect+close probe (e.g. proxy liveness check) on -L and -D: still 0 TLS connections.
+                Socket("127.0.0.1", localPort).close()
+                Socket("127.0.0.1", dynPort).close()
+
+                // 3. Idle preconnect socket held open on -L with no data yet: still 0 TLS connections.
+                Socket("127.0.0.1", localPort).use { idleLocal ->
+                    Thread.sleep(150)
+                    assertEquals(0, server.acceptedTlsConnections.get())
+
+                    // 4. SOCKS5 client on -D sending only greeting (no CONNECT target yet): still 0 TLS connections.
+                    Socket("127.0.0.1", dynPort).use { socksClient ->
+                        val sOut = DataOutputStream(socksClient.getOutputStream())
+                        val sIn = DataInputStream(socksClient.getInputStream())
+                        sOut.write(byteArrayOf(0x05, 0x01, 0x00))
+                        sOut.flush()
+                        val greetReply = ByteArray(2)
+                        sIn.readFully(greetReply)
+                        assertEquals(0x05, greetReply[0].toInt())
+                        assertEquals(0x00, greetReply[1].toInt())
+                        assertEquals(0, server.acceptedTlsConnections.get())
+                    }
+
+                    // 5. Now write data to the preconnected -L socket: upstream TLS dials and forwards immediately.
+                    idleLocal.getOutputStream().write("select-lazy\n".toByteArray())
+                    idleLocal.getOutputStream().flush()
+                    assertEquals("ECHO:db.internal:5432:select-lazy", readLineAscii(idleLocal.getInputStream()))
+                    assertEquals(1, server.acceptedTlsConnections.get())
+                }
+
+                manager.removeAllSessionsForProfile("p-tls-lazy")
+                awaitNoSession(manager, "p-tls-lazy")
+                withTimeout(5_000) { tunnelManager.live.first { "t-stunnel-lazy" !in it } }
+
+                // 6. Carried session brought live by another profile: still 0 new upstream TLS probe connections.
+                val countBeforeCarry = server.acceptedTlsConnections.get()
+                tunnelManager.acquire("t-stunnel-lazy", "p-routed-1")
+                awaitSession(manager, "p-tls-lazy", StunnelProfileSessionManager.SessionState.Status.CONNECTED)
+                assertEquals(countBeforeCarry, server.acceptedTlsConnections.get())
+                tunnelManager.release("p-routed-1")
+            } finally {
+                manager.disconnectAll()
+            }
+        }
+    }
+
+    @Test
+    fun `rogue server certificate is rejected when forwarded data triggers handshake and invalid local config fails connect immediately`() = runBlocking {
+        val serverReceivedPayload = AtomicInteger(0)
         TlsSocks5TestServer(rogueKeyStore).use { rogueServer ->
             val blob = StunnelConfigBlob(
                 host = "127.0.0.1",
                 port = rogueServer.port,
                 sni = "stunnel.example.test",
-                upstreamMode = StunnelUpstreamMode.SOCKS5,
+                upstreamMode = StunnelUpstreamMode.RAW_TCP,
                 trustMode = StunnelTrustMode.CUSTOM_CA,
                 caPem = serverPem,
             )
@@ -341,8 +439,16 @@ class StunnelProfileSessionManagerTest {
                 configText = blob.encode(),
                 ownerProfileId = "p-tls-rogue",
             )
+            val badPemRow = TunnelConfig(
+                id = "t-stunnel-bad-pem",
+                label = "Malformed CA",
+                type = TunnelConfigType.STUNNEL.name,
+                configText = blob.copy(caPem = "not-a-valid-pem").encode(),
+                ownerProfileId = "p-tls-bad-pem",
+            )
             val repo = mockk<TunnelConfigRepository>()
             coEvery { repo.getById("t-stunnel-rogue") } returns tunnelRow
+            coEvery { repo.getById("t-stunnel-bad-pem") } returns badPemRow
             val factory = object : TunnelFactory {
                 override fun create(config: TunnelConfig): Tunnel =
                     StunnelTunnel(requireNotNull(StunnelConfigBlob.parse(config.configText)))
@@ -351,15 +457,39 @@ class StunnelProfileSessionManagerTest {
             val manager = StunnelProfileSessionManager(tunnelManager, repo, emptyForwards())
 
             try {
-                manager.connect("p-tls-rogue", "Untrusted Gateway", "t-stunnel-rogue", emptyList())
-                fail("Expected SSLHandshakeException against untrusted server certificate")
-            } catch (_: SSLHandshakeException) {
-                // expected
-            }
+                // Malformed local CA PEM still fails connect() immediately and releases the tunnel.
+                try {
+                    manager.connect("p-tls-bad-pem", "Malformed CA", "t-stunnel-bad-pem", emptyList())
+                    fail("Expected IOException for malformed custom CA PEM")
+                } catch (_: IOException) {
+                    // expected
+                }
+                val errState = requireNotNull(manager.getSessionForProfile("p-tls-bad-pem"))
+                assertEquals(StunnelProfileSessionManager.SessionState.Status.ERROR, errState.status)
+                assertTrue(tunnelManager.live.value.isEmpty())
 
-            val errState = requireNotNull(manager.getSessionForProfile("p-tls-rogue"))
-            assertEquals(StunnelProfileSessionManager.SessionState.Status.ERROR, errState.status)
-            assertTrue(tunnelManager.live.value.isEmpty())
+                // Connecting against rogueServer binds the local forward with 0 upstream TLS handshakes;
+                // once a client writes data, TLS verification rejects rogueServer and drops the stream.
+                val state = manager.connect(
+                    profileId = "p-tls-rogue",
+                    label = "Untrusted Gateway",
+                    tunnelConfigId = "t-stunnel-rogue",
+                    rules = listOf(dbRule("p-tls-rogue")),
+                )
+                assertEquals(0, rogueServer.acceptedTlsConnections.get())
+                val boundPort = state.activeForwards.single().actualBoundPort
+                Socket("127.0.0.1", boundPort).use { client ->
+                    client.soTimeout = 3_000
+                    client.getOutputStream().write(byteArrayOf(0x05, 0x01, 0x00))
+                    client.getOutputStream().flush()
+                    // Rogue handshake fails closed -> local client sees EOF (-1) or reset, never a SOCKS reply.
+                    val readResult = runCatching { client.getInputStream().read() }.getOrDefault(-1)
+                    assertEquals(-1, readResult)
+                }
+                assertEquals(0, serverReceivedPayload.get())
+            } finally {
+                manager.disconnectAll()
+            }
         }
     }
 

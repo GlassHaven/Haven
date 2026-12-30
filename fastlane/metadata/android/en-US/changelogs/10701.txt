@@ -1,0 +1,2 @@
+- Wait for forwarded-port connections and initial client data before opening stunnel TLS tunnels (removing eager probe handshakes on connect/carry and deferring -L, RAW_TCP, and proxy dials), stopping idle backend timeouts and reconnect loops (#937, thanks excurso).
+- Preselect and cache BouncyCastle JSSE across tunnel instances for Ed25519, Ed448, P-521, and RSASSA-PSS endpoints (#937).

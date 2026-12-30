@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.1.3
+
+- Defer `TLS (stunnel)` upstream handshakes until a forwarded-port client connects and sends data: remove the eager zero-byte handshake probes from `StunnelProfileSessionManager.connect()` and `syncCarriedSessions()`, wait for initial client payload before opening TLS on `-L` local forwards, `RAW_TCP` listeners, and standalone `TunnelPortForwardManager` stunnel rules, and buffer complete local SOCKS5 `CONNECT` and HTTP proxy requests without a 30 s idle local read timeout so idle sockets no longer trigger server-side backend timeouts and reconnect loops (#937, thanks excurso).
+- Eliminate repeated server-side OpenSSL `error:0A000076: no suitable signature algorithm` rejections on `TLS (stunnel)` endpoints: preselect BouncyCastle JSSE whenever a configured custom CA or PKCS#12 certificate uses `Ed25519`, `Ed448`, `ECDSA P-521`, or `RSASSA-PSS`, serialize cold first handshakes on uncached endpoints, and cache `BCJSSE` preference across `probeServer()` and recreated `StunnelTunnel` instances (#937, thanks excurso).
+
 ## v6.1.2
 
 - Fix the global `Require post-quantum KEX` and `Refuse RSA` settings being ignored on headless SSH (`HeadlessSshExec`), the MCP reverse tunnel (`McpTunnelManager`, including stored reconnect configs), and `Deploy SSH key` / auto-deploy (which also omitted per-profile `sshOptions`), and route `McpTunnelManager` through `SshConnectionFactory` so `ssh-mldsa*` endpoint keys and `HavenSshEngine sshlib` select `sshlib` (GHSA-8gfw-h6g6-vg42, thanks liuyi-academic).

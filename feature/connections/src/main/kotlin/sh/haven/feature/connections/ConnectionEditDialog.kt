@@ -94,6 +94,7 @@ import androidx.compose.runtime.mutableStateMapOf
 import androidx.hilt.navigation.compose.hiltViewModel
 import sh.haven.core.data.NativeFeatures
 import sh.haven.core.data.db.entities.ConnectionProfile
+import sh.haven.core.data.preferences.TerminalScheme
 import sh.haven.core.data.preferences.UserPreferencesRepository
 import sh.haven.core.rclone.RCLONE_OAUTH_PROVIDERS
 import sh.haven.core.knock.KnockSequence
@@ -147,6 +148,8 @@ fun ConnectionEditDialog(
     availableDistros: List<Pair<String, String>> = emptyList(),
     /** Guest-wide storage-share toggle (#849); live setting, not a profile field. */
     shareStorageWithGuest: Boolean = true,
+    /** The user's own terminal colour schemes; made and edited in Settings. */
+    customSchemes: List<TerminalScheme> = emptyList(),
     onSetShareStorageWithGuest: (Boolean) -> Unit = {},
     /** Attached phone USB devices `(vidPid, label)` for the SSH USB-forward picker. */
     usbDevices: List<Pair<String, String>> = emptyList(),
@@ -580,8 +583,7 @@ fun ConnectionEditDialog(
     var rnsPassphrase by rememberSaveable { mutableStateOf(existing?.reticulumPassphrase ?: "") }
     var fileTransport by rememberSaveable { mutableStateOf(existing?.fileTransport ?: "AUTO") }
     // Per-profile terminal colour-scheme override (#144). null = inherit
-    // the global preference; otherwise one of the
-    // UserPreferencesRepository.TerminalColorScheme enum names.
+    // the global preference; otherwise a TerminalScheme key.
     var terminalColorScheme by rememberSaveable { mutableStateOf(existing?.terminalColorScheme) }
     var showColorSchemeDialog by rememberSaveable { mutableStateOf(false) }
     // Per-profile terminal background opacity. Null = inherit the global pref.
@@ -3789,22 +3791,16 @@ fun ConnectionEditDialog(
                         style = MaterialTheme.typography.bodyMedium,
                     )
                     Spacer(Modifier.height(4.dp))
-                    val activeSchemeEnum = remember(terminalColorScheme) {
-                        terminalColorScheme?.let { name ->
-                            runCatching {
-                                UserPreferencesRepository.TerminalColorScheme.valueOf(name)
-                            }.getOrNull()
-                        }
-                    }
+                    val activeScheme = TerminalScheme.resolve(terminalColorScheme, customSchemes)
                     val schemeBg = when {
-                        activeSchemeEnum == null -> MaterialTheme.colorScheme.surfaceVariant
-                        activeSchemeEnum.isDynamic -> MaterialTheme.colorScheme.surface
-                        else -> Color(activeSchemeEnum.background)
+                        activeScheme == null -> MaterialTheme.colorScheme.surfaceVariant
+                        activeScheme.isDynamic -> MaterialTheme.colorScheme.surface
+                        else -> Color(activeScheme.background)
                     }
                     val schemeFg = when {
-                        activeSchemeEnum == null -> MaterialTheme.colorScheme.onSurfaceVariant
-                        activeSchemeEnum.isDynamic -> MaterialTheme.colorScheme.onSurface
-                        else -> Color(activeSchemeEnum.foreground)
+                        activeScheme == null -> MaterialTheme.colorScheme.onSurfaceVariant
+                        activeScheme.isDynamic -> MaterialTheme.colorScheme.onSurface
+                        else -> Color(activeScheme.foreground)
                     }
                     Row(
                         modifier = Modifier
@@ -3832,7 +3828,7 @@ fun ConnectionEditDialog(
                             )
                         }
                         Spacer(Modifier.width(12.dp))
-                        Text(activeSchemeEnum?.label ?: stringResource(R.string.connections_color_scheme_inherit))
+                        Text(activeScheme?.label ?: stringResource(R.string.connections_color_scheme_inherit))
                     }
 
                     // Per-profile terminal background opacity. Off = inherit the
@@ -5119,6 +5115,7 @@ fun ConnectionEditDialog(
     if (showColorSchemeDialog) {
         ProfileColorSchemeDialog(
             current = terminalColorScheme,
+            customSchemes = customSchemes,
             onDismiss = { showColorSchemeDialog = false },
             onSelect = { selected ->
                 terminalColorScheme = selected
@@ -5190,6 +5187,7 @@ private fun CollapsibleSection(
 @Composable
 private fun ProfileColorSchemeDialog(
     current: String?,
+    customSchemes: List<TerminalScheme>,
     onDismiss: () -> Unit,
     onSelect: (String?) -> Unit,
 ) {
@@ -5228,7 +5226,8 @@ private fun ProfileColorSchemeDialog(
                     },
                     modifier = Modifier.clickable(role = Role.RadioButton) { onSelect(null) },
                 )
-                UserPreferencesRepository.TerminalColorScheme.entries.forEach { scheme ->
+                val builtIn = UserPreferencesRepository.TerminalColorScheme.entries.map { it.scheme }
+                (customSchemes + builtIn).forEach { scheme ->
                     val previewBg = if (scheme.isDynamic) MaterialTheme.colorScheme.surface
                         else Color(scheme.background)
                     val previewFg = if (scheme.isDynamic) MaterialTheme.colorScheme.onSurface
@@ -5260,12 +5259,12 @@ private fun ProfileColorSchemeDialog(
                         },
                         leadingContent = {
                             RadioButton(
-                                selected = current == scheme.name,
+                                selected = current == scheme.key,
                                 onClick = null,
                             )
                         },
                         modifier = Modifier.clickable(role = Role.RadioButton) {
-                            onSelect(scheme.name)
+                            onSelect(scheme.key)
                         },
                     )
                 }

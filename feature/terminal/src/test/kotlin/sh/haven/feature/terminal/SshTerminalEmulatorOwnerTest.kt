@@ -1,5 +1,6 @@
 package sh.haven.feature.terminal
 
+import androidx.compose.ui.graphics.Color
 import io.mockk.every
 import io.mockk.mockk
 import io.mockk.verify
@@ -12,6 +13,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Test
+import sh.haven.core.data.db.entities.ConnectionProfile
 import sh.haven.core.data.preferences.UserPreferencesRepository
 import sh.haven.core.data.repository.ConnectionRepository
 import sh.haven.core.ssh.SshClient
@@ -39,7 +41,7 @@ class SshTerminalEmulatorOwnerTest {
         val prefs = mockk<UserPreferencesRepository>(relaxed = true) {
             every { verboseLoggingEnabled } returns flowOf(false)
             every { terminalScrollbackRows } returns flowOf(UserPreferencesRepository.DEFAULT_SCROLLBACK_ROWS)
-            every { terminalColorScheme } returns flowOf(UserPreferencesRepository.TerminalColorScheme.HAVEN)
+            every { terminalColorScheme } returns flowOf(UserPreferencesRepository.TerminalColorScheme.HAVEN.scheme)
             every { terminalBellNotification } returns flowOf(true)
             every { terminalInlineImages } returns flowOf(UserPreferencesRepository.TerminalInlineImages.ASK)
         }
@@ -103,6 +105,87 @@ class SshTerminalEmulatorOwnerTest {
     }
 
     @Test
+    fun `a profile's own custom scheme colours its emulator`() {
+        val mine = UserPreferencesRepository.TerminalColorScheme.NORD.scheme
+            .copy(key = "custom:1", background = 0xFF000000, foreground = 0xFFAAAAFF)
+        val ssh = mockk<SshSessionManager>(relaxed = true) {
+            every { this@mockk.sessions } returns MutableStateFlow(mapOf("s1" to state("s1")))
+        }
+        val repo = mockk<ConnectionRepository>(relaxed = true) {
+            every { observeAll() } returns flowOf(
+                listOf(ConnectionProfile(id = "p1", label = "lbl", host = "h", username = "u", terminalColorScheme = mine.key)),
+            )
+        }
+        val prefs = mockk<UserPreferencesRepository>(relaxed = true) {
+            every { terminalColorScheme } returns flowOf(UserPreferencesRepository.TerminalColorScheme.HAVEN.scheme)
+            every { terminalCustomSchemes } returns flowOf(listOf(mine))
+            every { terminalInlineImages } returns flowOf(UserPreferencesRepository.TerminalInlineImages.ASK)
+            every { terminalAmbiwidthMode } returns flowOf(UserPreferencesRepository.TerminalAmbiwidthMode.NARROW)
+        }
+        val owner = SshTerminalEmulatorOwner(
+            ssh, repo, mockk(relaxed = true), prefs, TerminalSessionRegistry(), InlineImageConsentRegistry(),
+        )
+        var built: Pair<Color, Color>? = null
+        owner.emulatorFactory = SshTerminalEmulatorOwner.EmulatorFactory { fg, bg, _, _, _, _, _, _ ->
+            built = fg to bg
+            mockk(relaxed = true)
+        }
+        owner.start()
+
+        // The preference caches fill on a background dispatcher.
+        val expected = Color(mine.foreground) to Color(mine.background)
+        val deadline = System.currentTimeMillis() + 2_000
+        do {
+            owner.attach("s1")
+            if (built == expected) break
+            Thread.sleep(20)
+        } while (System.currentTimeMillis() < deadline)
+        assertEquals(expected, built)
+    }
+
+    @Test
+    fun `auto-switch wins over an unused manual custom scheme`() {
+        val mine = UserPreferencesRepository.TerminalColorScheme.NORD.scheme
+            .copy(key = "custom:1", background = 0xFF000000, foreground = 0xFFAAAAFF)
+        val light = UserPreferencesRepository.TerminalColorScheme.MODERN_LIGHT.scheme
+        val ssh = mockk<SshSessionManager>(relaxed = true) {
+            every { this@mockk.sessions } returns MutableStateFlow(mapOf("s1" to state("s1")))
+        }
+        val repo = mockk<ConnectionRepository>(relaxed = true) {
+            every { observeAll() } returns flowOf(emptyList())
+        }
+        val prefs = mockk<UserPreferencesRepository>(relaxed = true) {
+            every { terminalColorScheme } returns flowOf(mine)
+            every { terminalAutoSwitchScheme } returns flowOf(true)
+            every { terminalLightColorScheme } returns flowOf(light)
+            every { terminalCustomSchemes } returns flowOf(listOf(mine))
+            every { terminalInlineImages } returns flowOf(UserPreferencesRepository.TerminalInlineImages.ASK)
+            every { terminalAmbiwidthMode } returns flowOf(UserPreferencesRepository.TerminalAmbiwidthMode.NARROW)
+        }
+        val owner = SshTerminalEmulatorOwner(
+            ssh, repo, mockk(relaxed = true), prefs, TerminalSessionRegistry(), InlineImageConsentRegistry(),
+        )
+        var emulator: TerminalEmulator? = null
+        var built: Pair<Color, Color>? = null
+        owner.emulatorFactory = SshTerminalEmulatorOwner.EmulatorFactory { fg, bg, _, _, _, _, _, _ ->
+            built = fg to bg
+            mockk<TerminalEmulator>(relaxed = true).also { emulator = it }
+        }
+        owner.start()
+
+        // The preference caches fill on a background dispatcher.
+        val expected = Color(light.foreground) to Color(light.background)
+        val deadline = System.currentTimeMillis() + 2_000
+        do {
+            owner.attach("s1")
+            if (built == expected) break
+            Thread.sleep(20)
+        } while (System.currentTimeMillis() < deadline)
+        assertEquals(expected, built)
+        verify(exactly = 0) { emulator!!.applyColorScheme(any(), any(), any()) }
+    }
+
+    @Test
     fun `duplicate DataStore emissions do not re-trigger setAmbiwidthMode on attached emulators`() {
         val registry = TerminalSessionRegistry()
         val ssh = mockk<SshSessionManager>(relaxed = true) {
@@ -115,7 +198,7 @@ class SshTerminalEmulatorOwnerTest {
         val prefs = mockk<UserPreferencesRepository>(relaxed = true) {
             every { verboseLoggingEnabled } returns flowOf(false)
             every { terminalScrollbackRows } returns flowOf(UserPreferencesRepository.DEFAULT_SCROLLBACK_ROWS)
-            every { terminalColorScheme } returns flowOf(UserPreferencesRepository.TerminalColorScheme.HAVEN)
+            every { terminalColorScheme } returns flowOf(UserPreferencesRepository.TerminalColorScheme.HAVEN.scheme)
             every { terminalBellNotification } returns flowOf(true)
             every { terminalInlineImages } returns flowOf(UserPreferencesRepository.TerminalInlineImages.ASK)
             every { terminalAmbiwidthMode } returns ambiwidthFlow
@@ -154,7 +237,7 @@ class SshTerminalEmulatorOwnerTest {
         val prefs = mockk<UserPreferencesRepository>(relaxed = true) {
             every { verboseLoggingEnabled } returns flowOf(false)
             every { terminalScrollbackRows } returns flowOf(UserPreferencesRepository.DEFAULT_SCROLLBACK_ROWS)
-            every { terminalColorScheme } returns flowOf(UserPreferencesRepository.TerminalColorScheme.HAVEN)
+            every { terminalColorScheme } returns flowOf(UserPreferencesRepository.TerminalColorScheme.HAVEN.scheme)
             every { terminalBellNotification } returns flowOf(true)
             every { terminalInlineImages } returns flowOf(UserPreferencesRepository.TerminalInlineImages.ASK)
             every { terminalAmbiwidthMode } returns flowOf(UserPreferencesRepository.TerminalAmbiwidthMode.NARROW)
@@ -193,7 +276,7 @@ class SshTerminalEmulatorOwnerTest {
         val prefs = mockk<UserPreferencesRepository>(relaxed = true) {
             every { verboseLoggingEnabled } returns flowOf(false)
             every { terminalScrollbackRows } returns flowOf(UserPreferencesRepository.DEFAULT_SCROLLBACK_ROWS)
-            every { terminalColorScheme } returns flowOf(UserPreferencesRepository.TerminalColorScheme.HAVEN)
+            every { terminalColorScheme } returns flowOf(UserPreferencesRepository.TerminalColorScheme.HAVEN.scheme)
             every { terminalBellNotification } returns flowOf(true)
             every { terminalInlineImages } returns flowOf(UserPreferencesRepository.TerminalInlineImages.ASK)
             every { terminalAmbiwidthMode } returns flowOf(UserPreferencesRepository.TerminalAmbiwidthMode.NARROW)

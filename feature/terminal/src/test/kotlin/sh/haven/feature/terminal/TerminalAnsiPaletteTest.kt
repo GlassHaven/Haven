@@ -7,6 +7,7 @@ import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import sh.haven.core.ui.materialYouAnsiPalette
 
 /**
  * #139: the MATERIAL_YOU scheme's 16-entry ANSI palette is derived from the

@@ -264,6 +264,34 @@
     <string name="settings_horizontal_padding_sample">Sample text</string>
     <string name="settings_horizontal_padding_value">%1$d dp</string>
 
+    <!-- Custom terminal colors -->
+    <string name="settings_custom_scheme_new">New color scheme</string>
+    <string name="settings_custom_scheme_start_from">Start from</string>
+    <string name="settings_custom_scheme_name">Name</string>
+    <string name="settings_custom_scheme_edit">Edit %1$s</string>
+    <string name="settings_custom_scheme_copy">Copy and edit %1$s</string>
+    <string name="settings_custom_scheme_copy_name">%1$s copy</string>
+    <string name="settings_custom_scheme_delete_message">Delete %1$s? Anything using it goes back to the default color scheme.</string>
+    <string name="settings_custom_scheme_normal">Normal colors</string>
+    <string name="settings_custom_scheme_bright">Bright colors</string>
+    <string name="settings_custom_scheme_color">Color %1$d</string>
+    <string name="settings_custom_scheme_color_named">Color %1$d (%2$s)</string>
+    <string name="settings_custom_scheme_black">black</string>
+    <string name="settings_custom_scheme_red">red</string>
+    <string name="settings_custom_scheme_green">green</string>
+    <string name="settings_custom_scheme_yellow">yellow</string>
+    <string name="settings_custom_scheme_blue">blue</string>
+    <string name="settings_custom_scheme_magenta">magenta</string>
+    <string name="settings_custom_scheme_cyan">cyan</string>
+    <string name="settings_custom_scheme_white">white</string>
+    <string name="settings_custom_scheme_hint">These 16 colors always apply when this scheme is in use, even if the ANSI palette setting is off.</string>
+    <string name="settings_custom_colors_background">Background</string>
+    <string name="settings_custom_colors_text">Text</string>
+    <string name="settings_custom_colors_hex">Hex code</string>
+    <string name="settings_custom_colors_hex_error">Enter six hex digits, like #1A2B3C</string>
+    <string name="settings_custom_colors_hue">Hue</string>
+    <string name="settings_custom_colors_saturation">Saturation</string>
+    <string name="settings_custom_colors_brightness">Brightness</string>
     <!-- Terminal background opacity -->
     <string name="settings_terminal_opacity_title">Background opacity</string>
     <string name="settings_terminal_opacity_value">%1$d%%</string>

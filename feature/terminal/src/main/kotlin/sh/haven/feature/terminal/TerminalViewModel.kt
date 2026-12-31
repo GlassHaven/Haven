@@ -21,6 +21,7 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import org.connectbot.terminal.TerminalEmulator
 import org.connectbot.terminal.TerminalEmulatorFactory
+import sh.haven.core.data.preferences.TerminalScheme
 import sh.haven.core.ssh.killCommandOn
 import sh.haven.core.ssh.listCommandOn
 import sh.haven.core.ssh.ConnectionConfig
@@ -446,7 +447,7 @@ data class TerminalTab(
      *  (which itself respects the system-driven auto-switch toggle) so
      *  that flipping the system between light and dark mode repaints
      *  every tab that doesn't have an explicit override. */
-    val colorScheme: UserPreferencesRepository.TerminalColorScheme? = null,
+    val colorSchemeKey: String? = null,
     /** Per-tab terminal background opacity override (0.0–1.0). Null = follow
      *  the live global preference. The screen resolves null at render time so
      *  changing the global slider repaints tabs without an explicit override. */
@@ -1020,7 +1021,7 @@ class TerminalViewModel @Inject constructor(
      * by picking the light or dark pref; otherwise returns the manual
      * [UserPreferencesRepository.terminalColorScheme] pref.
      */
-    val terminalColorScheme: StateFlow<UserPreferencesRepository.TerminalColorScheme> =
+    val terminalColorScheme: StateFlow<TerminalScheme> =
         combine(
             preferencesRepository.terminalColorScheme,
             preferencesRepository.terminalAutoSwitchScheme,
@@ -1031,9 +1032,14 @@ class TerminalViewModel @Inject constructor(
             if (autoSwitch) (if (isDark) dark else light) else manual
         }.stateIn(
             viewModelScope,
-            SharingStarted.WhileSubscribed(5000),
-            UserPreferencesRepository.TerminalColorScheme.HAVEN,
+            SharingStarted.Eagerly,
+            UserPreferencesRepository.TerminalColorScheme.HAVEN.scheme,
         )
+
+    /** The user's own schemes, for tabs whose profile picks one. Eager so new emulators start with them. */
+    val terminalCustomSchemes: StateFlow<List<TerminalScheme>> =
+        preferencesRepository.terminalCustomSchemes
+            .stateIn(viewModelScope, SharingStarted.Eagerly, emptyList())
 
     /**
      * Whether to push the active scheme's ANSI palette to the emulator
@@ -1109,23 +1115,6 @@ class TerminalViewModel @Inject constructor(
     }
 
     /**
-     * Resolve the per-tab colour scheme for a tab built off [profile].
-     * Returns the profile's override (#144) when set, or null to mean
-     * "use the live global scheme" — the screen resolves null at
-     * render time so auto-switch and manual changes both propagate
-     * without us having to mutate existing tabs.
-     */
-    private fun effectiveColorScheme(
-        profile: sh.haven.core.data.db.entities.ConnectionProfile?,
-    ): UserPreferencesRepository.TerminalColorScheme? {
-        return profile?.terminalColorScheme?.let { name ->
-            runCatching {
-                UserPreferencesRepository.TerminalColorScheme.valueOf(name)
-            }.getOrNull()
-        }
-    }
-
-    /**
      * Per-tab background opacity override for a tab built off [profile].
      * Returns the profile's value when set, or null to follow the live
      * global opacity (resolved by the screen at render time).
@@ -1141,9 +1130,8 @@ class TerminalViewModel @Inject constructor(
      * replaces this via [TerminalEmulator.setDefaultColors] on the next
      * recomposition anyway, so any drift after construction is benign.
      */
-    private fun initialEmulatorScheme(
-        override: UserPreferencesRepository.TerminalColorScheme?,
-    ): UserPreferencesRepository.TerminalColorScheme = override ?: terminalColorScheme.value
+    private fun initialEmulatorScheme(key: String?): TerminalScheme =
+        TerminalScheme.resolve(key, terminalCustomSchemes.value) ?: terminalColorScheme.value
 
     private val _tabs = MutableStateFlow<List<TerminalTab>>(emptyList())
     val tabs: StateFlow<List<TerminalTab>> = _tabs.asStateFlow()
@@ -1704,7 +1692,7 @@ class TerminalViewModel @Inject constructor(
             } ?: continue
 
             val coalescer = InputCoalescer { data -> handle.sendInput(data) }
-            val scheme = effectiveColorScheme(profile)
+            val scheme = profile?.terminalColorScheme
             val initialScheme = initialEmulatorScheme(scheme)
             emulator = TerminalEmulatorFactory.create(
                 autoDetectUrls = true,
@@ -1723,6 +1711,7 @@ class TerminalViewModel @Inject constructor(
                 ambiwidthMode = currentTermlibAmbiwidthMode(),
                 onBell = bellCallback(tabLabel),
             )
+            applyOwnPalette(emulator, initialScheme)
 
             currentTabs.add(
                 TerminalTab(
@@ -1747,7 +1736,7 @@ class TerminalViewModel @Inject constructor(
                     sendInput = { data -> handle.sendInput(data) },
                     resize = { cols, rows -> handle.resize?.invoke(cols, rows) },
                     close = { handle.close() },
-                    colorScheme = scheme,
+                    colorSchemeKey = scheme,
                     backgroundOpacity = effectiveOpacity(profile),
                 )
             )
@@ -1826,7 +1815,7 @@ class TerminalViewModel @Inject constructor(
                 sudoDetector.clear()
                 handle.sendInput(data)
             }
-            val scheme = effectiveColorScheme(profile)
+            val scheme = profile?.terminalColorScheme
             val initialScheme = initialEmulatorScheme(scheme)
             emulator = TerminalEmulatorFactory.create(
                 autoDetectUrls = true,
@@ -1845,6 +1834,7 @@ class TerminalViewModel @Inject constructor(
                 ambiwidthMode = currentTermlibAmbiwidthMode(),
                 onBell = bellCallback(tabLabel),
             )
+            applyOwnPalette(emulator, initialScheme)
 
             handle.start()
 
@@ -1874,7 +1864,7 @@ class TerminalViewModel @Inject constructor(
                     },
                     resize = { cols, rows -> handle.resize(cols, rows) },
                     close = { handle.close() },
-                    colorScheme = scheme,
+                    colorSchemeKey = scheme,
                     backgroundOpacity = effectiveOpacity(profile),
                     sudoPrompt = sudoDetector.activePrompt,
                     dismissSudoPrompt = { sudoDetector.clear() },
@@ -1950,7 +1940,7 @@ class TerminalViewModel @Inject constructor(
                 val session = source.sessionOf(sessionId) ?: continue
                 val tabLabel = generateTabLabel(session.label, session.profileId, currentTabs)
                 val localProfile = profilesById[session.profileId]
-                val localScheme = effectiveColorScheme(localProfile)
+                val localScheme = localProfile?.terminalColorScheme
                 // The adopted headless session's real onDataReceived belongs
                 // to the agent transport and can't be teed here, so OSC /
                 // mouse tracking aren't wired to the live stream. These
@@ -1993,7 +1983,7 @@ class TerminalViewModel @Inject constructor(
                         sendInput = { data -> existingHeadless.sendInput(data) },
                         resize = { cols, rows -> existingHeadless.resize(cols, rows) },
                         close = { existingHeadless.close() },
-                        colorScheme = localScheme,
+                        colorSchemeKey = localScheme,
                         backgroundOpacity = effectiveOpacity(localProfile),
                     )
                 )
@@ -2034,7 +2024,7 @@ class TerminalViewModel @Inject constructor(
                     }
                 }
                 val localProfile = profilesById[session.profileId]
-                val localScheme = effectiveColorScheme(localProfile)
+                val localScheme = localProfile?.terminalColorScheme
                 val reInitialScheme = initialEmulatorScheme(localScheme)
                 val reCoalescer = InputCoalescer { data ->
                     reSudoDetector.clear()
@@ -2057,6 +2047,7 @@ class TerminalViewModel @Inject constructor(
                 onBell = bellCallback(tabLabel),
                 xtversion = XtversionIdentity.of(appContext),
                 )
+                applyOwnPalette(reEmulator, reInitialScheme)
                 // The guest console runs opencode, whose Ink renderer diffs
                 // line-by-line against its own model; a backfilling grow
                 // reflows content under it and every skipped line strands
@@ -2099,7 +2090,7 @@ class TerminalViewModel @Inject constructor(
                         },
                         resize = { cols, rows -> reattached.resize(cols, rows) },
                         close = { reattached.close() },
-                        colorScheme = localScheme,
+                        colorSchemeKey = localScheme,
                         backgroundOpacity = effectiveOpacity(localProfile),
                         sudoPrompt = reSudoDetector.activePrompt,
                         dismissSudoPrompt = { reSudoDetector.clear() },
@@ -2146,7 +2137,7 @@ class TerminalViewModel @Inject constructor(
                 localSession.sendInput(data)
             }
             val localProfile = profilesById[session.profileId]
-            val localScheme = effectiveColorScheme(localProfile)
+            val localScheme = localProfile?.terminalColorScheme
             val localInitialScheme = initialEmulatorScheme(localScheme)
             emulator = TerminalEmulatorFactory.create(
                 autoDetectUrls = true,
@@ -2165,6 +2156,7 @@ class TerminalViewModel @Inject constructor(
                 ambiwidthMode = currentTermlibAmbiwidthMode(),
                 onBell = bellCallback(tabLabel),
             )
+            applyOwnPalette(emulator, localInitialScheme)
             // Guest console: disable grow backfill — Ink's line-diff repaint
             // strands popped scrollback in skipped rows (GrowBackfillDiffRenderTest).
             if (source.transportType == "GUEST") {
@@ -2198,7 +2190,7 @@ class TerminalViewModel @Inject constructor(
                     },
                     resize = { cols, rows -> localSession.resize(cols, rows) },
                     close = { localSession.close() },
-                    colorScheme = localScheme,
+                    colorSchemeKey = localScheme,
                     backgroundOpacity = effectiveOpacity(localProfile),
                     sudoPrompt = localSudoDetector.activePrompt,
                     dismissSudoPrompt = { localSudoDetector.clear() },
@@ -2423,7 +2415,7 @@ class TerminalViewModel @Inject constructor(
                     },
                     resize = { cols, rows -> b.session?.resize(cols, rows) },
                     close = { b.session?.close() },
-                    colorScheme = effectiveColorScheme(sshProfile),
+                    colorSchemeKey = sshProfile?.terminalColorScheme,
                     backgroundOpacity = effectiveOpacity(sshProfile),
                     multiplexerName = session.chosenSessionName,
                     attachNotice = sessionManager.attachNoticeFlow(sessionId),
@@ -2485,7 +2477,7 @@ class TerminalViewModel @Inject constructor(
                 rnsSession.sendInput(data)
             }
             val rnsProfile = profilesById[session.profileId]
-            val rnsScheme = effectiveColorScheme(rnsProfile)
+            val rnsScheme = rnsProfile?.terminalColorScheme
             val rnsInitialScheme = initialEmulatorScheme(rnsScheme)
             emulator = TerminalEmulatorFactory.create(
                 autoDetectUrls = true,
@@ -2504,6 +2496,7 @@ class TerminalViewModel @Inject constructor(
                 ambiwidthMode = currentTermlibAmbiwidthMode(),
                 onBell = bellCallback(tabLabel),
             )
+            applyOwnPalette(emulator, rnsInitialScheme)
 
             rnsSession.start()
 
@@ -2533,7 +2526,7 @@ class TerminalViewModel @Inject constructor(
                     },
                     resize = { cols, rows -> rnsSession.resize(cols, rows) },
                     close = { rnsSession.close() },
-                    colorScheme = rnsScheme,
+                    colorSchemeKey = rnsScheme,
                     backgroundOpacity = effectiveOpacity(rnsProfile),
                     sudoPrompt = rnsSudoDetector.activePrompt,
                     dismissSudoPrompt = { rnsSudoDetector.clear() },

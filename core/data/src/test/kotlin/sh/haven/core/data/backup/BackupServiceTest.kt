@@ -8,6 +8,7 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.longPreferencesKey
+import sh.haven.core.data.preferences.TerminalScheme
 import sh.haven.core.data.preferences.UserPreferencesRepository
 import androidx.datastore.preferences.core.stringPreferencesKey
 import io.mockk.coEvery
@@ -208,6 +209,35 @@ class BackupServiceTest {
         assertEquals(1.0f, repo.terminalBackgroundOpacity.first())
         assertEquals(12345L, repo.updateCheckLastRunMs.first())
         assertEquals(67890L, repo.lastViewedAgentAuditTimestamp.first())
+    }
+
+    @Test
+    fun `custom terminal schemes survive backup`() = runTest {
+        coEvery { connectionRepository.getAll() } returns emptyList()
+        coEvery { sshKeyDao.getAll() } returns emptyList()
+        coEvery { sshKeyRepository.getAllDecrypted() } returns emptyList()
+        coEvery { knownHostDao.getAll() } returns emptyList()
+        coEvery { portForwardRuleDao.getAll() } returns emptyList()
+        val repo = UserPreferencesRepository(mockk(relaxed = true), dataStore)
+        val mine = UserPreferencesRepository.TerminalColorScheme.NORD.scheme
+            .copy(key = TerminalScheme.newCustomKey(), label = "Mine", background = 0xFF000000)
+        repo.saveTerminalCustomScheme(mine)
+        repo.setTerminalColorScheme(mine)
+
+        val encrypted = service.export("pw")
+        dataStore.edit { it.clear() }
+        assertEquals(emptyList<TerminalScheme>(), repo.terminalCustomSchemes.first())
+        service.import(encrypted, "pw")
+
+        assertEquals(listOf(mine), repo.terminalCustomSchemes.first())
+        assertEquals(mine, repo.terminalColorScheme.first())
+
+        // Importing again restores the backed-up scheme and keeps one made since.
+        val local = mine.copy(key = "custom:local", label = "Local")
+        repo.saveTerminalCustomScheme(mine.copy(label = "Changed"))
+        repo.saveTerminalCustomScheme(local)
+        service.import(encrypted, "pw")
+        assertEquals(listOf(local, mine), repo.terminalCustomSchemes.first())
     }
 
     @Test

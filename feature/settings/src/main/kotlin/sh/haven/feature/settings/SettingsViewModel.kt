@@ -7,6 +7,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import android.util.Log
 import dagger.hilt.android.qualifiers.ApplicationContext
+import sh.haven.core.data.preferences.TerminalScheme
 import sh.haven.core.security.CredentialEncryption
 import sh.haven.core.security.KeyEncryption
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -1138,13 +1139,18 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    val terminalColorScheme: StateFlow<UserPreferencesRepository.TerminalColorScheme> =
+    val terminalColorScheme: StateFlow<TerminalScheme> =
         preferencesRepository.terminalColorScheme
             .stateIn(
                 viewModelScope,
                 SharingStarted.WhileSubscribed(5000),
-                UserPreferencesRepository.TerminalColorScheme.HAVEN,
+                UserPreferencesRepository.TerminalColorScheme.HAVEN.scheme,
             )
+
+    /** The colour schemes the user made. */
+    val terminalCustomSchemes: StateFlow<List<TerminalScheme>> =
+        preferencesRepository.terminalCustomSchemes
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val terminalBackgroundOpacity: StateFlow<Float> =
         preferencesRepository.terminalBackgroundOpacity
@@ -1158,20 +1164,20 @@ class SettingsViewModel @Inject constructor(
         preferencesRepository.terminalApplySchemePalette
             .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), false)
 
-    val terminalLightColorScheme: StateFlow<UserPreferencesRepository.TerminalColorScheme> =
+    val terminalLightColorScheme: StateFlow<TerminalScheme> =
         preferencesRepository.terminalLightColorScheme
             .stateIn(
                 viewModelScope,
                 SharingStarted.WhileSubscribed(5000),
-                UserPreferencesRepository.TerminalColorScheme.LIGHT,
+                UserPreferencesRepository.TerminalColorScheme.LIGHT.scheme,
             )
 
-    val terminalDarkColorScheme: StateFlow<UserPreferencesRepository.TerminalColorScheme> =
+    val terminalDarkColorScheme: StateFlow<TerminalScheme> =
         preferencesRepository.terminalDarkColorScheme
             .stateIn(
                 viewModelScope,
                 SharingStarted.WhileSubscribed(5000),
-                UserPreferencesRepository.TerminalColorScheme.HAVEN,
+                UserPreferencesRepository.TerminalColorScheme.HAVEN.scheme,
             )
 
     val toolbarLayout: StateFlow<ToolbarLayout> = preferencesRepository.toolbarLayout
@@ -1629,9 +1635,21 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setTerminalColorScheme(scheme: UserPreferencesRepository.TerminalColorScheme) {
+    fun setTerminalColorScheme(scheme: TerminalScheme) {
         viewModelScope.launch {
             preferencesRepository.setTerminalColorScheme(scheme)
+        }
+    }
+
+    fun saveTerminalCustomScheme(scheme: TerminalScheme) {
+        viewModelScope.launch {
+            preferencesRepository.saveTerminalCustomScheme(scheme)
+        }
+    }
+
+    fun deleteTerminalCustomScheme(key: String) {
+        viewModelScope.launch {
+            preferencesRepository.deleteTerminalCustomScheme(key)
         }
     }
 
@@ -1653,13 +1671,13 @@ class SettingsViewModel @Inject constructor(
         }
     }
 
-    fun setTerminalLightColorScheme(scheme: UserPreferencesRepository.TerminalColorScheme) {
+    fun setTerminalLightColorScheme(scheme: TerminalScheme) {
         viewModelScope.launch {
             preferencesRepository.setTerminalLightColorScheme(scheme)
         }
     }
 
-    fun setTerminalDarkColorScheme(scheme: UserPreferencesRepository.TerminalColorScheme) {
+    fun setTerminalDarkColorScheme(scheme: TerminalScheme) {
         viewModelScope.launch {
             preferencesRepository.setTerminalDarkColorScheme(scheme)
         }

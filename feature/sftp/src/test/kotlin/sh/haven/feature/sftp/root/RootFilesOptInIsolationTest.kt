@@ -179,10 +179,10 @@ class RootFilesOptInIsolationTest {
         val prefs = mockk<UserPreferencesRepository>(relaxed = true)
         every { prefs.sftpSortMode } returns flowOf("NAME_ASC")
         every { prefs.mediaExtensions } returns flowOf("mp4 mp3")
-        every { prefs.terminalColorScheme } returns flowOf(UserPreferencesRepository.TerminalColorScheme.HAVEN)
+        every { prefs.terminalColorScheme } returns flowOf(UserPreferencesRepository.TerminalColorScheme.HAVEN.scheme)
         every { prefs.terminalAutoSwitchScheme } returns flowOf(false)
-        every { prefs.terminalLightColorScheme } returns flowOf(UserPreferencesRepository.TerminalColorScheme.LIGHT)
-        every { prefs.terminalDarkColorScheme } returns flowOf(UserPreferencesRepository.TerminalColorScheme.HAVEN)
+        every { prefs.terminalLightColorScheme } returns flowOf(UserPreferencesRepository.TerminalColorScheme.LIGHT.scheme)
+        every { prefs.terminalDarkColorScheme } returns flowOf(UserPreferencesRepository.TerminalColorScheme.HAVEN.scheme)
         every { prefs.rootFilesEnabled } returns rootEnabledFlow
 
         val app = mockk<Context>(relaxed = true)

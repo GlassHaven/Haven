@@ -11,6 +11,7 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
+import sh.haven.core.data.preferences.TerminalScheme
 import sh.haven.core.ssh.SshIoException
 import sh.haven.core.ssh.sftp.SftpSession
 import sh.haven.core.ssh.sftp.SftpWriteMode
@@ -1024,7 +1025,7 @@ class SftpViewModel @Inject constructor(
     }
 
     /** Effective terminal colour scheme, respecting auto-switch. */
-    val terminalColorScheme: StateFlow<UserPreferencesRepository.TerminalColorScheme> =
+    val terminalColorScheme: StateFlow<TerminalScheme> =
         combine(
             preferencesRepository.terminalColorScheme,
             preferencesRepository.terminalAutoSwitchScheme,
@@ -1033,7 +1034,7 @@ class SftpViewModel @Inject constructor(
             systemIsDark,
         ) { manual, autoSwitch, light, dark, isDark ->
             if (autoSwitch) (if (isDark) dark else light) else manual
-        }.stateIn(viewModelScope, SharingStarted.Eagerly, UserPreferencesRepository.TerminalColorScheme.HAVEN)
+        }.stateIn(viewModelScope, SharingStarted.Eagerly, UserPreferencesRepository.TerminalColorScheme.HAVEN.scheme)
 
     private var editorEntry: SftpEntry? = null
 

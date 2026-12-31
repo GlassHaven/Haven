@@ -1,5 +1,6 @@
 package sh.haven.feature.terminal
 
+import sh.haven.core.data.preferences.TerminalScheme
 import sh.haven.core.toolbar.KeyboardToolbar
 import sh.haven.core.toolbar.shortcutToolbarBaseVisible
 import sh.haven.core.toolbar.shortcutToolbarVisible
@@ -133,6 +134,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.graphics.Color
 import sh.haven.core.ui.KeyEventInterceptor
 import sh.haven.core.ui.PhysicalDeadKeyComposer
+import sh.haven.core.ui.materialYouAnsiPalette
 import sh.haven.core.ui.rebindImeTarget
 import sh.haven.core.ui.repairBrokenFocusChain
 import androidx.compose.ui.platform.LocalClipboardManager
@@ -1321,7 +1323,9 @@ fun TerminalScreen(
     // [colorScheme] (#144 — per-profile override) wins over the global
     // pref so the surrounding chrome matches whatever the emulator is
     // rendering for that tab.
-    val activeTabScheme = tabs.getOrNull(activeTabIndex)?.colorScheme ?: colorScheme
+    val customSchemes by viewModel.terminalCustomSchemes.collectAsState()
+    val activeTabScheme =
+        TerminalScheme.resolve(tabs.getOrNull(activeTabIndex)?.colorSchemeKey, customSchemes) ?: colorScheme
     val terminalBg: Color = if (activeTabScheme.isDynamic) MaterialTheme.colorScheme.surface
         else Color(activeTabScheme.background)
     val terminalFg: Color = if (activeTabScheme.isDynamic) MaterialTheme.colorScheme.onSurface
@@ -2042,7 +2046,7 @@ private fun TerminalPaneGrid(
     indicatorColor: Color?,
     modifier: Modifier,
     isActive: Boolean,
-    colorScheme: UserPreferencesRepository.TerminalColorScheme,
+    colorScheme: TerminalScheme,
     applySchemePalette: Boolean,
     globalBgOpacity: Float,
     horizontalPaddingDp: Int,
@@ -2659,7 +2663,7 @@ private fun TerminalPaneHost(
     isActive: Boolean,
     isFocusedPane: Boolean,
     onRequestPaneFocus: () -> Unit,
-    defaultColorScheme: UserPreferencesRepository.TerminalColorScheme,
+    defaultColorScheme: TerminalScheme,
     applySchemePalette: Boolean,
     globalBgOpacity: Float,
     horizontalPaddingDp: Int,
@@ -2841,7 +2845,8 @@ private fun TerminalPaneHost(
 
     // Per-pane colour scheme and background translucency (#144), so splitting
     // two profiles with distinct overrides renders each pane in its own palette.
-    val paneScheme = tab.colorScheme ?: defaultColorScheme
+    val customSchemes by viewModel.terminalCustomSchemes.collectAsState()
+    val paneScheme = TerminalScheme.resolve(tab.colorSchemeKey, customSchemes) ?: defaultColorScheme
     val paneBg: Color = if (paneScheme.isDynamic) themeCs.surface else Color(paneScheme.background)
     val paneFg: Color = if (paneScheme.isDynamic) themeCs.onSurface else Color(paneScheme.foreground)
     val paneBgOpacity = (tab.backgroundOpacity ?: globalBgOpacity).coerceIn(0f, 1f)
@@ -2855,17 +2860,16 @@ private fun TerminalPaneHost(
         }
     }
     val applyScheme: (TerminalEmulator) -> Unit = { emu ->
-        if (applySchemePalette) {
-            emu.applyColorScheme(ansiPalette, paneFgArgb, paneBgArgb)
-        } else {
-            emu.setDefaultColors(paneFgArgb, paneBgArgb)
-        }
+        val palette = ansiPalette.takeIf { appliesPalette(paneScheme, applySchemePalette) }
+        applyTerminalScheme(emu, palette, paneFgArgb, paneBgArgb)
     }
     LaunchedEffect(applySchemePalette, paneFgArgb, paneBgArgb, ansiPalette, tab.emulator) {
         tab.emulator?.let(applyScheme)
     }
+    // The resume effect outlives recompositions, so it must not keep an old scheme.
+    val latestApplyScheme by rememberUpdatedState(applyScheme)
     androidx.lifecycle.compose.LifecycleResumeEffect(tab.emulator) {
-        tab.emulator?.let(applyScheme)
+        tab.emulator?.let(latestApplyScheme)
         onPauseOrDispose {}
     }
 

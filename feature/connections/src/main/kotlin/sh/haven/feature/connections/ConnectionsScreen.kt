@@ -215,6 +215,7 @@ fun ConnectionsScreen(
     val totpSecrets by viewModel.totpSecrets.collectAsState()
     val tunnelConfigs by viewModel.tunnelConfigs.collectAsState()
     val availableUsbDevices = remember { viewModel.availableUsbDevices() }
+    val customSchemes by viewModel.terminalCustomSchemes.collectAsState()
     val shareStorageWithGuest by viewModel.shareStorageWithGuest.collectAsState()
     var showTunnelsScreen by remember { mutableStateOf(false) }
     // When the user picks "+ New WireGuard tunnel" from a profile's
@@ -592,6 +593,7 @@ fun ConnectionsScreen(
             totpSecrets = totpSecrets,
             tunnelConfigs = tunnelConfigs,
             availableDistros = availableLocalDistros,
+            customSchemes = customSchemes,
             shareStorageWithGuest = shareStorageWithGuest,
             onSetShareStorageWithGuest = { viewModel.setShareStorageWithGuest(it) },
             usbDevices = availableUsbDevices,
@@ -810,6 +812,7 @@ fun ConnectionsScreen(
             totpSecrets = totpSecrets,
             tunnelConfigs = tunnelConfigs,
             availableDistros = availableLocalDistros,
+            customSchemes = customSchemes,
             shareStorageWithGuest = shareStorageWithGuest,
             onSetShareStorageWithGuest = { viewModel.setShareStorageWithGuest(it) },
             usbDevices = availableUsbDevices,

@@ -40864,6 +40864,559 @@
      }
     },
     {
+     "name": "settings_custom_scheme_new",
+     "en": "New color scheme",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "نظام ألوان جديد",
+      "bn": "নতুন রঙের থিম",
+      "de": "Neues Farbschema",
+      "es": "Nuevo esquema de colores",
+      "fr": "Nouveau thème de couleurs",
+      "hi": "नई रंग योजना",
+      "ja": "新しい配色",
+      "ko": "새 색상 테마",
+      "pt": "Novo esquema de cores",
+      "ru": "Новая цветовая схема",
+      "sr": "Нова шема боја",
+      "zh": "新建配色方案"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_start_from",
+     "en": "Start from",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "البدء من",
+      "bn": "যেখান থেকে শুরু",
+      "de": "Ausgangsschema",
+      "es": "Empezar a partir de",
+      "fr": "Partir de",
+      "hi": "इससे शुरू करें",
+      "ja": "元にする配色",
+      "ko": "기반 테마 선택",
+      "pt": "Começar a partir de",
+      "ru": "Взять за основу",
+      "sr": "Почни од",
+      "zh": "选择起始配色"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_name",
+     "en": "Name",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "الاسم",
+      "bn": "নাম",
+      "de": "Name",
+      "es": "Nombre",
+      "fr": "Nom",
+      "hi": "नाम",
+      "ja": "名前",
+      "ko": "이름",
+      "pt": "Nome",
+      "ru": "Название",
+      "sr": "Назив",
+      "zh": "名称"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_edit",
+     "en": "Edit %1$s",
+     "comment": "Custom terminal colors",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "تعديل %1$s",
+      "bn": "%1$s সম্পাদনা করুন",
+      "de": "%1$s bearbeiten",
+      "es": "Editar %1$s",
+      "fr": "Modifier %1$s",
+      "hi": "%1$s संपादित करें",
+      "ja": "%1$s を編集",
+      "ko": "%1$s 편집",
+      "pt": "Editar %1$s",
+      "ru": "Изменить %1$s",
+      "sr": "Измени %1$s",
+      "zh": "编辑 %1$s"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_copy",
+     "en": "Copy and edit %1$s",
+     "comment": "Custom terminal colors",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "نسخ %1$s وتعديله",
+      "bn": "%1$s কপি করে সম্পাদনা করুন",
+      "de": "%1$s kopieren und bearbeiten",
+      "es": "Copiar y editar %1$s",
+      "fr": "Copier et modifier %1$s",
+      "hi": "%1$s कॉपी करके संपादित करें",
+      "ja": "%1$s をコピーして編集",
+      "ko": "%1$s 복사 후 편집",
+      "pt": "Copiar e editar %1$s",
+      "ru": "Скопировать и изменить %1$s",
+      "sr": "Копирај и измени %1$s",
+      "zh": "复制并编辑 %1$s"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_copy_name",
+     "en": "%1$s copy",
+     "comment": "Custom terminal colors",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "نسخة من %1$s",
+      "bn": "%1$s কপি",
+      "de": "%1$s Kopie",
+      "es": "Copia de %1$s",
+      "fr": "Copie de %1$s",
+      "hi": "%1$s कॉपी",
+      "ja": "%1$s のコピー",
+      "ko": "%1$s 사본",
+      "pt": "Cópia de %1$s",
+      "ru": "%1$s (копия)",
+      "sr": "%1$s (копија)",
+      "zh": "%1$s 副本"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_delete_message",
+     "en": "Delete %1$s? Anything using it goes back to the default color scheme.",
+     "comment": "Custom terminal colors",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "هل تريد حذف %1$s؟ سيعود كل ما يستخدمه إلى نظام الألوان الافتراضي.",
+      "bn": "%1$s মুছবেন? যেখানে এটি ব্যবহৃত হচ্ছে সেখানে ডিফল্ট রঙের থিম ফিরে আসবে।",
+      "de": "%1$s löschen? Alles, was es verwendet, wechselt zurück zum Standard-Farbschema.",
+      "es": "¿Eliminar %1$s? Todo lo que lo use volverá al esquema de colores predeterminado.",
+      "fr": "Supprimer %1$s ? Tout ce qui l\\'utilise reviendra au thème de couleurs par défaut.",
+      "hi": "%1$s हटाएँ? इसका उपयोग करने वाली हर जगह डिफ़ॉल्ट रंग योजना पर लौट जाएगी।",
+      "ja": "%1$s を削除しますか？使用している場所はデフォルトの配色に戻ります。",
+      "ko": "%1$s 테마를 삭제할까요? 사용 중인 곳은 기본 색상 테마로 돌아갑니다.",
+      "pt": "Excluir %1$s? Tudo o que o utiliza voltará ao esquema de cores padrão.",
+      "ru": "Удалить %1$s? Везде, где она используется, вернётся схема по умолчанию.",
+      "sr": "Обрисати %1$s? Све што је користи враћа се на подразумевану шему боја.",
+      "zh": "删除 %1$s？使用它的地方将恢复为默认配色方案。"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_normal",
+     "en": "Normal colors",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "الألوان العادية",
+      "bn": "সাধারণ রঙ",
+      "de": "Normale Farben",
+      "es": "Colores normales",
+      "fr": "Couleurs normales",
+      "hi": "सामान्य रंग",
+      "ja": "通常の色",
+      "ko": "일반 색상",
+      "pt": "Cores normais",
+      "ru": "Обычные цвета",
+      "sr": "Обичне боје",
+      "zh": "普通颜色"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_bright",
+     "en": "Bright colors",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "الألوان الساطعة",
+      "bn": "উজ্জ্বল রঙ",
+      "de": "Helle Farben",
+      "es": "Colores brillantes",
+      "fr": "Couleurs vives",
+      "hi": "चमकीले रंग",
+      "ja": "明るい色",
+      "ko": "밝은 색상",
+      "pt": "Cores brilhantes",
+      "ru": "Яркие цвета",
+      "sr": "Светле боје",
+      "zh": "明亮颜色"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_color",
+     "en": "Color %1$d",
+     "comment": "Custom terminal colors",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "اللون %1$d",
+      "bn": "রঙ %1$d",
+      "de": "Farbe %1$d",
+      "es": "Color %1$d",
+      "fr": "Couleur %1$d",
+      "hi": "रंग %1$d",
+      "ja": "色 %1$d",
+      "ko": "색상 %1$d",
+      "pt": "Cor %1$d",
+      "ru": "Цвет %1$d",
+      "sr": "Боја %1$d",
+      "zh": "颜色 %1$d"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_color_named",
+     "en": "Color %1$d (%2$s)",
+     "comment": "Custom terminal colors",
+     "args": [
+      "%1$d",
+      "%2$s"
+     ],
+     "t": {
+      "ar": "اللون %1$d (%2$s)",
+      "bn": "রঙ %1$d (%2$s)",
+      "de": "Farbe %1$d (%2$s)",
+      "es": "Color %1$d (%2$s)",
+      "fr": "Couleur %1$d (%2$s)",
+      "hi": "रंग %1$d (%2$s)",
+      "ja": "色 %1$d (%2$s)",
+      "ko": "색상 %1$d (%2$s)",
+      "pt": "Cor %1$d (%2$s)",
+      "ru": "Цвет %1$d (%2$s)",
+      "sr": "Боја %1$d (%2$s)",
+      "zh": "颜色 %1$d (%2$s)"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_black",
+     "en": "black",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "أسود",
+      "bn": "কালো",
+      "de": "Schwarz",
+      "es": "negro",
+      "fr": "noir",
+      "hi": "काला",
+      "ja": "黒",
+      "ko": "검정",
+      "pt": "preto",
+      "ru": "чёрный",
+      "sr": "црна",
+      "zh": "黑色"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_red",
+     "en": "red",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "أحمر",
+      "bn": "লাল",
+      "de": "Rot",
+      "es": "rojo",
+      "fr": "rouge",
+      "hi": "लाल",
+      "ja": "赤",
+      "ko": "빨강",
+      "pt": "vermelho",
+      "ru": "красный",
+      "sr": "црвена",
+      "zh": "红色"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_green",
+     "en": "green",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "أخضر",
+      "bn": "সবুজ",
+      "de": "Grün",
+      "es": "verde",
+      "fr": "vert",
+      "hi": "हरा",
+      "ja": "緑",
+      "ko": "초록",
+      "pt": "verde",
+      "ru": "зелёный",
+      "sr": "зелена",
+      "zh": "绿色"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_yellow",
+     "en": "yellow",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "أصفر",
+      "bn": "হলুদ",
+      "de": "Gelb",
+      "es": "amarillo",
+      "fr": "jaune",
+      "hi": "पीला",
+      "ja": "黄",
+      "ko": "노랑",
+      "pt": "amarelo",
+      "ru": "жёлтый",
+      "sr": "жута",
+      "zh": "黄色"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_blue",
+     "en": "blue",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "أزرق",
+      "bn": "নীল",
+      "de": "Blau",
+      "es": "azul",
+      "fr": "bleu",
+      "hi": "नीला",
+      "ja": "青",
+      "ko": "파랑",
+      "pt": "azul",
+      "ru": "синий",
+      "sr": "плава",
+      "zh": "蓝色"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_magenta",
+     "en": "magenta",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "أرجواني",
+      "bn": "ম্যাজেন্টা",
+      "de": "Magenta",
+      "es": "magenta",
+      "fr": "magenta",
+      "hi": "मैजेंटा",
+      "ja": "マゼンタ",
+      "ko": "자홍",
+      "pt": "magenta",
+      "ru": "пурпурный",
+      "sr": "магента",
+      "zh": "品红"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_cyan",
+     "en": "cyan",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "سماوي",
+      "bn": "সায়ান",
+      "de": "Cyan",
+      "es": "cian",
+      "fr": "cyan",
+      "hi": "सियान",
+      "ja": "シアン",
+      "ko": "청록",
+      "pt": "ciano",
+      "ru": "голубой",
+      "sr": "цијан",
+      "zh": "青色"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_white",
+     "en": "white",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "أبيض",
+      "bn": "সাদা",
+      "de": "Weiß",
+      "es": "blanco",
+      "fr": "blanc",
+      "hi": "सफ़ेद",
+      "ja": "白",
+      "ko": "흰색",
+      "pt": "branco",
+      "ru": "белый",
+      "sr": "бела",
+      "zh": "白色"
+     }
+    },
+    {
+     "name": "settings_custom_scheme_hint",
+     "en": "These 16 colors always apply when this scheme is in use, even if the ANSI palette setting is off.",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "تُطبَّق هذه الألوان الـ16 دائمًا عند استخدام هذا النظام، حتى لو كان إعداد لوحة ANSI متوقفًا.",
+      "bn": "ANSI প্যালেট সেটিং বন্ধ থাকলেও এই থিম ব্যবহারের সময় এই ১৬টি রঙ সবসময় প্রয়োগ হয়।",
+      "de": "Diese 16 Farben gelten immer, wenn dieses Schema verwendet wird, auch wenn die Einstellung für die ANSI-Palette aus ist.",
+      "es": "Estos 16 colores se aplican siempre que se use este esquema, aunque el ajuste de la paleta ANSI esté desactivado.",
+      "fr": "Ces 16 couleurs s\\'appliquent toujours quand ce thème est utilisé, même si le réglage de la palette ANSI est désactivé.",
+      "hi": "इस योजना के उपयोग में ये 16 रंग हमेशा लागू होते हैं, भले ही ANSI पैलेट सेटिंग बंद हो।",
+      "ja": "この配色の使用中は、ANSIパレットの設定がオフでも常にこの16色が適用されます。",
+      "ko": "이 테마를 사용할 때는 ANSI 팔레트 설정이 꺼져 있어도 항상 이 16가지 색상이 적용됩니다.",
+      "pt": "Estas 16 cores sempre se aplicam quando este esquema está em uso, mesmo com a opção da paleta ANSI desativada.",
+      "ru": "Эти 16 цветов всегда применяются при использовании этой схемы, даже если настройка палитры ANSI выключена.",
+      "sr": "Ових 16 боја се увек примењује када се ова шема користи, чак и ако је подешавање ANSI палете искључено.",
+      "zh": "使用此方案时始终应用这 16 种颜色，即使 ANSI 调色板设置已关闭。"
+     }
+    },
+    {
+     "name": "settings_custom_colors_background",
+     "en": "Background",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "الخلفية",
+      "bn": "ব্যাকগ্রাউন্ড",
+      "de": "Hintergrund",
+      "es": "Fondo",
+      "fr": "Arrière-plan",
+      "hi": "बैकग्राउंड",
+      "ja": "背景",
+      "ko": "배경",
+      "pt": "Fundo",
+      "ru": "Фон",
+      "sr": "Позадина",
+      "zh": "背景"
+     }
+    },
+    {
+     "name": "settings_custom_colors_text",
+     "en": "Text",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "النص",
+      "bn": "টেক্সট",
+      "de": "Text",
+      "es": "Texto",
+      "fr": "Texte",
+      "hi": "टेक्स्ट",
+      "ja": "文字",
+      "ko": "텍스트",
+      "pt": "Texto",
+      "ru": "Текст",
+      "sr": "Текст",
+      "zh": "文字"
+     }
+    },
+    {
+     "name": "settings_custom_colors_hex",
+     "en": "Hex code",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "رمز سداسي عشري",
+      "bn": "হেক্স কোড",
+      "de": "Hex-Code",
+      "es": "Código hexadecimal",
+      "fr": "Code hexadécimal",
+      "hi": "हेक्स कोड",
+      "ja": "16進コード",
+      "ko": "16진수 코드",
+      "pt": "Código hexadecimal",
+      "ru": "Hex-код",
+      "sr": "Хекс код",
+      "zh": "十六进制代码"
+     }
+    },
+    {
+     "name": "settings_custom_colors_hex_error",
+     "en": "Enter six hex digits, like #1A2B3C",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "أدخل ستة أرقام سداسية عشرية، مثل #1A2B3C",
+      "bn": "ছয়টি হেক্স অঙ্ক লিখুন, যেমন #1A2B3C",
+      "de": "Sechs Hex-Ziffern eingeben, z. B. #1A2B3C",
+      "es": "Introduce seis dígitos hexadecimales, como #1A2B3C",
+      "fr": "Saisissez six chiffres hexadécimaux, par exemple #1A2B3C",
+      "hi": "छह हेक्स अंक दर्ज करें, जैसे #1A2B3C",
+      "ja": "#1A2B3C のように6桁の16進数を入力してください",
+      "ko": "#1A2B3C처럼 16진수 여섯 자리를 입력하세요",
+      "pt": "Digite seis dígitos hexadecimais, como #1A2B3C",
+      "ru": "Введите шесть шестнадцатеричных цифр, например #1A2B3C",
+      "sr": "Унесите шест хексадецималних цифара, нпр. #1A2B3C",
+      "zh": "请输入六位十六进制数字，例如 #1A2B3C"
+     }
+    },
+    {
+     "name": "settings_custom_colors_hue",
+     "en": "Hue",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "تدرج اللون",
+      "bn": "হিউ",
+      "de": "Farbton",
+      "es": "Tono",
+      "fr": "Teinte",
+      "hi": "ह्यू",
+      "ja": "色相",
+      "ko": "색조",
+      "pt": "Matiz",
+      "ru": "Оттенок",
+      "sr": "Нијанса",
+      "zh": "色相"
+     }
+    },
+    {
+     "name": "settings_custom_colors_saturation",
+     "en": "Saturation",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "التشبع",
+      "bn": "স্যাচুরেশন",
+      "de": "Sättigung",
+      "es": "Saturación",
+      "fr": "Saturation",
+      "hi": "सैचुरेशन",
+      "ja": "彩度",
+      "ko": "채도",
+      "pt": "Saturação",
+      "ru": "Насыщенность",
+      "sr": "Засићеност",
+      "zh": "饱和度"
+     }
+    },
+    {
+     "name": "settings_custom_colors_brightness",
+     "en": "Brightness",
+     "comment": "Custom terminal colors",
+     "args": [],
+     "t": {
+      "ar": "السطوع",
+      "bn": "উজ্জ্বলতা",
+      "de": "Helligkeit",
+      "es": "Brillo",
+      "fr": "Luminosité",
+      "hi": "चमक",
+      "ja": "明度",
+      "ko": "밝기",
+      "pt": "Brilho",
+      "ru": "Яркость",
+      "sr": "Осветљеност",
+      "zh": "亮度"
+     }
+    },
+    {
      "name": "settings_terminal_opacity_title",
      "en": "Background opacity",
      "comment": "Terminal background opacity",

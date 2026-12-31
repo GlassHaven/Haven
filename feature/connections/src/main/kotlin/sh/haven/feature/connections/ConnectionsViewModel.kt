@@ -28,6 +28,7 @@ import kotlinx.coroutines.withTimeoutOrNull
 import sh.haven.core.data.db.entities.ConnectionProfile
 import sh.haven.core.data.db.entities.PortForwardRule
 import sh.haven.core.data.db.entities.SshKey
+import sh.haven.core.data.preferences.TerminalScheme
 import sh.haven.core.data.preferences.UserPreferencesRepository
 import sh.haven.core.data.db.entities.ConnectionLog
 import sh.haven.core.data.repository.DecryptedKeys
@@ -557,6 +558,11 @@ class ConnectionsViewModel @Inject constructor(
     val globalSessionManagerLabel: StateFlow<String> = preferencesRepository.sessionManager
         .map { it.label }
         .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), "None")
+
+    /** The user's own terminal colour schemes, offered in the connection editor. */
+    val terminalCustomSchemes: StateFlow<List<TerminalScheme>> =
+        preferencesRepository.terminalCustomSchemes
+            .stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     /** Global default address family applied to NEW SSH connections (#855). */
     val defaultAddressFamily: StateFlow<String> = preferencesRepository.defaultAddressFamily

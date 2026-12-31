@@ -211,6 +211,7 @@ fun SettingsScreen(
     val applySchemePalette by viewModel.terminalApplySchemePalette.collectAsState()
     val lightColorScheme by viewModel.terminalLightColorScheme.collectAsState()
     val darkColorScheme by viewModel.terminalDarkColorScheme.collectAsState()
+    val customSchemes by viewModel.terminalCustomSchemes.collectAsState()
     val backgroundOpacity by viewModel.terminalBackgroundOpacity.collectAsState()
     val toolbarLayout by viewModel.toolbarLayout.collectAsState()
     val toolbarLayoutJson by viewModel.toolbarLayoutJson.collectAsState()
@@ -2397,7 +2398,11 @@ fun SettingsScreen(
 
     if (showColorSchemeDialog) {
         ColorSchemeDialog(
+            title = stringResource(R.string.settings_color_scheme_dialog_title),
             currentScheme = colorScheme,
+            customSchemes = customSchemes,
+            onSave = viewModel::saveTerminalCustomScheme,
+            onDelete = { viewModel.deleteTerminalCustomScheme(it.key) },
             onDismiss = { showColorSchemeDialog = false },
             onSelect = { selected ->
                 viewModel.setTerminalColorScheme(selected)
@@ -2408,8 +2413,11 @@ fun SettingsScreen(
 
     if (showLightColorSchemeDialog) {
         ColorSchemeDialog(
+            title = stringResource(R.string.settings_color_scheme_light_dialog_title),
             currentScheme = lightColorScheme,
-            titleRes = R.string.settings_color_scheme_light_dialog_title,
+            customSchemes = customSchemes,
+            onSave = viewModel::saveTerminalCustomScheme,
+            onDelete = { viewModel.deleteTerminalCustomScheme(it.key) },
             onDismiss = { showLightColorSchemeDialog = false },
             onSelect = { selected ->
                 viewModel.setTerminalLightColorScheme(selected)
@@ -2420,8 +2428,11 @@ fun SettingsScreen(
 
     if (showDarkColorSchemeDialog) {
         ColorSchemeDialog(
+            title = stringResource(R.string.settings_color_scheme_dark_dialog_title),
             currentScheme = darkColorScheme,
-            titleRes = R.string.settings_color_scheme_dark_dialog_title,
+            customSchemes = customSchemes,
+            onSave = viewModel::saveTerminalCustomScheme,
+            onDelete = { viewModel.deleteTerminalCustomScheme(it.key) },
             onDismiss = { showDarkColorSchemeDialog = false },
             onSelect = { selected ->
                 viewModel.setTerminalDarkColorScheme(selected)
@@ -3707,73 +3718,6 @@ private fun AmbiwidthModeDialog(
                         },
                         modifier = Modifier.clickable(role = Role.RadioButton) {
                             onSelect(mode)
-                        },
-                    )
-                }
-            }
-        },
-        confirmButton = {
-            TextButton(onClick = onDismiss) {
-                Text(stringResource(R.string.common_cancel))
-            }
-        },
-    )
-}
-
-@Composable
-private fun ColorSchemeDialog(
-    currentScheme: UserPreferencesRepository.TerminalColorScheme,
-    onDismiss: () -> Unit,
-    onSelect: (UserPreferencesRepository.TerminalColorScheme) -> Unit,
-    titleRes: Int = R.string.settings_color_scheme_dialog_title,
-) {
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        title = { Text(stringResource(titleRes)) },
-        text = {
-            Column(modifier = Modifier.verticalScroll(rememberScrollState())) {
-                UserPreferencesRepository.TerminalColorScheme.entries.forEach { scheme ->
-                    // MATERIAL_YOU's "background" / "foreground" longs are
-                    // sentinel placeholders — derive the swatch from the
-                    // live MaterialTheme so the preview matches what the
-                    // terminal will actually look like.
-                    val previewBg = if (scheme.isDynamic) MaterialTheme.colorScheme.surface
-                        else Color(scheme.background)
-                    val previewFg = if (scheme.isDynamic) MaterialTheme.colorScheme.onSurface
-                        else Color(scheme.foreground)
-                    ListItem(
-                        headlineContent = {
-                            Row(verticalAlignment = Alignment.CenterVertically) {
-                                Box(
-                                    modifier = Modifier
-                                        .size(32.dp)
-                                        .clip(RoundedCornerShape(4.dp))
-                                        .background(previewBg)
-                                        .border(
-                                            1.dp,
-                                            MaterialTheme.colorScheme.outline,
-                                            RoundedCornerShape(4.dp),
-                                        ),
-                                    contentAlignment = Alignment.Center,
-                                ) {
-                                    Text(
-                                        text = "A",
-                                        color = previewFg,
-                                        fontFamily = FontFamily.Monospace,
-                                    )
-                                }
-                                Spacer(modifier = Modifier.width(12.dp))
-                                Text(scheme.label)
-                            }
-                        },
-                        leadingContent = {
-                            RadioButton(
-                                selected = scheme == currentScheme,
-                                onClick = null,
-                            )
-                        },
-                        modifier = Modifier.clickable(role = Role.RadioButton) {
-                            onSelect(scheme)
                         },
                     )
                 }

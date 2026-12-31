@@ -1,6 +1,7 @@
 package sh.haven.feature.terminal
 
 import android.content.Context
+import android.content.res.Configuration
 import android.util.Log
 import androidx.compose.ui.graphics.Color
 import dagger.hilt.android.qualifiers.ApplicationContext
@@ -15,6 +16,7 @@ import org.connectbot.terminal.TerminalDimensions
 import org.connectbot.terminal.TerminalEmulator
 import org.connectbot.terminal.TerminalEmulatorFactory
 import sh.haven.core.data.db.entities.ConnectionProfile
+import sh.haven.core.data.preferences.TerminalScheme
 import sh.haven.core.data.preferences.UserPreferencesRepository
 import sh.haven.core.data.repository.ConnectionRepository
 import sh.haven.core.ssh.SshSessionManager
@@ -143,7 +145,11 @@ class SshTerminalEmulatorOwner @Inject constructor(
     @Volatile private var profilesById: Map<String, ConnectionProfile> = emptyMap()
     @Volatile private var verboseLogging = false
     @Volatile private var scrollbackRows = UserPreferencesRepository.DEFAULT_SCROLLBACK_ROWS
-    @Volatile private var globalScheme = UserPreferencesRepository.TerminalColorScheme.HAVEN
+    @Volatile private var manualScheme = UserPreferencesRepository.TerminalColorScheme.HAVEN.scheme
+    @Volatile private var autoSwitchScheme = false
+    @Volatile private var lightScheme = UserPreferencesRepository.TerminalColorScheme.LIGHT.scheme
+    @Volatile private var darkScheme = UserPreferencesRepository.TerminalColorScheme.HAVEN.scheme
+    @Volatile private var customSchemes = emptyList<TerminalScheme>()
     @Volatile private var bellNotification = true
     @Volatile private var inlineImagesMode = UserPreferencesRepository.TerminalInlineImages.ASK
     @Volatile private var ambiwidthMode = UserPreferencesRepository.TerminalAmbiwidthMode.NARROW
@@ -155,7 +161,11 @@ class SshTerminalEmulatorOwner @Inject constructor(
         scope.launch { connectionRepository.observeAll().collect { list -> profilesById = list.associateBy { it.id } } }
         scope.launch { preferencesRepository.verboseLoggingEnabled.collect { verboseLogging = it } }
         scope.launch { preferencesRepository.terminalScrollbackRows.collect { scrollbackRows = it } }
-        scope.launch { preferencesRepository.terminalColorScheme.collect { globalScheme = it } }
+        scope.launch { preferencesRepository.terminalColorScheme.collect { manualScheme = it } }
+        scope.launch { preferencesRepository.terminalAutoSwitchScheme.collect { autoSwitchScheme = it } }
+        scope.launch { preferencesRepository.terminalLightColorScheme.collect { lightScheme = it } }
+        scope.launch { preferencesRepository.terminalDarkColorScheme.collect { darkScheme = it } }
+        scope.launch { preferencesRepository.terminalCustomSchemes.collect { customSchemes = it } }
         scope.launch { preferencesRepository.terminalBellNotification.collect { bellNotification = it } }
         scope.launch {
             preferencesRepository.terminalInlineImages.distinctUntilChanged().collect { mode ->
@@ -204,6 +214,13 @@ class SshTerminalEmulatorOwner @Inject constructor(
         }
     }
 
+    /** The scheme for profiles without their own, following light/dark mode when auto-switch is on. */
+    private fun globalScheme(): TerminalScheme {
+        if (!autoSwitchScheme) return manualScheme
+        val night = appContext.resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK
+        return if (night == Configuration.UI_MODE_NIGHT_YES) darkScheme else lightScheme
+    }
+
     /**
      * Build the emulator + pipeline for [sessionId] and return the attachment
      * that [SshSessionManager.createTerminalSession] wires in. Called on the
@@ -247,17 +264,16 @@ class SshTerminalEmulatorOwner @Inject constructor(
         }
         bundle.feedOutput = feedOutput
 
-        val scheme = profile?.terminalColorScheme
-            ?.let { runCatching { UserPreferencesRepository.TerminalColorScheme.valueOf(it) }.getOrNull() }
-            ?: globalScheme
+        val currentScheme = {
+            TerminalScheme.resolve(profile?.terminalColorScheme, customSchemes) ?: globalScheme()
+        }
+        val scheme = currentScheme()
         // OSC 10/11 color queries: reply with the active scheme's fg/bg so
         // remote tools (bat, neovim, fzf…) detect light vs dark (#867). Read
         // the scheme at query time so a later scheme change is reflected.
         oscHandler.onColorQuery = { osc, terminator ->
-            val currentScheme = profile?.terminalColorScheme
-                ?.let { runCatching { UserPreferencesRepository.TerminalColorScheme.valueOf(it) }.getOrNull() }
-                ?: globalScheme
-            val color = if (osc == 10) currentScheme.foreground else currentScheme.background
+            val current = currentScheme()
+            val color = if (osc == 10) current.foreground else current.background
             val reply = OscHandler.formatColorReply(osc, color, terminator)
             bundle.inputSink(reply.toByteArray(Charsets.UTF_8))
         }
@@ -277,6 +293,7 @@ class SshTerminalEmulatorOwner @Inject constructor(
                 if (bellNotification) showBellNotification(appContext, bundle.label ?: "")
             },
         )
+        applyOwnPalette(emulator, scheme)
         bundle.emulator = emulator
         val previous = bundles.put(sessionId, bundle)
         if (previous != null && previous !== bundle) {

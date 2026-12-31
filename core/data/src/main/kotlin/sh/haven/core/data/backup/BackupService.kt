@@ -38,6 +38,7 @@ import sh.haven.core.data.db.entities.TotpSecret
 import sh.haven.core.data.db.entities.TunnelConfig
 import sh.haven.core.data.db.entities.WorkspaceItem
 import sh.haven.core.data.db.entities.WorkspaceProfile
+import sh.haven.core.data.preferences.TerminalScheme
 import sh.haven.core.data.repository.AgeIdentityRepository
 import sh.haven.core.data.repository.ChatRepository
 import sh.haven.core.data.repository.ConnectionRepository
@@ -1219,6 +1220,15 @@ class BackupService @Inject constructor(
                                 }
                             }
                             mutable[androidx.datastore.preferences.core.stringSetPreferencesKey(key)] = set
+                        }
+                        key == sh.haven.core.data.preferences.UserPreferencesRepository.CUSTOM_SCHEMES_PREF_KEY &&
+                            value is String -> {
+                            val prefKey = androidx.datastore.preferences.core.stringPreferencesKey(key)
+                            val imported = TerminalScheme.decodeList(value)
+                            val importedKeys = imported.map { it.key }.toSet()
+                            val local = TerminalScheme.decodeList(mutable[prefKey])
+                                .filterNot { it.key in importedKeys }
+                            mutable[prefKey] = TerminalScheme.encodeList(local + imported)
                         }
                         value is String ->
                             mutable[androidx.datastore.preferences.core.stringPreferencesKey(key)] = value

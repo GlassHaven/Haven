@@ -72,6 +72,7 @@ class UserPreferencesRepository @Inject constructor(
     private val terminalDarkColorSchemeKey = stringPreferencesKey("terminal_dark_color_scheme")
     private val terminalApplySchemePaletteKey = booleanPreferencesKey("terminal_apply_scheme_palette")
     private val terminalBackgroundOpacityKey = floatPreferencesKey("terminal_background_opacity")
+    private val terminalCustomSchemesKey = stringPreferencesKey(CUSTOM_SCHEMES_PREF_KEY)
     private val terminalInlineImagesKey = stringPreferencesKey("terminal_inline_images")
     private val toolbarRowsKey = intPreferencesKey("toolbar_rows") // legacy
     private val toolbarRow1Key = stringPreferencesKey("toolbar_row1") // legacy
@@ -2595,13 +2596,42 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
-    val terminalColorScheme: Flow<TerminalColorScheme> = dataStore.data.map { prefs ->
-        TerminalColorScheme.fromString(prefs[terminalColorSchemeKey])
+    /** The colour schemes the user made, in the order they were added. */
+    val terminalCustomSchemes: Flow<List<TerminalScheme>> = dataStore.data.map(::customSchemes)
+
+    private fun customSchemes(prefs: Preferences): List<TerminalScheme> =
+        TerminalScheme.decodeList(prefs[terminalCustomSchemesKey])
+
+    /** Adds [scheme], or replaces the custom scheme that has the same key. */
+    suspend fun saveTerminalCustomScheme(scheme: TerminalScheme) {
+        require(scheme.isCustom) { "${scheme.key} is built in" }
+        dataStore.edit { prefs ->
+            val current = customSchemes(prefs)
+            val updated = if (current.any { it.key == scheme.key }) {
+                current.map { if (it.key == scheme.key) scheme else it }
+            } else {
+                current + scheme
+            }
+            prefs[terminalCustomSchemesKey] = TerminalScheme.encodeList(updated)
+        }
     }
 
-    suspend fun setTerminalColorScheme(scheme: TerminalColorScheme) {
+    /** Deletes a custom scheme. Anything still pointing at it falls back as for any unknown scheme. */
+    suspend fun deleteTerminalCustomScheme(key: String) {
         dataStore.edit { prefs ->
-            prefs[terminalColorSchemeKey] = scheme.name
+            prefs[terminalCustomSchemesKey] =
+                TerminalScheme.encodeList(customSchemes(prefs).filterNot { it.key == key })
+        }
+    }
+
+    val terminalColorScheme: Flow<TerminalScheme> = dataStore.data.map { prefs ->
+        TerminalScheme.resolve(prefs[terminalColorSchemeKey], customSchemes(prefs))
+            ?: TerminalColorScheme.HAVEN.scheme
+    }
+
+    suspend fun setTerminalColorScheme(scheme: TerminalScheme) {
+        dataStore.edit { prefs ->
+            prefs[terminalColorSchemeKey] = scheme.key
         }
     }
 
@@ -2642,27 +2672,25 @@ class UserPreferencesRepository @Inject constructor(
         }
     }
 
-    val terminalLightColorScheme: Flow<TerminalColorScheme> = dataStore.data.map { prefs ->
-        prefs[terminalLightColorSchemeKey]?.let { name ->
-            TerminalColorScheme.entries.find { it.name == name }
-        } ?: TerminalColorScheme.LIGHT
+    val terminalLightColorScheme: Flow<TerminalScheme> = dataStore.data.map { prefs ->
+        TerminalScheme.resolve(prefs[terminalLightColorSchemeKey], customSchemes(prefs))
+            ?: TerminalColorScheme.LIGHT.scheme
     }
 
-    suspend fun setTerminalLightColorScheme(scheme: TerminalColorScheme) {
+    suspend fun setTerminalLightColorScheme(scheme: TerminalScheme) {
         dataStore.edit { prefs ->
-            prefs[terminalLightColorSchemeKey] = scheme.name
+            prefs[terminalLightColorSchemeKey] = scheme.key
         }
     }
 
-    val terminalDarkColorScheme: Flow<TerminalColorScheme> = dataStore.data.map { prefs ->
-        prefs[terminalDarkColorSchemeKey]?.let { name ->
-            TerminalColorScheme.entries.find { it.name == name }
-        } ?: TerminalColorScheme.HAVEN
+    val terminalDarkColorScheme: Flow<TerminalScheme> = dataStore.data.map { prefs ->
+        TerminalScheme.resolve(prefs[terminalDarkColorSchemeKey], customSchemes(prefs))
+            ?: TerminalColorScheme.HAVEN.scheme
     }
 
-    suspend fun setTerminalDarkColorScheme(scheme: TerminalColorScheme) {
+    suspend fun setTerminalDarkColorScheme(scheme: TerminalScheme) {
         dataStore.edit { prefs ->
-            prefs[terminalDarkColorSchemeKey] = scheme.name
+            prefs[terminalDarkColorSchemeKey] = scheme.key
         }
     }
 
@@ -2673,6 +2701,7 @@ class UserPreferencesRepository @Inject constructor(
      * remaps the colours full-screen TUIs like mutt rely on (e.g. ANSI
      * white → a scheme "cream"), which reads as a regression. Off keeps
      * libvterm's canonical palette; only the default fg/bg are themed.
+     * A scheme the user made applies its palette either way.
      */
     val terminalApplySchemePalette: Flow<Boolean> = dataStore.data.map { prefs ->
         prefs[terminalApplySchemePaletteKey] ?: false
@@ -2724,7 +2753,7 @@ class UserPreferencesRepository @Inject constructor(
          *
          * The palette is a static neutral fallback for callers that can't
          * reach Compose; call sites with the live theme derive the palette
-         * instead (see `materialYouAnsiPalette` in feature/terminal, #139).
+         * instead (see `materialYouAnsiPalette` in core/ui, #139).
          */
         MATERIAL_YOU(
             "Material You", 0xFF1A1A1A, 0xFFE0E0E0,
@@ -2952,6 +2981,9 @@ class UserPreferencesRepository @Inject constructor(
 
         /** True when fg/bg should be sourced from the live system theme rather than the enum's static longs. */
         val isDynamic: Boolean get() = this == MATERIAL_YOU
+
+        /** This entry in the form the rest of the app uses, alongside the user's own schemes. */
+        val scheme: TerminalScheme by lazy { TerminalScheme(name, label, background, foreground, ansi.toList()) }
 
         /** Snapshot of [ansi] as a 16-entry ARGB IntArray, ready for `applyColorScheme`. */
         fun ansiPaletteArgb(): IntArray = IntArray(16) { ansi[it].toInt() }
@@ -3224,6 +3256,9 @@ class UserPreferencesRepository @Inject constructor(
     }
 
     companion object {
+        /** Backup import merges this list, so the schemes already on the device survive. */
+        const val CUSTOM_SCHEMES_PREF_KEY = "terminal_custom_schemes"
+
         const val DEFAULT_FONT_SIZE = 14
         const val MIN_FONT_SIZE = 8
         const val MAX_FONT_SIZE = 32

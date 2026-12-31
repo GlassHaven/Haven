@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.1.4
+
+- Add custom terminal color schemes with a 16-color ANSI editor: copy any built-in scheme, edit background, foreground, and all 16 normal and bright ANSI colors via HSB sliders or `#RRGGBB` hex codes against a live terminal preview, use custom schemes globally, in the light/dark auto-switch pair, or per connection, merge custom schemes across backup imports, and restore stock ANSI colors live in open terminals when toggling built-in scheme palettes off (#1028, thanks Nathan-D-R).
+- Add MCP tools for terminal color schemes: `list_terminal_color_schemes`, `save_terminal_color_scheme`, and `delete_terminal_color_scheme`, and accept custom scheme keys and names in `get_preference` and `set_preference` (#1028, thanks Nathan-D-R).
+
 ## v6.1.3
 
 - Defer `TLS (stunnel)` upstream handshakes until a forwarded-port client connects and sends data: remove the eager zero-byte handshake probes from `StunnelProfileSessionManager.connect()` and `syncCarriedSessions()`, wait for initial client payload before opening TLS on `-L` local forwards, `RAW_TCP` listeners, and standalone `TunnelPortForwardManager` stunnel rules, and buffer complete local SOCKS5 `CONNECT` and HTTP proxy requests without a 30 s idle local read timeout so idle sockets no longer trigger server-side backend timeouts and reconnect loops (#937, thanks excurso).

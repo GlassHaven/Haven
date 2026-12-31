@@ -1,0 +1,2 @@
+- Add custom terminal color schemes with a 16-color ANSI editor (HSB sliders, #RRGGBB hex input, and live preview), usable globally, in light/dark auto-switch, and per connection, with backup merge support (#1028, thanks Nathan-D-R).
+- Add MCP tools to list, create, edit, and delete custom terminal color schemes, plus custom scheme support in get_preference and set_preference (#1028).

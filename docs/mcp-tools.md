@@ -41,16 +41,16 @@ Tools are grouped into sections by what they touch, and each tool is collapsed �
 expand one for its description and arguments. The tag after each name is its
 consent level:
 
-- **asks every call** — side-effectful or sensitive; a consent sheet describing the specific action on every call (88 tools).
-- **asks once per session** — reversible actions and screen-reading; prompts the first time each session, then proceeds (77 tools).
-- **no per-call prompt** — read-only queries and tap-equivalent UI actions; still behind the endpoint being enabled and the client paired (99 tools).
+- **asks every call** — side-effectful or sensitive; a consent sheet describing the specific action on every call (89 tools).
+- **asks once per session** — reversible actions and screen-reading; prompts the first time each session, then proceeds (78 tools).
+- **no per-call prompt** — read-only queries and tap-equivalent UI actions; still behind the endpoint being enabled and the client paired (100 tools).
 
 ## Sections
 
 - [**Device senses (battery, sensors, location, camera)**](#sec-senses) — 5 tools
 - [**GPS — precise fixes, logging & NTP service**](#sec-gps) — 9 tools
 - [**Connections & profiles**](#sec-connections) — 11 tools
-- [**Terminal, selection & sessions**](#sec-terminal) — 29 tools
+- [**Terminal, selection & sessions**](#sec-terminal) — 32 tools
 - [**Files, media & clipboard**](#sec-files) — 23 tools
 - [**Cloud storage (rclone)**](#sec-rclone) — 15 tools
 - [**Email**](#sec-email) — 15 tools
@@ -432,7 +432,7 @@ Edit fields on an existing connection profile (load → change → save). Pass p
 
 <a id="sec-terminal"></a>
 
-## Terminal, selection & sessions (29)
+## Terminal, selection & sessions (32)
 
 Reading and driving terminal sessions: input, scrollback, text selection, snippets, and workspace layouts.
 
@@ -472,6 +472,15 @@ Launch every item of a saved workspace through the same WorkspaceLauncher the us
 Copy the current selection to the system clipboard and return the copied text. Goes through Haven's smart-copy interceptor (TUI border-strip + soft-wrap rejoin). Clears the selection after copying. Returns { text }.
 
 - `sessionId` (string, required) — Active session ID with a current selection.
+
+</details>
+
+<details markdown="1">
+<summary><code>delete_terminal_color_scheme</code> · asks every call</summary>
+
+Delete a colour scheme the user made. Cannot be undone. Any setting or connection using it goes back to the default scheme. Built-in schemes cannot be deleted.
+
+- `scheme` (string, required) — Key or name of the user's scheme.
 
 </details>
 
@@ -568,6 +577,13 @@ List terminal toolbar snippets (custom send-key macros reachable from the scisso
 </details>
 
 <details markdown="1">
+<summary><code>list_terminal_color_schemes</code> · no per-call prompt</summary>
+
+List the terminal colour schemes: Haven's built-in ones and those the user made. Each: { key, name, custom, dynamic, background, foreground, ansi } with colours as #RRGGBB; ansi holds 16 entries, 0..7 normal then 8..15 bright, each in the order black, red, green, yellow, blue, magenta, cyan, white. background is the terminal's own background and is separate from ansi[0]. dynamic marks Material You, whose listed colours are fallbacks because the real ones follow the device theme. Also returns `active`: the key of the scheme set in terminal_color_scheme (a connection's own scheme, or terminal_auto_switch_scheme, can override it). Apply a scheme with set_preference.
+
+</details>
+
+<details markdown="1">
 <summary><code>list_workspaces</code> · no per-call prompt</summary>
 
 List the user's saved workspace profiles — named bundles of terminal sessions, file-browser tabs, remote desktops, and Wayland that compose_workspace can reopen in one shot. Each entry has id, name, and itemCount. The kinds of items inside come from the same Kind enum the UI uses (TERMINAL / FILE_BROWSER / DESKTOP / WAYLAND).
@@ -626,6 +642,20 @@ Return a structured snapshot of an active terminal session: dimensions, cursor r
 - `includeSemanticSegments` (boolean) — If true, include each line's OSC 133 prompt-marker segments (PROMPT / COMMAND_INPUT / COMMAND_OUTPUT / COMMAND_FINISHED / ANNOTATION). Default false.
 - `maxLines` (integer) — Maximum number of visible-screen lines to include from the top. Default returns all visible rows. Cursor and dimensions are always present regardless.
 - `sessionId` (string) — Active session ID (from list_sessions). Optional — defaults to the sole open terminal session; required only when several are open. Must have an attached terminal tab.
+
+</details>
+
+<details markdown="1">
+<summary><code>save_terminal_color_scheme</code> · asks once per session</summary>
+
+Create or edit a colour scheme of the user's own. To edit, pass `scheme`; to create, omit it and pass `name`, with `base` as the scheme to copy (default: the one set in terminal_color_scheme). Material You cannot be the base, because its real colours exist only on screen. Colours you leave out keep the edited or copied scheme's values. Built-in schemes cannot be edited, only copied. Open terminals using an edited scheme are recoloured at once. Does not switch to a new scheme: call set_preference with terminal_color_scheme and the returned key. Returns the saved scheme in list_terminal_color_schemes' shape.
+
+- `ansi` (string[]) — All 16 ANSI colours as #RRGGBB, in list_terminal_color_schemes' order.
+- `background` (string) — Terminal background, #RRGGBB.
+- `base` (string) — When creating: key or name of the scheme to copy, e.g. NORD.
+- `foreground` (string) — Default text colour, #RRGGBB.
+- `name` (string) — Display name, up to 40 characters. Required when creating; renames when editing.
+- `scheme` (string) — Key or name of the user's scheme to edit. Omit to create one.
 
 </details>
 

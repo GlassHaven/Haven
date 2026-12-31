@@ -490,6 +490,7 @@ class McpTools private constructor(
         localSessionManager = localSessionManager,
         notifyBridge = notifyBridge,
     )
+    private val terminalSchemeProvider = TerminalSchemeToolProvider(preferencesRepository)
     private val notificationProvider = NotificationToolProvider(
         context = context,
         shizukuExec = { cmd ->
@@ -537,6 +538,7 @@ class McpTools private constructor(
         sensesProvider,
         gpsProvider,
         notifyProvider,
+        terminalSchemeProvider,
         notificationProvider,
         reflexProvider,
         havenUiAndPolicyProvider,

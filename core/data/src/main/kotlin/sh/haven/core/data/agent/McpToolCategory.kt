@@ -31,13 +31,15 @@ enum class McpToolCategory {
     companion object {
         private val byName: Map<String, McpToolCategory> = listOf(
             TERMINAL to listOf(
-                "await_turn", "copy_selection", "drag_selection_to", "drag_terminal",
+                "await_turn", "copy_selection", "delete_terminal_color_scheme",
+                "drag_selection_to", "drag_terminal",
                 "extend_selection", "feed_terminal_output", "focus_terminal_session",
-                "get_selection", "list_sessions", "list_snippets", "open_local_shell",
+                "get_selection", "list_sessions", "list_snippets",
+                "list_terminal_color_schemes", "open_local_shell",
                 "queue_self_message", "queue_terminal_input", "read_clipboard",
                 "read_exited_session", "read_last_turn", "read_terminal_scrollback",
-                "read_terminal_snapshot", "scroll_terminal", "search_terminal",
-                "send_terminal_input", "send_to_agent", "set_compose_mode", "set_snippet",
+                "read_terminal_snapshot", "save_terminal_color_scheme", "scroll_terminal",
+                "search_terminal", "send_terminal_input", "send_to_agent", "set_compose_mode", "set_snippet",
                 "set_terminal_font_from_url", "start_selection", "tap_terminal",
                 "write_clipboard",
             ),

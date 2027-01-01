@@ -27,14 +27,18 @@ import androidx.compose.material.icons.filled.Tv
 import androidx.compose.material.icons.outlined.ErrorOutline
 import androidx.compose.material3.Button
 import androidx.compose.material3.CircularProgressIndicator
+import androidx.compose.material3.DropdownMenu
+import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -46,6 +50,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -149,6 +154,16 @@ private fun VideoPlayerScreenContent(
     val context = LocalContext.current
     var remoteControlsVisible by remember { mutableStateOf(true) }
     var subtitleSize by remember { mutableStateOf(SubtitleTextSize.DEFAULT_SP) }
+    var playbackSpeed by remember(session.player) {
+        mutableStateOf(VideoPlaybackSpeed.clamp(session.player.playbackParameters.speed))
+    }
+    var speedMenuExpanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(session.player, playbackSpeed) {
+        if (!VideoPlaybackSpeed.matches(session.player.playbackParameters.speed, playbackSpeed)) {
+            session.player.setPlaybackSpeed(playbackSpeed)
+        }
+    }
 
     // Pause phone-only playback when navigating away to another tab, while
     // allowing TV-projected playback (#790) to continue uninterrupted.
@@ -341,6 +356,38 @@ private fun VideoPlayerScreenContent(
                             active = isProjecting,
                             onToggle = { session.toggleExternalDisplay() },
                         )
+                    }
+                    // Explicit playback-speed selector (#961): applies to the
+                    // shared ExoPlayer so phone and external TV playback stay in sync.
+                    Box {
+                        TextButton(onClick = { speedMenuExpanded = true }) {
+                            Text(
+                                text = VideoPlaybackSpeed.formatLabel(playbackSpeed),
+                                color = Color.White,
+                                style = MaterialTheme.typography.labelLarge,
+                            )
+                        }
+                        DropdownMenu(
+                            expanded = speedMenuExpanded,
+                            onDismissRequest = { speedMenuExpanded = false },
+                        ) {
+                            VideoPlaybackSpeed.PRESETS.forEach { preset ->
+                                val selected = VideoPlaybackSpeed.matches(preset, playbackSpeed)
+                                DropdownMenuItem(
+                                    text = {
+                                        Text(
+                                            text = VideoPlaybackSpeed.formatLabel(preset),
+                                            fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+                                        )
+                                    },
+                                    onClick = {
+                                        playbackSpeed = preset
+                                        session.player.setPlaybackSpeed(preset)
+                                        speedMenuExpanded = false
+                                    },
+                                )
+                            }
+                        }
                     }
                     // Explicit track picker: the default controller tune
                     // button does not always surface, so subtitle/audio

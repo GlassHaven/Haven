@@ -52,13 +52,6 @@ data class TerminalScheme(
         fun all(custom: List<TerminalScheme>): List<TerminalScheme> =
             TerminalColorScheme.entries.map { it.scheme } + custom
 
-        /** The scheme whose key, or else whose name, is [name], ignoring case. */
-        fun find(name: String, custom: List<TerminalScheme>): TerminalScheme? {
-            val all = all(custom)
-            return all.find { it.key.equals(name, ignoreCase = true) }
-                ?: all.find { it.label.equals(name, ignoreCase = true) }
-        }
-
         /** Parses `#RRGGBB` or `RRGGBB` to an opaque ARGB long, or null when it is neither. */
         fun parseHex(value: String?): Long? =
             value?.trim()?.let(HEX::matchEntire)?.let { 0xFF000000L or it.groupValues[1].toLong(16) }

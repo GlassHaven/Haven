@@ -107,27 +107,14 @@ internal class TerminalSchemeToolProvider(
         scheme.key.equals(name, ignoreCase = true) || scheme.label.equals(name, ignoreCase = true)
 
     private fun find(name: String, schemes: List<TerminalScheme>): TerminalScheme =
-        findOrNull(name, schemes) ?: throw McpError(
+        findTerminalScheme(name, schemes) ?: throw McpError(
             -32602,
             "Unknown colour scheme \"$name\". Valid: ${schemes.joinToString(", ") { it.label }}",
         )
 
-    /** By key, or else by name. The editor allows repeated names, so a shared one is refused, not guessed. */
-    private fun findOrNull(name: String, schemes: List<TerminalScheme>): TerminalScheme? {
-        schemes.find { it.key.equals(name, ignoreCase = true) }?.let { return it }
-        val named = schemes.filter { it.label.equals(name, ignoreCase = true) }
-        if (named.size > 1) {
-            throw McpError(
-                -32602,
-                "More than one colour scheme is named \"$name\". Pass a key: ${named.joinToString(", ") { it.key }}",
-            )
-        }
-        return named.singleOrNull()
-    }
-
     /** One of the user's own schemes, even when a built-in one has the same name. */
     private fun findCustom(name: String, custom: List<TerminalScheme>): TerminalScheme {
-        findOrNull(name, custom)?.let { return it }
+        findTerminalScheme(name, custom)?.let { return it }
         val builtIn = find(name, TerminalScheme.all(custom))
         throw McpError(
             -32602,
@@ -166,4 +153,17 @@ internal class TerminalSchemeToolProvider(
         .put("background", TerminalScheme.formatHex(scheme.background))
         .put("foreground", TerminalScheme.formatHex(scheme.foreground))
         .put("ansi", JSONArray(scheme.ansi.map(TerminalScheme::formatHex)))
+}
+
+/** By key, or else by name. The editor allows repeated names, so a shared one is refused, not guessed. */
+internal fun findTerminalScheme(name: String, schemes: List<TerminalScheme>): TerminalScheme? {
+    schemes.find { it.key.equals(name, ignoreCase = true) }?.let { return it }
+    val named = schemes.filter { it.label.equals(name, ignoreCase = true) }
+    if (named.size > 1) {
+        throw McpError(
+            -32602,
+            "More than one colour scheme is named \"$name\". Pass a key: ${named.joinToString(", ") { it.key }}",
+        )
+    }
+    return named.singleOrNull()
 }

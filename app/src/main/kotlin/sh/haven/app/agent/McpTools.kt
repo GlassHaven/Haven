@@ -3387,7 +3387,7 @@ class McpTools private constructor(
             val name = (rawValue as? String)
                 ?: throw McpError(-32602, "value must be a scheme name string for $key, got ${rawValue?.javaClass?.simpleName}")
             val custom = preferencesRepository.terminalCustomSchemes.first()
-            return TerminalScheme.find(name, custom)
+            return findTerminalScheme(name, TerminalScheme.all(custom))
                 ?: throw McpError(
                     -32602,
                     "Unknown colour scheme \"$name\" for $key. Valid: " +

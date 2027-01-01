@@ -2,6 +2,7 @@ package sh.haven.app.agent
 
 import android.content.Context
 import io.mockk.coEvery
+import io.mockk.coVerify
 import io.mockk.every
 import io.mockk.mockk
 import kotlinx.coroutines.flow.flowOf
@@ -1239,5 +1240,25 @@ class McpToolsConsentTest {
         }.exceptionOrNull() as McpError
         assertEquals(-32602, bad.code)
         assertTrue(bad.message!!.contains("SHOW/AUTO/HIDE"))
+    }
+
+    @Test
+    fun `terminal_color_scheme refuses a name two schemes share and accepts a key`() {
+        val mine = UserPreferencesRepository.TerminalColorScheme.NORD.scheme.copy(key = "custom:1", label = "Mine")
+        val twin = mine.copy(key = "custom:2")
+        val prefs = mockk<UserPreferencesRepository>(relaxed = true)
+        every { prefs.terminalCustomSchemes } returns flowOf(listOf(mine, twin))
+        val tools = newTools(prefs)
+        fun set(value: String) = runBlocking {
+            tools.call("set_preference", JSONObject().put("key", "terminal_color_scheme").put("value", value))
+        }
+
+        val shared = runCatching { set("Mine") }.exceptionOrNull() as McpError
+        assertEquals(-32602, shared.code)
+        assertTrue(shared.message!!.contains("custom:1, custom:2"))
+        coVerify(exactly = 0) { prefs.setTerminalColorScheme(any()) }
+
+        set("custom:2")
+        coVerify(exactly = 1) { prefs.setTerminalColorScheme(twin) }
     }
 }

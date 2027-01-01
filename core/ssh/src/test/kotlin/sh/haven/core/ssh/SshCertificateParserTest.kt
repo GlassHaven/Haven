@@ -52,6 +52,21 @@ class SshCertificateParserTest {
         assertEquals(listOf("bob"), cert.validPrincipals)
     }
 
+    @Test
+    fun `cert and base key types map both ways`() {
+        mapOf(
+            "sk-ecdsa-sha2-nistp256@openssh.com" to "sk-ecdsa-sha2-nistp256-cert-v01@openssh.com",
+            "sk-ssh-ed25519@openssh.com" to "sk-ssh-ed25519-cert-v01@openssh.com",
+            "ecdsa-sha2-nistp256" to "ecdsa-sha2-nistp256-cert-v01@openssh.com",
+            "ssh-ed25519" to "ssh-ed25519-cert-v01@openssh.com",
+        ).forEach { (base, cert) ->
+            assertEquals(cert, SshCertificateParser.getCertKeyType(base))
+            assertEquals(cert, SshCertificateParser.getCertKeyType(cert))
+            assertEquals(base, SshCertificateParser.getBaseKeyType(cert))
+            assertEquals(base, SshCertificateParser.getBaseKeyType(base))
+        }
+    }
+
     // ---- toOpenSshPublicKeyLine: tolerate every stored cert shape (#133/#185) ----
 
     @Test

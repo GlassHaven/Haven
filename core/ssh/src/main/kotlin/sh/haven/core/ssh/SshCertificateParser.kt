@@ -30,7 +30,8 @@ import java.util.Base64
  */
 object SshCertificateParser {
 
-    private const val CERT_SUFFIX = "-cert-v01@openssh.com"
+    private const val VENDOR_DOMAIN = "@openssh.com"
+    private const val CERT_SUFFIX = "-cert-v01$VENDOR_DOMAIN"
 
     data class CertificateInfo(
         val certKeyType: String,
@@ -68,13 +69,19 @@ object SshCertificateParser {
         return text.substring(0, firstSpace).endsWith(CERT_SUFFIX)
     }
 
-    /** Strip `-cert-v01@openssh.com` to get the base key type. */
-    fun getBaseKeyType(certKeyType: String): String =
-        if (certKeyType.endsWith(CERT_SUFFIX)) certKeyType.removeSuffix(CERT_SUFFIX) else certKeyType
+    /**
+     * Base key type of a certificate type. FIDO2 `sk-*` types carry the vendor
+     * domain themselves, so `sk-X-cert-v01@openssh.com` maps to `sk-X@openssh.com`.
+     */
+    fun getBaseKeyType(certKeyType: String): String {
+        if (!certKeyType.endsWith(CERT_SUFFIX)) return certKeyType
+        val base = certKeyType.removeSuffix(CERT_SUFFIX)
+        return if (base.startsWith("sk-")) "$base$VENDOR_DOMAIN" else base
+    }
 
-    /** Append `-cert-v01@openssh.com` if not already present. */
+    /** Certificate type of a base key type; the inverse of [getBaseKeyType]. */
     fun getCertKeyType(baseKeyType: String): String =
-        if (baseKeyType.endsWith(CERT_SUFFIX)) baseKeyType else "$baseKeyType$CERT_SUFFIX"
+        if (baseKeyType.endsWith(CERT_SUFFIX)) baseKeyType else baseKeyType.removeSuffix(VENDOR_DOMAIN) + CERT_SUFFIX
 
     /**
      * Render a stored certificate as an OpenSSH public-key **text line** —

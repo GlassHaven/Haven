@@ -260,6 +260,7 @@ class McpServer @Inject constructor(
         textRecognizer: sh.haven.core.scan.TextRecognizer? = null,
         mcpLocalTlsManager: sh.haven.core.security.McpLocalTlsManager =
             sh.haven.core.security.McpLocalTlsManager(context),
+        stunnelProfileSessionManager: sh.haven.core.tunnel.StunnelProfileSessionManager? = null,
     ) : this(
         context = context,
         preferencesRepository = preferencesRepository,
@@ -332,6 +333,7 @@ class McpServer @Inject constructor(
             agentConsentManager = consentManager,
             toolCatalog = toolCatalog,
             textRecognizer = textRecognizer,
+            stunnelProfileSessionManager = stunnelProfileSessionManager,
         ),
         mcpLocalTlsManager = mcpLocalTlsManager,
     )

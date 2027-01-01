@@ -62,6 +62,7 @@ class HeadlessSshExec @Inject constructor(
     // default null keeps existing unit-test constructors unchanged.
     private val tunnelResolver: sh.haven.core.tunnel.TunnelResolver? = null,
     private val preferencesRepository: sh.haven.core.data.preferences.UserPreferencesRepository? = null,
+    private val portForwardRepository: sh.haven.core.data.repository.PortForwardRepository? = null,
 ) {
     private val defaultClientFactory: () -> sh.haven.core.ssh.SshConnection = {
         SshClient().apply {
@@ -78,6 +79,8 @@ class HeadlessSshExec @Inject constructor(
     data class HeadlessSessionOutcome(
         val sessionId: String,
         val reused: Boolean,
+        val tunnelOnly: Boolean = false,
+        val activeForwards: Int = 0,
     )
 
     /**
@@ -127,14 +130,27 @@ class HeadlessSshExec @Inject constructor(
         val liveSessions = sshSessionManager.getSessionsForProfile(profileId)
             .filter { it.status == SshSessionManager.SessionState.Status.CONNECTED }
         if (sessionName == null && liveSessions.isNotEmpty()) {
-            return HeadlessSessionOutcome(sessionId = liveSessions.first().sessionId, reused = true)
+            val live = liveSessions.first()
+            return HeadlessSessionOutcome(
+                sessionId = live.sessionId,
+                reused = true,
+                tunnelOnly = stored.tunnelOnly,
+                activeForwards = live.activeForwards.size,
+            )
         }
         if (sessionName != null) {
             val wanted = sh.haven.core.ssh.SessionManager.sanitizeSessionName(sessionName)
             liveSessions.firstOrNull { s ->
                 s.chosenSessionName?.let(sh.haven.core.ssh.SessionManager::sanitizeSessionName) == wanted &&
                     sshSessionManager.isLiveTerminal(s.sessionId)
-            }?.let { return HeadlessSessionOutcome(sessionId = it.sessionId, reused = true) }
+            }?.let {
+                return HeadlessSessionOutcome(
+                    sessionId = it.sessionId,
+                    reused = true,
+                    tunnelOnly = stored.tunnelOnly,
+                    activeForwards = it.activeForwards.size,
+                )
+            }
         }
 
         val profile = sshIdentityRepository.applyTo(stored)
@@ -255,38 +271,47 @@ class HeadlessSshExec @Inject constructor(
                 remoteCommand = effectiveConfig.remoteCommand,
                 requestPty = effectiveConfig.requestPty,
             )
-            val chosen = sessionName
-                ?: profile.lastSessionName?.split("|")?.firstOrNull()?.takeIf { it.isNotBlank() }
-                ?: profile.label.takeIf { sessionMgr != sh.haven.core.ssh.SessionManager.NONE }
-            if (chosen != null && sessionMgr != sh.haven.core.ssh.SessionManager.NONE) {
-                sshSessionManager.setChosenSessionName(sessionId, chosen)
+            if (!profile.tunnelOnly) {
+                val chosen = sessionName
+                    ?: profile.lastSessionName?.split("|")?.firstOrNull()?.takeIf { it.isNotBlank() }
+                    ?: profile.label.takeIf { sessionMgr != sh.haven.core.ssh.SessionManager.NONE }
+                if (chosen != null && sessionMgr != sh.haven.core.ssh.SessionManager.NONE) {
+                    sshSessionManager.setChosenSessionName(sessionId, chosen)
+                }
+                val outcome = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                    sshSessionManager.openShellAndAwaitReady(sessionId)
+                }
+                when (outcome) {
+                    is sh.haven.core.ssh.ShellOutcome.Ready -> { /* proceed to port forwards + CONNECTED */ }
+                    is sh.haven.core.ssh.ShellOutcome.ShellClosed -> {
+                        sshSessionManager.removeSession(sessionId)
+                        runCatching { client.disconnect() }
+                        throw McpError(
+                            -32603,
+                            "Remote shell closed immediately (exit ${outcome.exitStatus}) on '${profile.label}'",
+                        )
+                    }
+                    is sh.haven.core.ssh.ShellOutcome.Failed -> {
+                        sshSessionManager.removeSession(sessionId)
+                        runCatching { client.disconnect() }
+                        throw McpError(
+                            -32603,
+                            "Failed to open remote shell on '${profile.label}': ${outcome.reason}",
+                        )
+                    }
+                }
             }
+            val activeForwards = applyHeadlessPortForwards(sessionId, profile)
             sshSessionManager.updateStatus(sessionId, SshSessionManager.SessionState.Status.CONNECTED)
-            val outcome = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-                sshSessionManager.openShellAndAwaitReady(sessionId)
+            if (!profile.ephemeral) {
+                runCatching { connectionRepository.markConnected(profile.id) }
             }
-            return when (outcome) {
-                is sh.haven.core.ssh.ShellOutcome.Ready -> {
-                    runCatching { connectionRepository.markConnected(profile.id) }
-                    HeadlessSessionOutcome(sessionId = sessionId, reused = false)
-                }
-                is sh.haven.core.ssh.ShellOutcome.ShellClosed -> {
-                    sshSessionManager.removeSession(sessionId)
-                    runCatching { client.disconnect() }
-                    throw McpError(
-                        -32603,
-                        "Remote shell closed immediately (exit ${outcome.exitStatus}) on '${profile.label}'",
-                    )
-                }
-                is sh.haven.core.ssh.ShellOutcome.Failed -> {
-                    sshSessionManager.removeSession(sessionId)
-                    runCatching { client.disconnect() }
-                    throw McpError(
-                        -32603,
-                        "Failed to open remote shell on '${profile.label}': ${outcome.reason}",
-                    )
-                }
-            }
+            return HeadlessSessionOutcome(
+                sessionId = sessionId,
+                reused = false,
+                tunnelOnly = profile.tunnelOnly,
+                activeForwards = activeForwards,
+            )
         } catch (e: McpError) {
             throw e
         } catch (e: Exception) {
@@ -294,6 +319,42 @@ class HeadlessSshExec @Inject constructor(
             runCatching { client.disconnect() }
             throw McpError(-32603, "Failed to start SSH session for '${profile.label}': ${e.message ?: e.javaClass.simpleName}")
         }
+    }
+
+    private suspend fun applyHeadlessPortForwards(
+        sessionId: String,
+        profile: ConnectionProfile,
+    ): Int {
+        val repo = portForwardRepository ?: return 0
+        val mcpEndpointId = preferencesRepository?.mcpTunnelEndpointProfileId?.firstOrNull()
+        val rules = repo.getEnabledForProfile(profile.id)
+            .filterNot { rule ->
+                mcpEndpointId == profile.id &&
+                    rule.type == sh.haven.core.data.db.entities.PortForwardRule.Type.REMOTE &&
+                    rule.bindPort == McpTools.MCP_REVERSE_TUNNEL_PORT &&
+                    rule.targetPort == McpTools.MCP_REVERSE_TUNNEL_PORT &&
+                    rule.targetHost == "127.0.0.1"
+            }
+        if (rules.isEmpty()) return 0
+        val forwards = rules.map { rule ->
+            SshSessionManager.PortForwardInfo(
+                ruleId = rule.id,
+                type = when (rule.type) {
+                    sh.haven.core.data.db.entities.PortForwardRule.Type.LOCAL -> SshSessionManager.PortForwardType.LOCAL
+                    sh.haven.core.data.db.entities.PortForwardRule.Type.REMOTE -> SshSessionManager.PortForwardType.REMOTE
+                    sh.haven.core.data.db.entities.PortForwardRule.Type.DYNAMIC -> SshSessionManager.PortForwardType.DYNAMIC
+                },
+                bindAddress = rule.bindAddress,
+                bindPort = rule.bindPort,
+                targetHost = rule.targetHost,
+                targetPort = rule.targetPort,
+            )
+        }
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            sshSessionManager.applyPortForwards(sessionId, forwards)
+        }
+        return sshSessionManager.getSession(sessionId)?.activeForwards?.size
+            ?.takeIf { it > 0 } ?: forwards.size
     }
 
     private suspend fun resolveHeadlessSessionManager(profile: ConnectionProfile): sh.haven.core.ssh.SessionManager {
@@ -337,8 +398,8 @@ class HeadlessSshExec @Inject constructor(
         val auth = HeadlessSshAuth.resolve(profile, sshKeyRepository)
             ?: throw McpError(
                 -32603,
-                "Profile '${profile.label}' has no headless-usable credential (needs a stored password or an " +
-                    "unencrypted non-FIDO2 key). Connect it in Haven first — run_command reuses a live connection.",
+                "Profile '${profile.label}' has no headless-usable credential (needs a stored password, an " +
+                    "unencrypted software key, or an encrypted key with a saved passphrase). Connect it in Haven first — run_command reuses a live connection.",
             )
         val config = ConnectionConfig(
             host = profile.host,
@@ -435,60 +496,127 @@ class HeadlessSshExec @Inject constructor(
 
 /**
  * Resolve a non-interactive [ConnectionConfig.AuthMethod] for a profile, or
- * null if authenticating would require a UI prompt (encrypted/biometric key,
- * FIDO2 hardware key, security-chip key, or no stored credential at all).
- * FIDO2 (`sk-`), security-chip and encrypted keys are excluded deliberately —
- * nothing is present to answer
- * their touch/passphrase prompts on a headless connect.
+ * null if authenticating would require a UI prompt (encrypted key with no saved
+ * passphrase, biometric-protected key, FIDO2 hardware key, security-chip key,
+ * or no stored credential at all). Encrypted software keys whose passphrase has
+ * been saved in [SshKeyRepository.getStoredPassphrase] (#290/#1015) are accepted
+ * headlessly unless `biometricProtected` is set on the key.
  *
  * Shared by [HeadlessSshExec] and [McpTunnelManager] so the two headless
  * connectors can never drift on what counts as a usable credential.
  */
 internal object HeadlessSshAuth {
+    private const val OPENKEYCHAIN_KEY_TYPE = "openkeychain"
+
+    private suspend fun resolveExplicitKey(
+        keyId: String,
+        sshKeyRepository: SshKeyRepository,
+    ): ConnectionConfig.AuthMethod.PrivateKey? {
+        val key = sshKeyRepository.getById(keyId) ?: return null
+        // Hardware-resident, biometric-gated, FIDO2 (`sk-`), and external-app
+        // keys require a foreground biometric/touch/IPC ceremony that a
+        // headless connect cannot guarantee.
+        if (key.biometricProtected ||
+            key.hardwareAlias != null ||
+            key.keyType.startsWith("sk-") ||
+            key.keyType == OPENKEYCHAIN_KEY_TYPE
+        ) return null
+        val storedPassphrase = if (key.isEncrypted) {
+            sshKeyRepository.getStoredPassphrase(keyId)?.takeIf { it.isNotEmpty() } ?: return null
+        } else {
+            null
+        }
+        val keyBytes = sshKeyRepository.getDecryptedKeyBytes(keyId) ?: return null
+        val certBytes = sshKeyRepository.getCertificateBytes(keyId)
+        return ConnectionConfig.AuthMethod.PrivateKey(
+            // Encrypted keys are already stored as an OpenSSH PEM envelope;
+            // pass verbatim so JSch/sshlib decrypts with storedPassphrase (#1015).
+            keyBytes = if (key.isEncrypted) keyBytes else SshKeyExporter.toPem(keyBytes, key.keyType),
+            passphrase = storedPassphrase?.toCharArray() ?: CharArray(0),
+            certificateBytes = certBytes,
+        )
+    }
+
+    private suspend fun resolveAutoOfferedKeys(
+        sshKeyRepository: SshKeyRepository,
+    ): ConnectionConfig.AuthMethod.PrivateKeys? {
+        val entries = sshKeyRepository.getAllDecrypted()
+            .filter {
+                !it.biometricProtected &&
+                    !it.keyType.startsWith("sk-") &&
+                    it.keyType != OPENKEYCHAIN_KEY_TYPE &&
+                    it.hardwareAlias == null &&
+                    it.enabledForAuth
+            }
+            .mapNotNull { key ->
+                if (key.isEncrypted) {
+                    val stored = sshKeyRepository.getStoredPassphrase(key.id)
+                        ?.takeIf { it.isNotEmpty() } ?: return@mapNotNull null
+                    ConnectionConfig.AuthMethod.PrivateKeys.KeyEntry(
+                        label = key.label,
+                        keyBytes = key.privateKeyBytes,
+                        certificateBytes = key.certificateBytes,
+                        passphrase = stored.toByteArray(Charsets.UTF_8),
+                    )
+                } else {
+                    ConnectionConfig.AuthMethod.PrivateKeys.KeyEntry(
+                        label = key.label,
+                        keyBytes = SshKeyExporter.toPem(key.privateKeyBytes, key.keyType),
+                        certificateBytes = key.certificateBytes, // CA-only servers (#185)
+                    )
+                }
+            }
+        return if (entries.isNotEmpty()) ConnectionConfig.AuthMethod.PrivateKeys(keys = entries) else null
+    }
+
     suspend fun resolve(
         profile: ConnectionProfile,
         sshKeyRepository: SshKeyRepository,
     ): ConnectionConfig.AuthMethod? {
-        val keyId = profile.keyId
-        if (keyId != null) {
-            val key = sshKeyRepository.getById(keyId) ?: return null
-            // Hardware-resident keys join the exclusion set: their signature
-            // demands a per-op biometric ceremony with the app foreground,
-            // which a headless connect cannot guarantee (same reasoning as
-            // sk- keys' touch).
-            if (key.hardwareAlias != null ||
-                key.keyType.startsWith("sk-") ||
-                key.isEncrypted
-            ) return null
-            val keyBytes = sshKeyRepository.getDecryptedKeyBytes(keyId) ?: return null
-            val certBytes = sshKeyRepository.getCertificateBytes(keyId)
-            return ConnectionConfig.AuthMethod.PrivateKey(
-                keyBytes = SshKeyExporter.toPem(keyBytes, key.keyType),
-                certificateBytes = certBytes,
-            )
+        if (profile.ignoreSavedKeys) {
+            val password = profile.sshPassword
+            return if (!password.isNullOrEmpty()) ConnectionConfig.AuthMethod.Password(password) else null
         }
-        // No explicit key — try stored unencrypted, non-FIDO, non-hardware,
-        // auto-auth-enabled keys unless the profile opted out via ignoreSavedKeys.
-        if (!profile.ignoreSavedKeys) {
-            val usableKeys = sshKeyRepository.getAllDecrypted()
-                .filter {
-                    !it.isEncrypted &&
-                        !it.keyType.startsWith("sk-") &&
-                        it.hardwareAlias == null &&
-                        it.enabledForAuth
-                }
-            if (usableKeys.isNotEmpty()) {
-                return ConnectionConfig.AuthMethod.PrivateKeys(
-                    keys = usableKeys.map {
-                        ConnectionConfig.AuthMethod.PrivateKeys.KeyEntry(
-                            label = it.label,
-                            keyBytes = SshKeyExporter.toPem(it.privateKeyBytes, it.keyType),
-                            certificateBytes = it.certificateBytes, // CA-only servers (#185)
-                        )
-                    },
-                )
+
+        val specs = ConnectionProfile.AuthMethodSpec.parseList(profile.authMethods)
+        if (specs.any {
+                it is ConnectionProfile.AuthMethodSpec.AnyHardwareKey ||
+                    it is ConnectionProfile.AuthMethodSpec.KeyboardInteractive ||
+                    it is ConnectionProfile.AuthMethodSpec.Totp
             }
+        ) {
+            return null
         }
+        if (specs.size > 1) {
+            val methods = mutableListOf<ConnectionConfig.AuthMethod>()
+            for (spec in specs) {
+                val resolved = when (spec) {
+                    is ConnectionProfile.AuthMethodSpec.Key ->
+                        if (spec.keyId != null) resolveExplicitKey(spec.keyId!!, sshKeyRepository)
+                        else resolveAutoOfferedKeys(sshKeyRepository)
+                    is ConnectionProfile.AuthMethodSpec.Password ->
+                        profile.sshPassword?.takeIf { it.isNotEmpty() }
+                            ?.let { ConnectionConfig.AuthMethod.Password(it) }
+                    else -> null
+                } ?: return null
+                methods += resolved
+            }
+            return ConnectionConfig.AuthMethod.Multi(methods)
+        }
+
+        val explicitKeyId = profile.keyId
+            ?: (specs.singleOrNull() as? ConnectionProfile.AuthMethodSpec.Key)?.keyId
+        if (explicitKeyId != null) {
+            return resolveExplicitKey(explicitKeyId, sshKeyRepository)
+        }
+        if (specs.singleOrNull() is ConnectionProfile.AuthMethodSpec.Key) {
+            return resolveAutoOfferedKeys(sshKeyRepository)
+        }
+
+        // No explicit key — try stored unencrypted (or saved-passphrase encrypted),
+        // non-biometric, non-FIDO, non-hardware, auto-auth-enabled keys.
+        resolveAutoOfferedKeys(sshKeyRepository)?.let { return it }
+
         val password = profile.sshPassword
         if (!password.isNullOrEmpty()) {
             return ConnectionConfig.AuthMethod.Password(password)

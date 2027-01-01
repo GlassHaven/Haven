@@ -309,6 +309,81 @@ class HeadlessSshExecTest {
     }
 
     @Test
+    fun `headless auth accepts encrypted key with saved passphrase unless biometric-protected (#1015)`() = runBlocking {
+        val encryptedPem = "-----BEGIN OPENSSH PRIVATE KEY-----\nciphertext\n-----END OPENSSH PRIVATE KEY-----".toByteArray()
+        val keyRepo = mockk<SshKeyRepository>(relaxed = true) {
+            coEvery { getAllDecrypted() } returns emptyList()
+        }
+        coEvery { keyRepo.getById("k-enc-saved") } returns sh.haven.core.data.db.entities.SshKey(
+            id = "k-enc-saved",
+            label = "SavedPassKey",
+            keyType = "ssh-ed25519",
+            privateKeyBytes = encryptedPem,
+            publicKeyOpenSsh = "ssh-ed25519 AAAA",
+            fingerprintSha256 = "SHA256:enc",
+            isEncrypted = true,
+            biometricProtected = false,
+        )
+        coEvery { keyRepo.getStoredPassphrase("k-enc-saved") } returns "my-saved-passphrase"
+        coEvery { keyRepo.getDecryptedKeyBytes("k-enc-saved") } returns encryptedPem
+        coEvery { keyRepo.getCertificateBytes("k-enc-saved") } returns null
+
+        val auth = HeadlessSshAuth.resolve(sshProfile.copy(keyId = "k-enc-saved", sshPassword = null), keyRepo)
+        assertTrue("Expected PrivateKey auth when encrypted key has a saved passphrase, got $auth", auth is sh.haven.core.ssh.ConnectionConfig.AuthMethod.PrivateKey)
+        auth as sh.haven.core.ssh.ConnectionConfig.AuthMethod.PrivateKey
+        assertEquals("my-saved-passphrase", String(auth.passphrase))
+        assertTrue("Encrypted PEM bytes must pass through verbatim without double-PEM wrapping", auth.keyBytes.contentEquals(encryptedPem))
+
+        // Biometric-protected key must still be refused headlessly even if a passphrase was stored.
+        coEvery { keyRepo.getById("k-enc-bio") } returns sh.haven.core.data.db.entities.SshKey(
+            id = "k-enc-bio",
+            label = "BioKey",
+            keyType = "ssh-ed25519",
+            privateKeyBytes = encryptedPem,
+            publicKeyOpenSsh = "ssh-ed25519 BBBB",
+            fingerprintSha256 = "SHA256:bio",
+            isEncrypted = true,
+            biometricProtected = true,
+        )
+        coEvery { keyRepo.getStoredPassphrase("k-enc-bio") } returns "my-saved-passphrase"
+        assertEquals(null, HeadlessSshAuth.resolve(sshProfile.copy(keyId = "k-enc-bio", sshPassword = null), keyRepo))
+
+        // Auto-offer keyring (`keyId = null`, UI default `authMethods = "PASSWORD"`) must also
+        // offer an encrypted key whose passphrase is saved, while skipping encrypted keys without one.
+        val encSaved = sh.haven.core.data.db.entities.SshKey(
+            id = "k-enc-saved",
+            label = "SavedPassKey",
+            keyType = "ssh-ed25519",
+            privateKeyBytes = encryptedPem,
+            publicKeyOpenSsh = "ssh-ed25519 AAAA",
+            fingerprintSha256 = "SHA256:enc",
+            isEncrypted = true,
+            enabledForAuth = true,
+        )
+        val encUnsaved = sh.haven.core.data.db.entities.SshKey(
+            id = "k-enc-unsaved",
+            label = "UnsavedPassKey",
+            keyType = "ssh-ed25519",
+            privateKeyBytes = encryptedPem,
+            publicKeyOpenSsh = "ssh-ed25519 CCCC",
+            fingerprintSha256 = "SHA256:unsaved",
+            isEncrypted = true,
+            enabledForAuth = true,
+        )
+        coEvery { keyRepo.getAllDecrypted() } returns listOf(encUnsaved, encSaved)
+        coEvery { keyRepo.getStoredPassphrase("k-enc-unsaved") } returns null
+        val autoAuth = HeadlessSshAuth.resolve(
+            sshProfile.copy(keyId = null, authMethods = "PASSWORD", sshPassword = null),
+            keyRepo,
+        )
+        assertTrue("Expected PrivateKeys auto-offer, got $autoAuth", autoAuth is sh.haven.core.ssh.ConnectionConfig.AuthMethod.PrivateKeys)
+        autoAuth as sh.haven.core.ssh.ConnectionConfig.AuthMethod.PrivateKeys
+        assertEquals(listOf("SavedPassKey"), autoAuth.keys.map { it.label })
+        assertEquals("my-saved-passphrase", autoAuth.keys.single().passphrase?.toString(Charsets.UTF_8))
+        assertTrue(autoAuth.keys.single().keyBytes.contentEquals(encryptedPem))
+    }
+
+    @Test
     fun `headless connect preserves explicit per-profile overrides when global defaults are enabled`() = runBlocking {
         val cfgSlot = io.mockk.slot<sh.haven.core.ssh.ConnectionConfig>()
         val client = mockk<SshClient>(relaxed = true) {

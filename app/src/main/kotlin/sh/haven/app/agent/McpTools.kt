@@ -283,6 +283,7 @@ class McpTools private constructor(
         adbBridgeController: AdbWirelessBridgeController = AdbWirelessBridgeController(context),
         mutinyPeerRepository: sh.haven.core.data.agent.PairedMutinyPeerRepository =
             sh.haven.core.data.agent.PairedMutinyPeerRepository(context),
+        stunnelProfileSessionManager: sh.haven.core.tunnel.StunnelProfileSessionManager? = null,
     ) : this(
         injectedProviders = linkedSetOf<ToolProvider>(
             KeyStoreToolProvider(
@@ -360,6 +361,7 @@ class McpTools private constructor(
                 headlessSshExec = headlessSshExec,
                 pendingAuthPromptHolder = pendingAuthPromptHolder,
                 sessionSelectionHolder = sessionSelectionHolder,
+                stunnelProfileSessionManager = stunnelProfileSessionManager,
             ),
         ) + extraProviders,
         context = context,

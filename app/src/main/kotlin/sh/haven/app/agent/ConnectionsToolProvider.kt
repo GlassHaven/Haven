@@ -56,6 +56,7 @@ internal class ConnectionsToolProvider(
     private val headlessSshExec: HeadlessSshExec?,
     private val pendingAuthPromptHolder: PendingAuthPromptHolder,
     private val sessionSelectionHolder: SessionSelectionHolder,
+    private val stunnelProfileSessionManager: sh.haven.core.tunnel.StunnelProfileSessionManager? = null,
 ) : ToolProvider {
 
     private fun profileLabel(profileId: String): String =
@@ -391,7 +392,7 @@ internal class ConnectionsToolProvider(
         ) { args -> deleteConnection(args) },
 
         "connect_profile" to ToolHandler(
-            description = "Initiate a connection for a saved profile via the same code path a UI tap uses (route-through, stored password, key auth all apply). When Haven's UI activity is alive, posts an AgentUiCommand.ConnectProfile that ConnectionsViewModel observes asynchronously — use list_sessions afterwards to confirm CONNECTED. When Haven's UI task is gone (for example when 'Hide from recent apps' dismissed MainActivity, #1015), falls back to a process-scoped headless SSH terminal connect for stored-credential SSH profiles (returning sessionId + headless:true immediately) or fails fast with a structured `no_ui_consumer` error if the profile requires UI interaction. For an SSH profile that uses a session manager (tmux/zellij/screen), pass sessionName to attach or create a named session non-interactively; without it on the UI path, a connect to a profile that has existing sessions surfaces the interactive picker — poll get_pending_session_picker and resolve it with answer_session_picker.",
+            description = "Initiate a connection for a saved profile via the same code path a UI tap uses (route-through, stored password, key auth all apply). When Haven's UI activity is alive, posts an AgentUiCommand.ConnectProfile that ConnectionsViewModel observes asynchronously — use list_sessions afterwards to confirm CONNECTED. When Haven's UI task is gone (for example when 'Hide from recent apps' dismissed MainActivity, #1015), falls back to a process-scoped headless connect for stored-credential SSH profiles (including encrypted keys with a saved passphrase, tunnel-only profiles, and saved SSH port forwards) and TLS (stunnel) profiles (returning sessionId + headless:true immediately), or fails fast with a structured `no_ui_consumer` error if the profile requires UI interaction. For an SSH profile that uses a session manager (tmux/zellij/screen), pass sessionName to attach or create a named session non-interactively; without it on the UI path, a connect to a profile that has existing sessions surfaces the interactive picker — poll get_pending_session_picker and resolve it with answer_session_picker.",
             inputSchema = objectSchema {
                 string("profileId", "Profile id from list_connections.", required = true)
                 string("sessionName", "Optional. SSH session-manager (tmux/zellij/screen) session to attach or create — attaches if it already exists, creates it otherwise. Skips the interactive session picker. Ignored for transports/profiles without a session manager.")
@@ -401,7 +402,7 @@ internal class ConnectionsToolProvider(
         ) { args -> connectProfile(args) },
 
         "run_command" to ToolHandler(
-            description = "Run one command on a saved SSH connection over an exec channel (no terminal session, no PTY) and return { exitCode, stdout, stderr } — the automation-shaped verb (#367): a MacroDroid/Tasker HTTP Request macro or cron-style agent POSTs a single tools/call and reads the output straight from the response. Reuses the live connection when the profile is connected (also the only path for FIDO2/encrypted-key profiles); otherwise makes a one-shot headless connect, which needs a stored password or an unencrypted non-FIDO2 key AND a host key already trusted from a previous interactive connect (fail-closed TOFU — unknown/changed keys are refused, never silently accepted). Blocks until the command exits or timeoutMs elapses (then returns partial output with timedOut:true, exitCode:null). For unattended macros, create_standing_policy scoped to this tool + {\"profileId\": …} removes the per-call consent prompt. Headless-path limits: port-knock/SPA-guarded and tunnel-routed profiles aren't knocked/routed — connect those interactively first and let the reuse path serve them.",
+            description = "Run one command on a saved SSH connection over an exec channel (no terminal session, no PTY) and return { exitCode, stdout, stderr } — the automation-shaped verb (#367): a MacroDroid/Tasker HTTP Request macro or cron-style agent POSTs a single tools/call and reads the output straight from the response. Reuses the live connection when the profile is connected (also the only path for FIDO2/biometric-key profiles); otherwise makes a one-shot headless connect, which needs a stored password, an unencrypted software key, or an encrypted key with a saved passphrase (#1015) AND a host key already trusted from a previous interactive connect (fail-closed TOFU — unknown/changed keys are refused, never silently accepted). Blocks until the command exits or timeoutMs elapses (then returns partial output with timedOut:true, exitCode:null). For unattended macros, create_standing_policy scoped to this tool + {\"profileId\": …} removes the per-call consent prompt. Headless-path limits: port-knock/SPA-guarded profiles aren't knocked — connect those interactively first and let the reuse path serve them.",
             inputSchema = objectSchema {
                 string("profileId", "Saved SSH profile id (from list_connections).", required = true)
                 string("command", "Command line passed to the remote user's shell via SSH exec, e.g. 'uptime' or 'systemctl status nginx'.", required = true)
@@ -1790,6 +1791,9 @@ internal class ConnectionsToolProvider(
         val profile = connectionRepository.getById(profileId)
             ?: throw IllegalArgumentException("profile $profileId not found")
         if (!agentUiCommandBus.hasSubscribers) {
+            if (profile.connectionType == "TLS") {
+                return connectTlsHeadlessly(profile)
+            }
             val exec = headlessSshExec
                 ?: throw McpError(
                     -32001,
@@ -1806,12 +1810,14 @@ internal class ConnectionsToolProvider(
                 put("connected", true)
                 put("reused", outcome.reused)
                 put("headless", true)
+                if (outcome.tunnelOnly) put("tunnelOnly", true)
+                if (outcome.activeForwards > 0) put("activeForwards", outcome.activeForwards)
                 put(
                     "note",
-                    if (outcome.reused) {
-                        "Reused existing CONNECTED SSH session while Haven's UI was closed."
-                    } else {
-                        "Connected SSH terminal session headlessly while Haven's UI was closed."
+                    when {
+                        outcome.reused -> "Reused existing CONNECTED SSH session while Haven's UI was closed."
+                        outcome.tunnelOnly -> "Connected SSH tunnel-only session headlessly while Haven's UI was closed."
+                        else -> "Connected SSH terminal session headlessly while Haven's UI was closed."
                     },
                 )
             }
@@ -1826,6 +1832,83 @@ internal class ConnectionsToolProvider(
             put(
                 "note",
                 "Connect dispatched asynchronously through the same path a UI tap uses. Poll list_sessions for status."
+            )
+        }
+    }
+
+    private suspend fun connectTlsHeadlessly(profile: ConnectionProfile): JSONObject {
+        val stunnelMgr = stunnelProfileSessionManager
+            ?: throw McpError(
+                -32001,
+                "no_ui_consumer: Haven's UI activity is not running (for example when 'Hide from recent apps' " +
+                    "dismissed the task), and '${profile.label}' (TLS) requires StunnelProfileSessionManager. " +
+                    "Open Haven or disable 'Hide from recent apps' in Settings -> Security.",
+            )
+        val existing = stunnelMgr.getSessionForProfile(profile.id)
+        if (existing?.status == sh.haven.core.tunnel.StunnelProfileSessionManager.SessionState.Status.CONNECTED) {
+            return JSONObject().apply {
+                put("profileId", profile.id)
+                put("label", profile.label)
+                put("sessionId", existing.sessionId)
+                put("dispatched", true)
+                put("connected", true)
+                put("reused", true)
+                put("headless", true)
+                put("activeForwards", existing.activeForwards.size)
+                put("note", "Reused existing CONNECTED TLS (stunnel) session while Haven's UI was closed.")
+            }
+        }
+        val startedAt = System.currentTimeMillis()
+        val tunnelId = profile.tunnelConfigId
+            ?: tunnelConfigRepository.findByOwner(profile.id)?.id
+            ?: throw McpError(-32602, "No TLS (stunnel) configuration saved for '${profile.label}'")
+        val rules = portForwardRepository.observeForProfile(profile.id).first()
+        return try {
+            val state = stunnelMgr.connect(
+                profileId = profile.id,
+                label = profile.label,
+                tunnelConfigId = tunnelId,
+                rules = rules,
+            )
+            if (!profile.ephemeral) {
+                runCatching { connectionRepository.markConnected(profile.id) }
+            }
+            runCatching {
+                connectionLogRepository.logEvent(
+                    profileId = profile.id,
+                    status = sh.haven.core.data.db.entities.ConnectionLog.Status.CONNECTED,
+                    durationMs = System.currentTimeMillis() - startedAt,
+                    details = "TLS (stunnel) connected headlessly (${state.activeForwards.size} port forward(s) active)",
+                )
+            }
+            JSONObject().apply {
+                put("profileId", profile.id)
+                put("label", profile.label)
+                put("sessionId", state.sessionId)
+                put("dispatched", true)
+                put("connected", true)
+                put("reused", false)
+                put("headless", true)
+                put("activeForwards", state.activeForwards.size)
+                put(
+                    "note",
+                    "Connected TLS (stunnel) session headlessly while Haven's UI was closed (${state.activeForwards.size} port forward(s) active).",
+                )
+            }
+        } catch (e: McpError) {
+            throw e
+        } catch (e: Exception) {
+            runCatching {
+                connectionLogRepository.logEvent(
+                    profileId = profile.id,
+                    status = sh.haven.core.data.db.entities.ConnectionLog.Status.FAILED,
+                    durationMs = System.currentTimeMillis() - startedAt,
+                    details = e.message,
+                )
+            }
+            throw McpError(
+                -32603,
+                "Connect to TLS (stunnel) profile '${profile.label}' failed: ${e.message ?: e.javaClass.simpleName}",
             )
         }
     }

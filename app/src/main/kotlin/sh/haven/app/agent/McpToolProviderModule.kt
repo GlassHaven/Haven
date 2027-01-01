@@ -234,6 +234,7 @@ object McpToolProviderModule {
         headlessSshExec: HeadlessSshExec,
         pendingAuthPromptHolder: PendingAuthPromptHolder,
         sessionSelectionHolder: SessionSelectionHolder,
+        stunnelProfileSessionManager: sh.haven.core.tunnel.StunnelProfileSessionManager,
     ): ToolProvider = ConnectionsToolProvider(
         context = context,
         connectionRepository = connectionRepository,
@@ -255,6 +256,7 @@ object McpToolProviderModule {
         headlessSshExec = headlessSshExec,
         pendingAuthPromptHolder = pendingAuthPromptHolder,
         sessionSelectionHolder = sessionSelectionHolder,
+        stunnelProfileSessionManager = stunnelProfileSessionManager,
     )
 
     @Provides

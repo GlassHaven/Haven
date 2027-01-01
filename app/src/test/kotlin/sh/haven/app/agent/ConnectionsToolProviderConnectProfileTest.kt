@@ -56,16 +56,19 @@ class ConnectionsToolProviderConnectProfileTest {
             every { getSessionsForProfile(any()) } returns emptyList()
         },
         headlessSshExec: HeadlessSshExec? = null,
+        portForwardRepository: sh.haven.core.data.repository.PortForwardRepository = mockk(relaxed = true),
+        tunnelConfigRepository: sh.haven.core.data.repository.TunnelConfigRepository = mockk(relaxed = true),
+        stunnelProfileSessionManager: sh.haven.core.tunnel.StunnelProfileSessionManager? = null,
     ): ConnectionsToolProvider = ConnectionsToolProvider(
         context = mockk(relaxed = true),
         connectionRepository = repo,
-        portForwardRepository = mockk(relaxed = true),
+        portForwardRepository = portForwardRepository,
         sshSessionManager = sshSessionManager,
         sessionManagerRegistry = mockk(relaxed = true),
         reticulumSessionManager = mockk(relaxed = true),
         reticulumForwardServer = mockk(relaxed = true),
         agentUiCommandBus = bus,
-        tunnelConfigRepository = mockk(relaxed = true),
+        tunnelConfigRepository = tunnelConfigRepository,
         tunnelManager = mockk(relaxed = true),
         terminalSessionRegistry = mockk(relaxed = true),
         portKnocker = mockk(relaxed = true),
@@ -77,6 +80,7 @@ class ConnectionsToolProviderConnectProfileTest {
         headlessSshExec = headlessSshExec,
         pendingAuthPromptHolder = mockk(relaxed = true),
         sessionSelectionHolder = mockk(relaxed = true),
+        stunnelProfileSessionManager = stunnelProfileSessionManager,
     )
 
     @Test
@@ -188,4 +192,199 @@ class ConnectionsToolProviderConnectProfileTest {
                 }
             }
         }
+
+    @Test
+    fun `when no UI collector is subscribed headless SSH connect also activates saved port forwards (#1015)`() = runBlocking {
+        val bus = AgentUiCommandBus()
+        val repo = mockk<ConnectionRepository>(relaxed = true) {
+            coEvery { getById("ssh-1") } returns sshProfile
+        }
+        val pfRule = sh.haven.core.data.db.entities.PortForwardRule(
+            id = "pf-avnc",
+            profileId = "ssh-1",
+            type = sh.haven.core.data.db.entities.PortForwardRule.Type.LOCAL,
+            bindAddress = "127.0.0.1",
+            bindPort = 5901,
+            targetHost = "127.0.0.1",
+            targetPort = 5900,
+            enabled = true,
+        )
+        val pfRepo = mockk<sh.haven.core.data.repository.PortForwardRepository>(relaxed = true) {
+            coEvery { getEnabledForProfile("ssh-1") } returns listOf(pfRule)
+        }
+        val mockClient = mockk<SshClient>(relaxed = true) {
+            coEvery {
+                connect(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            } returns KnownHostEntry("10.0.0.12", 22, "ssh-ed25519", "SHA256:trusted")
+        }
+        val sshMgr = mockk<SshSessionManager>(relaxed = true) {
+            every { getSessionsForProfile("ssh-1") } returns emptyList()
+            every { registerSession("ssh-1", "Prod Box", mockClient) } returns "headless-sess-pf"
+            coEvery { openShellAndAwaitReady("headless-sess-pf", any(), any()) } returns
+                ShellOutcome.Ready("headless-sess-pf")
+        }
+        val exec = HeadlessSshExec(
+            connectionRepository = repo,
+            sshSessionManager = sshMgr,
+            sshKeyRepository = mockk(relaxed = true) { coEvery { getAllDecrypted() } returns emptyList() },
+            sshIdentityRepository = mockk { coEvery { applyTo(any()) } answers { firstArg() } },
+            hostKeyVerifier = mockk {
+                coEvery { trustedHostCaKeys() } returns emptyList()
+                coEvery { verify(any()) } returns HostKeyResult.Trusted
+            },
+            hostRediscovery = mockk(relaxed = true) { coEvery { rediscover(any()) } returns null },
+            portForwardRepository = pfRepo,
+        ).apply { clientFactory = { mockClient } }
+
+        val provider = buildProvider(
+            repo = repo,
+            bus = bus,
+            sshSessionManager = sshMgr,
+            headlessSshExec = exec,
+            portForwardRepository = pfRepo,
+        )
+        provider.tools().getValue("connect_profile").handle(
+            JSONObject().put("profileId", "ssh-1"),
+        )
+
+        coVerify(exactly = 1) {
+            sshMgr.applyPortForwards(
+                "headless-sess-pf",
+                match { list -> list.size == 1 && list[0].bindPort == 5901 && list[0].targetPort == 5900 },
+            )
+        }
+    }
+
+    @Test
+    fun `when no UI collector is subscribed TLS stunnel profile connects headlessly (#1015)`() = runBlocking {
+        val bus = AgentUiCommandBus()
+        val tlsProfile = sshProfile.copy(
+            id = "tls-nzb",
+            label = "nzb360",
+            connectionType = "TLS",
+            tunnelConfigId = "tun-stunnel-1",
+            sshPassword = null,
+        )
+        val repo = mockk<ConnectionRepository>(relaxed = true) {
+            coEvery { getById("tls-nzb") } returns tlsProfile
+        }
+        val rule = sh.haven.core.data.db.entities.PortForwardRule(
+            id = "pf-tls-1",
+            profileId = "tls-nzb",
+            type = sh.haven.core.data.db.entities.PortForwardRule.Type.LOCAL,
+            bindAddress = "127.0.0.1",
+            bindPort = 8080,
+            targetHost = "127.0.0.1",
+            targetPort = 8080,
+            enabled = true,
+        )
+        val pfRepo = mockk<sh.haven.core.data.repository.PortForwardRepository>(relaxed = true) {
+            every { observeForProfile("tls-nzb") } returns kotlinx.coroutines.flow.flowOf(listOf(rule))
+        }
+        val stunnelMgr = mockk<sh.haven.core.tunnel.StunnelProfileSessionManager>(relaxed = true) {
+            every { getSessionForProfile("tls-nzb") } returns null
+            coEvery { connect("tls-nzb", "nzb360", "tun-stunnel-1", listOf(rule)) } returns
+                sh.haven.core.tunnel.StunnelProfileSessionManager.SessionState(
+                    sessionId = "tls:tls-nzb",
+                    profileId = "tls-nzb",
+                    label = "nzb360",
+                    status = sh.haven.core.tunnel.StunnelProfileSessionManager.SessionState.Status.CONNECTED,
+                    activeForwards = listOf(
+                        SshSessionManager.PortForwardInfo(
+                            type = SshSessionManager.PortForwardType.LOCAL,
+                            bindAddress = "127.0.0.1",
+                            bindPort = 8080,
+                            targetHost = "127.0.0.1",
+                            targetPort = 8080,
+                            ruleId = "pf-tls-1",
+                        ),
+                    ),
+                )
+        }
+        val provider = buildProvider(
+            repo = repo,
+            bus = bus,
+            portForwardRepository = pfRepo,
+            stunnelProfileSessionManager = stunnelMgr,
+        )
+
+        val result = provider.tools().getValue("connect_profile").handle(
+            JSONObject().put("profileId", "tls-nzb"),
+        ).structured!!
+
+        assertEquals("tls:tls-nzb", result.getString("sessionId"))
+        assertTrue(result.getBoolean("connected"))
+        assertTrue(result.getBoolean("headless"))
+        assertFalse(result.getBoolean("reused"))
+        assertEquals(1, result.getInt("activeForwards"))
+        coVerify(exactly = 1) { stunnelMgr.connect("tls-nzb", "nzb360", "tun-stunnel-1", listOf(rule)) }
+        coVerify(exactly = 1) { repo.markConnected("tls-nzb") }
+    }
+
+    @Test
+    fun `when no UI collector is subscribed tunnelOnly SSH profile connects headlessly without opening a shell (#1015)`() = runBlocking {
+        val bus = AgentUiCommandBus()
+        val tunnelOnlyProfile = sshProfile.copy(
+            id = "ssh-avnc",
+            label = "PcProJuiceKeyForwardAVNC",
+            tunnelOnly = true,
+        )
+        val repo = mockk<ConnectionRepository>(relaxed = true) {
+            coEvery { getById("ssh-avnc") } returns tunnelOnlyProfile
+        }
+        val pfRule = sh.haven.core.data.db.entities.PortForwardRule(
+            id = "pf-avnc",
+            profileId = "ssh-avnc",
+            type = sh.haven.core.data.db.entities.PortForwardRule.Type.LOCAL,
+            bindAddress = "127.0.0.1",
+            bindPort = 5901,
+            targetHost = "127.0.0.1",
+            targetPort = 5900,
+            enabled = true,
+        )
+        val pfRepo = mockk<sh.haven.core.data.repository.PortForwardRepository>(relaxed = true) {
+            coEvery { getEnabledForProfile("ssh-avnc") } returns listOf(pfRule)
+        }
+        val mockClient = mockk<SshClient>(relaxed = true) {
+            coEvery {
+                connect(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            } returns KnownHostEntry("10.0.0.12", 22, "ssh-ed25519", "SHA256:trusted")
+        }
+        val sshMgr = mockk<SshSessionManager>(relaxed = true) {
+            every { getSessionsForProfile("ssh-avnc") } returns emptyList()
+            every { registerSession("ssh-avnc", "PcProJuiceKeyForwardAVNC", mockClient) } returns "headless-tunnel-only"
+        }
+        val exec = HeadlessSshExec(
+            connectionRepository = repo,
+            sshSessionManager = sshMgr,
+            sshKeyRepository = mockk(relaxed = true) { coEvery { getAllDecrypted() } returns emptyList() },
+            sshIdentityRepository = mockk { coEvery { applyTo(any()) } answers { firstArg() } },
+            hostKeyVerifier = mockk {
+                coEvery { trustedHostCaKeys() } returns emptyList()
+                coEvery { verify(any()) } returns HostKeyResult.Trusted
+            },
+            hostRediscovery = mockk(relaxed = true) { coEvery { rediscover(any()) } returns null },
+            portForwardRepository = pfRepo,
+        ).apply { clientFactory = { mockClient } }
+
+        val provider = buildProvider(
+            repo = repo,
+            bus = bus,
+            sshSessionManager = sshMgr,
+            headlessSshExec = exec,
+            portForwardRepository = pfRepo,
+        )
+        val result = provider.tools().getValue("connect_profile").handle(
+            JSONObject().put("profileId", "ssh-avnc"),
+        ).structured!!
+
+        assertEquals("headless-tunnel-only", result.getString("sessionId"))
+        assertTrue(result.getBoolean("connected"))
+        assertTrue(result.getBoolean("headless"))
+        assertTrue(result.getBoolean("tunnelOnly"))
+        assertEquals(1, result.getInt("activeForwards"))
+        coVerify(exactly = 0) { sshMgr.openShellAndAwaitReady(any(), any(), any()) }
+        coVerify(exactly = 1) { sshMgr.applyPortForwards("headless-tunnel-only", any()) }
+        verify { sshMgr.updateStatus("headless-tunnel-only", SshSessionManager.SessionState.Status.CONNECTED) }
+    }
 }

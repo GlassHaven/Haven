@@ -5,6 +5,16 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.1.5
+
+- Cut ~1.4 s off interactive SSH login latency: `SshSessionManager.openShellAndAwaitReady` now signals first PTY output from `TerminalSession`'s ring mirror and returns after an 80 ms post-output drain window (preserving `ShellClosed` detection on immediately exiting login stubs) instead of waiting out the full 1500 ms settle timeout (#519, thanks frebib).
+- Fix Eternal Terminal sessions dropping or failing silently after SSH bootstrap: hold `EtTransport` writer publication until `InitialResponse` completes and flush buffered pre- and mid-handshake `resize` dimensions afterwards so `TERMINAL_INFO` cannot precede `INITIAL_PAYLOAD` or get lost on initial layout, initiate periodic client `KEEP_ALIVE` probes without echoing server `KEEP_ALIVE` acknowledgements, handle `TERMINAL_CLOSE` (`11`) as a clean remote shell exit, route ET port `2022` through an ephemeral local forward and `TunnelLease` on the jump-host SSH session when `jumpProfileId` is configured, and record Phase-2 transport errors in `ConnectionLog` and `UserMessageBus` (#1016, thanks shemgp).
+- Fix SSH certificate authentication on FIDO2 `sk-*@openssh.com` keys and preserve `verify-required` on resident key import: map `sk-*@openssh.com` to and from `sk-*-cert-v01@openssh.com` in `SshCertificateParser` and `CertificateWrappedIdentity` without doubling or dropping `@openssh.com`, and read CTAP2 `credProtect` (`0x0A`) so level `3` sets flag `0x05`, matching `ssh-keygen -K` (#1013, thanks btolfa).
+- Fix MCP `connect_profile` silently dropping commands when Haven's UI task is dismissed (for example with `Hide from recent apps` enabled): expose `AgentUiCommandBus.hasSubscribers`, connect or reuse stored-credential plain SSH profiles headlessly in process scope via `HeadlessSshExec.connectTerminalSession`, and fail fast with a structured `no_ui_consumer` error when a profile requires UI interaction (#1015, thanks onatio22).
+- Add a top-bar playback-speed selector (`0.25×` to `2×` via `VideoPlaybackSpeed`) to the in-app Media3 video player, synced across phone and external TV `Presentation` playback (#961, thanks pixel4696).
+- Reject ambiguous duplicate terminal color scheme names in `set_preference` (sharing `findTerminalScheme` with `save_terminal_color_scheme` and `delete_terminal_color_scheme`) and key `TerminalPaneHost`'s scheme effect explicitly on `paneScheme` (#1029, thanks Nathan-D-R).
+- Update `com.github.mwiede:jsch` from `2.28.9` to `2.28.10` and `com.google.zxing:core` from `3.5.4` to `3.6.0`.
+
 ## v6.1.4
 
 - Add custom terminal color schemes with a 16-color ANSI editor: copy any built-in scheme, edit background, foreground, and all 16 normal and bright ANSI colors via HSB sliders or `#RRGGBB` hex codes against a live terminal preview, use custom schemes globally, in the light/dark auto-switch pair, or per connection, merge custom schemes across backup imports, and restore stock ANSI colors live in open terminals when toggling built-in scheme palettes off (#1028, thanks Nathan-D-R).

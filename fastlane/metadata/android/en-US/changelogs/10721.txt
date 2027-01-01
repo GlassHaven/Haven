@@ -1,0 +1,4 @@
+- Cut ~1.4 s off SSH logins after first shell output (#519, thanks frebib).
+- Fix Eternal Terminal handshake resize race, client keepalives, TERMINAL_CLOSE, jump-host forwarding, and error logs (#1016, thanks shemgp).
+- Authenticate FIDO2 sk-* SSH certs and import resident credProtect flags (#1013, thanks btolfa).
+- Connect stored-credential SSH profiles headlessly when UI is closed (#1015, thanks onatio22) and add video playback speed (#961, thanks pixel4696).

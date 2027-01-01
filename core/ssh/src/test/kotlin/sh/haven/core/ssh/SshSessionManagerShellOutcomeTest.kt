@@ -99,4 +99,90 @@ class SshSessionManagerShellOutcomeTest {
         val outcome = mgr.openShellAndAwaitReady("nope")
         assertTrue("expected Failed, got $outcome", outcome is ShellOutcome.Failed)
     }
+
+    @Test
+    fun `Ready returns promptly after live shell output without waiting full settleMs`() = runBlocking {
+        val mgr = newManager()
+        val client = mockk<SshClient>(relaxed = true)
+        val promptBytes = "user@host:~$ ".toByteArray()
+        val liveShell = object : InputStream() {
+            private var emitted = false
+            override fun read(): Int {
+                val buf = ByteArray(1)
+                val n = read(buf, 0, 1)
+                return if (n < 0) -1 else buf[0].toInt() and 0xFF
+            }
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                if (!emitted) {
+                    emitted = true
+                    val n = minOf(len, promptBytes.size)
+                    System.arraycopy(promptBytes, 0, b, off, n)
+                    return n
+                }
+                Thread.sleep(5_000)
+                return -1
+            }
+        }
+        every { client.openTerminalChannel(any(), any()) } returns mockChannel(input = liveShell, connected = true)
+        val sessionId = mgr.registerSession("p1", "S", client)
+
+        val startMs = System.nanoTime()
+        val outcome = mgr.openShellAndAwaitReady(sessionId, settleMs = 3_000)
+        val elapsedMs = (System.nanoTime() - startMs) / 1_000_000L
+
+        assertTrue("expected Ready, got $outcome", outcome is ShellOutcome.Ready)
+        assertTrue(
+            "expected openShellAndAwaitReady to complete promptly after live output (<800ms), took ${elapsedMs}ms",
+            elapsedMs < 800L,
+        )
+    }
+
+    @Test
+    fun `ShellClosed when remote prints nologin banner and immediately EOFs`() = runBlocking {
+        val mgr = newManager()
+        val client = mockk<SshClient>(relaxed = true)
+        val banner = "This account is currently not available.\r\n".toByteArray()
+        val isConnected = java.util.concurrent.atomic.AtomicBoolean(true)
+        val nologinStream = object : InputStream() {
+            private var step = 0
+            override fun read(): Int {
+                val buf = ByteArray(1)
+                val n = read(buf, 0, 1)
+                return if (n < 0) -1 else buf[0].toInt() and 0xFF
+            }
+            override fun read(b: ByteArray, off: Int, len: Int): Int {
+                return when (step++) {
+                    0 -> {
+                        val n = minOf(len, banner.size)
+                        System.arraycopy(banner, 0, b, off, n)
+                        n
+                    }
+                    else -> {
+                        Thread.sleep(10)
+                        isConnected.set(false)
+                        -1
+                    }
+                }
+            }
+        }
+        every { client.openTerminalChannel(any(), any()) } returns ShellChannel(
+            input = nologinStream,
+            output = ByteArrayOutputStream(),
+            resizeFn = { _, _ -> },
+            disconnectFn = {},
+            connectedProbe = { isConnected.get() },
+            closedProbe = { !isConnected.get() },
+            exitStatusProbe = { 1 },
+        )
+        val sessionId = mgr.registerSession("p1", "S", client)
+
+        val outcome = mgr.openShellAndAwaitReady(sessionId, settleMs = 2_000)
+
+        assertTrue("expected ShellClosed after nologin banner + EOF, got $outcome", outcome is ShellOutcome.ShellClosed)
+        assertEquals(1, (outcome as ShellOutcome.ShellClosed).exitStatus)
+        assertEquals(
+            SshSessionManager.SessionState.Status.ERROR,
+            mgr.getSession(sessionId)!!.status,
+        )
+    }
 }

@@ -53,6 +53,15 @@ private const val TAG = "SshSessionManager"
  */
 private const val SHELL_SETTLE_MS = 1500L
 
+/**
+ * Brief drain window after the shell produces its first PTY output bytes (#519).
+ * Exiting login stubs (`/sbin/nologin`, `ForceCommand /bin/false`) close the
+ * channel immediately behind their banner, whereas a live interactive shell
+ * stays open. Returning after this short drain instead of waiting out the full
+ * [SHELL_SETTLE_MS] avoids a 1.5 s post-auth spinner on every healthy SSH login.
+ */
+private const val SHELL_POST_OUTPUT_SETTLE_MS = 80L
+
 /** Definitive outcome of opening a shell for a freshly-connected SSH session. */
 sealed interface ShellOutcome {
     val sessionId: String
@@ -515,6 +524,18 @@ class SshSessionManager @Inject constructor(
         sessionId: String,
         onDataReceived: (ByteArray, Int, Int) -> Unit,
         connectSignal: CompletableDeferred<ShellOutcome>? = null,
+    ): TerminalSession? = createTerminalSessionInternal(
+        sessionId = sessionId,
+        onDataReceived = onDataReceived,
+        connectSignal = connectSignal,
+        firstOutputSignal = null,
+    )
+
+    private fun createTerminalSessionInternal(
+        sessionId: String,
+        onDataReceived: (ByteArray, Int, Int) -> Unit,
+        connectSignal: CompletableDeferred<ShellOutcome>? = null,
+        firstOutputSignal: CompletableDeferred<Unit>? = null,
     ): TerminalSession? {
         val session = _sessions.value[sessionId] ?: return null
         val channel = session.shellChannel ?: return null
@@ -544,7 +565,12 @@ class SshSessionManager @Inject constructor(
             // Permanent ring mirror — NOT swapped by replaceDataCallback, so it
             // survives reattach now that the session is created at connect time
             // and the emulator attaches afterwards. (#215 follow-up)
-            onMirror = { data, off, len -> ring.append(data, off, len) },
+            onMirror = { data, off, len ->
+                ring.append(data, off, len)
+                if (len > 0 && firstOutputSignal != null && !firstOutputSignal.isCompleted) {
+                    firstOutputSignal.complete(Unit)
+                }
+            },
             onDisconnected = { cleanExit ->
                 // Initial-connect window: report the outcome to the awaiting
                 // connect path exactly once, instead of the normal
@@ -663,16 +689,31 @@ class SshSessionManager @Inject constructor(
         }
         attachShellChannel(sessionId, channel)
         val connectSignal = CompletableDeferred<ShellOutcome>()
-        val term = createTerminalSession(sessionId, onDataReceived, connectSignal)
+        val firstOutputSignal = CompletableDeferred<Unit>()
+        val term = createTerminalSessionInternal(sessionId, onDataReceived, connectSignal, firstOutputSignal)
             ?: run {
                 updateStatus(sessionId, SessionState.Status.ERROR)
                 return ShellOutcome.Failed(sessionId, "could not create terminal session")
             }
         term.start()
-        val signalled = withTimeoutOrNull(settleMs) { connectSignal.await() }
+        val deadlineNs = System.nanoTime() + java.util.concurrent.TimeUnit.MILLISECONDS.toNanos(settleMs)
+        val wakeSignal = CompletableDeferred<Unit>()
+        connectSignal.invokeOnCompletion { wakeSignal.complete(Unit) }
+        firstOutputSignal.invokeOnCompletion { wakeSignal.complete(Unit) }
+        withTimeoutOrNull(settleMs) { wakeSignal.await() }
+        val signalled: ShellOutcome? = when {
+            connectSignal.isCompleted -> connectSignal.await()
+            firstOutputSignal.isCompleted -> {
+                val remainingMs = ((deadlineNs - System.nanoTime()) / 1_000_000L).coerceAtLeast(0L)
+                val drainMs = minOf(SHELL_POST_OUTPUT_SETTLE_MS, remainingMs)
+                if (drainMs > 0L) withTimeoutOrNull(drainMs) { connectSignal.await() } else null
+            }
+            else -> null
+        }
         // Disarm: after the window, future disconnects must take the normal
         // (reconnect-aware) path, not the connect-outcome path.
         if (!connectSignal.isCompleted) connectSignal.complete(ShellOutcome.Ready(sessionId))
+        if (!firstOutputSignal.isCompleted) firstOutputSignal.complete(Unit)
         return when {
             signalled is ShellOutcome.ShellClosed || signalled is ShellOutcome.Failed -> {
                 updateStatus(sessionId, SessionState.Status.ERROR)

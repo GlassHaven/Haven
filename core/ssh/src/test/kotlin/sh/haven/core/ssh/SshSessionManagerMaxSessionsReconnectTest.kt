@@ -329,7 +329,9 @@ class SshSessionManagerMaxSessionsReconnectTest {
             val deadline = System.currentTimeMillis() + 5_000L
             while (System.currentTimeMillis() < deadline) {
                 if (manager.getSession(primaryId)?.status == SshSessionManager.SessionState.Status.CONNECTED &&
-                    manager.getSession(primaryId)?.client === newClient
+                    manager.getSession(primaryId)?.client === newClient &&
+                    manager.getSession(siblingIds[0])?.status == SshSessionManager.SessionState.Status.CONNECTED &&
+                    emittedMessages.isNotEmpty()
                 ) {
                     break
                 }
@@ -427,7 +429,10 @@ class SshSessionManagerMaxSessionsReconnectTest {
             val deadline = System.currentTimeMillis() + 5_000L
             while (System.currentTimeMillis() < deadline) {
                 if (manager.getSession(primaryId)?.status == SshSessionManager.SessionState.Status.CONNECTED &&
-                    manager.getSession(primaryId)?.client === newClient1
+                    manager.getSession(primaryId)?.client === newClient1 &&
+                    manager.getSession(siblingIds[0])?.status == SshSessionManager.SessionState.Status.CONNECTED &&
+                    manager.getSession(siblingIds[1])?.status == SshSessionManager.SessionState.Status.CONNECTED &&
+                    manager.getSession(siblingIds[1])?.client === newClient2
                 ) {
                     break
                 }

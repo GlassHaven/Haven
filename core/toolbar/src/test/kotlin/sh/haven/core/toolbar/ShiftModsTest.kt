@@ -189,4 +189,51 @@ class ShiftModsTest {
         assertEquals((1..12).toList(), fKeys.map { functionKeyNumber(it) })
         assertEquals(null, functionKeyNumber(ToolbarKey.FN))
     }
+
+    /** #1032: Space (0x20) with Ctrl must fold to NUL (0x00), and with Alt to ESC + byte. */
+    @Test
+    fun `encodeToolbarChar folds Ctrl+Space to NUL and preserves Alt prefix`() {
+        org.junit.Assert.assertArrayEquals(
+            byteArrayOf(0x20),
+            encodeToolbarChar(' ', ctrl = false, alt = false),
+        )
+        org.junit.Assert.assertArrayEquals(
+            byteArrayOf(0x00),
+            encodeToolbarChar(' ', ctrl = true, alt = false),
+        )
+        org.junit.Assert.assertArrayEquals(
+            byteArrayOf(0x1b, 0x20),
+            encodeToolbarChar(' ', ctrl = false, alt = true),
+        )
+        org.junit.Assert.assertArrayEquals(
+            byteArrayOf(0x1b, 0x00),
+            encodeToolbarChar(' ', ctrl = true, alt = true),
+        )
+    }
+
+    /** #1032: Terminal 3-state Ctrl/Alt must spend sticky modifiers via onCtrlAltUsed rather than toggling into lock mode. */
+    @Test
+    fun `consumeCtrlAlt prefers onCtrlAltUsed over 2-state toggles`() {
+        var ctrlToggles = 0
+        var altToggles = 0
+        var consumed = 0
+        val terminalCb = ToolbarCallbacks(
+            onSendBytes = {},
+            onDispatchKey = { _, _ -> },
+            onToggleCtrl = { ctrlToggles++ },
+            onToggleAlt = { altToggles++ },
+            onCtrlAltUsed = { consumed++ },
+            onToggleShift = {},
+            onShiftUsed = {},
+        )
+        terminalCb.consumeCtrlAlt(ctrlActive = true, altActive = false)
+        assertEquals(1, consumed)
+        assertEquals(0, ctrlToggles)
+        assertEquals(0, altToggles)
+
+        val desktopCb = terminalCb.copy(onCtrlAltUsed = null)
+        desktopCb.consumeCtrlAlt(ctrlActive = true, altActive = true)
+        assertEquals(1, ctrlToggles)
+        assertEquals(1, altToggles)
+    }
 }

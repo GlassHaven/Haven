@@ -479,4 +479,36 @@ class RdpScancodeTest {
             events,
         )
     }
+
+    /** #1032: Ctrl+Space (0x00) from toolbar or macro preset types Space with SC_CTRL_L on RDP. */
+    @Test
+    fun `handleRdpToolbarBytes maps NUL byte to Ctrl+Space on RDP`() {
+        val events = mutableListOf<String>()
+        handleRdpToolbarBytes(
+            bytes = byteArrayOf(0x00),
+            ctrlActive = false,
+            altActive = false,
+            shiftActive = false,
+            onKeyDown = { events.add("down:$it") },
+            onKeyUp = { events.add("up:$it") },
+            onTypeChar = { events.add("char:$it") },
+            onTypeText = { events.add("text:$it") },
+            releaseModifiers = { events.add("rel") },
+        )
+        assertEquals(listOf("down:$SC_CTRL_L", "char: ", "up:$SC_CTRL_L", "rel"), events)
+
+        events.clear()
+        handleRdpToolbarBytes(
+            bytes = byteArrayOf(0x00),
+            ctrlActive = true,
+            altActive = false,
+            shiftActive = false,
+            onKeyDown = { events.add("down:$it") },
+            onKeyUp = { events.add("up:$it") },
+            onTypeChar = { events.add("char:$it") },
+            onTypeText = { events.add("text:$it") },
+            releaseModifiers = { events.add("rel") },
+        )
+        assertEquals(listOf("char: "), events)
+    }
 }

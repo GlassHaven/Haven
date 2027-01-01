@@ -1475,7 +1475,7 @@ class TerminalViewModel @Inject constructor(
      * Ctrl+letter -> char AND 0x1F (e.g. Ctrl+C = 0x03).
      * Alt+char -> ESC prefix.
      */
-    private fun applyModifiers(data: ByteArray): ByteArray {
+    internal fun applyModifiers(data: ByteArray): ByteArray {
         val ctrl = _ctrlActive.value
         val alt = _altActive.value
         if (!ctrl && !alt) return data
@@ -1485,7 +1485,7 @@ class TerminalViewModel @Inject constructor(
         var result = data
         if (ctrl && result.size == 1) {
             val b = result[0].toInt() and 0xFF
-            if (b in 0x40..0x7F) {
+            if (b == 0x20 || b in 0x40..0x7F) {
                 result = byteArrayOf((b and 0x1F).toByte())
             }
         }

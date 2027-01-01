@@ -488,4 +488,19 @@ class VncImeDiffTest {
         assertEquals(' ', usShiftedChar(' '))
         assertEquals('é', usShiftedChar('é'))
     }
+
+    /** #1032: Ctrl+Space (0x00) from toolbar or macro preset types XK_space with Ctrl on VNC. */
+    @Test
+    fun `toolbar Ctrl+Space NUL byte types space on VNC`() {
+        // Macro preset ^␣ (0x00) without toolbar Ctrl toggled wraps ' ' in XK_CONTROL_L.
+        assertEquals(
+            listOf("down:ffe3", "char: ", "up:ffe3", "release"),
+            recordToolbarBytes(byteArrayOf(0x00), ctrl = false),
+        )
+        // Toolbar Ctrl held + Space (0x00) types ' ' while XK_CONTROL_L is already down.
+        assertEquals(
+            listOf("char: "),
+            recordToolbarBytes(byteArrayOf(0x00), ctrl = true),
+        )
+    }
 }

@@ -67,6 +67,8 @@ fun WaylandToolbar(
             when {
                 bytes.contentEquals(byteArrayOf(0x1b)) -> sendEvdevPress(1) // Esc
                 bytes.contentEquals(byteArrayOf(0x09)) -> sendEvdevPress(15) // Tab
+                // Ctrl+Space (0x00) — Ctrl already held via toggle
+                bytes.size == 1 && bytes[0] == 0.toByte() -> sendCharAsEvdev(' ')
                 // Ctrl+letter (0x01-0x1a) — Ctrl already held via toggle
                 bytes.size == 1 && bytes[0] in 1..26 -> {
                     val ch = 'a' + (bytes[0].toInt() - 1)

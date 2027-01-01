@@ -90,4 +90,28 @@ class ToolbarEditorOpsTest {
         val parsed = ToolbarLayout.fromJson(json)
         assertEquals(listOf(bi(ToolbarKey.CTRL), bi(ToolbarKey.ALT), bi(ToolbarKey.FN)), parsed.row2)
     }
+
+    @Test
+    fun `SPACE key round-trips through JSON and macro presets include Ctrl+Space`() {
+        val space = ToolbarKey.fromId("space")
+        org.junit.Assert.assertNotNull("predefined space key (#1032) must exist", space)
+        assertEquals("Space", space!!.label)
+        assertTrue(space.isAction)
+        val json = """[["esc","tab","enter","space"],["ctrl","alt"]]"""
+        assertNull(ToolbarLayout.validate(json))
+        val parsed = ToolbarLayout.fromJson(json)
+        assertEquals(
+            listOf(
+                bi(ToolbarKey.ESC_KEY),
+                bi(ToolbarKey.TAB_KEY),
+                bi(ToolbarKey.ENTER_KEY),
+                bi(space),
+            ),
+            parsed.row1,
+        )
+        assertTrue(
+            "MACRO_PRESETS should offer Ctrl+Space (NUL)",
+            MACRO_PRESETS.any { it.send == "\u0000" },
+        )
+    }
 }

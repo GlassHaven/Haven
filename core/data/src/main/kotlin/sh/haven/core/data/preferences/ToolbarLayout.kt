@@ -169,6 +169,7 @@ val MACRO_PRESETS = listOf(
     MacroPreset("^L", "\u000c", "Ctrl+L (clear)"),
     MacroPreset("^A", "\u0001", "Ctrl+A (tmux prefix)"),
     MacroPreset("^B", "\u0002", "Ctrl+B (tmux/screen prefix)"),
+    MacroPreset("^␣", "\u0000", "Ctrl+Space (NUL)"),
     MacroPreset("^R", "\u0012", "Ctrl+R (reverse search)"),
     MacroPreset("^W", "\u0017", "Ctrl+W (delete word)"),
     MacroPreset("^U", "\u0015", "Ctrl+U (delete line)"),

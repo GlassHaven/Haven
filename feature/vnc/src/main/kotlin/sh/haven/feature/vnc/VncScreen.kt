@@ -1525,6 +1525,17 @@ internal fun handleVncToolbarBytes(
             onKeyUp(XK_SHIFT_L)
             releaseModifiers()
         }
+        payload.size == 1 && payload[0] == 0.toByte() -> {
+            if (!ctrlActive) {
+                onKeyDown(XK_CONTROL_L)
+                onTypeChar(' ')
+                onKeyUp(XK_CONTROL_L)
+                releaseModifiers()
+            } else {
+                onTypeChar(' ')
+                if (superActive || shiftActive) releaseModifiers()
+            }
+        }
         payload.size == 1 && payload[0] in 1..26 -> {
             val base = 'a' + (payload[0].toInt() - 1)
             if (!ctrlActive) {

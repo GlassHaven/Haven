@@ -163,6 +163,7 @@ data class ToolbarCallbacks(
     val onDispatchKey: (Int, Int) -> Unit,
     val onToggleCtrl: () -> Unit,
     val onToggleAlt: () -> Unit,
+    val onCtrlAltUsed: (() -> Unit)? = null,
     val onToggleShift: () -> Unit,
     val onShiftUsed: () -> Unit,
     val winActive: Boolean = false,
@@ -253,7 +254,24 @@ data class ToolbarCallbacks(
     val onOpenBuiltInTextInputDialog: () -> Unit = {},
     /** Fill the connection's stored sudo password after hardware-backed biometric unlock. */
     val onSudoTap: () -> Unit = {},
-)
+) {
+    /**
+     * Spend one-shot Ctrl/Alt after a symbol, Space, or 1-char custom key used
+     * them. Terminal sessions pass [onCtrlAltUsed] (`clearStickyModifiers`) so
+     * a one-shot Ctrl is cleared instead of stepping into 3-state lock mode
+     * (and a locked Ctrl stays locked); Desktop sessions use 2-state toggles
+     * that release the wire modifier key on toggle.
+     */
+    internal fun consumeCtrlAlt(ctrlActive: Boolean, altActive: Boolean) {
+        if (!ctrlActive && !altActive) return
+        if (onCtrlAltUsed != null) {
+            onCtrlAltUsed.invoke()
+        } else {
+            if (ctrlActive) onToggleCtrl()
+            if (altActive) onToggleAlt()
+        }
+    }
+}
 
 val LocalToolbarCallbacks = compositionLocalOf<ToolbarCallbacks> {
     error("ToolbarCallbacks not provided")
@@ -328,6 +346,7 @@ fun KeyboardToolbar(
     keyScale: Float = 1f,
     onToggleCtrl: () -> Unit = {},
     onToggleAlt: () -> Unit = {},
+    onCtrlAltUsed: (() -> Unit)? = null,
     onVncTap: (() -> Unit)? = null,
     vncLoading: Boolean = false,
     selectionController: SelectionController? = null,
@@ -399,6 +418,7 @@ fun KeyboardToolbar(
         onDispatchKey = onDispatchKey,
         onToggleCtrl = onToggleCtrl,
         onToggleAlt = onToggleAlt,
+        onCtrlAltUsed = onCtrlAltUsed,
         onToggleShift = onToggleShift,
         onShiftUsed = onShiftUsed,
         winActive = winActive,
@@ -1250,8 +1270,7 @@ private fun RenderItem(
                         } else {
                             cb.onSendBytes(bytes)
                         }
-                        if (ctrlActive) cb.onToggleCtrl()
-                        if (altActive) cb.onToggleAlt()
+                        cb.consumeCtrlAlt(ctrlActive, altActive)
                     } else {
                         cb.onSendBytes(bytes)
                     }
@@ -1509,6 +1528,11 @@ private fun BuiltInKey(
         // Rendered with the larger, bold glyph style the arrow keys use (16sp
         // vs the 11sp text buttons) so the return symbol is clearly legible (#184).
         ToolbarKey.ENTER_KEY -> ToolbarArrowButton("⏎") { cb.onSendBytes(KEY_ENTER) }
+        ToolbarKey.SPACE_KEY -> ToolbarArrowButton("␣") {
+            sendChar(' ', ctrlActive, altActive, cb.onSendBytes)
+            if (shiftActive) cb.onShiftUsed()
+            cb.consumeCtrlAlt(ctrlActive, altActive)
+        }
         ToolbarKey.TAB_KEY -> ToolbarTextButton("Tab") {
             if (shiftActive) {
                 cb.onSendBytes(KEY_SHIFT_TAB)
@@ -1649,11 +1673,23 @@ private fun BuiltInKey(
             val ch = key.char ?: return
             SymbolButton(key.label) {
                 sendChar(ch, ctrlActive, altActive, cb.onSendBytes)
-                if (ctrlActive) cb.onToggleCtrl()
-                if (altActive) cb.onToggleAlt()
+                cb.consumeCtrlAlt(ctrlActive, altActive)
             }
         }
     }
+}
+
+internal fun encodeToolbarChar(
+    char: Char,
+    ctrl: Boolean,
+    alt: Boolean,
+): ByteArray {
+    val byte = if (ctrl && (char == ' ' || char.code in 0x40..0x7F)) {
+        byteArrayOf((char.code and 0x1F).toByte())
+    } else {
+        char.toString().toByteArray()
+    }
+    return if (alt) byteArrayOf(0x1b) + byte else byte
 }
 
 private fun sendChar(
@@ -1662,17 +1698,7 @@ private fun sendChar(
     alt: Boolean,
     onSendBytes: (ByteArray) -> Unit,
 ) {
-    val byte = if (ctrl && char.code in 0x40..0x7F) {
-        byteArrayOf((char.code and 0x1F).toByte())
-    } else {
-        char.toString().toByteArray()
-    }
-
-    if (alt) {
-        onSendBytes(byteArrayOf(0x1b) + byte)
-    } else {
-        onSendBytes(byte)
-    }
+    onSendBytes(encodeToolbarChar(char, ctrl, alt))
 }
 
 // --- Nav block buttons (fixed width) ---
@@ -1951,6 +1977,7 @@ private fun toolbarKeyVisual(item: ToolbarItem): KeyVisual = when (item) {
         ToolbarKey.HOME -> KeyVisual.IconV(Icons.Filled.FirstPage, "Home")
         ToolbarKey.END -> KeyVisual.IconV(Icons.Filled.LastPage, "End")
         ToolbarKey.ENTER_KEY -> KeyVisual.TextV("⏎", glyph = true) // ⏎
+        ToolbarKey.SPACE_KEY -> KeyVisual.TextV("␣", glyph = true)
         ToolbarKey.ARROW_LEFT -> KeyVisual.TextV("←", glyph = true)
         ToolbarKey.ARROW_UP -> KeyVisual.TextV("↑", glyph = true)
         ToolbarKey.ARROW_DOWN -> KeyVisual.TextV("↓", glyph = true)

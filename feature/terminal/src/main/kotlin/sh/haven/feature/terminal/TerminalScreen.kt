@@ -2464,6 +2464,7 @@ private fun TerminalActiveTabToolbarArea(
                 keyScale = toolbarKeyScale,
                 onToggleCtrl = viewModel::toggleCtrl,
                 onToggleAlt = viewModel::toggleAlt,
+                onCtrlAltUsed = viewModel::clearStickyModifiers,
                 onVncTap = if (activeTab.transportType == "SSH") {{
                     coroutineScope.launch {
                         val info = viewModel.getActiveVncInfo() ?: return@launch

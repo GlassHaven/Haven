@@ -907,6 +907,28 @@ class TerminalViewModelTest {
         assertEquals(2, viewModel.toolbarModifierMask())
     }
 
+    /** #1032: Ctrl+Space through applyModifiers must emit NUL (0x00) and spend one-shot Ctrl without unlocking locked Ctrl. */
+    @Test
+    fun `applyModifiers folds Ctrl+Space to NUL and respects Ctrl lock`() {
+        viewModel.toggleCtrl()
+        org.junit.Assert.assertArrayEquals(
+            byteArrayOf(0x00),
+            viewModel.applyModifiers(" ".toByteArray()),
+        )
+        assertEquals(false, viewModel.ctrlActive.value)
+        assertEquals(false, viewModel.ctrlLocked.value)
+
+        // Locked Ctrl emits NUL repeatedly and stays locked.
+        viewModel.toggleCtrl()
+        viewModel.toggleCtrl()
+        org.junit.Assert.assertArrayEquals(
+            byteArrayOf(0x00),
+            viewModel.applyModifiers(" ".toByteArray()),
+        )
+        assertEquals(true, viewModel.ctrlActive.value)
+        assertEquals(true, viewModel.ctrlLocked.value)
+    }
+
     // #713: When the active tab's TerminalEmulator resizes (e.g. active tab in
     // alt-screen reflowing to keyboard height, or rotating), its onResize
     // callback must NOT loop over _tabs.value and call tab.resize(cols, rows)

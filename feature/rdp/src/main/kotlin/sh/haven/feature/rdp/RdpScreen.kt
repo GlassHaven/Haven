@@ -1753,6 +1753,17 @@ internal fun handleRdpToolbarBytes(
         str == "\u001b[3;6~" -> sendChord(SC_DELETE, needCtrl = true)
         str == "\u001b[2;5~" -> sendChord(SC_INSERT, needCtrl = true)
         str == "\u001b[2;2~" -> sendChord(SC_INSERT, needShift = true)
+        payload.size == 1 && payload[0] == 0.toByte() -> {
+            if (!ctrlActive) {
+                onKeyDown(SC_CTRL_L)
+                onTypeChar(' ')
+                onKeyUp(SC_CTRL_L)
+                releaseModifiers()
+            } else {
+                onTypeChar(' ')
+                if (winActive || shiftActive) releaseModifiers()
+            }
+        }
         payload.size == 1 && payload[0] in 1..26 -> {
             val ch = 'a' + (payload[0].toInt() - 1)
             if (!ctrlActive) {

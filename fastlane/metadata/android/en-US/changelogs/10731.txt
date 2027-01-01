@@ -1,0 +1,3 @@
+- Support saved-passphrase encrypted SSH keys, tunnel-only SSH profiles, saved port forwards, and TLS (stunnel) profiles in headless MCP connect_profile (#1015, thanks onatio22).
+- Render progressive ~15 fps primary-screen terminal snapshots during sustained local and PRoot PTY output bursts (#928, thanks DragonXen).
+- Update sshlib to 0.6.18, rustls to 0.23.49, ironrdp-tls to 0.3.2, tailscale.com to 1.106.8, and yggdrasil-go to 0.5.16.

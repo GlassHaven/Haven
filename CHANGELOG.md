@@ -5,6 +5,12 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.1.6
+
+- Extend headless MCP `connect_profile` and `HeadlessSshAuth` when Haven's UI task is dismissed (for example with `Hide from recent apps` enabled): accept encrypted software SSH keys whose passphrase is saved in Haven (unless biometric unlock is enabled on the key) on both pinned-key profiles and auto-offered saved keys, honor `tunnelOnly` SSH profiles without opening a remote shell, activate saved SSH port-forward rules automatically, and connect or reuse `TLS` (`stunnel`) profiles headlessly via `StunnelProfileSessionManager` (#1015, thanks onatio22).
+- Emit progressive ~15 fps primary-screen terminal snapshots during sustained local or PRoot PTY bursts (`cat`, `jq`): add `scrollBurstFlushPending` and `altResizeFlushPending` latches in `termlib` (`85da6457`) so continuous `16 ms`-paced `EmulatorWriteBuffer` slices cannot starve due max-hold flushes, and use a `64 ms` max-hold / `32 ms` quiet window on the primary screen while keeping the `1.2 s` / `2.4 s` coalescing windows on alternate-screen TUIs (#928, thanks DragonXen).
+- Update `org.connectbot.sshlib:sshlib` from `0.6.16` to `0.6.18`, `rustls` to `0.23.49`, `ironrdp-tls` to `0.3.2`, `x509-cert` to `0.3.2`, `bitflags` to `2.13.3`, `tailscale.com` to `1.106.8`, `yggdrasil-go` to `0.5.16`, and `google.golang.org/grpc` to `1.88.0-dev`.
+
 ## v6.1.5
 
 - Cut ~1.4 s off interactive SSH login latency: `SshSessionManager.openShellAndAwaitReady` now signals first PTY output from `TerminalSession`'s ring mirror and returns after an 80 ms post-output drain window (preserving `ShellClosed` detection on immediately exiting login stubs) instead of waiting out the full 1500 ms settle timeout (#519, thanks frebib).

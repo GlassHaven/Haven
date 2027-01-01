@@ -1,0 +1,3 @@
+- Fix external TV video playback showing a black screen with subtitles when the TV is already connected before opening a video (#961, thanks pixel4696).
+- Fix A−/A+ subtitle font-size scaling around Media3's 0.0533 viewport fraction down to 7sp across phone and external TV displays (#961).
+- Add double-tap left/right (±10s) seek and center play/pause gestures on the TV remote touchpad (#961).

@@ -5,6 +5,12 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.1.7
+
+- Fix external TV playback showing a black screen with subtitles only when the TV is already connected before opening a video: suppress the local phone `PlayerView` from the very first composition frame whenever an external `Presentation` display is targeted (`shouldProjectVideoToExternal`) so it cannot mount for one frame and steal `ExoPlayer`'s single video `Surface`, and re-assert the TV `SurfaceView` on `VideoExternalPresentation` (#961, thanks pixel4696).
+- Fix `A−` / `A+` subtitle font-size scaling in the in-app Media3 video player: scale `SubtitleView` fractional text sizes around `SubtitleView.DEFAULT_TEXT_SIZE_FRACTION` (`0.0533f`), lower the minimum step from `12sp` to `7sp`, disable embedded font-size overrides when resized away from default, and sync `subtitleSizeSp` across both the phone `PlayerView` and the external TV `VideoExternalPresentation` (#961, thanks pixel4696).
+- Add double-tap touch gestures on the TV-projection remote touchpad: double-tap the left or right zone to seek backward or forward by 10 seconds (with accumulating `−10s` / `+10s` badge feedback), double-tap the center zone to play or pause, and single-tap to show or blank the OLED remote controls (#961, thanks pixel4696).
+
 ## v6.1.6
 
 - Extend headless MCP `connect_profile` and `HeadlessSshAuth` when Haven's UI task is dismissed (for example with `Hide from recent apps` enabled): accept encrypted software SSH keys whose passphrase is saved in Haven (unless biometric unlock is enabled on the key) on both pinned-key profiles and auto-offered saved keys, honor `tunnelOnly` SSH profiles without opening a remote shell, activate saved SSH port-forward rules automatically, and connect or reuse `TLS` (`stunnel`) profiles headlessly via `StunnelProfileSessionManager` (#1015, thanks onatio22).

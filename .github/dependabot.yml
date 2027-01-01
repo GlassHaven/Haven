@@ -23,6 +23,11 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    ignore:
+      # smallvec 2.0.0 requires rustc 1.100, while rdp-kotlin/rust/rust-toolchain.toml
+      # pins 1.94.1 for deterministic reproducible builds.
+      - dependency-name: "smallvec"
+        versions: [">= 2.0.0"]
 
   # prns is an upstream-tracking submodule; its crate bumps arrive via
   # upstream trunk, but the detached abi/c workspace lockfile is watched so

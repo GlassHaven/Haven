@@ -9,6 +9,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.view.Display
+import android.view.SurfaceView
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.annotation.OptIn
@@ -57,6 +58,21 @@ fun resolveVideoExternalDisplayId(
 }
 
 /**
+ * Pure decision helper determining whether [VideoPlayerScreen] should suppress
+ * its local phone `PlayerView` and route playback onto the external TV
+ * [Presentation] (#961).
+ *
+ * Returns `true` immediately on the very first composition frame when
+ * [targetDisplayId] is non-null (unless [failedDisplayId] recorded a
+ * presentation failure for that display), preventing the phone `PlayerView`
+ * from mounting on frame 1 and stealing `ExoPlayer`'s single video `Surface`.
+ */
+fun shouldProjectVideoToExternal(
+    targetDisplayId: Int?,
+    failedDisplayId: Int?,
+): Boolean = targetDisplayId != null && targetDisplayId != failedDisplayId
+
+/**
  * Active Media3 playback session shared between the activity-root external
  * display [Presentation] host and [VideoPlayerScreen].
  *
@@ -79,6 +95,8 @@ class VideoPlaybackSession internal constructor(
 
     var isProjectingToExternal by mutableStateOf(false)
         internal set
+
+    var subtitleSizeSp by mutableStateOf(SubtitleTextSize.DEFAULT_SP)
 
     fun toggleExternalDisplay() {
         onToggleExternalDisplay()
@@ -179,6 +197,8 @@ internal fun ActiveVideoPlaybackHost(
             .build()
         ExoPlayer.Builder(context)
             .setAudioAttributes(audioAttributes, /* handleAudioFocus = */ true)
+            .setSeekBackIncrementMs(VideoTouchSeek.SEEK_INCREMENT_MS)
+            .setSeekForwardIncrementMs(VideoTouchSeek.SEEK_INCREMENT_MS)
             .build()
     }
 
@@ -257,6 +277,10 @@ internal fun ActiveVideoPlaybackHost(
     }
 
     var presentation by remember { mutableStateOf<VideoExternalPresentation?>(null) }
+    var failedDisplayId by remember { mutableStateOf<Int?>(null) }
+    if (failedDisplayId != null && failedDisplayId != targetDisplayId) {
+        failedDisplayId = null
+    }
 
     DisposableEffect(targetDisplayId, displayManager, player) {
         val current = presentation
@@ -276,12 +300,18 @@ internal fun ActiveVideoPlaybackHost(
                                 presentation = null
                             }
                         }
+                        pres.setSubtitleSizeSp(session.subtitleSizeSp)
                         pres.show()
                         pres.attachPlayer(player)
                         pres.setKeepDisplayAwake(session.isPlaying)
                         presentation = pres
+                        failedDisplayId = null
                     }
+                }.onFailure {
+                    failedDisplayId = targetDisplayId
                 }
+            } else {
+                failedDisplayId = targetDisplayId
             }
         }
         onDispose {
@@ -300,11 +330,12 @@ internal fun ActiveVideoPlaybackHost(
     }
 
     session.hasExternalDisplay = hasExternalDisplay
-    session.isProjectingToExternal = targetDisplayId != null && presentation != null
+    session.isProjectingToExternal = shouldProjectVideoToExternal(targetDisplayId, failedDisplayId)
 
     SideEffect {
         presentation?.let { pres ->
             pres.attachPlayer(player)
+            pres.setSubtitleSizeSp(session.subtitleSizeSp)
             pres.setKeepDisplayAwake(session.isPlaying)
         }
     }
@@ -331,6 +362,7 @@ private class VideoExternalPresentation(
     private var playerView: PlayerView? = null
     private var pendingPlayer: Player? = null
     private var pendingKeepAwake: Boolean = false
+    private var pendingSubtitleSizeSp: Float = SubtitleTextSize.DEFAULT_SP
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -342,6 +374,7 @@ private class VideoExternalPresentation(
             setBackgroundColor(AndroidColor.BLACK)
             setKeepContentOnPlayerReset(false)
             setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+            subtitleView?.applyHavenSubtitleSize(pendingSubtitleSizeSp)
         }
         playerView = view
         setContentView(
@@ -351,16 +384,35 @@ private class VideoExternalPresentation(
                 ViewGroup.LayoutParams.MATCH_PARENT,
             ),
         )
-        pendingPlayer?.let { view.player = it }
+        pendingPlayer?.let { attachPlayerToView(view, it) }
         applyKeepAwake(pendingKeepAwake)
     }
 
     fun attachPlayer(player: Player?) {
         pendingPlayer = player
         val view = playerView ?: return
-        if (view.player !== player) {
-            view.player = player
+        if (player == null) {
+            if (view.player != null) {
+                view.player = null
+            }
+            return
         }
+        attachPlayerToView(view, player)
+    }
+
+    private fun attachPlayerToView(view: PlayerView, player: Player) {
+        if (view.player !== player) {
+            PlayerView.switchTargetView(player, /* oldPlayerView = */ null, view)
+        } else {
+            (view.videoSurfaceView as? SurfaceView)?.let { surfaceView ->
+                player.setVideoSurfaceView(surfaceView)
+            }
+        }
+    }
+
+    fun setSubtitleSizeSp(sizeSp: Float) {
+        pendingSubtitleSizeSp = sizeSp
+        playerView?.subtitleView?.applyHavenSubtitleSize(sizeSp)
     }
 
     fun setKeepDisplayAwake(awake: Boolean) {
@@ -370,7 +422,10 @@ private class VideoExternalPresentation(
 
     fun detachAndDismiss() {
         attachPlayer(null)
-        runCatching { dismiss() }
+        try {
+            dismiss()
+        } catch (_: Throwable) {
+        }
     }
 
     override fun onStop() {

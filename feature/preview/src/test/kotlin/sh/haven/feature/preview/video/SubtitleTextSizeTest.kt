@@ -22,9 +22,18 @@ class SubtitleTextSizeTest {
     }
 
     @Test
-    fun `smaller saturates at min`() {
+    fun `smaller saturates at min and allows shrinking well below 12sp (#961)`() {
+        assertEquals(7f, SubtitleTextSize.MIN_SP, 0.001f)
         assertEquals(SubtitleTextSize.MIN_SP, SubtitleTextSize.smaller(SubtitleTextSize.MIN_SP), 0.001f)
-        assertEquals(SubtitleTextSize.MIN_SP, SubtitleTextSize.smaller(13f), 0.001f)
+        assertEquals(SubtitleTextSize.MIN_SP, SubtitleTextSize.smaller(8f), 0.001f)
+    }
+
+    @Test
+    fun `toViewportFraction scales around Media3 DEFAULT_TEXT_SIZE_FRACTION 0_0533 (#961)`() {
+        assertEquals(0.0533f, SubtitleTextSize.toViewportFraction(SubtitleTextSize.DEFAULT_SP), 0.0001f)
+        assertEquals(0.0533f * (7f / 17f), SubtitleTextSize.toViewportFraction(7f), 0.0001f)
+        assertEquals(true, SubtitleTextSize.shouldApplyEmbeddedFontSizes(SubtitleTextSize.DEFAULT_SP))
+        assertEquals(false, SubtitleTextSize.shouldApplyEmbeddedFontSizes(13f))
     }
 
     @Test

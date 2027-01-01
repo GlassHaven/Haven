@@ -4,8 +4,7 @@ import android.view.View
 import android.view.ViewGroup
 import androidx.annotation.OptIn
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -40,6 +39,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberUpdatedState
@@ -48,6 +48,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
@@ -153,11 +154,19 @@ private fun VideoPlayerScreenContent(
     val currentOnSnapshot by rememberUpdatedState(onPlaybackSnapshot)
     val context = LocalContext.current
     var remoteControlsVisible by remember { mutableStateOf(true) }
-    var subtitleSize by remember { mutableStateOf(SubtitleTextSize.DEFAULT_SP) }
+    var seekFeedbackSeconds by remember { mutableIntStateOf(0) }
+    var seekFeedbackSeq by remember { mutableIntStateOf(0) }
     var playbackSpeed by remember(session.player) {
         mutableStateOf(VideoPlaybackSpeed.clamp(session.player.playbackParameters.speed))
     }
     var speedMenuExpanded by remember { mutableStateOf(false) }
+
+    LaunchedEffect(seekFeedbackSeq) {
+        if (seekFeedbackSeq > 0) {
+            kotlinx.coroutines.delay(750L)
+            seekFeedbackSeconds = 0
+        }
+    }
 
     LaunchedEffect(session.player, playbackSpeed) {
         if (!VideoPlaybackSpeed.matches(session.player.playbackParameters.speed, playbackSpeed)) {
@@ -188,20 +197,83 @@ private fun VideoPlayerScreenContent(
     ) {
         Box(modifier = Modifier.fillMaxSize()) {
             if (isProjecting) {
-                // External display mode (#790): video surface renders directly
-                // on the TV Presentation while the phone blanks to pure OLED
-                // #000000 black and serves as a tap-to-dim remote control.
+                // External display mode (#790 / #961): video surface renders
+                // directly on the TV Presentation while the phone blanks to
+                // pure OLED #000000 black and serves as a tap-to-dim remote
+                // control with double-tap left/right (±10s) seek and center
+                // play/pause gestures.
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
                         .background(Color.Black)
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                        ) {
-                            remoteControlsVisible = !remoteControlsVisible
+                        .pointerInput(session.player) {
+                            detectTapGestures(
+                                onTap = {
+                                    remoteControlsVisible = !remoteControlsVisible
+                                },
+                                onDoubleTap = { offset ->
+                                    when (VideoTouchSeek.classifyDoubleTap(offset.x, size.width.toFloat())) {
+                                        VideoDoubleTapAction.SEEK_BACK -> {
+                                            val target = VideoTouchSeek.computeTargetPositionMs(
+                                                currentPositionMs = session.player.currentPosition,
+                                                durationMs = session.player.duration,
+                                                deltaMs = -VideoTouchSeek.SEEK_INCREMENT_MS,
+                                            )
+                                            session.player.seekTo(target)
+                                            seekFeedbackSeconds = VideoTouchSeek.accumulateFeedbackSeconds(
+                                                seekFeedbackSeconds,
+                                                -VideoTouchSeek.SEEK_SECONDS,
+                                            )
+                                            seekFeedbackSeq++
+                                        }
+                                        VideoDoubleTapAction.SEEK_FORWARD -> {
+                                            val target = VideoTouchSeek.computeTargetPositionMs(
+                                                currentPositionMs = session.player.currentPosition,
+                                                durationMs = session.player.duration,
+                                                deltaMs = VideoTouchSeek.SEEK_INCREMENT_MS,
+                                            )
+                                            session.player.seekTo(target)
+                                            seekFeedbackSeconds = VideoTouchSeek.accumulateFeedbackSeconds(
+                                                seekFeedbackSeconds,
+                                                VideoTouchSeek.SEEK_SECONDS,
+                                            )
+                                            seekFeedbackSeq++
+                                        }
+                                        VideoDoubleTapAction.TOGGLE_PLAY_PAUSE -> {
+                                            if (session.player.isPlaying) {
+                                                session.player.pause()
+                                            } else {
+                                                session.player.play()
+                                            }
+                                        }
+                                    }
+                                },
+                            )
                         },
                 ) {
+                    if (seekFeedbackSeconds != 0) {
+                        Surface(
+                            color = Color.White.copy(alpha = 0.18f),
+                            shape = RoundedCornerShape(24.dp),
+                            modifier = Modifier
+                                .align(
+                                    if (seekFeedbackSeconds < 0) {
+                                        Alignment.CenterStart
+                                    } else {
+                                        Alignment.CenterEnd
+                                    },
+                                )
+                                .padding(horizontal = 36.dp),
+                        ) {
+                            Text(
+                                text = VideoTouchSeek.formatDeltaLabel(seekFeedbackSeconds),
+                                style = MaterialTheme.typography.titleMedium,
+                                fontWeight = FontWeight.SemiBold,
+                                color = Color.White,
+                                modifier = Modifier.padding(horizontal = 18.dp, vertical = 10.dp),
+                            )
+                        }
+                    }
                     if (remoteControlsVisible && !state.loading && !state.preparingHls && state.errorMessage == null) {
                         Column(
                             modifier = Modifier
@@ -292,7 +364,7 @@ private fun VideoPlayerScreenContent(
                         if (view.player !== session.player) {
                             view.player = session.player
                         }
-                        view.getSubtitleView()?.setFractionalTextSize(subtitleSize / SubtitleTextSize.DEFAULT_SP)
+                        view.subtitleView?.applyHavenSubtitleSize(session.subtitleSizeSp)
                         view.keepScreenOn = session.isPlaying
                     },
                     onRelease = { view ->
@@ -407,7 +479,7 @@ private fun VideoPlayerScreenContent(
                         )
                     }
                     IconButton(
-                        onClick = { subtitleSize = SubtitleTextSize.smaller(subtitleSize) },
+                        onClick = { session.subtitleSizeSp = SubtitleTextSize.smaller(session.subtitleSizeSp) },
                     ) {
                         Text(
                             text = "A−",
@@ -416,7 +488,7 @@ private fun VideoPlayerScreenContent(
                         )
                     }
                     IconButton(
-                        onClick = { subtitleSize = SubtitleTextSize.bigger(subtitleSize) },
+                        onClick = { session.subtitleSizeSp = SubtitleTextSize.bigger(session.subtitleSizeSp) },
                     ) {
                         Text(
                             text = "A+",

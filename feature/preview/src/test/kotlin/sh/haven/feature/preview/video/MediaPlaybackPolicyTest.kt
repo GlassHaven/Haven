@@ -129,4 +129,15 @@ class MediaPlaybackPolicyTest {
             ),
         )
     }
+
+    @Test
+    fun `shouldProjectVideoToExternal is true on frame 1 when TV display is targeted unless presentation failed (#961)`() {
+        // Frame 1 when TV is already connected before clicking a video: targetDisplayId != null,
+        // failedDisplayId == null -> immediately project so phone PlayerView never mounts and
+        // steals ExoPlayer's single video Surface!
+        assertTrue(shouldProjectVideoToExternal(targetDisplayId = 2, failedDisplayId = null))
+        assertFalse(shouldProjectVideoToExternal(targetDisplayId = null, failedDisplayId = null))
+        assertFalse(shouldProjectVideoToExternal(targetDisplayId = 2, failedDisplayId = 2))
+        assertTrue(shouldProjectVideoToExternal(targetDisplayId = 3, failedDisplayId = 2))
+    }
 }

@@ -2863,7 +2863,7 @@ private fun TerminalPaneHost(
         val palette = ansiPalette.takeIf { appliesPalette(paneScheme, applySchemePalette) }
         applyTerminalScheme(emu, palette, paneFgArgb, paneBgArgb)
     }
-    LaunchedEffect(applySchemePalette, paneFgArgb, paneBgArgb, ansiPalette, tab.emulator) {
+    LaunchedEffect(applySchemePalette, paneScheme, paneFgArgb, paneBgArgb, ansiPalette, tab.emulator) {
         tab.emulator?.let(applyScheme)
     }
     // The resume effect outlives recompositions, so it must not keep an old scheme.

@@ -38,6 +38,14 @@ class AgentUiCommandBus @Inject constructor() {
     val commands: SharedFlow<AgentUiCommand> = _commands.asSharedFlow()
 
     /**
+     * True when at least one UI collector (`HavenNavHost` / `ConnectionsViewModel`)
+     * is currently subscribed. False when no Activity is alive (for example when
+     * "Hide from recent apps" finished the task upon leaving Haven, #1015).
+     */
+    val hasSubscribers: Boolean
+        get() = _commands.subscriptionCount.value > 0
+
+    /**
      * Single-consume latch for SFTP-targeted commands, to close the
      * **cold-start race**: when an agent verb (e.g. `encrypt_file`,
      * `navigate_sftp_browser`) emits before the file-browser screen — and

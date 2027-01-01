@@ -222,4 +222,17 @@ class AgentUiCommandBusTest {
         val ref: kotlinx.coroutines.flow.SharedFlow<AgentUiCommand> = bus.commands
         assertTrue(ref === bus.commands)
     }
+
+    @Test
+    fun `hasSubscribers reflects active UI collector lifecycle`() = runTest(UnconfinedTestDispatcher()) {
+        val bus = AgentUiCommandBus()
+        assertEquals(false, bus.hasSubscribers)
+
+        val job = launch { bus.commands.collect {} }
+        assertEquals(true, bus.hasSubscribers)
+
+        job.cancel()
+        testScheduler.runCurrent()
+        assertEquals(false, bus.hasSubscribers)
+    }
 }

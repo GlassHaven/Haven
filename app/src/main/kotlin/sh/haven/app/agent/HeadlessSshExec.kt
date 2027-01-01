@@ -1,6 +1,7 @@
 package sh.haven.app.agent
 
 import android.util.Log
+import kotlinx.coroutines.flow.firstOrNull
 import sh.haven.core.data.db.entities.ConnectionProfile
 import sh.haven.core.data.repository.ConnectionRepository
 import sh.haven.core.data.repository.SshIdentityRepository
@@ -73,6 +74,240 @@ class HeadlessSshExec @Inject constructor(
     internal var clientFactory: () -> sh.haven.core.ssh.SshConnection = defaultClientFactory
 
     data class Outcome(val exec: ExecResult, val reusedLiveConnection: Boolean)
+
+    data class HeadlessSessionOutcome(
+        val sessionId: String,
+        val reused: Boolean,
+    )
+
+    /**
+     * Establish or reuse a persistent, process-scoped interactive SSH terminal
+     * session when no UI collector is mounted (`AgentUiCommandBus.hasSubscribers == false`,
+     * e.g. when "Hide from recent apps" finished `MainActivity`, #1015).
+     *
+     * Registers the session in [SshSessionManager] and opens its PTY shell via
+     * [SshSessionManager.openShellAndAwaitReady], which attaches the app-scoped
+     * `SshTerminalEmulatorOwner` and `TerminalSessionRegistry` automatically so
+     * `list_sessions`, `send_terminal_input`, and `read_terminal_snapshot` work
+     * immediately without an Activity. If the profile requires UI interaction
+     * (non-SSH transport, Mosh/ET, jump host, knock/SPA, missing/interactive
+     * credentials, or untrusted host key), throws [McpError] with `no_ui_consumer`.
+     */
+    suspend fun connectTerminalSession(
+        profileId: String,
+        sessionName: String? = null,
+    ): HeadlessSessionOutcome {
+        val stored = connectionRepository.getById(profileId)
+            ?: throw McpError(-32602, "Unknown connection profile: $profileId (see list_connections)")
+        if (!stored.isSsh || stored.useMosh || stored.useEternalTerminal) {
+            val kind = when {
+                stored.useMosh -> "MOSH"
+                stored.useEternalTerminal -> "ET"
+                else -> stored.connectionType
+            }
+            throw McpError(
+                -32001,
+                "no_ui_consumer: Haven's UI activity is not running (for example when 'Hide from recent apps' " +
+                    "dismissed the task), and '${stored.label}' ($kind) requires the UI to connect. " +
+                    "Open Haven or disable 'Hide from recent apps' in Settings -> Security.",
+            )
+        }
+        if (stored.jumpProfileId != null ||
+            !stored.portKnockSequence.isNullOrBlank() ||
+            (!stored.spaKey.isNullOrBlank() && !stored.spaAccessSpec.isNullOrBlank())
+        ) {
+            throw McpError(
+                -32001,
+                "no_ui_consumer: Haven's UI activity is not running, and '${stored.label}' uses a jump host " +
+                    "or pre-connect knock/SPA gate that requires the UI connect orchestrator. " +
+                    "Open Haven or disable 'Hide from recent apps' in Settings -> Security.",
+            )
+        }
+
+        val liveSessions = sshSessionManager.getSessionsForProfile(profileId)
+            .filter { it.status == SshSessionManager.SessionState.Status.CONNECTED }
+        if (sessionName == null && liveSessions.isNotEmpty()) {
+            return HeadlessSessionOutcome(sessionId = liveSessions.first().sessionId, reused = true)
+        }
+        if (sessionName != null) {
+            val wanted = sh.haven.core.ssh.SessionManager.sanitizeSessionName(sessionName)
+            liveSessions.firstOrNull { s ->
+                s.chosenSessionName?.let(sh.haven.core.ssh.SessionManager::sanitizeSessionName) == wanted &&
+                    sshSessionManager.isLiveTerminal(s.sessionId)
+            }?.let { return HeadlessSessionOutcome(sessionId = it.sessionId, reused = true) }
+        }
+
+        val profile = sshIdentityRepository.applyTo(stored)
+        val auth = HeadlessSshAuth.resolve(profile, sshKeyRepository)
+            ?: throw McpError(
+                -32001,
+                "no_ui_consumer: Haven's UI activity is not running, and '${profile.label}' requires an " +
+                    "interactive credential prompt (password, passphrase, FIDO2 touch, or biometric key). " +
+                    "Open Haven or disable 'Hide from recent apps' in Settings -> Security.",
+            )
+
+        val remoteCmd = profile.remoteCommand?.takeIf { it.isNotBlank() }
+        val config = ConnectionConfig(
+            host = profile.host,
+            port = profile.port,
+            username = profile.username,
+            authMethod = auth,
+            sshOptions = sh.haven.core.ssh.SshCryptoPolicy.effectiveOptions(
+                profile.sshOptions,
+                preferencesRepository,
+            ),
+            forwardAgent = profile.forwardAgent,
+            displayName = profile.label,
+            remoteCommand = remoteCmd,
+            requestPty = profile.requestPty,
+            addressFamily = ConnectionConfig.AddressFamily.valueOf(profile.addressFamilyEnum.name),
+            bindAddress = profile.bindAddress,
+            reconnectPolicy = ConnectionConfig.ReconnectPolicy(autoReconnect = profile.autoReconnect),
+        )
+        val client = if (clientFactory === defaultClientFactory) {
+            sh.haven.core.ssh.SshConnectionFactory.create(config).apply {
+                fidoAuthenticator = this@HeadlessSshExec.fidoAuthenticator
+                hardwareKeySigner = this@HeadlessSshExec.keystoreSshKeySigner
+            }
+        } else {
+            clientFactory()
+        }
+        val proxy = tunnelResolver?.havenProxy(profile)
+        suspend fun verifyHeadlessHostKey(entry: sh.haven.core.ssh.KnownHostEntry) {
+            when (hostKeyVerifier.verify(entry)) {
+                is HostKeyResult.Trusted -> { /* ok */ }
+                is HostKeyResult.NewHost -> throw McpError(
+                    -32001,
+                    "no_ui_consumer: Unknown host key for '${profile.label}' — refusing headless TOFU while Haven's UI " +
+                        "is closed. Open Haven and connect the profile interactively once to trust the host.",
+                )
+                is HostKeyResult.KeyChanged -> throw McpError(
+                    -32603,
+                    "HOST KEY CHANGED for '${profile.label}' — refusing (possible MITM). " +
+                        "Reconnect interactively in Haven to review the new key.",
+                )
+            }
+        }
+
+        var effectiveConfig = config
+        var verifiedInKex = false
+        val hostKeyEntry = try {
+            client.connect(
+                config,
+                proxy = proxy,
+                trustedHostCaKeys = hostKeyVerifier.trustedHostCaKeys(),
+                hostKeyGate = { entry ->
+                    verifyHeadlessHostKey(entry)
+                    verifiedInKex = true
+                },
+            )
+        } catch (e: McpError) {
+            runCatching { client.disconnect() }
+            throw e
+        } catch (e: Exception) {
+            val newHost = if (e.isSshNetworkError()) {
+                runCatching { hostRediscovery.rediscover(profile) }.getOrNull()
+            } else null
+            if (newHost == null) {
+                runCatching { client.disconnect() }
+                throw McpError(-32603, "Connect to '${profile.label}' failed: ${e.message ?: e.cause?.message ?: e.javaClass.simpleName}")
+            }
+            Log.i(TAG, "'${LogRedact.of(profile.label)}' host rediscovered ${LogRedact.of(profile.host)} → ${LogRedact.of(newHost)} — retrying")
+            effectiveConfig = config.copy(host = newHost)
+            try {
+                client.connect(
+                    effectiveConfig,
+                    proxy = proxy,
+                    trustedHostCaKeys = hostKeyVerifier.trustedHostCaKeys(),
+                    hostKeyGate = { entry ->
+                        verifyHeadlessHostKey(entry)
+                        verifiedInKex = true
+                    },
+                )
+            } catch (e2: McpError) {
+                runCatching { client.disconnect() }
+                throw e2
+            } catch (e2: Exception) {
+                runCatching { client.disconnect() }
+                throw McpError(-32603, "Connect to '${profile.label}' failed after host rediscovery ($newHost): ${e2.message ?: e2.javaClass.simpleName}")
+            }
+        }
+        if (!verifiedInKex && hostKeyEntry != null) {
+            try {
+                verifyHeadlessHostKey(hostKeyEntry)
+            } catch (e: Throwable) {
+                runCatching { client.disconnect() }
+                throw e
+            }
+        }
+
+        val sessionMgr = resolveHeadlessSessionManager(profile)
+        val sessionCmdOverride = preferencesRepository?.sessionCommandOverride?.firstOrNull()
+        val sessionId = sshSessionManager.registerSession(profile.id, profile.label, client)
+        try {
+            sshSessionManager.storeConnectionConfig(
+                sessionId = sessionId,
+                config = effectiveConfig,
+                sessionMgr = sessionMgr,
+                sessionCommandOverride = sessionCmdOverride,
+                postLoginCommand = profile.postLoginCommand,
+                postLoginBeforeSessionManager = profile.postLoginBeforeSessionManager,
+                remoteCommand = effectiveConfig.remoteCommand,
+                requestPty = effectiveConfig.requestPty,
+            )
+            val chosen = sessionName
+                ?: profile.lastSessionName?.split("|")?.firstOrNull()?.takeIf { it.isNotBlank() }
+                ?: profile.label.takeIf { sessionMgr != sh.haven.core.ssh.SessionManager.NONE }
+            if (chosen != null && sessionMgr != sh.haven.core.ssh.SessionManager.NONE) {
+                sshSessionManager.setChosenSessionName(sessionId, chosen)
+            }
+            sshSessionManager.updateStatus(sessionId, SshSessionManager.SessionState.Status.CONNECTED)
+            val outcome = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+                sshSessionManager.openShellAndAwaitReady(sessionId)
+            }
+            return when (outcome) {
+                is sh.haven.core.ssh.ShellOutcome.Ready -> {
+                    runCatching { connectionRepository.markConnected(profile.id) }
+                    HeadlessSessionOutcome(sessionId = sessionId, reused = false)
+                }
+                is sh.haven.core.ssh.ShellOutcome.ShellClosed -> {
+                    sshSessionManager.removeSession(sessionId)
+                    runCatching { client.disconnect() }
+                    throw McpError(
+                        -32603,
+                        "Remote shell closed immediately (exit ${outcome.exitStatus}) on '${profile.label}'",
+                    )
+                }
+                is sh.haven.core.ssh.ShellOutcome.Failed -> {
+                    sshSessionManager.removeSession(sessionId)
+                    runCatching { client.disconnect() }
+                    throw McpError(
+                        -32603,
+                        "Failed to open remote shell on '${profile.label}': ${outcome.reason}",
+                    )
+                }
+            }
+        } catch (e: McpError) {
+            throw e
+        } catch (e: Exception) {
+            sshSessionManager.removeSession(sessionId)
+            runCatching { client.disconnect() }
+            throw McpError(-32603, "Failed to start SSH session for '${profile.label}': ${e.message ?: e.javaClass.simpleName}")
+        }
+    }
+
+    private suspend fun resolveHeadlessSessionManager(profile: ConnectionProfile): sh.haven.core.ssh.SessionManager {
+        val override = profile.sessionManager
+        if (!override.isNullOrBlank()) {
+            try {
+                return sh.haven.core.ssh.SessionManager.valueOf(override)
+            } catch (_: IllegalArgumentException) {}
+        }
+        val pref = preferencesRepository?.sessionManager?.firstOrNull()
+            ?: return sh.haven.core.ssh.SessionManager.NONE
+        return runCatching { sh.haven.core.ssh.SessionManager.valueOf(pref.name) }
+            .getOrDefault(sh.haven.core.ssh.SessionManager.NONE)
+    }
 
     /**
      * Run [command] on [profileId], bounded by [timeoutMs] (a timeout

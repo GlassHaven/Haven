@@ -391,7 +391,7 @@ internal class ConnectionsToolProvider(
         ) { args -> deleteConnection(args) },
 
         "connect_profile" to ToolHandler(
-            description = "Initiate a connection for a saved profile via the same code path a UI tap uses (route-through, stored password, key auth all apply). Posts an AgentUiCommand.ConnectProfile that ConnectionsViewModel observes — the actual connect happens asynchronously. Use list_sessions afterwards to confirm the session reached CONNECTED. If the profile needs a password that isn't stored and isn't a key, the UI password prompt will surface to the user. For an SSH profile that uses a session manager (tmux/zellij/screen), pass sessionName to attach or create a named session non-interactively; without it, a connect to a profile that has existing sessions surfaces the interactive picker — poll get_pending_session_picker and resolve it with answer_session_picker (no longer stalls unanswerable).",
+            description = "Initiate a connection for a saved profile via the same code path a UI tap uses (route-through, stored password, key auth all apply). When Haven's UI activity is alive, posts an AgentUiCommand.ConnectProfile that ConnectionsViewModel observes asynchronously — use list_sessions afterwards to confirm CONNECTED. When Haven's UI task is gone (for example when 'Hide from recent apps' dismissed MainActivity, #1015), falls back to a process-scoped headless SSH terminal connect for stored-credential SSH profiles (returning sessionId + headless:true immediately) or fails fast with a structured `no_ui_consumer` error if the profile requires UI interaction. For an SSH profile that uses a session manager (tmux/zellij/screen), pass sessionName to attach or create a named session non-interactively; without it on the UI path, a connect to a profile that has existing sessions surfaces the interactive picker — poll get_pending_session_picker and resolve it with answer_session_picker.",
             inputSchema = objectSchema {
                 string("profileId", "Profile id from list_connections.", required = true)
                 string("sessionName", "Optional. SSH session-manager (tmux/zellij/screen) session to attach or create — attaches if it already exists, creates it otherwise. Skips the interactive session picker. Ignored for transports/profiles without a session manager.")
@@ -1789,6 +1789,33 @@ internal class ConnectionsToolProvider(
         val sessionName = args.optString("sessionName").ifBlank { null }
         val profile = connectionRepository.getById(profileId)
             ?: throw IllegalArgumentException("profile $profileId not found")
+        if (!agentUiCommandBus.hasSubscribers) {
+            val exec = headlessSshExec
+                ?: throw McpError(
+                    -32001,
+                    "no_ui_consumer: Haven's UI activity is not running (for example when 'Hide from recent apps' " +
+                        "dismissed the task), so UI-dispatched connect_profile has no consumer. " +
+                        "Open Haven or disable 'Hide from recent apps' in Settings -> Security.",
+                )
+            val outcome = exec.connectTerminalSession(profileId, sessionName)
+            return JSONObject().apply {
+                put("profileId", profileId)
+                put("label", profile.label)
+                put("sessionId", outcome.sessionId)
+                put("dispatched", true)
+                put("connected", true)
+                put("reused", outcome.reused)
+                put("headless", true)
+                put(
+                    "note",
+                    if (outcome.reused) {
+                        "Reused existing CONNECTED SSH session while Haven's UI was closed."
+                    } else {
+                        "Connected SSH terminal session headlessly while Haven's UI was closed."
+                    },
+                )
+            }
+        }
         agentUiCommandBus.emit(
             sh.haven.core.data.agent.AgentUiCommand.ConnectProfile(profileId, sessionName)
         )

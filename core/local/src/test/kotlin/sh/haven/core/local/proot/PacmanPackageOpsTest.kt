@@ -268,4 +268,63 @@ class PacmanPackageOpsTest {
         val hookCmd = DistroCatalog.ARCH_LINUX.postExtractHooks.first { it.id == "pacman -Syu" }.command
         assertTrue("Expected stdbuf -oL init in ARCH_LINUX hook, got: $hookCmd", hookCmd.contains("stdbuf -oL"))
     }
+
+    @Test
+    fun `ENSURE_KEYRING inserts DisableSandbox when only DisableSandboxFilesystem is set (#840)`() {
+        val tmpDir = java.nio.file.Files.createTempDirectory("pacman-sandbox-conf").toFile()
+        try {
+            val pacmanConf = java.io.File(tmpDir, "pacman.conf")
+            val gnupgDir = java.io.File(tmpDir, "gnupg").apply { mkdirs() }
+            java.io.File(gnupgDir, ".haven-keyring-ready").writeText("")
+
+            fun runEnsureKeyring(confText: String): String {
+                pacmanConf.writeText(confText)
+                val script = Pacman.ENSURE_KEYRING
+                    .replace("/etc/pacman.conf", pacmanConf.absolutePath)
+                    .replace("/etc/pacman.d/gnupg", gnupgDir.absolutePath)
+                assertEquals("sh -n must accept ENSURE_KEYRING", 0, ProcessBuilder("sh", "-n", "-c", script).start().waitFor())
+                assertEquals(0, ProcessBuilder("sh", "-c", script).start().waitFor())
+                return pacmanConf.readText()
+            }
+
+            // 1. Only DisableSandboxFilesystem uncommented (#DisableSandboxSyscalls still commented):
+            // libalpm's _alpm_use_sandbox() still returns true unless DisableSandbox (or both) is active!
+            val partial = runEnsureKeyring(
+                """
+                [options]
+                DownloadUser = alpm
+                DisableSandboxFilesystem
+                #DisableSandboxSyscalls
+                """.trimIndent() + "\n",
+            )
+            assertTrue(
+                "DisableSandbox must be inserted when DisableSandboxSyscalls is still commented, got:\n$partial",
+                partial.lines().any { it.trim() == "DisableSandbox" },
+            )
+
+            // 2. Vanilla Arch bootstrap pacman.conf (both commented): inserts DisableSandbox once.
+            val vanilla = runEnsureKeyring(
+                """
+                [options]
+                DownloadUser = alpm
+                #DisableSandboxFilesystem
+                #DisableSandboxSyscalls
+                """.trimIndent() + "\n",
+            )
+            assertEquals(1, vanilla.lines().count { it.trim() == "DisableSandbox" })
+
+            // 3. proot-distro v4.34.2 pacman.conf (both DisableSandboxFilesystem and DisableSandboxSyscalls active): no-op.
+            val bothActive = runEnsureKeyring(
+                """
+                [options]
+                DownloadUser = alpm
+                DisableSandboxFilesystem
+                DisableSandboxSyscalls
+                """.trimIndent() + "\n",
+            )
+            assertEquals(0, bothActive.lines().count { it.trim() == "DisableSandbox" })
+        } finally {
+            tmpDir.deleteRecursively()
+        }
+    }
 }

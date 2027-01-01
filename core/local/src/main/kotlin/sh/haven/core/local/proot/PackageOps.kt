@@ -211,7 +211,9 @@ object Pacman : PackageOps {
      */
     internal const val ENSURE_KEYRING =
         "if [ -w /etc/pacman.conf ] && grep -q '^[[:space:]]*DownloadUser' /etc/pacman.conf 2>/dev/null && " +
-            "! grep -q '^[[:space:]]*DisableSandbox' /etc/pacman.conf 2>/dev/null; then " +
+            "! grep -q '^[[:space:]]*DisableSandbox[[:space:]]*$' /etc/pacman.conf 2>/dev/null && " +
+            "! (grep -q '^[[:space:]]*DisableSandboxFilesystem[[:space:]]*$' /etc/pacman.conf 2>/dev/null && " +
+            "grep -q '^[[:space:]]*DisableSandboxSyscalls[[:space:]]*$' /etc/pacman.conf 2>/dev/null); then " +
             "sed -i '/^\\[options\\]/a DisableSandbox' /etc/pacman.conf 2>/dev/null || true; " +
             "fi; " +
             "mkdir -p /etc/pacman.d/gnupg; " +

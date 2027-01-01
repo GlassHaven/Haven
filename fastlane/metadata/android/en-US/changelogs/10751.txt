@@ -1,0 +1,2 @@
+- Add a predefined Space (␣) keyboard toolbar key and ^␣ (Ctrl+Space) macro preset, fold Ctrl+Space (0x20 -> 0x00) on Space and custom {"send": " "} keys across Terminal, VNC, RDP, and Wayland, and spend one-shot Ctrl/Alt without toggling lock state (#1032, thanks stephanritscher).
+- Harden libvterm memory safety in termlib (bdb0aa657) with out-of-bounds, UTF-8 boundary, rect clipping, SGR subparameter, cursor clamping, and scroll-delta overflow fixes.

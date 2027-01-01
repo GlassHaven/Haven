@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.1.8
+
+- Add a predefined `Space` (`"space"`, `␣`) keyboard toolbar key and a `^␣` (`Ctrl+Space` / `NUL`) macro preset, fold `Ctrl` on ASCII space (`0x20` to `0x00`) across `KeyboardToolbar` and `TerminalViewModel.applyModifiers` so `Ctrl` combines with both `Space` and single-character `{"send": " "}` custom keys, spend one-shot `Ctrl`/`Alt` via `clearStickyModifiers` instead of toggling 3-state lock mode on symbol and custom keys, and map `0x00` back to `Ctrl + Space` on VNC, RDP, and Wayland toolbars (#1032, thanks stephanritscher).
+- Harden `libvterm` memory safety in `termlib` (`bdb0aa657`): backport upstream out-of-bounds, UTF-8 boundary, screen damage and rect clipping, SGR 38/48/4 subparameter bounds, `MOUSE_UTF8` buffer sizing, `DECRC` and 1-column double-width cursor clamping, and scroll-delta overflow guards, with `LibvtermBoundsTest` and host AddressSanitizer regression coverage.
+
 ## v6.1.7
 
 - Fix external TV playback showing a black screen with subtitles only when the TV is already connected before opening a video: suppress the local phone `PlayerView` from the very first composition frame whenever an external `Presentation` display is targeted (`shouldProjectVideoToExternal`) so it cannot mount for one frame and steal `ExoPlayer`'s single video `Surface`, and re-assert the TV `SurfaceView` on `VideoExternalPresentation` (#961, thanks pixel4696).

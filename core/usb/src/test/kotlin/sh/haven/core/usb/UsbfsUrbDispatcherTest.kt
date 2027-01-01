@@ -9,6 +9,7 @@ import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.LinkedBlockingQueue
@@ -22,7 +23,10 @@ class UsbfsUrbDispatcherTest {
      * `USBDEVFS_REAPURBNDELAY`, `USBDEVFS_DISCARDURB`) operating on the real JNA
      * `Memory` `struct usbdevfs_urb` buffers allocated by [UsbfsUrbDispatcher].
      */
-    private class FakeKernelUsbfs(private val pointerSize: Int = Native.POINTER_SIZE) {
+    private class FakeKernelUsbfs(
+        private val pointerSize: Int = Native.POINTER_SIZE,
+        private val postSubmitDelayMs: Long = 0L,
+    ) {
         private val is64 = pointerSize >= 8
         val submitReq = if (is64) 0x8038550aL else 0x802c550aL
         val reapNDelayReq = if (is64) 0x4008550dL else 0x4004550dL
@@ -92,6 +96,9 @@ class UsbfsUrbDispatcherTest {
                     submitCount.incrementAndGet()
                     submittedByEp[ep] = urb
                     epSubmittedLatches.getOrPut(ep) { CountDownLatch(1) }.countDown()
+                    if (ep == 0x81 && postSubmitDelayMs > 0L) {
+                        Thread.sleep(postSubmitDelayMs)
+                    }
                     0
                 }
                 discardReq -> {
@@ -126,7 +133,7 @@ class UsbfsUrbDispatcherTest {
 
     @Test
     fun `delivers 6-byte short packet in a single continuous URB and multiplexes standing interrupt IN (#854)`() {
-        val kernel = FakeKernelUsbfs()
+        val kernel = FakeKernelUsbfs(postSubmitDelayMs = 25L)
         val dispatcher = UsbfsUrbDispatcher(
             fd = 42,
             ioctlFn = kernel.ioctl,
@@ -137,14 +144,14 @@ class UsbfsUrbDispatcherTest {
         try {
             // Standing interrupt-IN on 0x81 stays continuously pending while bulk-IN on 0x82
             // completes a 6-byte short packet ("5120\r\n" libiio PRINT length line) inside a 1024-byte URB.
-            var cancelStanding: (() -> Unit)? = null
+            val cancelStanding = CompletableFuture<() -> Unit>()
             var standingResult: ByteArray? = byteArrayOf(1)
             val standingThread = Thread {
                 standingResult = dispatcher.submitIn(
                     endpointAddress = 0x81,
                     endpointType = UsbConstants.USB_ENDPOINT_XFER_INT,
                     length = 64,
-                    onCancelReady = { cancelStanding = it },
+                    onCancelReady = { cancelStanding.complete(it) },
                 )
             }.apply { start() }
 
@@ -171,7 +178,7 @@ class UsbfsUrbDispatcherTest {
             assertEquals("no slice re-polling should happen", 2, kernel.submitCount.get())
 
             // Now UNLINK the standing interrupt-IN URB -> DISCARDURB cancels it cleanly and returns null.
-            cancelStanding!!.invoke()
+            cancelStanding.get(1, TimeUnit.SECONDS).invoke()
             standingThread.join(1000)
             assertNull(standingResult)
             assertEquals(1, kernel.discardCount.get())

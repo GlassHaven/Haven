@@ -2603,4 +2603,100 @@ class ConnectionsViewModelSessionTest {
             assertEquals("connect[$idx] ServerAliveInterval", "10", cfg.sshOptions["ServerAliveInterval"])
         }
     }
+
+    @Test
+    fun `connectEternalTerminal with jumpProfileId forwards ET port via jump host and logs Phase 2 transport errors`() = runTest {
+        val jumpClient = mockk<sh.haven.core.ssh.SshConnection>(relaxed = true) {
+            every { setPortForwardingL("127.0.0.1", 0, "10.99.0.15", 2022) } returns 45123
+        }
+        val jumpSession = SshSessionManager.SessionState(
+            sessionId = "jump-sess-1",
+            profileId = "jump-prof",
+            label = "Bastion",
+            status = SshSessionManager.SessionState.Status.CONNECTED,
+            client = jumpClient,
+        )
+        every { sshSessionManager.getSessionsForProfile("jump-prof") } returns listOf(jumpSession)
+        every { sshSessionManager.sessions } returns MutableStateFlow(mapOf("jump-sess-1" to jumpSession))
+        val mockLease = mockk<SshSessionManager.TunnelLease>(relaxed = true)
+        every {
+            sshSessionManager.acquireTunnelLease("jump-sess-1", "et-behind-jump", 45123, any())
+        } returns mockLease
+
+        val targetBootstrapClient = mockk<sh.haven.core.ssh.SshConnection>(relaxed = true) {
+            coEvery {
+                connect(any(), any(), any(), any(), any(), any(), any(), any(), any())
+            } returns null
+            coEvery { execCommand(match { it.contains("etterminal") }, any()) } returns
+                sh.haven.core.ssh.ExecResult(
+                    exitStatus = 0,
+                    stdout = "IDPASSKEY:XXX1234567890abc/0123456789abcdef0123456789abcdef\n",
+                    stderr = "",
+                )
+        }
+        viewModel.clientFactory = { targetBootstrapClient }
+
+        val hostSlot = slot<String>()
+        val portSlot = slot<Int>()
+        val leaseSlot = slot<java.io.Closeable>()
+        val errorCbSlot = slot<(String, String?) -> Unit>()
+        val connectDone = java.util.concurrent.CountDownLatch(1)
+        every { etSessionManager.registerSession("et-behind-jump", "Internal ET") } returns "et-sess-99"
+        every {
+            etSessionManager.connectSession(
+                sessionId = "et-sess-99",
+                serverHost = capture(hostSlot),
+                etPort = capture(portSlot),
+                clientId = "XXX1234567890abc",
+                passkey = "0123456789abcdef0123456789abcdef",
+                sshClient = targetBootstrapClient,
+                verboseBuffer = any(),
+                socketDialer = null,
+                tunnelLease = capture(leaseSlot),
+                onTransportError = capture(errorCbSlot),
+            )
+        } answers { connectDone.countDown() }
+
+        val profile = ConnectionProfile(
+            id = "et-behind-jump",
+            label = "Internal ET",
+            host = "10.99.0.15",
+            port = 22,
+            etPort = 2022,
+            username = "dev",
+            connectionType = "SSH",
+            useEternalTerminal = true,
+            jumpProfileId = "jump-prof",
+            authMethods = "PASSWORD",
+            sshPassword = "secret",
+        )
+
+        viewModel.connectEternalTerminal(profile, password = "secret", keyOnly = false)
+        val deadline = System.currentTimeMillis() + 5_000
+        while (connectDone.count > 0 && System.currentTimeMillis() < deadline) {
+            testDispatcher.scheduler.advanceUntilIdle()
+            Thread.sleep(10)
+        }
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        assertTrue("Expected etSessionManager.connectSession to be called", connectDone.count == 0L)
+        assertEquals("127.0.0.1", hostSlot.captured)
+        assertEquals(45123, portSlot.captured)
+        verify { jumpClient.setPortForwardingL("127.0.0.1", 0, "10.99.0.15", 2022) }
+        leaseSlot.captured.close()
+        verify { mockLease.close() }
+
+        // Simulate Phase-2 EtTransport failure and verify it logs ConnectionLog.Status.FAILED
+        errorCbSlot.captured.invoke("Connection refused (port 2022)", "+5ms [EtTransport] ERROR")
+        testDispatcher.scheduler.advanceUntilIdle()
+
+        coVerify {
+            connectionLogRepository.logEvent(
+                "et-behind-jump",
+                sh.haven.core.data.db.entities.ConnectionLog.Status.FAILED,
+                details = match { it.contains("10.99.0.15:2022") && it.contains("Connection refused") },
+                verboseLog = "+5ms [EtTransport] ERROR",
+            )
+        }
+    }
 }

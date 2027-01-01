@@ -5396,7 +5396,11 @@ class ConnectionsViewModel @Inject constructor(
         // Jump host takes priority, then SOCKS/HTTP proxy
         val jumpProfileId = profile.jumpProfileId
         val proxy = if (jumpProfileId != null) {
-            val (jid, _) = connectJumpHost(jumpProfileId, password)
+            val (jid, _) = connectJumpHost(
+                jumpProfileId,
+                password,
+                tunnelOwnerProfileId = if (profile.useEternalTerminal) profile.id else null,
+            )
             sshSessionManager.createProxyJump(jid)
         } else {
             tunnelResolver.havenProxy(profile)
@@ -5552,6 +5556,9 @@ class ConnectionsViewModel @Inject constructor(
                 etSessionManager.updateStatus(sessionId, EtSessionManager.SessionState.Status.ERROR)
                 etSessionManager.removeSession(sessionId)
                 if (!etSessionManager.isProfileConnected(profile.id)) {
+                    if (profile.jumpProfileId != null) {
+                        runCatching { sshSessionManager.teardownTunnelDependent(profile.id) }
+                    }
                     runCatching { tunnelResolver.release(profile.id) }
                 }
                 val msg = e.message ?: ""
@@ -5893,6 +5900,9 @@ class ConnectionsViewModel @Inject constructor(
                     _error.value = e.message ?: "Eternal Terminal connection failed"
                     etSessionManager.removeSession(sessionId)
                     if (!etSessionManager.isProfileConnected(profile.id)) {
+                        if (profile.jumpProfileId != null) {
+                            runCatching { sshSessionManager.teardownTunnelDependent(profile.id) }
+                        }
                         runCatching { tunnelResolver.release(profile.id) }
                     }
                 } finally {
@@ -6702,17 +6712,78 @@ class ConnectionsViewModel @Inject constructor(
         }
 
         val etTransportLogBuffer = if (verboseLogger != null) java.util.concurrent.ConcurrentLinkedQueue<String>() else null
-        val socketDialer = tunnelResolver.socketDialer(profile)
+        val jumpId = profile.jumpProfileId
+        val targetHost: String
+        val targetPort: Int
+        val socketDialer: ((String, Int, Int) -> java.net.Socket)?
+        val tunnelLease: java.io.Closeable?
+        if (jumpId != null) {
+            val (jumpSessionId, _) = connectJumpHost(jumpId, "", tunnelOwnerProfileId = profile.id)
+            val jumpClient = sshSessionManager.sessions.value[jumpSessionId]?.client
+                ?: sshSessionManager.getSession(jumpSessionId)?.client
+                ?: throw IllegalStateException("Jump host SSH session not connected")
+            val forwardedPort = withContext(Dispatchers.IO) {
+                try {
+                    jumpClient.setPortForwardingL("127.0.0.1", 0, profile.host, etPort)
+                } catch (e: Exception) {
+                    runCatching { client.disconnect() }
+                    throw e
+                }
+            }
+            targetHost = "127.0.0.1"
+            targetPort = forwardedPort
+            socketDialer = null
+            val sshLease = sshSessionManager.acquireTunnelLease(
+                sessionId = jumpSessionId,
+                dependentProfileId = profile.id,
+                localForwardPort = forwardedPort,
+            ) {
+                viewModelScope.launch { etSessionManager.removeSession(sessionId) }
+            }
+            tunnelLease = java.io.Closeable { sshLease.close() }
+            Log.d(TAG, "ET jump forward: 127.0.0.1:$forwardedPort -> ${LogRedact.host(profile.host, etPort)} via $jumpSessionId")
+        } else {
+            targetHost = profile.host
+            targetPort = etPort
+            socketDialer = tunnelResolver.socketDialer(profile)
+            tunnelLease = null
+        }
+
+        val onPhase2Error: (String, String?) -> Unit = { errMsg, transportLog ->
+            viewModelScope.launch {
+                val detail = "ET transport (${profile.host}:$etPort): $errMsg"
+                connectionLogRepository.logEvent(
+                    profile.id,
+                    ConnectionLog.Status.FAILED,
+                    details = detail,
+                    verboseLog = transportLog,
+                )
+                if (!silent) {
+                    userMessageBus.emit(
+                        sh.haven.core.data.message.UserMessage(
+                            "${profile.label}: Eternal Terminal transport failed ($errMsg)",
+                            sh.haven.core.data.message.UserMessage.Severity.ERROR,
+                        )
+                    )
+                }
+                if (!etSessionManager.isProfileConnected(profile.id)) {
+                    runCatching { tunnelResolver.release(profile.id) }
+                }
+            }
+        }
+
         withContext(Dispatchers.IO) {
             etSessionManager.connectSession(
                 sessionId = sessionId,
-                serverHost = serverHost,
-                etPort = etPort,
+                serverHost = targetHost,
+                etPort = targetPort,
                 clientId = etClientId,
                 passkey = etPasskey,
                 sshClient = client,
                 verboseBuffer = etTransportLogBuffer,
                 socketDialer = socketDialer,
+                tunnelLease = tunnelLease,
+                onTransportError = onPhase2Error,
             )
         }
 
@@ -8176,6 +8247,9 @@ class ConnectionsViewModel @Inject constructor(
             etSessionManager.updateStatus(sessionId, EtSessionManager.SessionState.Status.ERROR)
             etSessionManager.removeSession(sessionId)
             if (!etSessionManager.isProfileConnected(profile.id)) {
+                if (profile.jumpProfileId != null) {
+                    runCatching { sshSessionManager.teardownTunnelDependent(profile.id) }
+                }
                 runCatching { tunnelResolver.release(profile.id) }
             }
             throw e

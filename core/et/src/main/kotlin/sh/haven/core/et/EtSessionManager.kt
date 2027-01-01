@@ -45,6 +45,12 @@ class EtSessionManager @Inject constructor(
         val verboseBuffer: ConcurrentLinkedQueue<String>? = null,
         /** Optional tunnel/proxy dialer so ET port 2022 routes through the profile's tunnel (#952). */
         val socketDialer: ((String, Int, Int) -> java.net.Socket)? = null,
+        /** Optional SSH jump-host port-forward lease closed when the ET session ends (#1016). */
+        val tunnelLease: Closeable? = null,
+        /** Last transport error message when [status] transitions to [Status.ERROR] (#1016). */
+        val lastError: String? = null,
+        /** Optional listener notified with `(errorMessage, transportLog)` when Phase-2 transport fails (#1016). */
+        val onTransportError: ((String, String?) -> Unit)? = null,
     ) {
         enum class Status { CONNECTING, CONNECTED, DISCONNECTED, ERROR }
     }
@@ -92,11 +98,13 @@ class EtSessionManager @Inject constructor(
         sshClient: Closeable? = null,
         verboseBuffer: ConcurrentLinkedQueue<String>? = null,
         socketDialer: ((String, Int, Int) -> java.net.Socket)? = null,
+        tunnelLease: Closeable? = null,
+        onTransportError: ((String, String?) -> Unit)? = null,
     ) {
         _sessions.value[sessionId]
             ?: throw IllegalStateException("Session $sessionId not found")
 
-        Log.d(TAG, "Connecting ET session: $serverHost:$etPort clientId=${clientId.take(6)}... (ssh kept alive: ${sshClient != null}, tunneled: ${socketDialer != null})")
+        Log.d(TAG, "Connecting ET session: $serverHost:$etPort clientId=${clientId.take(6)}... (ssh kept alive: ${sshClient != null}, tunneled: ${socketDialer != null || tunnelLease != null})")
 
         _sessions.update { map ->
             val existing = map[sessionId] ?: return@update map
@@ -109,6 +117,9 @@ class EtSessionManager @Inject constructor(
                 sshClient = sshClient,
                 verboseBuffer = verboseBuffer,
                 socketDialer = socketDialer,
+                tunnelLease = tunnelLease,
+                lastError = null,
+                onTransportError = onTransportError,
             ))
         }
     }
@@ -137,6 +148,7 @@ class EtSessionManager @Inject constructor(
         if (session.etSession != null) return null
         if (session.serverHost.isEmpty()) return null
 
+        val errorReported = java.util.concurrent.atomic.AtomicBoolean(false)
         val etSession = EtSession(
             sessionId = sessionId,
             profileId = session.profileId,
@@ -162,16 +174,48 @@ class EtSessionManager @Inject constructor(
                 Log.d(TAG, "ET session $sessionId disconnected (clean=$cleanExit) — TCP drop terminal; user must reconnect manually")
                 if (cleanExit) {
                     removeSession(sessionId)
-                } else {
+                } else if (!errorReported.get()) {
+                    val current = _sessions.value[sessionId]
                     updateStatus(sessionId, SessionState.Status.DISCONNECTED)
                     ioExecutor.execute {
-                        runCatching { session.sshClient?.close() }
-                        runCatching { session.etSession?.close() }
+                        runCatching { (current?.tunnelLease ?: session.tunnelLease)?.close() }
+                        runCatching { (current?.sshClient ?: session.sshClient)?.close() }
+                        runCatching { (current?.etSession ?: session.etSession)?.close() }
                     }
                 }
             },
             verboseBuffer = session.verboseBuffer,
             socketDialer = session.socketDialer,
+            onTransportError = { err ->
+                if (errorReported.compareAndSet(false, true)) {
+                    val msg = err.message ?: err.javaClass.simpleName
+                    Log.e(TAG, "ET session $sessionId transport error: $msg", err)
+                    val current = _sessions.value[sessionId]
+                    val transportLog = (current?.etSession ?: session.etSession)?.drainTransportLog()
+                        ?: session.verboseBuffer?.let { buf ->
+                            buildString {
+                                while (true) {
+                                    val line = buf.poll() ?: break
+                                    appendLine(line)
+                                }
+                            }.trimEnd().ifEmpty { null }
+                        }
+                    _sessions.update { map ->
+                        val existing = map[sessionId] ?: return@update map
+                        map + (sessionId to existing.copy(
+                            status = SessionState.Status.ERROR,
+                            lastError = msg,
+                        ))
+                    }
+                    val callback = current?.onTransportError ?: session.onTransportError
+                    runCatching { callback?.invoke(msg, transportLog) }
+                    ioExecutor.execute {
+                        runCatching { (current?.tunnelLease ?: session.tunnelLease)?.close() }
+                        runCatching { (current?.sshClient ?: session.sshClient)?.close() }
+                        runCatching { (current?.etSession ?: session.etSession)?.close() }
+                    }
+                }
+            },
         )
 
         _sessions.update { map ->
@@ -220,12 +264,9 @@ class EtSessionManager @Inject constructor(
         val session = _sessions.value[sessionId] ?: return
         _sessions.update { it - sessionId }
         ioExecutor.execute {
-            try {
-                session.sshClient?.close()
-                session.etSession?.close()
-            } catch (e: Exception) {
-                Log.e(TAG, "tearDown failed for $sessionId", e)
-            }
+            runCatching { session.tunnelLease?.close() }
+            runCatching { session.sshClient?.close() }
+            runCatching { session.etSession?.close() }
         }
     }
 
@@ -243,12 +284,9 @@ class EtSessionManager @Inject constructor(
         _sessions.update { map -> map.filterValues { it.profileId != profileId } }
         ioExecutor.execute {
             toRemove.forEach { session ->
-                try {
-                    session.sshClient?.close()
-                    session.etSession?.close()
-                } catch (e: Exception) {
-                    Log.e(TAG, "tearDown failed for ${session.sessionId}", e)
-                }
+                runCatching { session.tunnelLease?.close() }
+                runCatching { session.sshClient?.close() }
+                runCatching { session.etSession?.close() }
             }
         }
     }
@@ -258,12 +296,9 @@ class EtSessionManager @Inject constructor(
         _sessions.update { emptyMap() }
         ioExecutor.execute {
             snapshot.forEach { session ->
-                try {
-                    session.sshClient?.close()
-                    session.etSession?.close()
-                } catch (e: Exception) {
-                    Log.e(TAG, "tearDown failed for ${session.sessionId}", e)
-                }
+                runCatching { session.tunnelLease?.close() }
+                runCatching { session.sshClient?.close() }
+                runCatching { session.etSession?.close() }
             }
         }
     }

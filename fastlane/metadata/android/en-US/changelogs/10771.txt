@@ -1,0 +1,3 @@
+- Add Desktop -> Manage -> OCI / Docker containers to start, stop, force-kill, delete, or view logs of containers and Compose services, run OCI image ENTRYPOINT/CMD with +2000 low-port remapping, or open a shell (#863, thanks DragonXen).
+- Add MCP list_oci_containers and manage_oci_container tools (#863).
+- Preserve pushed sockaddr_un across signal-restarted connect(2) in proot (9238136) and fix FFmpeg n8.0 out-of-tree parallel make directory race.

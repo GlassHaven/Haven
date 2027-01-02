@@ -5,6 +5,13 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.1.10
+
+- Add an `OCI / Docker containers` lifecycle section under `Desktop -> Manage`: supervise containers and Compose services created by `docker run`, `docker compose up -d`, or pulled/built OCI images across all 13 UI locales, with per-container `Start`, `Stop`, `Kill` (`/proc` descendant tracee reaping), `Delete`, a rolling stdout/stderr `Logs` viewer, one-tap `Open shell`, and one-tap `Run <image>` inheriting `.haven-oci.json` `ENTRYPOINT`, `CMD`, `WORKDIR`, `USER`, `ENV`, and `EXPOSE` port relays (remapping ports `< 1024` up by `+2000` on unrooted Android) (#863, thanks DragonXen).
+- Add MCP tools `list_oci_containers` (read-only container and Compose service inspection with optional `composeProject`, `state`, and `includeLogs` filters) and `manage_oci_container` (`run`, `start`, `stop`, `kill`, `restart`, `remove`), and update the bundled `Local Linux` User Guide (#863).
+- Preserve pushed guest-translated `sockaddr_un` stack arguments across signal-interrupted (`ERESTARTSYS`) `connect(2)` syscalls under seccomp in `proot` (`proot-termux` `9238136`, backported from `termux/proot`).
+- Pre-create out-of-tree FFmpeg `n8.0` source subdirectories before parallel `make -j` in `build-ffmpeg/build.sh` so `fftools/resources/graph.html.gz` and `graph.css.min` cannot race `$(OUTDIRS)` directory creation.
+
 ## v6.1.9
 
 - Add a guided `Edition & install source` switcher under `Settings -> About` (`EditionSwitchDialog`): switches in place (`pm install -r`) between `Full`, `Storage`, and `Terminal` editions on the same signing key without losing data, guides cross-key migrations between F-Droid and GitHub Releases / Obtainium (`obtainium://add/...`) with non-exportable hardware SSH key and local container/VM warnings plus one-tap encrypted backup export, and exposes `channel`, `flavour`, and `primaryAbi` in MCP `get_app_info` (#834, thanks ich0x).

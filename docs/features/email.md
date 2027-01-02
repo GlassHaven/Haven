@@ -5,22 +5,22 @@ title: Email & Mail Rules
 
 # Email & Mail Rules
 
-An in-app mail client — read and send without leaving Haven — plus inbound
-automation that runs against new mail.
+Read, compose, and automate email over standard IMAP and SMTP without leaving Haven.
 
-## Email
+## Mail accounts and attachments
 
-Built behind a `MailClient` abstraction (`Map<MailEngine, MailClient>`), backed by a standard **IMAP/SMTP** engine for reading and sending mail across any standard mailbox.
+Add one or more **Email** profiles on the **Connections** tab for any mailbox supporting standard IMAP + SMTP username and password authentication (including Fastmail, self-hosted Dovecot/Postfix servers, Gmail, iCloud, Yahoo, and Outlook accounts configured with an app-specific password). OAuth-only corporate or Workspace tenants without IMAP password support are not supported.
 
-A folder and message list, a reader, and **compose / reply / forward** over IMAP/SMTP. **Multi-account** — a From-row account picker, with the message list and reader showing the active account. **Attachments** — save an attachment to, or attach a file from, any filesystem Haven already browses (local, SFTP, SMB, rclone) plus the Android document picker (SAF).
+- **Multi-account view:** Switch between saved mailboxes from the account picker, browse folders, search messages, and compose, reply, or forward.
+- **Cross-filesystem attachments:** Save incoming attachments straight to any open Haven storage backend (local folders, Android SAF picker, SFTP, SMB, or rclone cloud remotes), or attach outgoing files directly from any of them.
 
-**Supported providers.** Works with any mailbox reachable over standard IMAP + SMTP with a username and password — Gmail, Outlook / Microsoft 365, Fastmail, Yahoo, iCloud, and self-hosted servers (Dovecot, etc.). Providers that require an app-specific password when 2-factor is on (e.g. Gmail, Yahoo, iCloud) work once you generate one. Authentication is username/password only — there is no OAuth / SSO sign-in flow yet, so mailboxes that *only* allow OAuth (some corporate/Google-Workspace tenants) aren't reachable.
+## Mail Rules (inbound automation)
 
-## Mail Rules — inbound automation
+Open the overflow menu on the Mail screen to manage **Mail Rules** that evaluate newly arrived messages:
 
-Rules that run against new mail. Each rule combines **match conditions** (from / to / subject / unread / has-attachment / body / header, with contains / equals / regex / glob) under ALL or ANY, with an ordered list of **actions** — mark read/unread, set/clear flag, move to folder, delete, notify, plus advanced actions an agent can author (run a command, save attachments, send to the agent, invoke an MCP tool). A **master switch** keeps automation inert until you enable it; a **firing history** logs what ran; and **destructive actions matched while Haven is backgrounded are held in a pending-approval queue** — approve to run them on the message, or reject to discard. Rules are authorable over MCP and managed in-app from the Mail screen's overflow menu; the in-app editor builds the human-friendly subset and opens agent-authored advanced rules read-only so it can't corrupt them.
-
-Mail is also exposed to the agent: `list_mail_folders`, `list_mail_messages`, `read_mail_message`, and `send_mail`, plus the Mail Rules tools (`create_mail_rule`, `list_mail_rules`, `delete_mail_rule`).
+- **Conditions:** Match `ALL` or `ANY` rules across `From`, `To`, `Subject`, `Body`, arbitrary headers, unread status, or attachment presence using substring, exact, glob, or regular-expression patterns.
+- **Actions:** Mark read/unread, flag/unflag, move to folder, delete, or post an Android notification. Paired [MCP agents](../mcp-tools.md) can also author advanced rules (`create_mail_rule`) that save attachments, execute a server command, or trigger an MCP tool; the in-app editor displays agent-authored advanced rules read-only so manual edits cannot corrupt them.
+- **Master switch & background approval queue:** Mail Rules stay inactive until you turn on the master automation toggle, record a firing log of matched messages, and hold destructive actions matched while Haven is in the background inside a **pending-approval queue** so you can explicitly approve or reject them.
 
 ---
 

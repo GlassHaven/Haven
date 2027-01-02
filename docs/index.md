@@ -40,24 +40,34 @@ title: Haven
   Left: Haven Chat driving a self-hosted 30B model and ComfyUI MCP server over SSH, rendering the generated poster inline. Right: terminal transparency over a live device wallpaper (<a href="https://magicfluids.com/">MagicFluids</a>).
 </p>
 
-## Download
+## Download and editions
+
+Haven requires Android 8.0 (API 26) or newer and is published on two signing tracks:
 
 <table>
-<thead><tr><th>Channel</th><th>Notes</th></tr></thead>
+<thead><tr><th>Source</th><th>What it ships</th></tr></thead>
 <tbody>
-<tr><td><a href="https://f-droid.org/en/packages/sh.haven.app"><b>F-Droid</b></a></td><td>Built from source, auto-updated, recommended for most users.</td></tr>
-<tr><td><a href="https://github.com/GlassHaven/Haven/releases/latest"><b>GitHub Releases</b></a></td><td>Signed APKs (arm64, armv7 &amp; x86_64), released first, same features as F-Droid.</td></tr>
+<tr><td><a href="https://f-droid.org/en/packages/sh.haven.app"><b>F-Droid</b></a></td><td>Built from source by F-Droid and signed with F-Droid's key. Ships the <b>Full</b> edition.</td></tr>
+<tr><td><a href="https://github.com/GlassHaven/Haven/releases/latest"><b>GitHub Releases</b></a></td><td>Signed with Haven's release key (also used by Obtainium and ObtainX). Ships <b>Full</b>, <b>Storage</b>, and <b>Terminal</b> editions for arm64, armv7, and x86_64.</td></tr>
 </tbody>
 </table>
 
-Same features either way. Minimum Android 8.0 (API 26).
+### Choosing an edition
 
-**Pick one channel and stay on it.** GitHub Releases and F-Droid are signed with
-**different keys** (GitHub uses Haven's own release key; F-Droid signs with its
-per-app key), so Android treats them as separate apps — you can't update in place
-from one to the other. Switching channels needs an uninstall + reinstall, which
-clears app data, so back up first via **Settings → Backup**. Obtainium and direct
-sideloads track the GitHub Releases key.
+GitHub Releases provides three APK editions sharing the `sh.haven.app` package ID:
+
+| Edition | Included features |
+| --- | --- |
+| **Full** | Everything: SSH/Mosh/ET/serial terminal, SFTP/SMB, rclone cloud remotes, PRoot Linux, Wayland/VNC/RDP/SPICE/GLKVM desktops, QEMU and UML virtual machines, FFmpeg media conversion, and on-device RapidOCR. |
+| **Storage** | Terminal, tunnels, keys, SFTP/SMB, rclone cloud remotes, and PRoot Linux shells. Excludes remote/local desktop viewers, virtual machines, FFmpeg, and RapidOCR. |
+| **Terminal** | Smallest download (~40 MB on arm64): SSH/Mosh/ET/Telnet/serial terminal, tunnels, keys, SFTP/SMB, and PRoot Linux shells. Excludes rclone, desktops, virtual machines, FFmpeg, and RapidOCR. |
+
+### Switching editions or install sources
+
+To move between `Full`, `Storage`, and `Terminal`, or between F-Droid and GitHub Releases, open **Settings -> About -> Edition & install source**:
+
+- **Between GitHub Releases editions (same signing key):** Haven downloads the target APK for your device ABI and installs it in place, keeping your connections, SSH keys, and local Linux containers intact.
+- **Between F-Droid and GitHub Releases (different signing keys):** Android requires an uninstall before changing signing keys. The dialog warns if you have non-exportable hardware-backed SSH keys or local Linux containers, walks through exporting an encrypted backup first, and provides one-tap links for Obtainium/ObtainX (`obtainium://`) or F-Droid clients before you uninstall and restore under **Settings -> Backup**.
 
 ## Screenshots
 
@@ -70,81 +80,67 @@ sideloads track the GitHub Releases key.
   <img src="https://raw.githubusercontent.com/GlassHaven/Haven/main/fastlane/metadata/android/en-US/images/phoneScreenshots/7_keys.png" width="160" alt="Keys" />
 </p>
 
-## At a glance
+## What Haven includes
 
-- **[Terminal](features/terminal.md)** — Mosh / Eternal Terminal / SSH, USB / Bluetooth / BLE serial consoles with a serial↔TCP bridge, tmux session restore, configurable keyboard toolbar, OSC 7/8/9/52/133/777 integration.
-- **[Desktops](features/desktops.md)** — VNC (RFB 3.8 / VeNCrypt), RDP (IronRDP + EGFX), SPICE (QEMU/KVM, GLZ/QUIC), GLKVM / PiKVM out-of-band HDMI+HID, a GPU-accelerated native Wayland compositor, and a multi-distro local-desktop manager.
-- **[Files & cloud](features/files-and-cloud.md)** — SFTP/SCP, SMB, 60+ cloud providers (rclone), cross-filesystem copy/move; plus FFmpeg transcode, HLS, and DLNA.
-- **[Connections](features/connections.md)** — port forwarding (-L/-R/-D/-J), SOCKS/HTTP/Tor proxies, per-app WireGuard & Tailscale tunnels, port knocking + fwknop SPA, SSH keys & FIDO2.
-- **[Email](features/email.md)** — IMAP/SMTP, compose/reply/forward, multi-account, Mail Rules automation.
-- **[AI chat](features/chat.md)** — OpenAI-compatible, Ollama, Anthropic, and Gemini endpoints over SSH or userspace tunnels, with system prompts, reasoning-effort controls, collapsible live thinking, encrypted per-profile memory vaults, on-device and external MCP tool execution with inline image rendering, vision attachments, and opt-in encrypted transcripts.
-- **[Local Linux](features/local-linux.md)** — Alpine / Debian / Ubuntu / Arch / Void via PRoot, side-by-side, no root required.
-- **[Linux Guest (UML)](features/uml-guest.md)** — a whole Linux kernel (user-mode Linux) booted as an app process on any arm64 device, no root: Alpine with `apk`, its own ext4 disk and network stack, for when PRoot's syscall emulation isn't enough.
-- **[USB card rescue console](features/usb-recovery-live.md)** — a failing SD card's raw device reaches a Linux guest in seconds, ready for `ddrescue`.
-- **[USB forwarding](features/usb.md)** — broker a USB device to the agent, the Linux guest, or a remote host over USB/IP.
-- **[Reticulum](features/reticulum.md)** — rnsh shell, file transfer, and `-L`/`-D` forwarding over mesh. The one transport that keeps working with no internet at all.
-- **[Agent transport (MCP)](mcp-tools.md)** — ~230 consent-gated tools, including on-device RapidOCR + 2D k-d tree spatial indexing for remote desktops and tools to drive Haven's own UI.
-- **[Security](features/security.md)** — biometric lock, no telemetry, encrypted backup/restore (AES-256-GCM).
+- [Terminal](features/terminal.md): SSH, Mosh, Eternal Terminal, Telnet, and USB/Bluetooth/BLE serial consoles with `tmux` session restore, customizable keyboard toolbars, and custom 16-color palettes.
+- [Desktops](features/desktops.md): VNC, RDP (IronRDP + EGFX), SPICE, and GLKVM/PiKVM viewers, a native GPU-accelerated Wayland compositor, local PRoot Linux desktops, and QEMU System VMs.
+- [Files & cloud storage](features/files-and-cloud.md): SFTP/SCP, SMB, and 60+ rclone cloud providers with cross-backend copy/paste, archive extraction, Markdown preview, Media3 playback with TV projection, and FFmpeg conversion.
+- [Connections & networking](features/connections.md): SSH keys (including FIDO2, Android Keystore hardware keys, `ML-DSA-44 + Ed25519`, and `step-ca` certificates), TOTP and `age` identities, port forwarding, per-app WireGuard/Tailscale/NetBird/OpenVPN/AnyConnect/Yggdrasil/`stunnel` tunnels, port knocking, and `fwknop` SPA.
+- [Email & Mail Rules](features/email.md): multi-account IMAP/SMTP client with cross-filesystem attachments and rule-based inbound automation.
+- [AI chat](features/chat.md): OpenAI-compatible, Ollama, Anthropic, and Gemini chat over direct, SSH-forwarded, or tunneled routes, with live thinking blocks, encrypted memory vaults, and MCP tools.
+- [Local Linux on-device](features/local-linux.md): Alpine, Debian, Ubuntu, Arch, and Void via PRoot, plus daemonless OCI/Docker image pulls, `Dockerfile` builds, and `docker compose`.
+- [Linux Guest (UML)](features/uml-guest.md): an arm64 User-Mode Linux kernel running as an app process with its own ext4 disk and network stack.
+- [USB drives](features/usb-drives.md), [rescue console](features/usb-recovery-live.md), and [USB forwarding](features/usb.md): read `ext4`/LUKS USB drives, image failing SD cards with `ddrescue`, or forward USB hardware to remote hosts over USB/IP.
+- [Reticulum mesh](features/reticulum.md): shell, file transfer, and TCP port forwarding over offline-capable Reticulum networks.
+- [Agent transport (MCP)](mcp-tools.md): 260+ consent-gated tools, on-device RapidOCR desktop inspection, and Mutiny desktop terminal peering.
+- [Security & privacy](features/security.md): biometric lock, private-keyboard flags, post-quantum SSH options, SSRF-guarded egress approval, and AES-256-GCM encrypted backups with optional remote sync.
 
-Browse the [full feature index](FEATURES.md).
+Browse the [User Guide index](FEATURES.md) for every topic.
 
-## Why one app
+## How the pieces work together
 
-The list above is the parts; the point is how they compose. Each of these is one flow inside Haven — no second app, no `curl | ssh` incantation:
+Because transports, filesystems, local containers, and tunnels share one process, workflows do not require juggling separate helper apps:
 
-- Tap a 4K MKV in Google Drive → FFmpeg transcodes it over HTTP and the result lands back in the same Drive folder, never touching local disk.
-- SSH to a box, forward its port, tap the VNC profile that targets `localhost` — the desktop opens in the same app, keyboard and clipboard shared.
-- Cut a log directory from an S3 bucket, switch tabs, paste it onto an SFTP server — rclone does the server-side copy when it can, otherwise Haven streams it through.
-- Run your agent CLI in the on-device Linux shell; it pushes over the SSH agent you forwarded from your laptop while you watch on the same screen.
-- Hit something PRoot can't do — a tracer, a mount, a script you don't trust — and boot the UML guest instead: a real kernel as an app process, which an agent can drive over the same MCP tools.
-- Cast a cloud video to the TV across the room over HLS, copy the LAN URL from the snackbar, send it to a friend so they can watch too.
-
-The phone is the thin client, Haven is the thin-client OS, and the cloud, your servers, and your agents are the computer. Width is sufficient; composition is the point. ([Vision](https://github.com/GlassHaven/Haven/blob/main/VISION.md).)
+- Route individual SSH, desktop, or AI profiles through WireGuard, Tailscale, NetBird, or `stunnel` without occupying Android's single system VPN slot.
+- Copy a directory from an S3 or Google Drive remote, switch tabs, and paste it directly onto an SFTP or SMB server.
+- Stream a cloud video to FFmpeg over an internal HTTP bridge and upload the converted output straight back to the cloud folder without staging the full source file on phone storage.
+- Connect an SSH jump host or local port forward and open a VNC, RDP, SPICE, or GLKVM desktop tab over that tunnel with shared clipboard and keyboard toolbars.
+- Plug a YubiKey into the phone over USB-C and forward it over SSH + USB/IP to a remote Linux workstation, approving touches physically on the phone.
+- Run a CLI tool or multi-container `docker compose` stack inside on-device Linux while forwarding your SSH agent (with per-signature phone approval).
 
 ## Languages
 
-Available in 12 languages: English, Chinese (simplified), Spanish, Hindi, Arabic (with RTL support), Portuguese, Bengali, Russian, Japanese, Korean, French, and German. The UI follows the device language.
+Haven's interface is translated into 12 languages (English, Simplified Chinese, Spanish, Hindi, Arabic with RTL layout, Portuguese, Bengali, Russian, Japanese, Korean, French, and German) and can be switched independently of the system language under **Settings -> Appearance -> Language**.
 
-**[🌍 Help translate Haven →](translate.html)** — browse every in-app string with context, see what's missing in your language, and propose a translation as a GitHub pull request.
-
-## Why Haven?
-
-- **One app covers the whole loop.** SSH + Mosh + ET + VNC + RDP + SFTP + cloud storage + on-device Linux (PRoot and a full UML kernel) + media transcode, from a single tab bar.
-- **No telemetry, no ads, no account.** Nothing is phoned home. See the [privacy policy](privacy-policy.html).
-- **Per-app tunnels.** Route individual SSH profiles through WireGuard or Tailscale *without* taking Android's one VPN slot — other apps keep using the direct network.
-- **Native everything.** FFmpeg, labwc, IronRDP, rclone, the Linux UML guest kernel, and the Kotlin Reticulum transport are all compiled from source — no Python runtime, no Chaquopy.
-- **Ships often.** Releases reach F-Droid via an automated MR. See the [release history](https://github.com/GlassHaven/Haven/releases).
+See [Languages & translation](features/i18n.md) or visit the [web translation page](translate.html) to suggest fixes or start a new locale.
 
 ## Build from source
 
-Requires [Rust](https://rustup.rs/) with Android targets, `cargo-ndk`, [Go](https://go.dev/dl/) 1.26+, and `gomobile`:
+Building the full app from source requires Android SDK/NDK, [Rust](https://rustup.rs/) with Android targets and `cargo-ndk`, and [Go](https://go.dev/dl/) 1.26+ with `gomobile`:
 
 ```bash
-# Rust (for RDP)
-rustup target add aarch64-linux-android x86_64-linux-android
+# Rust targets (RDP, SPICE, Reticulum)
+rustup target add aarch64-linux-android armv7-linux-androideabi x86_64-linux-android
 cargo install cargo-ndk
 
-# Go (for rclone cloud storage)
+# Go mobile bindings (rclone, tunnels)
 go install golang.org/x/mobile/cmd/gomobile@latest
 go install golang.org/x/mobile/cmd/gobind@latest
 
 git clone --recurse-submodules https://github.com/GlassHaven/Haven.git
 cd Haven
-./gradlew assembleDebug
+./gradlew :app:assembleArm64FullDebug -PtargetAbi=arm64
 ```
 
-Output lands in `app/build/outputs/apk/debug/haven-*-debug.apk`.
+Output APKs are written under `app/build/outputs/apk/`.
 
-## Issues, requests, feedback
+## Links
 
-- [GitHub issues](https://github.com/GlassHaven/Haven/issues) — bugs and feature requests.
-- [Ko-fi](https://ko-fi.com/glassontin) — if you want to say thanks.
-
-## Documentation
-
-- [Features](FEATURES.md) — detailed feature reference.
-- [Privacy policy](privacy-policy.html).
-- [Source code](https://github.com/GlassHaven/Haven).
+- [User Guide index](FEATURES.md)
+- [GitHub issues](https://github.com/GlassHaven/Haven/issues)
+- [Privacy policy](privacy-policy.html)
+- [Source repository](https://github.com/GlassHaven/Haven)
+- [Ko-fi](https://ko-fi.com/glassontin)
 
 ---
 

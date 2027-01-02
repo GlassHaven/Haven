@@ -3,32 +3,42 @@ layout: default
 title: Features
 ---
 
-# Features
+# User Guide
 
-Haven is one app for SSH/terminal, remote and local desktops, files and cloud
-storage, email, on-device Linux, and an AI-agent bridge. Each area has its own
-page below; the [landing page](index.md) has a short summary.
+Haven combines an SSH and serial terminal, remote and on-device desktops, a multi-protocol file and cloud manager, email, local Linux containers and virtual machines, AI chat, and an MCP agent bridge in one Android app.
 
-- **[Terminal](features/terminal.md)** — Mosh / Eternal Terminal / SSH, USB / Bluetooth / BLE serial consoles with a serial↔TCP bridge, tmux-aware session restore, configurable keyboard toolbar, OSC 7/8/9/52/133/777 integration.
-- **[Desktops](features/desktops.md)** — VNC (RFB 3.8 / VeNCrypt), RDP (IronRDP + EGFX), SPICE (QEMU/KVM, GLZ/QUIC), GLKVM / PiKVM out-of-band HDMI+HID, a GPU-accelerated native Wayland compositor, and a multi-distro local-desktop manager.
-- **[GPU acceleration](gpu-acceleration.md)** — how guest Linux GL/Vulkan apps reach the phone's real Mali GPU from a proot cage (no `/dev/dri`): the host-brokered virgl/venus renderer and the R1→R8 deep-dive behind it.
-- **[Files & cloud storage](features/files-and-cloud.md)** — unified browser for SFTP/SCP, SMB, and 60+ cloud providers; cross-filesystem copy/move, editor and image tools, folder sync; plus on-device FFmpeg transcode, HLS streaming, and a DLNA server.
-- **[Connections & networking](features/connections.md)** — host-key TOFU, port forwarding (-L/-R/-D/-J), SOCKS/HTTP/Tor proxies, per-app WireGuard & Tailscale tunnels, port knocking and fwknop SPA, and on-device SSH key management (incl. FIDO2/SK).
-- **[Email & Mail Rules](features/email.md)** — read and send via any IMAP/SMTP mailbox; compose/reply/forward, multi-account, attachments; plus inbound automation with an approval queue.
-- **[AI chat](features/chat.md)** — chat with models you host or have API access to (OpenAI-compatible, Ollama, Anthropic, Gemini) over direct, SSH-forwarded, or per-profile userspace-tunnel routing; per-profile and per-chat system prompts, reasoning-effort controls and collapsible live thinking blocks, image attach for vision models, clipboard copy/paste of text and images, opt-in encrypted saved transcripts, and MCP management/completion tools.
-- **[Local Linux on-device](features/local-linux.md)** — a real Linux userland via PRoot (no root): Alpine, Debian, Ubuntu, Arch, or Void side-by-side, each with its native package manager.
-- **[Linux Guest (UML)](features/uml-guest.md)** — a whole Linux kernel (user-mode Linux) booted as an app process on any arm64 device, no root: Alpine with `apk`, its own ext4 disk and network stack, for when PRoot's syscall emulation isn't enough.
-- **[USB device forwarding](features/usb.md)** — broker an attached USB device through Android and re-expose it to the agent, into the Linux guest, or over USB/IP to a **remote host** (e.g. forward a phone-hosted YubiKey, touch on the phone); includes a device-class support matrix for what works where.
-- **[Reading USB drives](features/usb-drives.md)** — plug in a USB flash drive or SSD and read its files, even Linux-formatted (ext4/GPT) drives the phone can't open itself; Haven mounts them in a small on-device Linux VM and surfaces the files in the normal file browser. No jargon required.
-- **[USB card rescue console](features/usb-recovery-live.md)** — the fast route for a failing SD card: the raw card reaches a small Linux guest in seconds, ready for `ddrescue`; the rescued image lands in app storage.
-- **[Reticulum mesh](features/reticulum.md)** — rnsh shell, file transfer, and `-L`/`-D` port forwarding over Reticulum, pure Kotlin. The one transport that keeps working with no internet at all.
-- **[Agent transport (MCP)](mcp-tools.md)** — an optional MCP server exposing ~230 consent-gated, audited tools, including on-device RapidOCR + 2D k-d tree spatial indexing for remote desktops (VNC, RDP, SPICE, GLKVM) and tools that drive Haven's own UI for a self-hosting build → install → verify loop.
-- **[Automation (Tasker / Automate / MacroDroid)](features/automation.md)** — a native Tasker/Locale/Automate/MacroDroid plugin action to run a command on a saved SSH server, with HMAC capability-token authentication, host-variable substitution, wait-until-finished (`%hstdout`/`%hstderr`/`%hexit`), and an optional live-terminal watch.
-- **[Security & privacy](features/security.md)** — biometric lock, private-keyboard enforcement (`IME_FLAG_NO_PERSONALIZED_LEARNING`), pre-auth SSH host-key verification, signed host-sandbox egress consent (`host/linux-sandbox/`), no telemetry, and encrypted backup/restore (AES-256-GCM).
-- **[Languages & translation](features/i18n.md)** — 12 languages, follows the device locale, in-app language picker; contribute corrections or whole new languages from the web translation page, no setup required.
+Use the search icon at the top of this guide to find any topic, setting, or protocol, or open a section below. For install channels, editions, and build instructions, see the [overview page](index.md).
 
-**Languages** — the UI is translated into 12 languages (English, Chinese, Spanish, Hindi, Arabic with RTL, Portuguese, Bengali, Russian, Japanese, Korean, French, German) and follows the device language. See [Languages & translation](features/i18n.md), or jump straight to the [translation page](translate.html).
+## Remote access and networking
+
+- [Connections & networking](features/connections.md): saved connection profiles, SSH key and `step-ca` certificate management, TOTP and `age` keys, port forwarding (`-L`/`-R`/`-D`/`-J`), per-app userspace tunnels (WireGuard, Tailscale, NetBird, OpenVPN, AnyConnect, Yggdrasil, `stunnel`), proxies, port knocking, and `fwknop` Single Packet Authorization.
+- [Terminal](features/terminal.md): SSH, Mosh, Eternal Terminal, Telnet, and USB/Bluetooth/BLE serial consoles; multiplexer session restore (`tmux`, `zellij`, `screen`, `byobu`); customizable keyboard toolbar and 16-color themes; serial-to-TCP bridging; OSC clipboard, URL, and notification sequences.
+- [Desktops](features/desktops.md): VNC, RDP (IronRDP with EGFX), SPICE, and GLKVM/PiKVM hardware KVM viewers; native GPU-accelerated Wayland compositor (`labwc`); multi-distro local Linux desktop manager; QEMU System VMs (`.qcow2`/`.iso`).
+- [Reticulum mesh](features/reticulum.md): offline-capable `rnsh` shell sessions, file transfers, and `-L`/`-D` TCP port forwarding over Reticulum networks.
+
+## Files, mail, and AI
+
+- [Files & cloud storage](features/files-and-cloud.md): unified file browser for local storage, SFTP/SCP, SMB, and 60+ cloud remotes via rclone; archive extraction (ZIP, 7z); `age` file encryption; Markdown preview, text editor, and image tools; built-in Media3 player with TV projection; on-device FFmpeg conversion and HLS/DLNA streaming.
+- [Email & Mail Rules](features/email.md): multi-account IMAP/SMTP mail reader and composer, cross-filesystem attachments, and inbound Mail Rules automation with a background approval queue.
+- [AI chat](features/chat.md): direct or tunneled chat against OpenAI-compatible, Ollama, Anthropic, and Gemini endpoints; system prompts, reasoning-effort controls, encrypted per-profile memory vaults, vision uploads, and on-device or external MCP tool servers.
+
+## On-device Linux and USB
+
+- [Local Linux on-device](features/local-linux.md): unrooted Linux distributions via PRoot (Alpine, Debian, Ubuntu, Arch, Void), daemonless OCI/Docker image pull, `Dockerfile` builds, `docker compose` projects, and per-distro DNS/proxy routing.
+- [Linux Guest (UML)](features/uml-guest.md): an arm64 User-Mode Linux kernel running as an unprivileged app process with its own ext4 disk and isolated network stack (`Full` edition on arm64).
+- [GPU acceleration](gpu-acceleration.md): how local Linux apps use the phone's GPU through Haven's host-brokered `virgl` (OpenGL 2.1) and opt-in `Venus + Zink` (Vulkan 1.4 and OpenGL 3.2) renderers, including toolkit compatibility notes.
+- [USB device forwarding](features/usb.md): forward phone-attached USB devices (such as YubiKeys, ESP32 boards, or `adb` targets) to local Linux guests or to remote Linux hosts over USB/IP.
+- [Reading USB drives](features/usb-drives.md): mount Linux-formatted (`ext4`, GPT, LUKS) USB flash drives and SSDs inside a local helper VM and browse them in the Files tab (`Full` edition).
+- [USB card rescue console](features/usb-recovery-live.md): attach a failing SD card or reader directly as a raw block device (`/dev/nbd0`) in seconds for `ddrescue` imaging (`Full` edition on arm64).
+
+## Automation, security, and languages
+
+- [Agent transport (MCP)](mcp-tools.md): local and SSH-tunneled Model Context Protocol server with 260+ consent-gated tools, on-device RapidOCR desktop inspection, and Mutiny desktop terminal peering.
+- [Automation (Tasker / Automate / MacroDroid)](features/automation.md): run commands on saved SSH servers from Android automation apps with variable passback (`%hstdout`, `%hstderr`, `%hexit`) and live terminal notifications.
+- [Security & privacy](features/security.md): biometric app lock, deletion lock, private-keyboard flags, post-quantum SSH settings, forwarded-agent sign prompts, SSRF-guarded egress consent, and encrypted backups.
+- [Backup file format](backup-format.md): wire specification and standalone Python decryption script for Haven `.enc` backup files, plus remote backup sync details.
+- [Languages & translation](features/i18n.md): per-app language selection across 12 translated languages and how to contribute fixes on the web translation page.
 
 ---
 
-[Vision](https://github.com/GlassHaven/Haven/blob/main/VISION.md) · [Translate](translate.html) · [Backup file format](backup-format.md) · [Privacy policy](privacy-policy.html)
+[Overview](index.md) · [Backup file format](backup-format.md) · [Translate](translate.html) · [Privacy policy](privacy-policy.html) · [Vision](https://github.com/GlassHaven/Haven/blob/main/VISION.md)

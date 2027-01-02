@@ -3,109 +3,107 @@ layout: default
 title: Backup file format
 ---
 
-# Haven backup file format
+# Backup file format and remote sync
 
-Haven exports its connection list, SSH keys, known hosts, port-forward
-rules, tunnel configs and a small block of settings as a single
-encrypted file. The default extension is `.enc`. This page documents
-the wire format and ships a small Python recipe so you can decrypt one
-manually when the in-app importer can't (for example: corrupted
-transfer, lost device, debugging a failed restore on a new phone).
+Under **Settings -> Backup**, Haven exports your saved setup into a single password-encrypted `.enc` file and can optionally sync that encrypted file to any SFTP, SMB, or rclone cloud connection.
 
-The in-app importer is always the preferred recovery path — the
-manual route reproduces the on-device decryption byte-for-byte but
-gives you back the raw JSON, not a working app. You'll need to copy
-fields back into a fresh install yourself.
+This page covers what backups include (and exclude), how remote sync works, the binary wire format, and a standalone Python script to decrypt a backup on a computer if you ever lose your phone.
+
+## What is included and excluded
+
+An encrypted `.enc` backup includes:
+
+- Saved connections, connection groups, identities, and workspaces
+- Software SSH private keys, `step-ca` configurations, pinned `known_hosts`, and pinned TLS certificates
+- Authenticator (TOTP) secrets and `age` X25519 encryption identities
+- Port-forward rules, standalone tunnel configurations (WireGuard, Tailscale, OpenVPN, AnyConnect, NetBird, Yggdrasil, `stunnel`), rclone remotes, folder-sync profiles, and Mail Rules
+- Saved AI chat transcripts and per-profile Personal Memory Vault entries
+- App preferences (including custom terminal keyboard toolbars and custom 16-color terminal schemes)
+
+Backups **cannot or do not include**:
+
+- **Hardware-backed SSH keys** minted inside Android Keystore / StrongBox (`Security-chip keys`) or resident on external FIDO2 security keys. Their private keys cannot leave the hardware chip; Haven tells you during export if any hardware-backed keys were skipped.
+- **Local Linux containers and VM disk images** (PRoot distro rootfses, UML ext4 images, and QEMU `.qcow2` disks), which can be gigabytes in size. Back up important files from inside your containers separately before uninstalling Haven.
+
+## Remote backup sync
+
+Under **Settings -> Backup -> Sync to a remote**, you can bind backups to any saved SFTP, SMB, or rclone cloud connection and remote file path:
+
+- **Manual Push / Pull:** Connect the target storage profile in the **Files** tab (or let Haven connect stored credentials), then tap **Push** or **Pull** under **Settings -> Backup**.
+- **Automatic Push and Pull:** Enable **Push automatically** to upload a fresh encrypted snapshot whenever your saved profiles or keys change, or **Pull automatically** on a schedule (15 minutes, 1 hour, 6 hours, or 24 hours).
+- **Overwrite safety:** Before pushing a new file, Haven rotates the previous remote file to `.prev` and refuses to overwrite a remote backup whose creation timestamp is newer than a recently restored local file.
 
 ## Wire format
 
-A backup file is a single byte stream:
+Every Haven backup file is a single binary envelope:
 
 ```
 +-----------------+-----------------+-----------------+-------------------+
 | MAGIC (15)      | salt (16)       | iv (12)         | AES-GCM ciphertext|
-| HAVEN_BACKUP_V2 | random          | random          | (with 16-byte tag |
-|                 |                 |                 |  appended by GCM) |
+| HAVEN_BACKUP_V2 | random          | random          | (+ 16-byte GCM tag|
+|                 |                 |                 |  at end of stream)|
 +-----------------+-----------------+-----------------+-------------------+
 ```
 
-| Field | Bytes | Notes |
-|---|---|---|
-| MAGIC | 15 | Literal ASCII, and the **KDF version**: `HAVEN_BACKUP_V2` = 600,000 PBKDF2 iterations (current), `HAVEN_BACKUP_V1` = 100,000 (legacy, still imported). Both are 15 bytes, so the rest of the layout is identical. |
-| salt | 16 | Random per-export, used as the PBKDF2 salt. |
-| iv | 12 | Random per-export, GCM IV / nonce. |
-| ciphertext | rest | AES-256-GCM over the JSON payload, with the 16-byte authentication tag appended (standard Java GCM convention — `Cipher.doFinal()` writes the tag to the tail of the output). |
+| Field | Size (bytes) | Description |
+| --- | --- | --- |
+| `MAGIC` | 15 | ASCII magic header and KDF selector: `HAVEN_BACKUP_V2` (600,000 PBKDF2 iterations, current) or `HAVEN_BACKUP_V1` (100,000 iterations, legacy files still accepted on restore). |
+| `salt` | 16 | Random per-export salt for PBKDF2. |
+| `iv` | 12 | Random per-export nonce for AES-GCM. |
+| `ciphertext` | remaining | AES-256-GCM ciphertext over the UTF-8 JSON payload, followed by the 16-byte GCM authentication tag. |
 
-**Key derivation.** PBKDF2 with HMAC-SHA-256, 256-bit output; the password is
-UTF-8 encoded. Iteration count is selected by the magic header: **600,000** for
-`HAVEN_BACKUP_V2` (OWASP 2023 guidance — the file contains decrypted passwords
-and SSH keys), **100,000** for legacy `HAVEN_BACKUP_V1` files.
+- **Key derivation:** PBKDF2-HMAC-SHA256 producing a 256-bit AES key from the UTF-8 password and `salt`, using **600,000** iterations for `HAVEN_BACKUP_V2` (or **100,000** for older `HAVEN_BACKUP_V1` exports).
+- **Encryption:** AES-256-GCM with a 128-bit authentication tag and no associated data (`AAD = None`). Modifying any byte of `salt`, `iv`, or `ciphertext` causes tag verification to fail on decrypt.
 
-**Cipher.** AES-256/GCM, 128-bit authentication tag, no associated
-data. The MAGIC, salt, and IV bytes are *not* covered by the GCM
-tag — they're plain prefix metadata. Swapping any of them produces
-an authentication failure on decrypt because the derived key /
-nonce mismatch.
+### JSON payload structure
 
-The plaintext is a single UTF-8 JSON object. Top-level keys (any
-subset present, all optional except `version`):
+Decrypting the ciphertext yields a single UTF-8 JSON object. Aside from `version`, top-level keys are optional so older backups restore cleanly into newer releases:
 
-```
+```json
 {
   "version": 2,
-  "created": <ms-since-epoch>,
-  "connections":       [ { "id": ..., "label": ..., ... }, ... ],
+  "created": 1767225600000,
+  "connections":       [ { "id": "...", "label": "..." } ],
   "groups":            [ ... ],
   "identities":        [ ... ],
   "stepCaConfigs":     [ ... ],
-  "keys":              [ { "id": ..., "privateKeyBytes": "<base64>", ... }, ... ],
-  "totp":              [ { "id": ..., "secret": "<base32>", ... }, ... ],
-  "ageIdentities":     [ { "id": ..., "recipient": "age1...", "secret": "AGE-SECRET-KEY-1..." }, ... ],
+  "keys":              [ { "id": "...", "privateKeyBytes": "<base64>" } ],
+  "totp":              [ { "id": "...", "secret": "<base32>" } ],
+  "ageIdentities":     [ { "id": "...", "recipient": "age1...", "secret": "AGE-SECRET-KEY-1..." } ],
   "knownHosts":        [ ... ],
   "knownTlsCerts":     [ ... ],
   "portForwards":      [ ... ],
-  "tunnels":           [ { "configText": "<base64>", ... }, ... ],
-  "workspaces":        [ { "id": ..., "items": [ ... ] }, ... ],
+  "tunnels":           [ { "configText": "<base64>" } ],
+  "workspaces":        [ { "id": "...", "items": [ ... ] } ],
   "syncProfiles":      [ ... ],
   "mailRules":         [ ... ],
-  "chatConversations": [ { "id": ..., "messages": [ ... ] }, ... ],
-  "chatMemories":      [ { "id": ..., "profileId": ..., "memoryKey": ..., ... }, ... ],
+  "chatConversations": [ { "id": "...", "messages": [ ... ] } ],
+  "chatMemories":      [ { "id": "...", "profileId": "...", "memoryKey": "..." } ],
   "settings":          { ... }
 }
 ```
 
-`totp` carries the authenticator secrets and appeared in v5.87.x. It
-is absent from every earlier backup, and the importer treats it as
-optional rather than failing — restoring an older file is the common
-case. The secrets are base32, decrypted: the file has its own
-AES-256-GCM layer, and the at-rest encryption is keyed to a device
-keystore the restoring device does not have. Anyone who can read this
-file can generate your codes, which is already true of the SSH private
-keys beside them.
+Inside the encrypted envelope, exported secrets (software SSH keys, saved passwords, tunnel configs, TOTP seeds, `age` keys, and saved chat memories) are stored in plaintext/base64 form rather than wrapped in the source phone's Android Keystore, because a replacement phone does not possess the old phone's hardware Keystore key.
 
-`version: 1` files are still readable — the v2 fields default if
-absent. Future versions are rejected with a non-zero exit on the
-in-app importer; the manual decrypter below ignores the version
-field entirely (the JSON is up to you).
+## Manual decryption on a computer (Python)
 
-## Manual decryption (Python)
-
-This recipe needs Python 3.8+ and the `cryptography` package
-(`pip install cryptography`).
+If you lose your phone and need to extract an SSH key, TOTP seed, or server address without installing Haven, use Python 3.8+ with `pip install cryptography`:
 
 ```python
 #!/usr/bin/env python3
 """Decrypt a Haven backup (.enc) file to JSON on stdout.
 
-Usage: ./decrypt-haven-backup.py <file.enc> <password>
+Usage: python3 decrypt-haven-backup.py <file.enc> <password>
 """
 import sys
 from cryptography.hazmat.primitives.kdf.pbkdf2 import PBKDF2HMAC
 from cryptography.hazmat.primitives import hashes
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 
-# Magic header doubles as the KDF version → iteration count.
-ITERATIONS_BY_MAGIC = {b"HAVEN_BACKUP_V2": 600_000, b"HAVEN_BACKUP_V1": 100_000}
+ITERATIONS_BY_MAGIC = {
+    b"HAVEN_BACKUP_V2": 600_000,
+    b"HAVEN_BACKUP_V1": 100_000,
+}
 MAGIC_LEN = 15
 SALT_LEN = 16
 IV_LEN = 12
@@ -115,15 +113,12 @@ def decrypt_haven_backup(data: bytes, password: str) -> bytes:
     magic = data[:MAGIC_LEN]
     iterations = ITERATIONS_BY_MAGIC.get(magic)
     if iterations is None:
-        raise ValueError("Not a Haven backup file (bad magic header)")
-    if len(data) < MAGIC_LEN + SALT_LEN + IV_LEN + 16:  # 16 = GCM tag
-        raise ValueError(f"File too short ({len(data)} bytes) — likely truncated in transit")
-    off = MAGIC_LEN
-    salt = data[off:off + SALT_LEN]
-    off += SALT_LEN
-    iv = data[off:off + IV_LEN]
-    off += IV_LEN
-    ciphertext = data[off:]
+        raise ValueError("Not a Haven backup file (unrecognized 15-byte magic header)")
+    if len(data) < MAGIC_LEN + SALT_LEN + IV_LEN + 16:
+        raise ValueError(f"File too short ({len(data)} bytes); likely truncated during transfer")
+    salt = data[MAGIC_LEN : MAGIC_LEN + SALT_LEN]
+    iv = data[MAGIC_LEN + SALT_LEN : MAGIC_LEN + SALT_LEN + IV_LEN]
+    ciphertext = data[MAGIC_LEN + SALT_LEN + IV_LEN :]
     kdf = PBKDF2HMAC(
         algorithm=hashes.SHA256(),
         length=32,
@@ -139,62 +134,37 @@ if __name__ == "__main__":
         print(__doc__, file=sys.stderr)
         sys.exit(2)
     with open(sys.argv[1], "rb") as f:
-        data = f.read()
+        raw = f.read()
     try:
-        plaintext = decrypt_haven_backup(data, sys.argv[2])
+        plaintext = decrypt_haven_backup(raw, sys.argv[2])
     except Exception as e:
         print(f"decrypt failed: {type(e).__name__}: {e}", file=sys.stderr)
         sys.exit(1)
     sys.stdout.buffer.write(plaintext)
 ```
 
-Save it as `decrypt-haven-backup.py` and run:
+Example usage:
 
 ```bash
-python3 decrypt-haven-backup.py mybackup.enc 'mypassword' > mybackup.json
-jq '.connections | length' mybackup.json
+python3 decrypt-haven-backup.py haven-backup.enc 'your-passphrase' > backup.json
+jq '.connections | length' backup.json
 ```
 
-A successful run leaves you with a JSON document you can grep with
-`jq` or paste into another tool. SSH key material is base64-encoded
-under `keys[*].privateKeyBytes`; tunnel config text (WireGuard etc.)
-is base64-encoded under `tunnels[*].configText`.
+Delete `backup.json` securely when finished, since it holds unencrypted SSH keys and credentials.
 
-## Common failure modes
+## Troubleshooting failed imports
 
-| You see | Meaning |
-|---|---|
-| `Not a Haven backup file (bad magic header)` | The first 15 bytes aren't `HAVEN_BACKUP_V1`. The file is either truncated, prefixed with something extra (BOM, transfer-tool header), or not a Haven backup. |
-| `File too short … truncated in transit` | The file is shorter than the minimum envelope (15 + 16 + 12 + 16 = 59 bytes). Re-export or re-transfer. |
-| `InvalidTag` from `cryptography` | Either the password is wrong **or** the ciphertext was modified. Compare `sha256sum` on both devices to rule out transit corruption. |
+| Error | Cause and fix |
+| --- | --- |
+| `Not a Haven backup file` | The first 15 bytes are neither `HAVEN_BACKUP_V2` nor `HAVEN_BACKUP_V1`. Check that you selected the `.enc` backup file rather than an unrelated file. |
+| `File too short` | The file is under 59 bytes and was truncated during download or copy. Re-export or re-transfer the file. |
+| `InvalidTag` / decryption failed | Either the password does not match or a sync/messaging app altered bytes in transit. Compare `sha256sum` of the `.enc` file on both devices. |
 
-## Verifying transfer integrity
+## Security guidance
 
-If the in-app importer fails after moving a file between devices,
-check the file is byte-identical on both ends before suspecting the
-app:
+- Use a random password or multi-word passphrase (at least 12–16 characters). While `HAVEN_BACKUP_V2` runs 600,000 PBKDF2-HMAC-SHA256 iterations, an offline attacker who obtains a copy of your `.enc` file can still test weak passwords at scale on GPUs.
+- Treat decrypted JSON output with the same care as `~/.ssh/` and a password-manager export.
 
-```bash
-# on the source device (or via adb pull)
-sha256sum mybackup.enc
-# on the destination device (or via adb pull)
-sha256sum mybackup.enc
-```
+---
 
-A mismatch means a sync app, mailer, or filesystem rewrote the bytes
-in transit — the most common root cause behind a "valid password,
-import still fails" report.
-
-## Security notes
-
-- The 100,000-iteration PBKDF2 on a strong (≥ 12-character random)
-  password is comfortable against opportunistic attackers but not
-  resistant to a well-funded attacker with custom hardware. If you're
-  worried about that adversary, use a passphrase, not a password.
-- AES-GCM is authenticated — any modification to ciphertext, salt, or
-  IV is detected on decrypt. There's no plaintext-known-prefix /
-  oracle attack surface here.
-- The plaintext JSON contains stored SSH key material and any saved
-  passwords. Treat the decrypted output the same way you'd treat
-  `~/.ssh/id_*` plus your password manager export. Don't leave it on
-  disk.
+[← All features](FEATURES.md) · [Security & privacy](features/security.md)

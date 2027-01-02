@@ -5,33 +5,51 @@ title: Terminal
 
 # Terminal
 
-VT100/xterm emulator with multi-tab sessions, [Mosh](https://mosh.org) (Mobile Shell) for roaming connections and [Eternal Terminal](https://eternalterminal.dev) (ET) for persistent sessions — both with pure Kotlin protocol implementations (no native binaries), tmux/zellij/screen/byobu/psmux/rmux/Herdr auto-attach with **session restore** (remembers previously open sessions and offers to reopen them; the attach command assumes a POSIX shell as the login shell — on a stock Windows OpenSSH host the default shell is cmd or PowerShell, so the wrapper never runs there), tab reordering via long-press menu, color-coded tabs matching connection profiles, mouse mode for TUI apps, configurable keyboard toolbar (Esc, Tab, Ctrl, Alt, AltGr, arrows, Delete, Insert, Home/End/PgUp/PgDn, F1–F12, custom macro keys with presets for common combos like Ctrl+C/D/Z and Ctrl+Alt+Delete), text selection with copy and Open URL, OSC 133 shell integration with one-tap "copy last command output", configurable font size, and a choice of color schemes, including your own with all 16 ANSI colors editable. The bundled Hack Nerd Font Mono renders Powerline / Devicons / Font Awesome / Material Design glyphs in shell prompts out of the box.
+Haven's terminal runs multi-tab VT100/xterm sessions over SSH, [Mosh](https://mosh.org), [Eternal Terminal](https://eternalterminal.dev) (ET), Telnet, on-device Linux ([PRoot](local-linux.md) and [UML](uml-guest.md)), [Reticulum `rnsh`](reticulum.md), and hardware serial ports. Mosh and Eternal Terminal are implemented natively in Kotlin, so roaming UDP and persistent TCP sessions work without installing external helper packages on the phone.
+
+## Sessions, multiplexers, and viewport controls
+
+- **Multiplexer auto-attach & session restore:** Profiles can auto-attach to `tmux`, `zellij`, `screen`, `byobu`, `psmux`, `rmux`, or `Herdr` on POSIX login shells and offer to reopen your previous tabs on launch. (Note: multiplexer wrappers expect a POSIX login shell and do not run when connecting to a Windows OpenSSH server defaulted to `cmd.exe` or PowerShell.)
+- **Smart keyboard resize (`Settings -> Terminal -> Resize terminal for keyboard`):** Defaults to **Auto**. Full-screen alternate-screen TUIs (`vim`, `htop`, `less`, and split or TUI panes inside `tmux`/`byobu`) automatically resize above the soft keyboard so bottom status bars stay visible, while plain primary-screen shells keep their full row height without reflowing scrollback. When un-reflowed, drag with one or two fingers to pan down to keyboard-covered rows; typing snaps the view back to the cursor.
+- **TUI mouse support:** Tap and scroll inside mouse-aware terminal apps (`tmux`, `htop`, `mc`, `nvim`). Enable **Settings -> Terminal -> One-finger mouse drag in apps** if you want single-finger swipes to send mouse drag events to TUIs instead of scrolling terminal history.
+- **Selection, wrapped URLs, and OSC 133:** Long-press to select text across soft-wrapped lines, copy output, or tap underlined URLs (including multi-line wrapped links inside narrow TUI panes). On shells emitting OSC 133 prompt markers, one tap copies the last command's output.
+
+## Keyboard toolbar, fonts, and custom color schemes
+
+- **Configurable keyboard toolbar:** Customize two toolbar rows above the soft keyboard with `Esc`, `Tab`, `Ctrl`, `Alt`, `AltGr`, `Space` (`␣`, supporting `Ctrl+Space` / `NUL`), an `Fn` key that opens a latched `F1`–`F12` grid, arrows, navigation keys (`Home`, `End`, `PgUp`, `PgDn`, `Insert`, `Delete`), and custom macro buttons (`Ctrl+C`, `Ctrl+D`, `Ctrl+Z`, or arbitrary text/control sequences). One-tap sticky `Ctrl` and `Alt` clear automatically after the next key; double-tap locks them.
+- **Bundled Nerd Font & custom fonts:** Ships with **Hack Nerd Font Mono** so Powerline, Devicons, and Nerd Font prompt glyphs render without extra setup, plus support for downloading or importing custom monospace `.ttf`/`.otf` fonts and terminal background transparency.
+- **Custom 16-color themes:** Pick from built-in dark and light palettes, pair separate light/dark schemes to follow the system theme, or open the color-scheme editor under **Settings -> Terminal** to clone any palette and edit background, foreground, and all 16 normal and bright ANSI colors via HSB sliders or `#RRGGBB` hex codes with a live terminal preview. Schemes can also be overridden per connection profile.
+
+## Desktop terminal peering (Mutiny)
+
+Under **Settings -> AI agent (MCP) -> Pair Mutiny desktop**, you can pair Haven with a desktop running the Mutiny terminal multiplexer over an SSH port forward or a Haven userspace tunnel. Once paired, Haven can browse the desktop's live session tree, attach to and mirror desktop terminal panes in phone tabs, or hand off an active mobile session to your desktop.
 
 ## Serial consoles (Bluetooth, BLE, USB)
 
-Haven speaks serial as well as network transports, so a microcontroller or an embedded board gets a full terminal — the same tabs, keyboard toolbar, text selection and colour schemes as SSH. Each is an ordinary saved connection profile, so reconnect, workspace capture and agent control all apply.
+Serial adapters use the same connection profiles, tabs, themes, and keyboard toolbars as SSH:
 
-- **USB serial** — plug a USB-serial device into the phone over OTG: an Arduino, a Duet3D G-code board, an ESP32, or a USB-TTL adapter. Pick the attached device by its `vendor:product` id, set the baud rate and, if needed, the line format — data bits, parity, stop bits, flow control (default 8N1, no flow control). Android asks for USB permission on first connect. Common chipsets work: CDC-ACM, CH34x, FTDI, CP21xx, Prolific. DTR and RTS are asserted on open, so a device that stays silent until the port is "opened" (many Arduino sketches that wait on `while (!Serial)`) starts streaming right away.
-- **Bluetooth serial (Classic SPP)** — a console over a paired Bluetooth-to-serial adapter (RFCOMM / Serial Port Profile). Pair the adapter in Android Settings → Bluetooth first, then pick it by its Bluetooth address.
-- **Bluetooth LE serial (GATT UART)** — for BLE-only peripherals like an nRF board or an HM-10 module that Classic SPP can't reach. No pairing needed: add a connection, tap **Scan**, and pick the advertising device. The GATT service is auto-detected (Nordic UART Service, then HM-10), or you can supply explicit service/characteristic UUIDs.
+- **USB serial (OTG):** Plug in an Arduino, ESP32, 3D-printer board, router console cable, or USB-TTL adapter (`CDC-ACM`, `FTDI`, `CP21xx`, `CH34x`, `Prolific`). Select the device `vendor:product` ID, baud rate, and framing (default `8N1`, no flow control). Haven asserts DTR and RTS on open so boards waiting on `while (!Serial)` begin streaming immediately.
+- **Bluetooth Classic serial (SPP / RFCOMM):** Pair a Bluetooth-to-serial adapter in Android's system Bluetooth settings first, then create a Bluetooth serial profile in Haven and pick its MAC address.
+- **Bluetooth Low Energy serial (GATT UART):** Connect to BLE UART peripherals (such as Nordic UART Service / nRF boards or HM-10 modules) directly from Haven without pairing in Android settings. Tap **Scan** in the profile editor to auto-detect the UART service, or enter custom service and characteristic UUIDs.
 
 ## Serial-to-TCP bridge
 
-A live serial session — Bluetooth, BLE, or USB — can be exposed as a raw TCP port on the phone's loopback interface, so a physically-attached device joins the rest of Haven's routing fabric. Pair that with an SSH remote-forward or a [tunnel](connections.md) and the serial device is reachable *off* the phone: read a sensor, or drive a board, from anywhere your phone can reach. The terminal tab keeps working while it's bridged, and bytes pass raw in both directions. The bridge is driven through Haven's [agent/MCP interface](../mcp-tools.md) — `bridge_serial_to_tcp` opens it and returns the port, `list_serial_bridges` shows what's active, `stop_serial_bridge` tears it down.
+Any open USB, Bluetooth Classic, or BLE serial tab can be exposed as a raw TCP port on the phone's `127.0.0.1` loopback interface while keeping the local terminal tab interactive. Combined with an SSH `-R` remote port forward or a [userspace tunnel](connections.md), a remote workstation or script can talk directly to hardware plugged into your phone.
+
+The bridge is controlled via Haven's [MCP agent tools](../mcp-tools.md): `bridge_serial_to_tcp` binds a loopback port, `list_serial_bridges` inspects active bridges, and `stop_serial_bridge` closes the listener.
 
 ## OSC escape sequences
 
-Remote programs can interact with Android through standard terminal escape sequences:
+Programs running inside a terminal session can interact with Haven using standard xterm/VT OSC sequences:
 
-| OSC | Function | Example |
-|-----|----------|---------|
-| 52 | Set clipboard | `printf '\e]52;c;%s\a' "$(echo -n text \| base64)"` |
-| 8 | Hyperlinks | `printf '\e]8;;https://example.com\aClick\e]8;;\a'` |
-| 9 | Notification | `printf '\e]9;Build complete\a'` |
-| 777 | Notification (with title) | `printf '\e]777;notify;CI;Pipeline green\a'` |
-| 7 | Working directory | `printf '\e]7;file:///home/user\a'` |
-
-Notifications appear as a toast in the foreground or as an Android notification in the background.
+| OSC | Action | Example |
+| --- | --- | --- |
+| `7` | Report current working directory (pre-fills the Send-a-file picker on SFTP-backed SSH sessions) | `printf '\e]7;file:///home/user/project\a'` |
+| `8` | Clickable inline hyperlinks | `printf '\e]8;;https://example.com\aOpen link\e]8;;\a'` |
+| `9` | Post an alert notification when Haven is in the background | `printf '\e]9;Build finished\a'` |
+| `52` | Write base64-encoded text to the Android clipboard | `printf '\e]52;c;%s\a' "$(printf 'hello' \| base64)"` |
+| `133` | Shell prompt/command/output boundaries for one-tap output copy | Standard FinalTerm/shell-integration markers |
+| `777` | Titled background notification | `printf '\e]777;notify;CI;All checks passed\a'` |
 
 ---
 

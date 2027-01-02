@@ -5,24 +5,42 @@ title: Files & cloud storage
 
 # Files & cloud storage
 
-A unified file browser across SFTP/SCP, SMB, 60+ cloud providers, and Reticulum
-mesh, plus on-device media transcoding and streaming.
+The **Files** tab gives local folders, SAF document trees, SFTP/SCP servers, Windows/Samba (SMB) shares, [Reticulum `rnsh` nodes](reticulum.md), and 60+ cloud storage providers (via [rclone](https://rclone.org)) a single file browser with cross-backend copy and paste. (Note: rclone cloud remotes are included in the **Full** and **Storage** editions; FFmpeg conversion requires the **Full** edition.)
 
-## Files
+## Browsing, cross-backend transfers, and Share intake
 
-Unified file browser with SFTP, SMB, and cloud storage tabs. Browse remote directories, upload files or entire folders, download, delete, rename, create directories, copy path, toggle hidden files, sort by name/size/date. **Multi-select** — long-press or tap **Select** to enter selection mode with a contextual action bar (copy, cut, permissions, delete). **Permissions editor** — octal field plus a 3×3 rwx checkbox grid, supported on SFTP/SCP/local (not SMB/rclone). **Built-in text editor** with syntax highlighting, find/replace, and terminal-matched theme. **Markdown preview** — tapping a `.md` file renders it (GitHub-flavoured: tables, task lists, alerts, strikethrough, autolinks) with an outline for jumping between headings, copyable code blocks, and images that sit beside the document on the same backend. Relative links to other Markdown files open in place, with Back returning to where you were; Edit opens the file in the editor. Network images are not fetched — they show as a chip that opens in the browser. **Image tools** — view, crop, rotate, perspective-correct. **Cross-filesystem copy/move** — copy files between any backends (e.g. Google Drive → SFTP server) with clipboard model: long-press → Copy/Cut, switch tab, Paste. Conflict resolution (skip/replace) for existing files. Path preserved when switching between tabs.
+- **Cross-filesystem clipboard:** Long-press or tap **Select** to pick multiple files and folders, tap **Copy** or **Cut**, switch to any other local, SFTP, SMB, or cloud tab, and tap **Paste**. When copying between two rclone cloud remotes on supporting providers, rclone performs a direct server-side copy without routing bytes through the phone.
+- **Share from other Android apps:** Choosing **Haven** in Android's system **Share** sheet (`ACTION_SEND` / `SEND_MULTIPLE`) saves the shared files safely into your `Downloads` folder (renaming collisions to `name (1).ext`) and opens the **Files** tab straight to them. Sharing a single archive opens it directly in the archive viewer.
+- **Permissions editor:** Edit octal permissions and `rwx` owner/group/other checkboxes on SFTP/SCP and local filesystems.
 
-## SMB
+## Archives and `age` file encryption
 
-Browse Windows/Samba file shares with optional SSH tunneling for secure access over the internet.
+- **Archive inspection & extraction:** Tap `.zip` (including password-protected WinZip AES archives) or `.7z` files to browse contents, adjust legacy filename character encodings if non-UTF-8 names appear garbled, and extract selected entries or the whole archive.
+- **`age` encryption & decryption:** Encrypt any file to one or more saved `age1...` recipients (managed on the **Keys** tab) or a passphrase, and decrypt `.age` files in place.
 
-## Cloud Storage
+## Built-in editors and viewers
 
-Browse, upload, download, and manage files on 60+ cloud providers via [rclone](https://rclone.org) — Google Drive, Dropbox, OneDrive, Amazon S3, Backblaze B2, and more. OAuth authentication with automatic browser flow. Server-side copy between cloud remotes (no temp file needed). **Share link** — generate public URLs for files on supported backends. **Folder size** — fast recursive size calculation. **Folder sync** — copy, mirror, or move between remotes with include/exclude filters, size limits, bandwidth throttling, and dry-run preview. **Media streaming** — stream audio/video to VLC or any player via local HTTP server with M3U playlists and seeking. **DLNA server** — stream cloud media to smart TVs and Chromecast on the local network.
+- **Text & code editor:** Syntax highlighting, find and replace, configurable wrap, and color schemes matched to your terminal theme.
+- **Markdown preview:** Tapping any `.md` file renders GitHub-Flavored Markdown (tables, task lists, callout alerts, fenced code blocks with copy buttons, and sibling images on the same storage backend) with a heading outline drawer and relative `.md` link navigation. Tap **Edit** to switch into the text editor. Remote `http(s)://` images are shown as links rather than fetched automatically so opening a document never leaks your IP.
+- **Image tools (`Full` edition):** Preview images and apply crop, 90-degree rotation, or four-corner perspective correction.
 
-## Media Convert
+## Cloud storage and folder sync (rclone)
 
-Convert media files between formats directly on-device using a custom [FFmpeg 8.0](https://ffmpeg.org) build with the full codec/format/filter set. Long-press any media file and tap Convert. Separate dropdown selectors for container format (MP4, MKV, WebM, MOV, AVI, MPEG-TS, MP3, WAV, OGG, Opus, FLAC, M4A), video encoder (H.264, H.265, VP9, VP8, MPEG-4, stream copy), and audio encoder (AAC, MP3, Opus, Vorbis, FLAC, PCM, FLAC, stream copy). **Copy-remux by default** — container auto-matches the source extension so tapping Convert on most files gives an instant lossless remux. **Frame preview** — see filter effects on a single frame before committing, with seek slider and tap-to-fullscreen. **Audio preview** — play a 5-second clip with current filters applied. Video filters: brightness, contrast, saturation, gamma, sharpen, denoise, stabilize (deshake), auto color correction, speed, rotation. Audio filters: volume, loudness normalization (EBU R128). One-tap presets (Stabilize, Fix Colors, Enhance, Normalize Audio). Live CLI preview shows the exact ffmpeg command being built. Audio-only files auto-detected — video UI hidden, only audio formats shown. **Save to** picker: Downloads folder or back to the source folder (uploads to cloud/SFTP/SMB with live progress). **Works on cloud files without downloading** — for rclone profiles, ffmpeg streams the source over HTTP via the rclone VFS so transcode starts in seconds regardless of file size (falls back to full download for offline/reliability via a toggle). **HLS streaming** — stream any local or rclone media file to other devices on the network via an HTML5 player; URL auto-copied to clipboard and opened at the device's LAN IP for easy sharing.
+Connect Google Drive, Dropbox, OneDrive, S3-compatible buckets, Backblaze B2, WebDAV, Nextcloud, Mega, Proton Drive, and dozens of other rclone backends with automatic browser OAuth where required:
+
+- **Folder sync profiles:** Create reusable **Copy**, **Mirror (Sync)**, or **Move** jobs between any two paths with include/exclude globs, file-size limits, bandwidth caps, and a **Dry run** preview before modifying files.
+- **Share links & folder size:** Generate public provider share URLs on supported backends and compute recursive folder totals.
+- **DLNA server:** Expose local or cloud media folders to smart TVs and network players on your LAN.
+
+## Media playback, TV projection, and FFmpeg conversion
+
+- **Built-in Media3 player:** Play audio and video straight from Local, SAF, SFTP, SMB, or rclone tabs with `0.25x`–`2x` playback speed, track selection, `A−`/`A+` subtitle font scaling (`7sp`–`32sp`), and automatic local HLS stream-copy escalation for containers ExoPlayer cannot seek directly.
+- **External TV / monitor projection:** When an HDMI, USB-C DisplayPort, or wireless display is connected, video projects full-screen onto the external display while the phone screen turns into a dark OLED touchpad remote (single-tap to show/hide controls, double-tap center to play/pause, double-tap left or right to seek `−10s` / `+10s`).
+- **On-device FFmpeg conversion (`Full` edition):** Long-press any audio or video file (or share a video from another app) and tap **Convert**. Powered by FFmpeg 8.0 (with an optional toggle to run FFmpeg inside an installed guest Linux distro instead):
+  - Choose container (`MP4`, `MKV`, `WebM`, `MOV`, `AVI`, `MPEG-TS`, `MP3`, `WAV`, `OGG`, `Opus`, `FLAC`, `M4A`), video codec (`H.264`, `H.265`, `VP9`, `VP8`, `MPEG-4`, or lossless **Stream copy**), and audio codec (`AAC`, `MP3`, `Opus`, `Vorbis`, `FLAC`, `PCM`, or **Stream copy**).
+  - Preview video filters (brightness, contrast, saturation, gamma, sharpen, denoise, deshake stabilization, auto color, speed, rotation) on a live still frame and test audio filters (gain, EBU R128 loudness normalization) on a 5-second clip before encoding.
+  - For rclone cloud files, FFmpeg streams the source directly over an internal HTTP VFS bridge and can upload the finished output straight back to the remote cloud directory without downloading the entire source file to phone storage first.
+  - **HLS LAN streaming:** Transcode or remux any local or cloud media file into a live HTML5 HLS stream on your LAN IP so another device or browser on the same Wi-Fi can watch immediately.
 
 ---
 

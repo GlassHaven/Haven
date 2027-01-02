@@ -6,6 +6,16 @@ description: >
   can't be cached (setup-java, setup-android, setup-go) re-run each time,
   but those complete in seconds off the runner image.
 
+inputs:
+  cache-robolectric:
+    description: >
+      Restore, pre-seed, and save the Robolectric android-all-instrumented Maven
+      cache (~/.m2/repository/org/robolectric). Enable ONLY on unit-test jobs so
+      faster non-Robolectric jobs (ssh-hybrid-rig, build, lint) never lock the
+      immutable primary cache key with an empty directory.
+    required: false
+    default: 'false'
+
 runs:
   using: composite
   steps:
@@ -206,9 +216,54 @@ runs:
         path: |
           ~/.gradle/caches
           ~/.gradle/wrapper
-          ~/.m2/repository/org/robolectric
         key: gradle-${{ runner.os }}-${{ hashFiles('**/*.gradle*', '**/gradle-wrapper.properties', '**/libs.versions.toml') }}
         restore-keys: gradle-${{ runner.os }}-
+
+    - name: Cache Robolectric runtime JARs
+      if: inputs.cache-robolectric == 'true'
+      uses: actions/cache@27d5ce7f107fe9357f9df03efb73ab90386fccae  # v5.0.5
+      with:
+        path: ~/.m2/repository/org/robolectric
+        key: robolectric-v1-${{ runner.os }}-${{ hashFiles('gradle/libs.versions.toml', '**/robolectric.properties') }}
+        restore-keys: robolectric-v1-${{ runner.os }}-
+
+    - name: Pre-seed Robolectric android-all-instrumented JARs
+      if: inputs.cache-robolectric == 'true'
+      shell: bash
+      # Parallel Gradle test workers otherwise race Robolectric's zero-retry
+      # MavenArtifactFetcher (HttpURLConnection) on a cold or partial cache,
+      # failing attempt=1 with transient IOExceptions / HTTP 429s.
+      run: |
+        set -euo pipefail
+        base_dir="$HOME/.m2/repository/org/robolectric/android-all-instrumented"
+        base_url="https://repo1.maven.org/maven2/org/robolectric/android-all-instrumented"
+        fetch_verified() {
+          local ver="$1" ext="$2"
+          local dir="$base_dir/$ver"
+          local file="android-all-instrumented-${ver}.${ext}"
+          mkdir -p "$dir"
+          if [ -s "$dir/$file" ] && [ -s "$dir/$file.sha512" ]; then
+            if echo "$(tr -d '[:space:]' < "$dir/$file.sha512")  $dir/$file" | sha512sum -c --status -; then
+              return 0
+            fi
+          fi
+          echo "Fetching $file from Maven Central..."
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
+            -o "$dir/$file.sha512.tmp" "$base_url/$ver/$file.sha512"
+          curl -fsSL --retry 5 --retry-delay 3 --retry-all-errors \
+            -o "$dir/$file.tmp" "$base_url/$ver/$file"
+          echo "$(tr -d '[:space:]' < "$dir/$file.sha512.tmp")  $dir/$file.tmp" | sha512sum -c --status -
+          mv "$dir/$file.sha512.tmp" "$dir/$file.sha512"
+          mv "$dir/$file.tmp" "$dir/$file"
+        }
+        for ver in \
+          16-robolectric-13921718-i7 \
+          15-robolectric-12650502-i7 \
+          14-robolectric-10818077-i7 \
+          13-robolectric-9030017-i7; do
+          fetch_verified "$ver" pom
+          fetch_verified "$ver" jar
+        done
 
     # Gradle build cache (org.gradle.caching) — the task-output store that lets
     # test/lint/build/r8 stop each recompiling the whole tree. It MUST have a

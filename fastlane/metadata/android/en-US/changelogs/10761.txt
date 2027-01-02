@@ -1,0 +1,3 @@
+- Add Settings -> About -> Edition & install source for switching in place between Full, Storage, and Terminal editions or migrating across F-Droid and GitHub Releases / Obtainium with backup and hardware-key checks (#834, thanks ich0x).
+- Rewrite the 19 bundled on-device User Guide pages for v6.1.x features and phone readability.
+- Fix Pacman.ENSURE_KEYRING DisableSandbox prefix matching (#840) and backport AArch64 loader SP alignment and 128+signal exit statuses in proot.

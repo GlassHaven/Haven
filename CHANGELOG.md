@@ -5,6 +5,13 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.1.9
+
+- Add a guided `Edition & install source` switcher under `Settings -> About` (`EditionSwitchDialog`): switches in place (`pm install -r`) between `Full`, `Storage`, and `Terminal` editions on the same signing key without losing data, guides cross-key migrations between F-Droid and GitHub Releases / Obtainium (`obtainium://add/...`) with non-exportable hardware SSH key and local container/VM warnings plus one-tap encrypted backup export, and exposes `channel`, `flavour`, and `primaryAbi` in MCP `get_app_info` (#834, thanks ich0x).
+- Rewrite the 19 bundled on-device User Guide pages (`Settings -> About -> User guide` and `docs/`) for `v6.1.x` features and plain, phone-friendly prose: replace the internal developer log on `GPU acceleration` with a practical `virgl` vs. `Venus + Zink` guide, document the `Full`/`Storage`/`Terminal` editions and guided switcher, QEMU System VMs, daemonless OCI/Docker image pull/build/compose, `step-ca`/TOTP/`age` keys, remote backup sync (`HAVEN_BACKUP_V2` 600,000-iteration PBKDF2), and Mutiny desktop peering, and update menu paths and string counts.
+- Fix `Pacman.ENSURE_KEYRING` matching `DisableSandboxFilesystem` as a prefix of `DisableSandbox` in `/etc/pacman.conf` and leaving `pacman` seccomp syscall sandboxing active under PRoot / `qemu-user` (#840).
+- Backport upstream `termux/proot` AArch64 loader stack-pointer alignment on `execve` and `128 + signal` exit-status reporting when a tracee terminates on a signal (`proot-termux` `4069795f5`).
+
 ## v6.1.8
 
 - Add a predefined `Space` (`"space"`, `␣`) keyboard toolbar key and a `^␣` (`Ctrl+Space` / `NUL`) macro preset, fold `Ctrl` on ASCII space (`0x20` to `0x00`) across `KeyboardToolbar` and `TerminalViewModel.applyModifiers` so `Ctrl` combines with both `Space` and single-character `{"send": " "}` custom keys, spend one-shot `Ctrl`/`Alt` via `clearStickyModifiers` instead of toggling 3-state lock mode on symbol and custom keys, and map `0x00` back to `Ctrl + Space` on VNC, RDP, and Wayland toolbars (#1032, thanks stephanritscher).

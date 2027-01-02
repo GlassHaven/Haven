@@ -1,0 +1,2 @@
+- Add live /proc container process table in the OCI container Logs dialog, docker top <container>, and Process.pid() resolution on Android 13+ for child process tracking and stopContainer tracee cleanup (#863, thanks DragonXen).
+- Add editable Run <image> dialog under Desktop -> Manage -> OCI / Docker containers to customize container name, startup command, and host:container TCP port relays, plus MCP includeProcesses and ports overrides (#863).

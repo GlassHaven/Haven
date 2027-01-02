@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.1.11
+
+- Add live `/proc` container process inspection for running OCI containers and Compose services: display the container's `/proc` process tree (`PID`, `PPID`, state, and command line) inside the `Logs` dialog, support `docker top <container>` in the shell, expose `includeProcesses` on MCP `list_oci_containers`, and resolve live container PIDs via public `Process.pid()` on Android 13+ (`API 33+`) before falling back to `UNIXProcess.pid` reflection so descendant `/proc` walks and `stopContainer` tracee cleanup work across Android 13–17 (#863, thanks DragonXen).
+- Add an editable `Run <image>` dialog under `Desktop -> Manage -> OCI / Docker containers` across all 13 UI locales (pre-filled from `.haven-oci.json` with customizable container name, startup command, and `host:container` loopback TCP port relays), expose `ports` overrides on MCP `manage_oci_container(action="run")`, and update the bundled `Local Linux` User Guide (#863).
+
 ## v6.1.10
 
 - Add an `OCI / Docker containers` lifecycle section under `Desktop -> Manage`: supervise containers and Compose services created by `docker run`, `docker compose up -d`, or pulled/built OCI images across all 13 UI locales, with per-container `Start`, `Stop`, `Kill` (`/proc` descendant tracee reaping), `Delete`, a rolling stdout/stderr `Logs` viewer, one-tap `Open shell`, and one-tap `Run <image>` inheriting `.haven-oci.json` `ENTRYPOINT`, `CMD`, `WORKDIR`, `USER`, `ENV`, and `EXPOSE` port relays (remapping ports `< 1024` up by `+2000` on unrooted Android) (#863, thanks DragonXen).

@@ -364,14 +364,22 @@ class SftpShareManagerTest {
         assertTrue("Expected bounded retry to restore SFTP server", manager.isRunning && manager.serverGenerationForTest > initialGen)
         assertEquals(assignedPort, manager.state.value.port)
         assertTrue("note.txt" in connectAndListRoot(assignedPort, manager.state.value.knownHostsLine))
+        manager.stopShare()
 
-        // Now test persistent port conflict: atomically grab assignedPort under lock right when the listener closes
+        // Now test persistent port conflict on a fresh listener port: atomically grab conflictPort under lock
+        val conflictStart = manager.startShare(
+            source = SftpShareSource.LocalDirectory(tempDir.toFile(), "Camera"),
+            authorizedKeys = listOf(clientAuthorizedKey),
+            port = 0,
+            loopbackOnly = false,
+        )
+        val conflictPort = conflictStart.port
         ServerSocket().use { blocker ->
             blocker.reuseAddress = true
             manager.simulateUnexpectedServerExitForTest {
-                blocker.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), assignedPort))
+                blocker.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), conflictPort))
             }
-            assertTrue("Test setup should bind port $assignedPort", blocker.isBound)
+            assertTrue("Test setup should bind port $conflictPort", blocker.isBound)
 
             val failDeadline = System.currentTimeMillis() + 10_000L
             while ((manager.isRunning || !manager.state.value.lastStopReason.orEmpty().startsWith("Stopped after 3 failed restart attempts")) &&

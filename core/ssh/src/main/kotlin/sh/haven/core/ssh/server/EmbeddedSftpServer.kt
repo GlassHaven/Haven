@@ -301,6 +301,7 @@ class EmbeddedSftpServer(
     }
 
     private val liveConnections = ConcurrentHashMap<String, ActiveConnectionHandle>()
+    private val openClientSockets = ConcurrentHashMap.newKeySet<Socket>()
     private val _activeSessions = MutableStateFlow<List<SftpActiveClientSession>>(emptyList())
     val activeSessionsFlow: StateFlow<List<SftpActiveClientSession>> = _activeSessions.asStateFlow()
 
@@ -338,21 +339,44 @@ class EmbeddedSftpServer(
     @Synchronized
     fun stop() {
         if (!running.getAndSet(false)) return
-        runCatching { serverSocket?.close() }
-        serverSocket = null
-        for (conn in liveConnections.values) {
-            conn.closeQuietly()
+        try {
+            serverSocket?.close()
+        } catch (_: Exception) {
         }
-        liveConnections.clear()
+        serverSocket = null
+        closeAllAcceptedSockets()
         publishActiveSessions()
         executor.shutdownNow()
     }
 
     override fun close() = stop()
 
-    /** Closes the underlying [ServerSocket] without marking [running] false, simulating an unexpected OS socket reset in tests. */
+    private fun closeAllAcceptedSockets() {
+        for (conn in liveConnections.values) {
+            conn.closeQuietly()
+        }
+        liveConnections.clear()
+        for (sock in openClientSockets) {
+            try {
+                sock.close()
+            } catch (_: Exception) {
+            }
+        }
+        openClientSockets.clear()
+    }
+
+    /** Closes the underlying [ServerSocket] and any open client sockets without marking [running] false, simulating an unexpected OS socket reset in tests. */
     internal fun simulateUnexpectedListenerCloseForTest() {
-        runCatching { serverSocket?.close() }
+        try {
+            serverSocket?.close()
+        } catch (_: Exception) {
+        }
+        for (sock in openClientSockets) {
+            try {
+                sock.close()
+            } catch (_: Exception) {
+            }
+        }
     }
 
     fun listAuthorizedKeys(): List<SftpAuthorizedClientKey> =
@@ -436,7 +460,9 @@ class EmbeddedSftpServer(
                 }
                 continue
             }
+            openClientSockets.add(client)
             if (!running.get()) {
+                openClientSockets.remove(client)
                 try {
                     client.close()
                 } catch (_: Exception) {
@@ -450,6 +476,7 @@ class EmbeddedSftpServer(
                 } catch (_: Throwable) {
                     // Connection closed or protocol error; socket cleaned up in finally.
                 } finally {
+                    openClientSockets.remove(client)
                     handler.cleanup()
                 }
             }
@@ -461,10 +488,7 @@ class EmbeddedSftpServer(
 
     private fun tearDownUnexpectedly(reason: String) {
         serverSocket = null
-        for (conn in liveConnections.values) {
-            conn.closeQuietly()
-        }
-        liveConnections.clear()
+        closeAllAcceptedSockets()
         publishActiveSessions()
         onUnexpectedExit?.invoke(reason)
         executor.shutdownNow()

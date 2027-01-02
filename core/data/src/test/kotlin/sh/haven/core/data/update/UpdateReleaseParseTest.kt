@@ -278,4 +278,56 @@ class UpdateReleaseParseTest {
             dir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `parseEditionSwitchReleaseJson allows same-version edition switch and blocks downgrades`() {
+        val body = """
+            {
+              "tag_name": "v6.1.8",
+              "html_url": "https://github.com/GlassHaven/Haven/releases/tag/v6.1.8",
+              "body": "Release notes",
+              "assets": [
+                {
+                  "name": "haven-6.1.8-arm64-terminal-release.apk",
+                  "browser_download_url": "https://github.com/GlassHaven/Haven/releases/download/v6.1.8/haven-6.1.8-arm64-terminal-release.apk"
+                },
+                {
+                  "name": "SHA256SUMS",
+                  "browser_download_url": "https://github.com/GlassHaven/Haven/releases/download/v6.1.8/SHA256SUMS"
+                }
+              ]
+            }
+        """.trimIndent()
+
+        // Same version (6.1.8 -> 6.1.8 terminal) succeeds for in-place edition switch
+        val sameVer = UpdateChecker.parseEditionSwitchReleaseJson(
+            body = body,
+            installed = "6.1.8",
+            abiTag = "arm64",
+            targetFlavour = UpdateChecker.Flavour.TERMINAL,
+        )
+        assertTrue("expected Available on same version, got $sameVer", sameVer is UpdateChecker.Result.Available)
+        assertEquals(
+            "haven-6.1.8-arm64-terminal-release.apk",
+            (sameVer as UpdateChecker.Result.Available).apkAssetName,
+        )
+
+        // Newer version (6.1.7 -> 6.1.8 terminal) also succeeds
+        val newerVer = UpdateChecker.parseEditionSwitchReleaseJson(
+            body = body,
+            installed = "6.1.7",
+            abiTag = "arm64",
+            targetFlavour = UpdateChecker.Flavour.TERMINAL,
+        )
+        assertTrue(newerVer is UpdateChecker.Result.Available)
+
+        // Installed dev/unreleased version newer than latest tag (6.1.9 -> 6.1.8) is refused cleanly
+        val downgrade = UpdateChecker.parseEditionSwitchReleaseJson(
+            body = body,
+            installed = "6.1.9",
+            abiTag = "arm64",
+            targetFlavour = UpdateChecker.Flavour.TERMINAL,
+        )
+        assertTrue("expected Failed on downgrade, got $downgrade", downgrade is UpdateChecker.Result.Failed)
+    }
 }

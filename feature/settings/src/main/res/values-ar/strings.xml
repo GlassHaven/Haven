@@ -715,4 +715,32 @@
     <string name="settings_agent_suppressed_egress_unmute">إلغاء الكتم</string>
     <string name="settings_process_kill_banner_title">شعار إيقاف الخلفية</string>
     <string name="settings_process_kill_banner_subtitle">عرض شعار في الاتصالات عندما يوقف Android تطبيق Haven في الخلفية</string>
+    <!-- Edition & install source (#834) -->
+    <string name="settings_edition_switch_title">الإصدار ومصدر التثبيت</string>
+    <string name="settings_edition_switch_subtitle">%1$s · %2$s</string>
+    <string name="settings_edition_flavour_full">كامل</string>
+    <string name="settings_edition_flavour_storage">التخزين</string>
+    <string name="settings_edition_flavour_terminal">الطرفية</string>
+    <string name="settings_edition_channel_github">إصدارات GitHub</string>
+    <string name="settings_edition_channel_fdroid">F-Droid</string>
+    <string name="settings_edition_channel_other">بناء مخصص</string>
+    <string name="settings_edition_current_summary">التثبيت الحالي: %1$s (%2$s)</string>
+    <string name="settings_edition_target_source_label">المصدر المستهدف</string>
+    <string name="settings_edition_target_edition_label">الإصدار المستهدف</string>
+    <string name="settings_edition_desc_full">SSH وSFTP وrclone وPRoot وسطح مكتب Wayland/VirGL وRDP/SPICE/VNC وآلة Linux الافتراضية وFFmpeg وOCR</string>
+    <string name="settings_edition_desc_storage">SSH وSFTP وSMB والتخزين السحابي rclone وPRoot الأصلي بدون سطح المكتب أو الآلة الافتراضية أو FFmpeg أو OCR</string>
+    <string name="settings_edition_desc_terminal">أصغر حجم: SSH وMosh وET وSFTP وSMB والأنفاق وPRoot الأصلي بدون rclone أو سطح المكتب</string>
+    <string name="settings_edition_fdroid_full_only">يبني موقع f-droid.org الرسمي الإصدار الكامل فقط.</string>
+    <string name="settings_edition_same_install_note">أنت تستخدم هذا الإصدار ومسار التوقيع بالفعل.</string>
+    <string name="settings_edition_inplace_note">نفس مفتاح التوقيع: يُثبَّت فوق النسخة الحالية ويحتفظ بالاتصالات والمفاتيح والحاويات المحلية.</string>
+    <string name="settings_edition_switch_now">تنزيل والتبديل في المكان</string>
+    <string name="settings_edition_cross_key_note">مفتاح توقيع مختلف: يتطلب Android إزالة تثبيت Haven قبل التثبيت من المصدر الجديد.</string>
+    <string name="settings_edition_warn_hw_keys">لا يمكن نقل %1$d من مفاتيح SSH المحمية بالعتاد خارج Android Keystore عند إزالة التثبيت. صرّح بمفتاح بديل على تلك الخوادم أولاً.</string>
+    <string name="settings_edition_warn_local_guests">يوجد %1$d من حاويات Linux المحلية أو صور الآلات الافتراضية في تخزين التطبيق وستُحذف عند إزالة التثبيت. صدّر أي حاوية تريد الاحتفاظ بها أولاً.</string>
+    <string name="settings_edition_step_backup">1. تصدير نسخة احتياطية مشفرة</string>
+    <string name="settings_edition_step_backup_done">1. تم تصدير النسخة الاحتياطية المشفرة</string>
+    <string name="settings_edition_open_obtainium">فتح في Obtainium / ObtainX</string>
+    <string name="settings_edition_obtainium_copied">تم نسخ رابط Obtainium إلى الحافظة</string>
+    <string name="settings_edition_open_fdroid_client">فتح في F-Droid / Neo Store</string>
+    <string name="settings_edition_reinstall_steps">بعد حفظ النسخة الاحتياطية، أزل تثبيت Haven، وثبّت %1$s من المصدر أعلاه، ثم استعد النسخة من الإعدادات ← النسخ الاحتياطي والاستعادة.</string>
 </resources>

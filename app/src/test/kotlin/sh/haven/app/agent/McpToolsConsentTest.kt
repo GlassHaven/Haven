@@ -1145,6 +1145,14 @@ class McpToolsConsentTest {
             "waylandLoadError must carry the loadLibrary failure reason",
             out.getString("waylandLoadError").isNotBlank(),
         )
+        assertTrue(
+            "channel must report a valid UpdateChecker.Channel (#834)",
+            out.getString("channel") in setOf("GITHUB_RELEASE", "FDROID", "OTHER"),
+        )
+        assertTrue(
+            "flavour must report a valid UpdateChecker.Flavour (#834)",
+            out.getString("flavour") in setOf("FULL", "STORAGE", "TERMINAL"),
+        )
     }
 
     /** Error-quality companion to #213: an explicit stale sessionId (ids

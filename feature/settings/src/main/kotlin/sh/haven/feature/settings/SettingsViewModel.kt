@@ -35,6 +35,7 @@ import sh.haven.core.data.preferences.ToolbarLayout
 import sh.haven.core.data.preferences.UserPreferencesRepository
 import sh.haven.core.data.repository.ConnectionRepository
 import sh.haven.core.data.repository.SshKeyRepository
+import sh.haven.core.data.update.EditionMigrationLinks
 import sh.haven.core.data.update.UpdateChecker
 import sh.haven.core.security.BiometricAuthenticator
 import javax.inject.Inject
@@ -162,6 +163,126 @@ class SettingsViewModel @Inject constructor(
      * offer and the row says so instead of pretending.
      */
     val updateChannel: UpdateChecker.Channel by lazy { updateChecker.channel() }
+
+    /** Feature flavour of the running APK (`FULL`, `STORAGE`, or `TERMINAL`, #834). */
+    val installedFlavour: UpdateChecker.Flavour by lazy { updateChecker.installedFlavour() }
+
+    /** Primary release ABI tag (`arm64`, `x64`, `armv7`), or null (#834). */
+    val primaryAbiTag: String? by lazy { updateChecker.primaryAbiTag() }
+
+    private val _uninstallImpact = MutableStateFlow(
+        EditionMigrationLinks.UninstallImpact(
+            hardwareSshKeyCount = 0,
+            installedProotCount = 0,
+            installedVmCount = 0,
+        ),
+    )
+    val uninstallImpact: StateFlow<EditionMigrationLinks.UninstallImpact> =
+        _uninstallImpact.asStateFlow()
+
+    private val _migrationBackupExported = MutableStateFlow(false)
+    val migrationBackupExported: StateFlow<Boolean> = _migrationBackupExported.asStateFlow()
+
+    fun refreshUninstallImpact() {
+        viewModelScope.launch(Dispatchers.IO) {
+            val hwCount = runCatching {
+                sshKeyRepository.getAll().count { it.hardwareAlias != null }
+            }.getOrDefault(0)
+            _uninstallImpact.value = EditionMigrationLinks.inspectUninstallImpact(
+                filesDir = appContext.filesDir,
+                cacheDir = appContext.cacheDir,
+                hardwareSshKeyCount = hwCount,
+            )
+        }
+    }
+
+    sealed interface EditionSwitchState {
+        data object Idle : EditionSwitchState
+        data object Checking : EditionSwitchState
+        data class Downloading(val percent: Int?) : EditionSwitchState
+        data object Installing : EditionSwitchState
+        data class Succeeded(val usedShizuku: Boolean) : EditionSwitchState
+        data class Failed(val message: String) : EditionSwitchState
+    }
+
+    private val _editionSwitchState = MutableStateFlow<EditionSwitchState>(EditionSwitchState.Idle)
+    val editionSwitchState: StateFlow<EditionSwitchState> = _editionSwitchState.asStateFlow()
+
+    fun clearEditionSwitchState() {
+        val cur = _editionSwitchState.value
+        if (cur is EditionSwitchState.Checking ||
+            cur is EditionSwitchState.Downloading ||
+            cur is EditionSwitchState.Installing
+        ) {
+            return
+        }
+        _editionSwitchState.value = EditionSwitchState.Idle
+    }
+
+    /**
+     * Download, verify (`SHA256SUMS` + release cert), and install [targetFlavour] in place (#834).
+     * Only offered and allowed when [updateChannel] == [UpdateChecker.Channel.GITHUB_RELEASE].
+     */
+    fun switchInstalledEditionInPlace(targetFlavour: UpdateChecker.Flavour) {
+        if (updateChannel != UpdateChecker.Channel.GITHUB_RELEASE) return
+        val cur = _editionSwitchState.value
+        if (cur is EditionSwitchState.Checking ||
+            cur is EditionSwitchState.Downloading ||
+            cur is EditionSwitchState.Installing
+        ) {
+            return
+        }
+        viewModelScope.launch {
+            _editionSwitchState.value = EditionSwitchState.Checking
+            when (val res = updateChecker.checkEditionSwitch(targetFlavour)) {
+                is UpdateChecker.Result.Failed -> {
+                    _editionSwitchState.value = EditionSwitchState.Failed(res.message)
+                }
+                UpdateChecker.Result.WrongChannel -> {
+                    _editionSwitchState.value = EditionSwitchState.Failed("Wrong signing channel")
+                }
+                is UpdateChecker.Result.UpToDate -> {
+                    _editionSwitchState.value = EditionSwitchState.Failed("No matching release asset")
+                }
+                is UpdateChecker.Result.Available -> {
+                    if (res.apkDownloadUrl == null || res.sha256SumsUrl == null) {
+                        _editionSwitchState.value = EditionSwitchState.Failed(
+                            "Target APK asset is not attached to v${res.version} yet",
+                        )
+                        return@launch
+                    }
+                    _editionSwitchState.value = EditionSwitchState.Downloading(null)
+                    when (
+                        val dl = updateChecker.downloadVerifiedApk(res) { pct ->
+                            _editionSwitchState.value = EditionSwitchState.Downloading(pct)
+                        }
+                    ) {
+                        is UpdateChecker.DownloadResult.Failed -> {
+                            _editionSwitchState.value = EditionSwitchState.Failed(dl.message)
+                        }
+                        is UpdateChecker.DownloadResult.Ready -> {
+                            _editionSwitchState.value = EditionSwitchState.Installing
+                            runCatching {
+                                sh.haven.core.local.WaylandSocketHelper.installVerifiedApkFile(
+                                    appContext,
+                                    dl.apkFile,
+                                )
+                            }.fold(
+                                onSuccess = { usedShizuku ->
+                                    _editionSwitchState.value = EditionSwitchState.Succeeded(usedShizuku)
+                                },
+                                onFailure = { err ->
+                                    _editionSwitchState.value = EditionSwitchState.Failed(
+                                        err.message ?: err.javaClass.simpleName,
+                                    )
+                                },
+                            )
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     val updateCheckEnabled: StateFlow<Boolean> = preferencesRepository.updateCheckEnabled
         .stateIn(viewModelScope, SharingStarted.Eagerly, false)
@@ -413,6 +534,7 @@ class SettingsViewModel @Inject constructor(
                         ?: throw IllegalStateException("Could not open output stream")
                 }
                 _backupStatus.value = BackupStatus.Success("Backup exported" + hardwareExcludedNote())
+                _migrationBackupExported.value = true
             } catch (e: Exception) {
                 _backupStatus.value = BackupStatus.Error(e.message ?: "Export failed")
             }
@@ -545,6 +667,7 @@ class SettingsViewModel @Inject constructor(
                     backupSyncManager.push(profileId, backupSyncPath.value, password)
                 }
                 _backupStatus.value = BackupStatus.Success("Backup pushed to remote" + hardwareExcludedNote())
+                _migrationBackupExported.value = true
             } catch (e: Exception) {
                 _backupStatus.value = BackupStatus.Error(backupSyncError(e))
             }

@@ -347,7 +347,7 @@ object WaylandSocketHelper {
         if (useShizuku) {
             return kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
                 val fileSize = apkFile.length()
-                val process = newShizukuProcess("pm install -S $fileSize")
+                val process = newShizukuProcess("pm install -r -S $fileSize")
                 apkFile.inputStream().use { input ->
                     input.copyTo(process.outputStream)
                 }

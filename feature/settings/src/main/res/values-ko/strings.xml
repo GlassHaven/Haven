@@ -710,4 +710,32 @@ Haven에 이미 저장된 모든 개인 키는 다시 가져오거나 생성해�
     <string name="settings_agent_suppressed_egress_unmute">음소거 해제</string>
     <string name="settings_process_kill_banner_title">백그라운드 종료 배너</string>
     <string name="settings_process_kill_banner_subtitle">Android가 백그라운드에서 Haven을 종료하면 연결 화면에 배너 표시</string>
+    <!-- Edition & install source (#834) -->
+    <string name="settings_edition_switch_title">에디션 및 설치 원본</string>
+    <string name="settings_edition_switch_subtitle">%1$s · %2$s</string>
+    <string name="settings_edition_flavour_full">전체(Full)</string>
+    <string name="settings_edition_flavour_storage">스토리지(Storage)</string>
+    <string name="settings_edition_flavour_terminal">터미널(Terminal)</string>
+    <string name="settings_edition_channel_github">GitHub 릴리스</string>
+    <string name="settings_edition_channel_fdroid">F-Droid</string>
+    <string name="settings_edition_channel_other">사용자 지정 빌드</string>
+    <string name="settings_edition_current_summary">현재 설치: %1$s (%2$s)</string>
+    <string name="settings_edition_target_source_label">대상 설치 원본</string>
+    <string name="settings_edition_target_edition_label">대상 에디션</string>
+    <string name="settings_edition_desc_full">SSH, SFTP, rclone, PRoot, Wayland/VirGL 데스크톱, RDP/SPICE/VNC, Linux VM, FFmpeg 및 OCR</string>
+    <string name="settings_edition_desc_storage">데스크톱, VM, FFmpeg, OCR을 제외한 SSH, SFTP, SMB, rclone 클라우드 및 네이티브 PRoot</string>
+    <string name="settings_edition_desc_terminal">최소 용량: rclone과 데스크톱을 제외한 SSH, Mosh, ET, SFTP, SMB, 터널 및 네이티브 PRoot</string>
+    <string name="settings_edition_fdroid_full_only">공식 f-droid.org는 전체(Full) 에디션만 빌드합니다.</string>
+    <string name="settings_edition_same_install_note">이미 이 에디션과 서명 채널을 사용 중입니다.</string>
+    <string name="settings_edition_inplace_note">동일한 서명 키: 연결, 키, 로컬 컨테이너를 유지한 채 현재 앱 위에 바로 덮어써 설치합니다.</string>
+    <string name="settings_edition_switch_now">다운로드 및 제자리 전환</string>
+    <string name="settings_edition_cross_key_note">서명 키가 다르므로 새 원본에서 설치하기 전에 Android에서 Haven을 제거해야 합니다.</string>
+    <string name="settings_edition_warn_hw_keys">하드웨어 보안 SSH 키 %1$d개는 제거 시 Android Keystore 밖으로 내보낼 수 없습니다. 먼저 해당 서버에 대체 키를 등록하세요.</string>
+    <string name="settings_edition_warn_local_guests">로컬 Linux 컨테이너 또는 VM 이미지 %1$d개가 앱 저장소에 있어 제거 시 삭제됩니다. 보관할 컨테이너를 먼저 내보내세요.</string>
+    <string name="settings_edition_step_backup">1. 암호화 백업 내보내기</string>
+    <string name="settings_edition_step_backup_done">1. 암호화 백업 내보내기 완료</string>
+    <string name="settings_edition_open_obtainium">Obtainium / ObtainX에서 열기</string>
+    <string name="settings_edition_obtainium_copied">Obtainium 링크가 클립보드에 복사되었습니다</string>
+    <string name="settings_edition_open_fdroid_client">F-Droid / Neo Store에서 열기</string>
+    <string name="settings_edition_reinstall_steps">백업을 저장한 뒤 Haven을 삭제하고 위 원본에서 %1$s 버전을 설치한 다음 설정 → 백업 및 복원에서 복원하세요.</string>
 </resources>

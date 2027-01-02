@@ -713,4 +713,32 @@
     <string name="settings_agent_suppressed_egress_unmute">Разблокировать</string>
     <string name="settings_process_kill_banner_title">Баннер фонового завершения</string>
     <string name="settings_process_kill_banner_subtitle">Показывать баннер в «Подключениях», когда Android завершает Haven в фоне</string>
+    <!-- Edition & install source (#834) -->
+    <string name="settings_edition_switch_title">Редакция и источник установки</string>
+    <string name="settings_edition_switch_subtitle">%1$s · %2$s</string>
+    <string name="settings_edition_flavour_full">Полная</string>
+    <string name="settings_edition_flavour_storage">Хранилище</string>
+    <string name="settings_edition_flavour_terminal">Терминал</string>
+    <string name="settings_edition_channel_github">GitHub Releases</string>
+    <string name="settings_edition_channel_fdroid">F-Droid</string>
+    <string name="settings_edition_channel_other">Своя сборка</string>
+    <string name="settings_edition_current_summary">Текущая установка: %1$s (%2$s)</string>
+    <string name="settings_edition_target_source_label">Целевой источник</string>
+    <string name="settings_edition_target_edition_label">Целевая редакция</string>
+    <string name="settings_edition_desc_full">SSH, SFTP, rclone, PRoot, рабочий стол Wayland/VirGL, RDP/SPICE/VNC, Linux VM, FFmpeg и OCR</string>
+    <string name="settings_edition_desc_storage">SSH, SFTP, SMB, облака rclone и нативный PRoot без рабочего стола, VM, FFmpeg и OCR</string>
+    <string name="settings_edition_desc_terminal">Минимальный размер: SSH, Mosh, ET, SFTP, SMB, туннели и нативный PRoot без rclone и рабочего стола</string>
+    <string name="settings_edition_fdroid_full_only">Официальный f-droid.org собирает только Полную редакцию.</string>
+    <string name="settings_edition_same_install_note">Вы уже используете эту редакцию и канал подписи.</string>
+    <string name="settings_edition_inplace_note">Тот же ключ подписи: устанавливается поверх текущей копии с сохранением подключений, ключей и контейнеров.</string>
+    <string name="settings_edition_switch_now">Скачать и переключить на месте</string>
+    <string name="settings_edition_cross_key_note">Другой ключ подписи: Android требует удалить Haven перед установкой из нового источника.</string>
+    <string name="settings_edition_warn_hw_keys">Аппаратные SSH-ключи (%1$d) нельзя перенести из Android Keystore при удалении. Сначала добавьте резервный ключ на эти серверы.</string>
+    <string name="settings_edition_warn_local_guests">Локальные Linux-контейнеры или образы VM (%1$d) хранятся в данных приложения и будут удалены. Сначала экспортируйте нужные контейнеры.</string>
+    <string name="settings_edition_step_backup">1. Экспортировать зашифрованную копию</string>
+    <string name="settings_edition_step_backup_done">1. Зашифрованная копия экспортирована</string>
+    <string name="settings_edition_open_obtainium">Открыть в Obtainium / ObtainX</string>
+    <string name="settings_edition_obtainium_copied">Ссылка Obtainium скопирована в буфер обмена</string>
+    <string name="settings_edition_open_fdroid_client">Открыть в F-Droid / Neo Store</string>
+    <string name="settings_edition_reinstall_steps">Сохранив резервную копию, удалите Haven, установите %1$s из источника выше и восстановите данные в разделе Настройки → Резервное копирование и восстановление.</string>
 </resources>

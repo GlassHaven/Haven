@@ -711,4 +711,32 @@ Chaque clé privée déjà stockée dans Haven devra être importée ou génér�
     <string name="settings_agent_suppressed_egress_unmute">Réactiver</string>
     <string name="settings_process_kill_banner_title">Bannière d’arrêt en arrière-plan</string>
     <string name="settings_process_kill_banner_subtitle">Afficher une bannière dans Connexions lorsqu’Android ferme Haven en arrière-plan</string>
+    <!-- Edition & install source (#834) -->
+    <string name="settings_edition_switch_title">Édition et source d\'installation</string>
+    <string name="settings_edition_switch_subtitle">%1$s · %2$s</string>
+    <string name="settings_edition_flavour_full">Complète</string>
+    <string name="settings_edition_flavour_storage">Stockage</string>
+    <string name="settings_edition_flavour_terminal">Terminal</string>
+    <string name="settings_edition_channel_github">Versions GitHub</string>
+    <string name="settings_edition_channel_fdroid">F-Droid</string>
+    <string name="settings_edition_channel_other">Compilation locale</string>
+    <string name="settings_edition_current_summary">Installation actuelle : %1$s (%2$s)</string>
+    <string name="settings_edition_target_source_label">Source cible</string>
+    <string name="settings_edition_target_edition_label">Édition cible</string>
+    <string name="settings_edition_desc_full">SSH, SFTP, rclone, PRoot, bureau Wayland/VirGL, RDP/SPICE/VNC, VM Linux, FFmpeg et OCR</string>
+    <string name="settings_edition_desc_storage">SSH, SFTP, SMB, stockage rclone et PRoot natif sans bureau, VM, FFmpeg ni OCR</string>
+    <string name="settings_edition_desc_terminal">Empreinte minimale : SSH, Mosh, ET, SFTP, SMB, tunnels et PRoot natif sans rclone ni bureau</string>
+    <string name="settings_edition_fdroid_full_only">Le dépôt officiel f-droid.org ne compile que l\'édition Complète.</string>
+    <string name="settings_edition_same_install_note">Vous utilisez déjà cette édition et ce canal de signature.</string>
+    <string name="settings_edition_inplace_note">Même clé de signature : s\'installe par-dessus votre copie actuelle en conservant connexions, clés et conteneurs locaux.</string>
+    <string name="settings_edition_switch_now">Télécharger et basculer sur place</string>
+    <string name="settings_edition_cross_key_note">Clé de signature différente : Android impose de désinstaller Haven avant d\'installer depuis la nouvelle source.</string>
+    <string name="settings_edition_warn_hw_keys">%1$d clé(s) SSH matérielle(s) ne peuvent pas quitter Android Keystore lors d\'une désinstallation. Autorisez d\'abord une clé de remplacement sur ces serveurs.</string>
+    <string name="settings_edition_warn_local_guests">%1$d conteneur(s) Linux ou image(s) VM résident dans le stockage de l\'application et seront supprimés à la désinstallation. Exportez d\'abord ceux que vous souhaitez garder.</string>
+    <string name="settings_edition_step_backup">1. Exporter une sauvegarde chiffrée</string>
+    <string name="settings_edition_step_backup_done">1. Sauvegarde chiffrée exportée</string>
+    <string name="settings_edition_open_obtainium">Ouvrir dans Obtainium / ObtainX</string>
+    <string name="settings_edition_obtainium_copied">Lien Obtainium copié dans le presse-papiers</string>
+    <string name="settings_edition_open_fdroid_client">Ouvrir dans F-Droid / Neo Store</string>
+    <string name="settings_edition_reinstall_steps">Après avoir enregistré votre sauvegarde, désinstallez Haven, installez %1$s depuis la source ci-dessus, puis restaurez dans Paramètres → Sauvegarde et restauration.</string>
 </resources>

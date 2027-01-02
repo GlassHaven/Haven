@@ -170,10 +170,11 @@ import sh.haven.core.data.preferences.ToolbarItem
 import sh.haven.core.data.preferences.ToolbarKey
 import sh.haven.core.data.preferences.ToolbarLayout
 import sh.haven.core.data.preferences.UserPreferencesRepository
+import sh.haven.core.data.update.EditionMigrationLinks
 import sh.haven.core.data.update.UpdateChecker
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
 @Composable
 fun SettingsScreen(
     openToolbarConfig: Boolean = false,
@@ -195,6 +196,10 @@ fun SettingsScreen(
     val updateCheckResult by viewModel.updateCheckResult.collectAsState()
     val updateCheckRunning by viewModel.updateCheckRunning.collectAsState()
     val updateInstallState by viewModel.updateInstallState.collectAsState()
+    val uninstallImpact by viewModel.uninstallImpact.collectAsState()
+    val migrationBackupExported by viewModel.migrationBackupExported.collectAsState()
+    val editionSwitchState by viewModel.editionSwitchState.collectAsState()
+    var showEditionSwitchDialog by remember { mutableStateOf(false) }
     val showLinuxVmCard by viewModel.showLinuxVmCard.collectAsState()
     val showDesktopsCard by viewModel.showDesktopsCard.collectAsState()
     val lockTimeout by viewModel.lockTimeout.collectAsState()
@@ -1959,6 +1964,21 @@ fun SettingsScreen(
             subtitle = "v${packageInfo.versionName}",
             onClick = { showAboutDialog = true },
         )
+        val currentFlavourLabel = editionFlavourLabel(viewModel.installedFlavour)
+        val currentChannelLabel = editionChannelLabel(viewModel.updateChannel)
+        SettingsItem(
+            icon = Icons.Filled.InstallMobile,
+            title = stringResource(R.string.settings_edition_switch_title),
+            subtitle = stringResource(
+                R.string.settings_edition_switch_subtitle,
+                currentFlavourLabel,
+                currentChannelLabel,
+            ),
+            onClick = {
+                viewModel.refreshUninstallImpact()
+                showEditionSwitchDialog = true
+            },
+        )
         SettingsItem(
             icon = Icons.AutoMirrored.Filled.MenuBook,
             title = stringResource(R.string.settings_user_guide_title),
@@ -2089,6 +2109,30 @@ fun SettingsScreen(
     if (showUserGuideDialog) {
         UserGuideDialog(
             onDismiss = { showUserGuideDialog = false },
+        )
+    }
+
+    if (showEditionSwitchDialog) {
+        EditionSwitchDialog(
+            currentChannel = viewModel.updateChannel,
+            currentFlavour = viewModel.installedFlavour,
+            primaryAbiTag = viewModel.primaryAbiTag,
+            uninstallImpact = uninstallImpact,
+            backupExported = migrationBackupExported,
+            switchState = editionSwitchState,
+            onDismiss = {
+                viewModel.clearEditionSwitchState()
+                showEditionSwitchDialog = false
+            },
+            onRequestExportBackup = {
+                showBackupPasswordDialog = BackupAction.Export
+            },
+            onSwitchInPlace = { targetFlavour ->
+                viewModel.switchInstalledEditionInPlace(targetFlavour)
+            },
+            onResetSwitchState = {
+                viewModel.clearEditionSwitchState()
+            },
         )
     }
 
@@ -3335,6 +3379,371 @@ private fun UpdateChangelogDialog(
                 TextButton(enabled = !busy, onClick = onDismiss) {
                     Text(stringResource(R.string.common_close))
                 }
+            }
+        },
+    )
+}
+
+@Composable
+private fun editionFlavourLabel(flavour: UpdateChecker.Flavour): String = when (flavour) {
+    UpdateChecker.Flavour.FULL -> stringResource(R.string.settings_edition_flavour_full)
+    UpdateChecker.Flavour.STORAGE -> stringResource(R.string.settings_edition_flavour_storage)
+    UpdateChecker.Flavour.TERMINAL -> stringResource(R.string.settings_edition_flavour_terminal)
+}
+
+@Composable
+private fun editionChannelLabel(channel: UpdateChecker.Channel): String = when (channel) {
+    UpdateChecker.Channel.GITHUB_RELEASE -> stringResource(R.string.settings_edition_channel_github)
+    UpdateChecker.Channel.FDROID -> stringResource(R.string.settings_edition_channel_fdroid)
+    UpdateChecker.Channel.OTHER -> stringResource(R.string.settings_edition_channel_other)
+}
+
+@OptIn(androidx.compose.foundation.layout.ExperimentalLayoutApi::class)
+@Composable
+private fun EditionSwitchDialog(
+    currentChannel: UpdateChecker.Channel,
+    currentFlavour: UpdateChecker.Flavour,
+    primaryAbiTag: String?,
+    uninstallImpact: EditionMigrationLinks.UninstallImpact,
+    backupExported: Boolean,
+    switchState: SettingsViewModel.EditionSwitchState,
+    onDismiss: () -> Unit,
+    onRequestExportBackup: () -> Unit,
+    onSwitchInPlace: (UpdateChecker.Flavour) -> Unit,
+    onResetSwitchState: () -> Unit,
+) {
+    val context = LocalContext.current
+    val obtainiumCopiedMsg = stringResource(R.string.settings_edition_obtainium_copied)
+
+    var targetChannel by rememberSaveable {
+        mutableStateOf(
+            if (currentChannel == UpdateChecker.Channel.FDROID) {
+                UpdateChecker.Channel.GITHUB_RELEASE
+            } else {
+                UpdateChecker.Channel.GITHUB_RELEASE
+            },
+        )
+    }
+    var targetFlavour by rememberSaveable {
+        mutableStateOf(
+            when {
+                currentChannel == UpdateChecker.Channel.FDROID -> UpdateChecker.Flavour.TERMINAL
+                currentFlavour == UpdateChecker.Flavour.FULL -> UpdateChecker.Flavour.TERMINAL
+                else -> UpdateChecker.Flavour.FULL
+            },
+        )
+    }
+
+    val effectiveFlavour = if (targetChannel == UpdateChecker.Channel.FDROID) {
+        UpdateChecker.Flavour.FULL
+    } else {
+        targetFlavour
+    }
+
+    val busy = switchState is SettingsViewModel.EditionSwitchState.Checking ||
+        switchState is SettingsViewModel.EditionSwitchState.Downloading ||
+        switchState is SettingsViewModel.EditionSwitchState.Installing
+
+    val isSameSigningKey = currentChannel == UpdateChecker.Channel.GITHUB_RELEASE &&
+        targetChannel == UpdateChecker.Channel.GITHUB_RELEASE
+    val isCurrentExactMatch = currentChannel == targetChannel && currentFlavour == effectiveFlavour
+
+    val targetEditionName = editionFlavourLabel(effectiveFlavour)
+    val currentSummary = stringResource(
+        R.string.settings_edition_current_summary,
+        editionFlavourLabel(currentFlavour),
+        editionChannelLabel(currentChannel),
+    )
+
+    fun openOrCopyObtainium() {
+        val deepLink = EditionMigrationLinks.buildObtainiumDeepLink(effectiveFlavour, primaryAbiTag)
+        val launched = runCatching {
+            context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(deepLink)))
+            true
+        }.getOrDefault(false)
+        if (!launched) {
+            val cm = context.getSystemService(Context.CLIPBOARD_SERVICE) as? android.content.ClipboardManager
+            cm?.setPrimaryClip(android.content.ClipData.newPlainText("obtainium", deepLink))
+            Toast.makeText(context, obtainiumCopiedMsg, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    fun openFdroidClientOrWeb() {
+        val openedMarket = runCatching {
+            context.startActivity(
+                Intent(Intent.ACTION_VIEW, Uri.parse(EditionMigrationLinks.FDROID_APP_MARKET_URI)),
+            )
+            true
+        }.getOrDefault(false)
+        if (!openedMarket) {
+            val openedRepo = runCatching {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse(EditionMigrationLinks.FDROID_OFFICIAL_REPO_URI)),
+                )
+                true
+            }.getOrDefault(false)
+            if (!openedRepo) {
+                context.startActivity(
+                    Intent(Intent.ACTION_VIEW, Uri.parse(EditionMigrationLinks.FDROID_WEB_LISTING_URL)),
+                )
+            }
+        }
+    }
+
+    AlertDialog(
+        onDismissRequest = { if (!busy) onDismiss() },
+        title = { Text(stringResource(R.string.settings_edition_switch_title)) },
+        text = {
+            Column(
+                modifier = Modifier.verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Text(
+                    text = currentSummary,
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+
+                Text(
+                    text = stringResource(R.string.settings_edition_target_source_label),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                FlowRow(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    FilterChip(
+                        selected = targetChannel == UpdateChecker.Channel.GITHUB_RELEASE,
+                        enabled = !busy,
+                        onClick = {
+                            onResetSwitchState()
+                            targetChannel = UpdateChecker.Channel.GITHUB_RELEASE
+                        },
+                        label = { Text(stringResource(R.string.settings_edition_channel_github)) },
+                    )
+                    FilterChip(
+                        selected = targetChannel == UpdateChecker.Channel.FDROID,
+                        enabled = !busy,
+                        onClick = {
+                            onResetSwitchState()
+                            targetChannel = UpdateChecker.Channel.FDROID
+                        },
+                        label = { Text(stringResource(R.string.settings_edition_channel_fdroid)) },
+                    )
+                }
+
+                Text(
+                    text = stringResource(R.string.settings_edition_target_edition_label),
+                    style = MaterialTheme.typography.labelLarge,
+                )
+                if (targetChannel == UpdateChecker.Channel.FDROID) {
+                    Text(
+                        text = stringResource(R.string.settings_edition_fdroid_full_only),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                } else {
+                    FlowRow(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        verticalArrangement = Arrangement.spacedBy(4.dp),
+                    ) {
+                        for (flavour in UpdateChecker.Flavour.entries) {
+                            FilterChip(
+                                selected = targetFlavour == flavour,
+                                enabled = !busy,
+                                onClick = {
+                                    onResetSwitchState()
+                                    targetFlavour = flavour
+                                },
+                                label = { Text(editionFlavourLabel(flavour)) },
+                            )
+                        }
+                    }
+                }
+
+                Text(
+                    text = when (effectiveFlavour) {
+                        UpdateChecker.Flavour.FULL -> stringResource(R.string.settings_edition_desc_full)
+                        UpdateChecker.Flavour.STORAGE -> stringResource(R.string.settings_edition_desc_storage)
+                        UpdateChecker.Flavour.TERMINAL -> stringResource(R.string.settings_edition_desc_terminal)
+                    },
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+
+                if (isCurrentExactMatch) {
+                    Text(
+                        text = stringResource(R.string.settings_edition_same_install_note),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    if (targetChannel == UpdateChecker.Channel.GITHUB_RELEASE) {
+                        TextButton(onClick = ::openOrCopyObtainium) {
+                            Text(stringResource(R.string.settings_edition_open_obtainium))
+                        }
+                    }
+                } else if (isSameSigningKey) {
+                    Text(
+                        text = stringResource(R.string.settings_edition_inplace_note),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    when (switchState) {
+                        SettingsViewModel.EditionSwitchState.Idle -> Unit
+                        SettingsViewModel.EditionSwitchState.Checking,
+                        SettingsViewModel.EditionSwitchState.Installing,
+                        -> {
+                            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                            Text(
+                                text = stringResource(R.string.settings_update_downloading),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        is SettingsViewModel.EditionSwitchState.Downloading -> {
+                            val pct = switchState.percent
+                            if (pct != null) {
+                                LinearProgressIndicator(
+                                    progress = { pct / 100f },
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                                Text(
+                                    text = stringResource(R.string.settings_update_downloading_pct, pct),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            } else {
+                                LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+                                Text(
+                                    text = stringResource(R.string.settings_update_downloading),
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = MaterialTheme.colorScheme.primary,
+                                )
+                            }
+                        }
+                        is SettingsViewModel.EditionSwitchState.Succeeded -> {
+                            Text(
+                                text = if (switchState.usedShizuku) {
+                                    stringResource(R.string.settings_update_installed_shizuku)
+                                } else {
+                                    stringResource(R.string.settings_update_installer_opened)
+                                },
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.primary,
+                            )
+                        }
+                        is SettingsViewModel.EditionSwitchState.Failed -> {
+                            Text(
+                                text = stringResource(
+                                    R.string.settings_update_install_failed,
+                                    switchState.message,
+                                ),
+                                style = MaterialTheme.typography.bodySmall,
+                                color = MaterialTheme.colorScheme.error,
+                            )
+                        }
+                    }
+
+                    TextButton(
+                        enabled = !busy,
+                        onClick = ::openOrCopyObtainium,
+                    ) {
+                        Text(stringResource(R.string.settings_edition_open_obtainium))
+                    }
+                } else {
+                    // Cross-key guided migration (`f-droid.org` <-> `GitHub Releases` or custom build):
+                    // zero in-app APK downloader (preserving F-Droid inclusion policy compliance).
+                    Text(
+                        text = stringResource(R.string.settings_edition_cross_key_note),
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+
+                    if (uninstallImpact.hardwareSshKeyCount > 0) {
+                        Text(
+                            text = stringResource(
+                                R.string.settings_edition_warn_hw_keys,
+                                uninstallImpact.hardwareSshKeyCount,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+
+                    val localGuestCount =
+                        uninstallImpact.installedProotCount + uninstallImpact.installedVmCount
+                    if (localGuestCount > 0) {
+                        Text(
+                            text = stringResource(
+                                R.string.settings_edition_warn_local_guests,
+                                localGuestCount,
+                            ),
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.error,
+                        )
+                    }
+
+                    TextButton(onClick = onRequestExportBackup) {
+                        Icon(
+                            imageVector = Icons.Filled.CloudUpload,
+                            contentDescription = null,
+                            modifier = Modifier.size(18.dp),
+                        )
+                        Spacer(modifier = Modifier.width(6.dp))
+                        Text(
+                            text = if (backupExported) {
+                                stringResource(R.string.settings_edition_step_backup_done)
+                            } else {
+                                stringResource(R.string.settings_edition_step_backup)
+                            },
+                        )
+                    }
+
+                    if (targetChannel == UpdateChecker.Channel.GITHUB_RELEASE) {
+                        val assetGlob =
+                            EditionMigrationLinks.expectedAssetGlob(effectiveFlavour, primaryAbiTag)
+                        TextButton(onClick = ::openOrCopyObtainium) {
+                            Text(stringResource(R.string.settings_edition_open_obtainium))
+                        }
+                        TextButton(
+                            onClick = {
+                                context.startActivity(
+                                    Intent(
+                                        Intent.ACTION_VIEW,
+                                        Uri.parse(EditionMigrationLinks.GITHUB_LATEST_RELEASE_URL),
+                                    ),
+                                )
+                            },
+                        ) {
+                            Text("${stringResource(R.string.settings_update_open_github_release)} ($assetGlob)")
+                        }
+                    } else {
+                        TextButton(onClick = ::openFdroidClientOrWeb) {
+                            Text(stringResource(R.string.settings_edition_open_fdroid_client))
+                        }
+                    }
+
+                    Text(
+                        text = stringResource(
+                            R.string.settings_edition_reinstall_steps,
+                            targetEditionName,
+                        ),
+                        style = MaterialTheme.typography.bodySmall,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
+            }
+        },
+        confirmButton = {
+            if (isSameSigningKey && !isCurrentExactMatch) {
+                TextButton(
+                    enabled = !busy,
+                    onClick = { onSwitchInPlace(effectiveFlavour) },
+                ) {
+                    Text(stringResource(R.string.settings_edition_switch_now))
+                }
+            }
+        },
+        dismissButton = {
+            TextButton(enabled = !busy, onClick = onDismiss) {
+                Text(stringResource(R.string.common_close))
             }
         },
     )

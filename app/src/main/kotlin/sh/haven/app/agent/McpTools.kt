@@ -1862,6 +1862,9 @@ class McpTools private constructor(
         put("version", sh.haven.app.BuildConfig.VERSION_NAME)
         put("versionCode", sh.haven.app.BuildConfig.VERSION_CODE)
         put("buildType", sh.haven.app.BuildConfig.BUILD_TYPE)
+        put("channel", updateChecker.channel().name)
+        put("flavour", updateChecker.installedFlavour().name)
+        updateChecker.primaryAbiTag()?.let { put("primaryAbi", it) }
         // Loosely-advertised feature flags — what's reachable from which tool
         put("capabilities", JSONArray().apply {
             put("ssh")

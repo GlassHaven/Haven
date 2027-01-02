@@ -709,4 +709,32 @@ Haven 中已存储的每一个私钥都需要重新导入或生成。它们已�
     <string name="settings_agent_suppressed_egress_unmute">取消静默</string>
     <string name="settings_process_kill_banner_title">后台终止提示横幅</string>
     <string name="settings_process_kill_banner_subtitle">当 Android 在后台终止 Haven 时在连接页显示提示横幅</string>
+    <!-- Edition & install source (#834) -->
+    <string name="settings_edition_switch_title">版本与安装来源</string>
+    <string name="settings_edition_switch_subtitle">%1$s · %2$s</string>
+    <string name="settings_edition_flavour_full">完整版</string>
+    <string name="settings_edition_flavour_storage">存储版</string>
+    <string name="settings_edition_flavour_terminal">终端版</string>
+    <string name="settings_edition_channel_github">GitHub Releases</string>
+    <string name="settings_edition_channel_fdroid">F-Droid</string>
+    <string name="settings_edition_channel_other">自定义构建</string>
+    <string name="settings_edition_current_summary">当前安装：%1$s（%2$s）</string>
+    <string name="settings_edition_target_source_label">目标来源</string>
+    <string name="settings_edition_target_edition_label">目标版本</string>
+    <string name="settings_edition_desc_full">包含 SSH、SFTP、rclone、PRoot、Wayland/VirGL 桌面、RDP/SPICE/VNC、Linux 虚拟机、FFmpeg 与 OCR</string>
+    <string name="settings_edition_desc_storage">包含 SSH、SFTP、SMB、rclone 云端存储与原生 PRoot，不含桌面、虚拟机、FFmpeg 与 OCR</string>
+    <string name="settings_edition_desc_terminal">最小体积：包含 SSH、Mosh、ET、SFTP、SMB、隧道与原生 PRoot，不含 rclone 与桌面</string>
+    <string name="settings_edition_fdroid_full_only">官方 f-droid.org 仅构建完整版。</string>
+    <string name="settings_edition_same_install_note">当前已处于此版本与签名渠道。</string>
+    <string name="settings_edition_inplace_note">签名密钥相同：可直接覆盖安装并保留所有连接、密钥与本地容器。</string>
+    <string name="settings_edition_switch_now">下载并原地切换</string>
+    <string name="settings_edition_cross_key_note">签名密钥不同：Android 要求先卸载 Haven，再从新来源安装。</string>
+    <string name="settings_edition_warn_hw_keys">有 %1$d 个硬件保护的 SSH 密钥在卸载时无法导出 Android Keystore，请先在对应服务器上授权备用密钥。</string>
+    <string name="settings_edition_warn_local_guests">应用存储中有 %1$d 个本地 Linux 容器或虚拟机镜像会在卸载时被清除，请先导出需要保留的容器。</string>
+    <string name="settings_edition_step_backup">1. 导出加密备份</string>
+    <string name="settings_edition_step_backup_done">1. 已导出加密备份</string>
+    <string name="settings_edition_open_obtainium">在 Obtainium / ObtainX 中打开</string>
+    <string name="settings_edition_obtainium_copied">Obtainium 链接已复制到剪贴板</string>
+    <string name="settings_edition_open_fdroid_client">在 F-Droid / Neo Store 中打开</string>
+    <string name="settings_edition_reinstall_steps">保存备份后卸载 Haven，从上方来源安装 %1$s，然后在“设置 → 备份与恢复”中导入备份。</string>
 </resources>

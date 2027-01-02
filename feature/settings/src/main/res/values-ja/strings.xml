@@ -710,4 +710,32 @@ Haven にすでに保存されているすべての秘密鍶は、再びイン�
     <string name="settings_agent_suppressed_egress_unmute">解除</string>
     <string name="settings_process_kill_banner_title">バックグラウンド終了バナー</string>
     <string name="settings_process_kill_banner_subtitle">Android がバックグラウンドで Haven を終了したときに接続画面にバナーを表示</string>
+    <!-- Edition & install source (#834) -->
+    <string name="settings_edition_switch_title">エディションとインストール元</string>
+    <string name="settings_edition_switch_subtitle">%1$s · %2$s</string>
+    <string name="settings_edition_flavour_full">フル</string>
+    <string name="settings_edition_flavour_storage">ストレージ</string>
+    <string name="settings_edition_flavour_terminal">ターミナル</string>
+    <string name="settings_edition_channel_github">GitHub Releases</string>
+    <string name="settings_edition_channel_fdroid">F-Droid</string>
+    <string name="settings_edition_channel_other">カスタムビルド</string>
+    <string name="settings_edition_current_summary">現在のインストール: %1$s (%2$s)</string>
+    <string name="settings_edition_target_source_label">切り替え先のソース</string>
+    <string name="settings_edition_target_edition_label">切り替え先のエディション</string>
+    <string name="settings_edition_desc_full">SSH、SFTP、rclone、PRoot、Wayland/VirGL デスクトップ、RDP/SPICE/VNC、Linux VM、FFmpeg、OCR</string>
+    <string name="settings_edition_desc_storage">デスクトップ・VM・FFmpeg・OCR を除いた SSH、SFTP、SMB、rclone クラウド、ネイティブ PRoot</string>
+    <string name="settings_edition_desc_terminal">最小構成: rclone とデスクトップを除いた SSH、Mosh、ET、SFTP、SMB、トンネル、ネイティブ PRoot</string>
+    <string name="settings_edition_fdroid_full_only">公式 f-droid.org はフルエディションのみを配信しています。</string>
+    <string name="settings_edition_same_install_note">現在すでにこのエディションと署名トラックで動作しています。</string>
+    <string name="settings_edition_inplace_note">同じ署名鍵: 接続先、鍵、ローカルコンテナを保持したまま上書きインストールできます。</string>
+    <string name="settings_edition_switch_now">ダウンロードして上書き切り替え</string>
+    <string name="settings_edition_cross_key_note">署名鍵が異なるため、新しいソースからインストールする前に Haven のアンインストールが必要です。</string>
+    <string name="settings_edition_warn_hw_keys">ハードウェア保護された SSH 鍵が %1$d 件あり、アンインストール時に Android Keystore から移行できません。先にサーバー側で別の鍵を登録してください。</string>
+    <string name="settings_edition_warn_local_guests">ローカル Linux コンテナまたは VM イメージが %1$d 件あり、アンインストールすると削除されます。残したいコンテナは先にエクスポートしてください。</string>
+    <string name="settings_edition_step_backup">1. 暗号化バックアップをエクスポート</string>
+    <string name="settings_edition_step_backup_done">1. 暗号化バックアップをエクスポート済み</string>
+    <string name="settings_edition_open_obtainium">Obtainium / ObtainX で開く</string>
+    <string name="settings_edition_obtainium_copied">Obtainium リンクをクリップボードにコピーしました</string>
+    <string name="settings_edition_open_fdroid_client">F-Droid / Neo Store で開く</string>
+    <string name="settings_edition_reinstall_steps">バックアップ保存後に Haven をアンインストールし、上のソースから %1$s をインストールして、設定 → バックアップと復元から復元してください。</string>
 </resources>

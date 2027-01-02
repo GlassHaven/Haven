@@ -49255,6 +49255,558 @@
       "sr": "Прикажи банер у Везама када Android затвори Haven у позадини",
       "zh": "当 Android 在后台终止 Haven 时在连接页显示提示横幅"
      }
+    },
+    {
+     "name": "settings_edition_switch_title",
+     "en": "Edition &amp; install source",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "الإصدار ومصدر التثبيت",
+      "bn": "সংস্করণ ও ইনস্টল উৎস",
+      "de": "Edition &amp; Installationsquelle",
+      "es": "Edición y fuente de instalación",
+      "fr": "Édition et source d\\'installation",
+      "hi": "संस्करण और इंस्टॉल स्रोत",
+      "ja": "エディションとインストール元",
+      "ko": "에디션 및 설치 원본",
+      "pt": "Edição e fonte de instalação",
+      "ru": "Редакция и источник установки",
+      "sr": "Издање и извор инсталације",
+      "zh": "版本与安装来源"
+     }
+    },
+    {
+     "name": "settings_edition_switch_subtitle",
+     "en": "%1$s · %2$s",
+     "comment": "Edition & install source (#834)",
+     "args": [
+      "%1$s",
+      "%2$s"
+     ],
+     "t": {
+      "ar": "%1$s · %2$s",
+      "bn": "%1$s · %2$s",
+      "de": "%1$s · %2$s",
+      "es": "%1$s · %2$s",
+      "fr": "%1$s · %2$s",
+      "hi": "%1$s · %2$s",
+      "ja": "%1$s · %2$s",
+      "ko": "%1$s · %2$s",
+      "pt": "%1$s · %2$s",
+      "ru": "%1$s · %2$s",
+      "sr": "%1$s · %2$s",
+      "zh": "%1$s · %2$s"
+     }
+    },
+    {
+     "name": "settings_edition_flavour_full",
+     "en": "Full",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "كامل",
+      "bn": "পূর্ণ",
+      "de": "Vollversion",
+      "es": "Completa",
+      "fr": "Complète",
+      "hi": "पूर्ण",
+      "ja": "フル",
+      "ko": "전체(Full)",
+      "pt": "Completa",
+      "ru": "Полная",
+      "sr": "Пуно",
+      "zh": "完整版"
+     }
+    },
+    {
+     "name": "settings_edition_flavour_storage",
+     "en": "Storage",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "التخزين",
+      "bn": "স্টোরেজ",
+      "de": "Storage",
+      "es": "Almacenamiento",
+      "fr": "Stockage",
+      "hi": "स्टोरेज",
+      "ja": "ストレージ",
+      "ko": "스토리지(Storage)",
+      "pt": "Armazenamento",
+      "ru": "Хранилище",
+      "sr": "Складиште",
+      "zh": "存储版"
+     }
+    },
+    {
+     "name": "settings_edition_flavour_terminal",
+     "en": "Terminal",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "الطرفية",
+      "bn": "টার্মিনাল",
+      "de": "Terminal",
+      "es": "Terminal",
+      "fr": "Terminal",
+      "hi": "टर्मिनल",
+      "ja": "ターミナル",
+      "ko": "터미널(Terminal)",
+      "pt": "Terminal",
+      "ru": "Терминал",
+      "sr": "Терминал",
+      "zh": "终端版"
+     }
+    },
+    {
+     "name": "settings_edition_channel_github",
+     "en": "GitHub Releases",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "إصدارات GitHub",
+      "bn": "GitHub রিলিজ",
+      "de": "GitHub-Releases",
+      "es": "GitHub Releases",
+      "fr": "Versions GitHub",
+      "hi": "GitHub रिलीज़",
+      "ja": "GitHub Releases",
+      "ko": "GitHub 릴리스",
+      "pt": "GitHub Releases",
+      "ru": "GitHub Releases",
+      "sr": "GitHub издања",
+      "zh": "GitHub Releases"
+     }
+    },
+    {
+     "name": "settings_edition_channel_fdroid",
+     "en": "F-Droid",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "F-Droid",
+      "bn": "F-Droid",
+      "de": "F-Droid",
+      "es": "F-Droid",
+      "fr": "F-Droid",
+      "hi": "F-Droid",
+      "ja": "F-Droid",
+      "ko": "F-Droid",
+      "pt": "F-Droid",
+      "ru": "F-Droid",
+      "sr": "F-Droid",
+      "zh": "F-Droid"
+     }
+    },
+    {
+     "name": "settings_edition_channel_other",
+     "en": "Custom build",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "بناء مخصص",
+      "bn": "কাস্টম বিল্ড",
+      "de": "Eigener Build",
+      "es": "Compilación propia",
+      "fr": "Compilation locale",
+      "hi": "कस्टम बिल्ड",
+      "ja": "カスタムビルド",
+      "ko": "사용자 지정 빌드",
+      "pt": "Compilação personalizada",
+      "ru": "Своя сборка",
+      "sr": "Прилагођена изградња",
+      "zh": "自定义构建"
+     }
+    },
+    {
+     "name": "settings_edition_current_summary",
+     "en": "Current install: %1$s (%2$s)",
+     "comment": "Edition & install source (#834)",
+     "args": [
+      "%1$s",
+      "%2$s"
+     ],
+     "t": {
+      "ar": "التثبيت الحالي: %1$s (%2$s)",
+      "bn": "বর্তমান ইনস্টল: %1$s (%2$s)",
+      "de": "Aktuelle Installation: %1$s (%2$s)",
+      "es": "Instalación actual: %1$s (%2$s)",
+      "fr": "Installation actuelle : %1$s (%2$s)",
+      "hi": "वर्तमान इंस्टॉल: %1$s (%2$s)",
+      "ja": "現在のインストール: %1$s (%2$s)",
+      "ko": "현재 설치: %1$s (%2$s)",
+      "pt": "Instalação atual: %1$s (%2$s)",
+      "ru": "Текущая установка: %1$s (%2$s)",
+      "sr": "Тренутна инсталација: %1$s (%2$s)",
+      "zh": "当前安装：%1$s（%2$s）"
+     }
+    },
+    {
+     "name": "settings_edition_target_source_label",
+     "en": "Target source",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "المصدر المستهدف",
+      "bn": "লক্ষ্য উৎস",
+      "de": "Zielquelle",
+      "es": "Fuente de destino",
+      "fr": "Source cible",
+      "hi": "लक्ष्य स्रोत",
+      "ja": "切り替え先のソース",
+      "ko": "대상 설치 원본",
+      "pt": "Fonte de destino",
+      "ru": "Целевой источник",
+      "sr": "Циљни извор",
+      "zh": "目标来源"
+     }
+    },
+    {
+     "name": "settings_edition_target_edition_label",
+     "en": "Target edition",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "الإصدار المستهدف",
+      "bn": "লক্ষ্য সংস্করণ",
+      "de": "Zieledition",
+      "es": "Edición de destino",
+      "fr": "Édition cible",
+      "hi": "लक्ष्य संस्करण",
+      "ja": "切り替え先のエディション",
+      "ko": "대상 에디션",
+      "pt": "Edição de destino",
+      "ru": "Целевая редакция",
+      "sr": "Циљно издање",
+      "zh": "目标版本"
+     }
+    },
+    {
+     "name": "settings_edition_desc_full",
+     "en": "SSH, SFTP, rclone, PRoot, Wayland/VirGL desktop, RDP/SPICE/VNC, Linux VM, FFmpeg, and OCR",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "SSH وSFTP وrclone وPRoot وسطح مكتب Wayland/VirGL وRDP/SPICE/VNC وآلة Linux الافتراضية وFFmpeg وOCR",
+      "bn": "SSH, SFTP, rclone, PRoot, Wayland/VirGL ডেস্কটপ, RDP/SPICE/VNC, Linux VM, FFmpeg এবং OCR",
+      "de": "SSH, SFTP, rclone, PRoot, Wayland/VirGL-Desktop, RDP/SPICE/VNC, Linux-VM, FFmpeg und OCR",
+      "es": "SSH, SFTP, rclone, PRoot, escritorio Wayland/VirGL, RDP/SPICE/VNC, VM Linux, FFmpeg y OCR",
+      "fr": "SSH, SFTP, rclone, PRoot, bureau Wayland/VirGL, RDP/SPICE/VNC, VM Linux, FFmpeg et OCR",
+      "hi": "SSH, SFTP, rclone, PRoot, Wayland/VirGL डेस्कटॉप, RDP/SPICE/VNC, Linux VM, FFmpeg और OCR",
+      "ja": "SSH、SFTP、rclone、PRoot、Wayland/VirGL デスクトップ、RDP/SPICE/VNC、Linux VM、FFmpeg、OCR",
+      "ko": "SSH, SFTP, rclone, PRoot, Wayland/VirGL 데스크톱, RDP/SPICE/VNC, Linux VM, FFmpeg 및 OCR",
+      "pt": "SSH, SFTP, rclone, PRoot, ambiente Wayland/VirGL, RDP/SPICE/VNC, VM Linux, FFmpeg e OCR",
+      "ru": "SSH, SFTP, rclone, PRoot, рабочий стол Wayland/VirGL, RDP/SPICE/VNC, Linux VM, FFmpeg и OCR",
+      "sr": "SSH, SFTP, rclone, PRoot, Wayland/VirGL радна површина, RDP/SPICE/VNC, Linux VM, FFmpeg и OCR",
+      "zh": "包含 SSH、SFTP、rclone、PRoot、Wayland/VirGL 桌面、RDP/SPICE/VNC、Linux 虚拟机、FFmpeg 与 OCR"
+     }
+    },
+    {
+     "name": "settings_edition_desc_storage",
+     "en": "SSH, SFTP, SMB, rclone cloud remotes, and native PRoot without desktop, VM, FFmpeg, or OCR",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "SSH وSFTP وSMB والتخزين السحابي rclone وPRoot الأصلي بدون سطح المكتب أو الآلة الافتراضية أو FFmpeg أو OCR",
+      "bn": "ডেস্কটপ, VM, FFmpeg বা OCR ছাড়াই SSH, SFTP, SMB, rclone ক্লাউড এবং নেটিভ PRoot",
+      "de": "SSH, SFTP, SMB, rclone-Cloudspeicher und natives PRoot ohne Desktop, VM, FFmpeg oder OCR",
+      "es": "SSH, SFTP, SMB, nube rclone y PRoot nativo sin escritorio, VM, FFmpeg ni OCR",
+      "fr": "SSH, SFTP, SMB, stockage rclone et PRoot natif sans bureau, VM, FFmpeg ni OCR",
+      "hi": "डेस्कटॉप, VM, FFmpeg या OCR के बिना SSH, SFTP, SMB, rclone क्लाउड और नेटिव PRoot",
+      "ja": "デスクトップ・VM・FFmpeg・OCR を除いた SSH、SFTP、SMB、rclone クラウド、ネイティブ PRoot",
+      "ko": "데스크톱, VM, FFmpeg, OCR을 제외한 SSH, SFTP, SMB, rclone 클라우드 및 네이티브 PRoot",
+      "pt": "SSH, SFTP, SMB, nuvem rclone e PRoot nativo sem desktop, VM, FFmpeg ou OCR",
+      "ru": "SSH, SFTP, SMB, облака rclone и нативный PRoot без рабочего стола, VM, FFmpeg и OCR",
+      "sr": "SSH, SFTP, SMB, rclone облак и изворни PRoot без радне површине, VM, FFmpeg или OCR",
+      "zh": "包含 SSH、SFTP、SMB、rclone 云端存储与原生 PRoot，不含桌面、虚拟机、FFmpeg 与 OCR"
+     }
+    },
+    {
+     "name": "settings_edition_desc_terminal",
+     "en": "Smallest footprint: SSH, Mosh, ET, SFTP, SMB, tunnels, and native PRoot without rclone or desktop",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "أصغر حجم: SSH وMosh وET وSFTP وSMB والأنفاق وPRoot الأصلي بدون rclone أو سطح المكتب",
+      "bn": "সবচেয়ে ছোট আকার: rclone বা ডেস্কটপ ছাড়াই SSH, Mosh, ET, SFTP, SMB, টানেল এবং নেটিভ PRoot",
+      "de": "Kleinste Größe: SSH, Mosh, ET, SFTP, SMB, Tunnel und natives PRoot ohne rclone oder Desktop",
+      "es": "Tamaño mínimo: SSH, Mosh, ET, SFTP, SMB, túneles y PRoot nativo sin rclone ni escritorio",
+      "fr": "Empreinte minimale : SSH, Mosh, ET, SFTP, SMB, tunnels et PRoot natif sans rclone ni bureau",
+      "hi": "सबसे छोटा आकार: rclone या डेस्कटॉप के बिना SSH, Mosh, ET, SFTP, SMB, टनल और नेटिव PRoot",
+      "ja": "最小構成: rclone とデスクトップを除いた SSH、Mosh、ET、SFTP、SMB、トンネル、ネイティブ PRoot",
+      "ko": "최소 용량: rclone과 데스크톱을 제외한 SSH, Mosh, ET, SFTP, SMB, 터널 및 네이티브 PRoot",
+      "pt": "Menor tamanho: SSH, Mosh, ET, SFTP, SMB, túneis e PRoot nativo sem rclone ou desktop",
+      "ru": "Минимальный размер: SSH, Mosh, ET, SFTP, SMB, туннели и нативный PRoot без rclone и рабочего стола",
+      "sr": "Најмања величина: SSH, Mosh, ET, SFTP, SMB, тунели и изворни PRoot без rclone или радне површине",
+      "zh": "最小体积：包含 SSH、Mosh、ET、SFTP、SMB、隧道与原生 PRoot，不含 rclone 与桌面"
+     }
+    },
+    {
+     "name": "settings_edition_fdroid_full_only",
+     "en": "Official f-droid.org builds only the Full edition.",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "يبني موقع f-droid.org الرسمي الإصدار الكامل فقط.",
+      "bn": "অফিসিয়াল f-droid.org শুধুমাত্র পূর্ণ সংস্করণ বিল্ড করে।",
+      "de": "Das offizielle f-droid.org baut nur die Vollversion.",
+      "es": "El repositorio oficial f-droid.org solo compila la edición Completa.",
+      "fr": "Le dépôt officiel f-droid.org ne compile que l\\'édition Complète.",
+      "hi": "आधिकारिक f-droid.org केवल पूर्ण संस्करण बनाता है।",
+      "ja": "公式 f-droid.org はフルエディションのみを配信しています。",
+      "ko": "공식 f-droid.org는 전체(Full) 에디션만 빌드합니다.",
+      "pt": "O repositório oficial f-droid.org compila apenas a edição Completa.",
+      "ru": "Официальный f-droid.org собирает только Полную редакцию.",
+      "sr": "Званични f-droid.org гради само Пуно издање.",
+      "zh": "官方 f-droid.org 仅构建完整版。"
+     }
+    },
+    {
+     "name": "settings_edition_same_install_note",
+     "en": "You are already running this edition and signing track.",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "أنت تستخدم هذا الإصدار ومسار التوقيع بالفعل.",
+      "bn": "আপনি ইতিমধ্যেই এই সংস্করণ এবং সাইনিং ট্র্যাক চালাচ্ছেন।",
+      "de": "Diese Edition und Signaturspur sind bereits aktiv.",
+      "es": "Ya estás ejecutando esta edición y canal de firma.",
+      "fr": "Vous utilisez déjà cette édition et ce canal de signature.",
+      "hi": "आप पहले से ही यही संस्करण और साइनिंग ट्रैक चला रहे हैं।",
+      "ja": "現在すでにこのエディションと署名トラックで動作しています。",
+      "ko": "이미 이 에디션과 서명 채널을 사용 중입니다.",
+      "pt": "Você já está executando esta edição e chave de assinatura.",
+      "ru": "Вы уже используете эту редакцию и канал подписи.",
+      "sr": "Већ користите ово издање и кључ потписа.",
+      "zh": "当前已处于此版本与签名渠道。"
+     }
+    },
+    {
+     "name": "settings_edition_inplace_note",
+     "en": "Same signing key: installs over your current copy and keeps connections, keys, and local containers intact.",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "نفس مفتاح التوقيع: يُثبَّت فوق النسخة الحالية ويحتفظ بالاتصالات والمفاتيح والحاويات المحلية.",
+      "bn": "একই সাইনিং কী: বর্তমান কপির ওপরেই ইনস্টল হয় এবং সংযোগ, কী ও লোকাল কন্টেইনার অক্ষত রাখে।",
+      "de": "Gleicher Signaturschlüssel: aktualisiert direkt ohne Datenverlust für Verbindungen, Schlüssel und lokale Container.",
+      "es": "Misma clave de firma: se instala encima conservando conexiones, claves y contenedores locales.",
+      "fr": "Même clé de signature : s\\'installe par-dessus votre copie actuelle en conservant connexions, clés et conteneurs locaux.",
+      "hi": "समान साइनिंग कुंजी: वर्तमान कॉपी के ऊपर इंस्टॉल होता है और कनेक्शन, कुंजियाँ व लोकल कंटेनर सुरक्षित रखता है।",
+      "ja": "同じ署名鍵: 接続先、鍵、ローカルコンテナを保持したまま上書きインストールできます。",
+      "ko": "동일한 서명 키: 연결, 키, 로컬 컨테이너를 유지한 채 현재 앱 위에 바로 덮어써 설치합니다.",
+      "pt": "Mesma chave de assinatura: instala sobre a cópia atual mantendo conexões, chaves e contêineres locais.",
+      "ru": "Тот же ключ подписи: устанавливается поверх текущей копии с сохранением подключений, ключей и контейнеров.",
+      "sr": "Исти кључ потписа: инсталира се преко тренутне копије уз чување веза, кључева и локалних контејнера.",
+      "zh": "签名密钥相同：可直接覆盖安装并保留所有连接、密钥与本地容器。"
+     }
+    },
+    {
+     "name": "settings_edition_switch_now",
+     "en": "Download &amp; switch in place",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "تنزيل والتبديل في المكان",
+      "bn": "ডাউনলোড ও সরাসরি পরিবর্তন করুন",
+      "de": "Herunterladen &amp; direkt wechseln",
+      "es": "Descargar y cambiar en el sitio",
+      "fr": "Télécharger et basculer sur place",
+      "hi": "डाउनलोड करें और सीधे बदलें",
+      "ja": "ダウンロードして上書き切り替え",
+      "ko": "다운로드 및 제자리 전환",
+      "pt": "Baixar e alternar no local",
+      "ru": "Скачать и переключить на месте",
+      "sr": "Преузми и пребаци на месту",
+      "zh": "下载并原地切换"
+     }
+    },
+    {
+     "name": "settings_edition_cross_key_note",
+     "en": "Different signing key: Android requires uninstalling Haven before installing from the new source.",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "مفتاح توقيع مختلف: يتطلب Android إزالة تثبيت Haven قبل التثبيت من المصدر الجديد.",
+      "bn": "ভিন্ন সাইনিং কী: নতুন উৎস থেকে ইনস্টল করার আগে Android-এ Haven আনইনস্টল করা প্রয়োজন।",
+      "de": "Anderer Signaturschlüssel: Android erfordert die Deinstallation von Haven vor der Neuinstallation.",
+      "es": "Clave de firma distinta: Android requiere desinstalar Haven antes de instalar desde la nueva fuente.",
+      "fr": "Clé de signature différente : Android impose de désinstaller Haven avant d\\'installer depuis la nouvelle source.",
+      "hi": "अलग साइनिंग कुंजी: नए स्रोत से इंस्टॉल करने से पहले Android में Haven को अनइंस्टॉल करना आवश्यक है।",
+      "ja": "署名鍵が異なるため、新しいソースからインストールする前に Haven のアンインストールが必要です。",
+      "ko": "서명 키가 다르므로 새 원본에서 설치하기 전에 Android에서 Haven을 제거해야 합니다.",
+      "pt": "Chave de assinatura diferente: o Android exige desinstalar o Haven antes de instalar da nova fonte.",
+      "ru": "Другой ключ подписи: Android требует удалить Haven перед установкой из нового источника.",
+      "sr": "Другачији кључ потписа: Android захтева деинсталацију апликације Haven пре инсталације са новог извора.",
+      "zh": "签名密钥不同：Android 要求先卸载 Haven，再从新来源安装。"
+     }
+    },
+    {
+     "name": "settings_edition_warn_hw_keys",
+     "en": "%1$d hardware-backed SSH key(s) cannot leave Android Keystore across an uninstall. Authorize a replacement key on those servers first.",
+     "comment": "Edition & install source (#834)",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "لا يمكن نقل %1$d من مفاتيح SSH المحمية بالعتاد خارج Android Keystore عند إزالة التثبيت. صرّح بمفتاح بديل على تلك الخوادم أولاً.",
+      "bn": "%1$dটি হার্ডওয়্যার-সুরক্ষিত SSH কী আনইনস্টলের সময় Android Keystore থেকে বের হতে পারে না। আগে ওই সার্ভারগুলোতে বিকল্প কী অনুমোদন করুন।",
+      "de": "%1$d hardwaregeschützte(r) SSH-Schlüssel verbleiben im Android Keystore und gehen beim Deinstallieren verloren. Hinterlegen Sie zuerst einen Ersatzschlüssel auf diesen Servern.",
+      "es": "%1$d clave(s) SSH respaldadas por hardware no pueden salir de Android Keystore al desinstalar. Autoriza antes una clave de reemplazo en esos servidores.",
+      "fr": "%1$d clé(s) SSH matérielle(s) ne peuvent pas quitter Android Keystore lors d\\'une désinstallation. Autorisez d\\'abord une clé de remplacement sur ces serveurs.",
+      "hi": "%1$d हार्डवेयर-सुरक्षित SSH कुंजी(याँ) अनइंस्टॉल के दौरान Android Keystore से बाहर नहीं जा सकतीं। पहले उन सर्वरों पर वैकल्पिक कुंजी अधिकृत करें।",
+      "ja": "ハードウェア保護された SSH 鍵が %1$d 件あり、アンインストール時に Android Keystore から移行できません。先にサーバー側で別の鍵を登録してください。",
+      "ko": "하드웨어 보안 SSH 키 %1$d개는 제거 시 Android Keystore 밖으로 내보낼 수 없습니다. 먼저 해당 서버에 대체 키를 등록하세요.",
+      "pt": "%1$d chave(s) SSH protegida(s) por hardware não podem sair do Android Keystore ao desinstalar. Autorize uma chave substituta nesses servidores primeiro.",
+      "ru": "Аппаратные SSH-ключи (%1$d) нельзя перенести из Android Keystore при удалении. Сначала добавьте резервный ключ на эти серверы.",
+      "sr": "%1$d хардверски заштићених SSH кључева не може напустити Android Keystore при деинсталацији. Прво овластите заменски кључ на тим серверима.",
+      "zh": "有 %1$d 个硬件保护的 SSH 密钥在卸载时无法导出 Android Keystore，请先在对应服务器上授权备用密钥。"
+     }
+    },
+    {
+     "name": "settings_edition_warn_local_guests",
+     "en": "%1$d local Linux container(s) or VM image(s) live in app storage and are removed on uninstall. Export any container you want to keep first.",
+     "comment": "Edition & install source (#834)",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "يوجد %1$d من حاويات Linux المحلية أو صور الآلات الافتراضية في تخزين التطبيق وستُحذف عند إزالة التثبيت. صدّر أي حاوية تريد الاحتفاظ بها أولاً.",
+      "bn": "%1$dটি লোকাল Linux কন্টেইনার বা VM ইমেজ অ্যাপ স্টোরেজে রয়েছে যা আনইনস্টল করলে মুছে যাবে। প্রয়োজনীয় কন্টেইনার আগে এক্সপোর্ট করুন।",
+      "de": "%1$d lokale(r) Linux-Container oder VM-Abbild(er) liegen im App-Speicher und werden beim Deinstallieren gelöscht. Exportieren Sie benötigte Container vorher.",
+      "es": "%1$d contenedor(es) Linux o imagen(es) VM viven en el almacenamiento de la app y se borrarán al desinstalar. Exporta antes los contenedores que quieras conservar.",
+      "fr": "%1$d conteneur(s) Linux ou image(s) VM résident dans le stockage de l\\'application et seront supprimés à la désinstallation. Exportez d\\'abord ceux que vous souhaitez garder.",
+      "hi": "%1$d लोकल Linux कंटेनर या VM इमेज ऐप स्टोरेज में हैं और अनइंस्टॉल करने पर हट जाएँगे। जिन्हें रखना हो उन्हें पहले एक्सपोर्ट करें।",
+      "ja": "ローカル Linux コンテナまたは VM イメージが %1$d 件あり、アンインストールすると削除されます。残したいコンテナは先にエクスポートしてください。",
+      "ko": "로컬 Linux 컨테이너 또는 VM 이미지 %1$d개가 앱 저장소에 있어 제거 시 삭제됩니다. 보관할 컨테이너를 먼저 내보내세요.",
+      "pt": "%1$d contêiner(es) Linux ou imagem(ns) de VM estão no armazenamento do app e serão removidos ao desinstalar. Exporte antes os contêineres que deseja manter.",
+      "ru": "Локальные Linux-контейнеры или образы VM (%1$d) хранятся в данных приложения и будут удалены. Сначала экспортируйте нужные контейнеры.",
+      "sr": "%1$d локалних Linux контејнера или VM слика се чува у подацима апликације и брише се при деинсталацији. Прво извезите контејнере које желите да задржите.",
+      "zh": "应用存储中有 %1$d 个本地 Linux 容器或虚拟机镜像会在卸载时被清除，请先导出需要保留的容器。"
+     }
+    },
+    {
+     "name": "settings_edition_step_backup",
+     "en": "1. Export encrypted backup",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "1. تصدير نسخة احتياطية مشفرة",
+      "bn": "1. এনক্রিপ্টেড ব্যাকআপ এক্সপোর্ট করুন",
+      "de": "1. Verschlüsseltes Backup exportieren",
+      "es": "1. Exportar copia cifrada",
+      "fr": "1. Exporter une sauvegarde chiffrée",
+      "hi": "1. एन्क्रिप्टेड बैकअप एक्सपोर्ट करें",
+      "ja": "1. 暗号化バックアップをエクスポート",
+      "ko": "1. 암호화 백업 내보내기",
+      "pt": "1. Exportar backup criptografado",
+      "ru": "1. Экспортировать зашифрованную копию",
+      "sr": "1. Извези шифровану резервну копију",
+      "zh": "1. 导出加密备份"
+     }
+    },
+    {
+     "name": "settings_edition_step_backup_done",
+     "en": "1. Encrypted backup exported",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "1. تم تصدير النسخة الاحتياطية المشفرة",
+      "bn": "1. এনক্রিপ্টেড ব্যাকআপ এক্সপোর্ট সম্পন্ন",
+      "de": "1. Verschlüsseltes Backup exportiert",
+      "es": "1. Copia cifrada exportada",
+      "fr": "1. Sauvegarde chiffrée exportée",
+      "hi": "1. एन्क्रिप्टेड बैकअप एक्सपोर्ट हो गया",
+      "ja": "1. 暗号化バックアップをエクスポート済み",
+      "ko": "1. 암호화 백업 내보내기 완료",
+      "pt": "1. Backup criptografado exportado",
+      "ru": "1. Зашифрованная копия экспортирована",
+      "sr": "1. Шифрована резервна копија је извезена",
+      "zh": "1. 已导出加密备份"
+     }
+    },
+    {
+     "name": "settings_edition_open_obtainium",
+     "en": "Open in Obtainium / ObtainX",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "فتح في Obtainium / ObtainX",
+      "bn": "Obtainium / ObtainX-এ খুলুন",
+      "de": "In Obtainium / ObtainX öffnen",
+      "es": "Abrir en Obtainium / ObtainX",
+      "fr": "Ouvrir dans Obtainium / ObtainX",
+      "hi": "Obtainium / ObtainX में खोलें",
+      "ja": "Obtainium / ObtainX で開く",
+      "ko": "Obtainium / ObtainX에서 열기",
+      "pt": "Abrir no Obtainium / ObtainX",
+      "ru": "Открыть в Obtainium / ObtainX",
+      "sr": "Отвори у Obtainium / ObtainX",
+      "zh": "在 Obtainium / ObtainX 中打开"
+     }
+    },
+    {
+     "name": "settings_edition_obtainium_copied",
+     "en": "Obtainium link copied to clipboard",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "تم نسخ رابط Obtainium إلى الحافظة",
+      "bn": "Obtainium লিঙ্ক ক্লিপবোর্ডে কপি হয়েছে",
+      "de": "Obtainium-Link in die Zwischenablage kopiert",
+      "es": "Enlace de Obtainium copiado al portapapeles",
+      "fr": "Lien Obtainium copié dans le presse-papiers",
+      "hi": "Obtainium लिंक क्लिपबोर्ड पर कॉपी किया गया",
+      "ja": "Obtainium リンクをクリップボードにコピーしました",
+      "ko": "Obtainium 링크가 클립보드에 복사되었습니다",
+      "pt": "Link do Obtainium copiado para a área de transferência",
+      "ru": "Ссылка Obtainium скопирована в буфер обмена",
+      "sr": "Obtainium веза је копирана у привремену меморију",
+      "zh": "Obtainium 链接已复制到剪贴板"
+     }
+    },
+    {
+     "name": "settings_edition_open_fdroid_client",
+     "en": "Open in F-Droid / Neo Store",
+     "comment": "Edition & install source (#834)",
+     "args": [],
+     "t": {
+      "ar": "فتح في F-Droid / Neo Store",
+      "bn": "F-Droid / Neo Store-এ খুলুন",
+      "de": "In F-Droid / Neo Store öffnen",
+      "es": "Abrir en F-Droid / Neo Store",
+      "fr": "Ouvrir dans F-Droid / Neo Store",
+      "hi": "F-Droid / Neo Store में खोलें",
+      "ja": "F-Droid / Neo Store で開く",
+      "ko": "F-Droid / Neo Store에서 열기",
+      "pt": "Abrir no F-Droid / Neo Store",
+      "ru": "Открыть в F-Droid / Neo Store",
+      "sr": "Отвори у F-Droid / Neo Store",
+      "zh": "在 F-Droid / Neo Store 中打开"
+     }
+    },
+    {
+     "name": "settings_edition_reinstall_steps",
+     "en": "After saving your backup, uninstall Haven, install %1$s from the source above, then restore under Settings → Backup &amp; Restore.",
+     "comment": "Edition & install source (#834)",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "بعد حفظ النسخة الاحتياطية، أزل تثبيت Haven، وثبّت %1$s من المصدر أعلاه، ثم استعد النسخة من الإعدادات ← النسخ الاحتياطي والاستعادة.",
+      "bn": "ব্যাকআপ সংরক্ষণের পর Haven আনইনস্টল করুন, ওপরের উৎস থেকে %1$s ইনস্টল করুন, তারপর সেটিংস → ব্যাকআপ ও পুনরুদ্ধার থেকে রিস্টোর করুন।",
+      "de": "Nach dem Speichern des Backups Haven deinstallieren, %1$s aus der Quelle oben installieren und unter Einstellungen → Sicherung &amp; Wiederherstellung importieren.",
+      "es": "Tras guardar la copia, desinstala Haven, instala %1$s desde la fuente superior y restaura en Ajustes → Copia de seguridad y restauración.",
+      "fr": "Après avoir enregistré votre sauvegarde, désinstallez Haven, installez %1$s depuis la source ci-dessus, puis restaurez dans Paramètres → Sauvegarde et restauration.",
+      "hi": "बैकअप सहेजने के बाद Haven अनइंस्टॉल करें, ऊपर दिए गए स्रोत से %1$s इंस्टॉल करें, फिर सेटिंग्स → बैकअप और रीस्टोर में पुनर्स्थापित करें।",
+      "ja": "バックアップ保存後に Haven をアンインストールし、上のソースから %1$s をインストールして、設定 → バックアップと復元から復元してください。",
+      "ko": "백업을 저장한 뒤 Haven을 삭제하고 위 원본에서 %1$s 버전을 설치한 다음 설정 → 백업 및 복원에서 복원하세요.",
+      "pt": "Após salvar o backup, desinstale o Haven, instale %1$s pela fonte acima e restaure em Configurações → Backup e restauração.",
+      "ru": "Сохранив резервную копию, удалите Haven, установите %1$s из источника выше и восстановите данные в разделе Настройки → Резервное копирование и восстановление.",
+      "sr": "Након чувања резервне копије деинсталирајте Haven, инсталирајте %1$s са извора изнад, па вратите податке у Подешавања → Резервна копија и враћање.",
+      "zh": "保存备份后卸载 Haven，从上方来源安装 %1$s，然后在“设置 → 备份与恢复”中导入备份。"
+     }
     }
    ]
   },

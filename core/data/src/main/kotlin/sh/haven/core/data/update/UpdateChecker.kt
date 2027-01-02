@@ -216,6 +216,32 @@ class UpdateChecker @Inject constructor(
     }
 
     /**
+     * Resolve the verified GitHub Release APK for switching in-place to [targetFlavour] (#834).
+     *
+     * Unlike [check], switching editions is valid at the SAME release version (`latest == installed`)
+     * as well as any newer version, because all three editions share `applicationId = "sh.haven.app"`,
+     * the same `versionCode`, and [GITHUB_RELEASE_SIGNER_SHA256]. Refuses on non-GitHub signing
+     * tracks (`FDROID`, `OTHER`) without touching the network.
+     */
+    suspend fun checkEditionSwitch(targetFlavour: Flavour): Result = withContext(Dispatchers.IO) {
+        if (channel() != Channel.GITHUB_RELEASE) {
+            return@withContext Result.WrongChannel
+        }
+        val installed = installedVersion()
+        val abiTag = primaryAbiTag()
+        val body = runCatching { fetchLatestRelease() }.getOrElse { e ->
+            Log.w(TAG, "edition switch release query failed", e)
+            return@withContext Result.Failed(e.message ?: e.javaClass.simpleName)
+        }
+        parseEditionSwitchReleaseJson(
+            body = body,
+            installed = installed,
+            abiTag = abiTag,
+            targetFlavour = targetFlavour,
+        )
+    }
+
+    /**
      * Download [available]'s matching APK into `cacheDir/updates/`, verifying
      * both `SHA256SUMS` and the X.509 signing certificate before returning
      * [DownloadResult.Ready] (#874 Slice 2).
@@ -575,6 +601,65 @@ class UpdateChecker @Inject constructor(
             var matchedApkUrl: String? = null
             var sumsUrl: String? = null
             val targetApkName = abiTag?.let { expectedApkAssetName(latest, it, flavour) }
+            val assets = json.optJSONArray("assets")
+            if (assets != null && targetApkName != null) {
+                for (i in 0 until assets.length()) {
+                    val asset = assets.optJSONObject(i) ?: continue
+                    val name = asset.optString("name")
+                    val dlUrl = asset.optString("browser_download_url")
+                    if (!isTrustedReleaseAssetUrl(dlUrl)) continue
+                    if (name == targetApkName) {
+                        matchedApkName = name
+                        matchedApkUrl = dlUrl
+                    } else if (name == "SHA256SUMS") {
+                        sumsUrl = dlUrl
+                    }
+                }
+            }
+            val hasVerifiedPair = matchedApkName != null && matchedApkUrl != null && sumsUrl != null
+            return Result.Available(
+                version = latest,
+                releaseUrl = url,
+                releaseNotes = notes,
+                apkAssetName = if (hasVerifiedPair) matchedApkName else null,
+                apkDownloadUrl = if (hasVerifiedPair) matchedApkUrl else null,
+                sha256SumsUrl = if (hasVerifiedPair) sumsUrl else null,
+            )
+        }
+
+        /**
+         * Parse `/releases/latest` for an in-place edition switch (#834): accepts `latest >= installed`
+         * (same version or newer) and refuses only when `latest` is older than `installed` (which Android
+         * would reject as a versionCode downgrade).
+         */
+        fun parseEditionSwitchReleaseJson(
+            body: String,
+            installed: String,
+            abiTag: String? = null,
+            targetFlavour: Flavour,
+        ): Result {
+            val json = runCatching { JSONObject(body) }.getOrElse {
+                return Result.Failed("Unreadable reply from GitHub")
+            }
+            val tag = json.optString("tag_name").ifBlank {
+                return Result.Failed("Release carried no tag")
+            }
+            val url = json.optString("html_url").ifBlank {
+                "https://github.com/GlassHaven/Haven/releases/tag/$tag"
+            }
+            val notes = if (json.isNull("body")) "" else json.optString("body").trim()
+            val latest = normaliseVersion(tag)
+
+            if (installed.isNotBlank() && isNewer(installed, latest)) {
+                return Result.Failed(
+                    "Latest published release ($latest) is older than installed ($installed)",
+                )
+            }
+
+            var matchedApkName: String? = null
+            var matchedApkUrl: String? = null
+            var sumsUrl: String? = null
+            val targetApkName = abiTag?.let { expectedApkAssetName(latest, it, targetFlavour) }
             val assets = json.optJSONArray("assets")
             if (assets != null && targetApkName != null) {
                 for (i in 0 until assets.length()) {

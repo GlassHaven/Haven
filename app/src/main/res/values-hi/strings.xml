@@ -493,4 +493,18 @@
     <string name="app_item_auth_subtitle">%1$s को बदलने के लिए प्रमाणित करें</string>
     <string name="app_system_vm_delete_confirm_title">%1$s हटाएं?</string>
     <string name="app_system_vm_delete_confirm_body">यह डिवाइस स्टोरेज से वर्चुअल मशीन डिस्क इमेज को स्थायी रूप से हटा देता है।</string>
+    <string name="app_oci_containers_title">OCI / Docker कंटेनर</string>
+    <string name="app_oci_containers_description">पुल की गई OCI इमेज या गेस्ट के भीतर docker और docker compose कमांड से बनाए गए कंटेनर और Compose सेवाओं की निगरानी करें।</string>
+    <string name="app_oci_containers_empty">अभी कोई कंटेनर नहीं है। कोई OCI इमेज पुल करें या Linux शेल में docker / docker compose चलाएं।</string>
+    <string name="app_oci_containers_run_active">%1$s चलाएं</string>
+    <string name="app_oci_containers_running">चालू</string>
+    <string name="app_oci_containers_running_ports">चालू · TCP %1$s</string>
+    <string name="app_oci_containers_stopped">रुका हुआ</string>
+    <string name="app_oci_containers_exited">समाप्त (%1$d)</string>
+    <string name="app_oci_containers_kill">बलपूर्वक रोकें</string>
+    <string name="app_oci_containers_logs">लॉग</string>
+    <string name="app_oci_containers_shell_cd">%1$s में शेल खोलें</string>
+    <string name="app_oci_containers_logs_title">लॉग · %1$s</string>
+    <string name="app_oci_containers_logs_empty">अभी तक कोई लॉग आउटपुट दर्ज नहीं हुआ है।</string>
+    <string name="app_oci_containers_logs_refresh">रीफ़्रेश करें</string>
 </resources>

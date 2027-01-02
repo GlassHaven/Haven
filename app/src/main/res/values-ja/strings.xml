@@ -489,4 +489,18 @@
     <string name="app_item_auth_subtitle">%1$s を変更するには認証してください</string>
     <string name="app_system_vm_delete_confirm_title">%1$s を削除しますか？</string>
     <string name="app_system_vm_delete_confirm_body">仮想マシンのディスクイメージを端末ストレージから完全に削除します。</string>
+    <string name="app_oci_containers_title">OCI / Docker コンテナ</string>
+    <string name="app_oci_containers_description">取得した OCI イメージやゲスト内の docker / docker compose コマンドで作成されたコンテナと Compose サービスを管理します。</string>
+    <string name="app_oci_containers_empty">コンテナはまだありません。OCI イメージを取得するか、Linux シェルで docker / docker compose を実行してください。</string>
+    <string name="app_oci_containers_run_active">%1$s を実行</string>
+    <string name="app_oci_containers_running">実行中</string>
+    <string name="app_oci_containers_running_ports">実行中 · TCP %1$s</string>
+    <string name="app_oci_containers_stopped">停止中</string>
+    <string name="app_oci_containers_exited">終了 (%1$d)</string>
+    <string name="app_oci_containers_kill">強制終了</string>
+    <string name="app_oci_containers_logs">ログ</string>
+    <string name="app_oci_containers_shell_cd">%1$s でシェルを開く</string>
+    <string name="app_oci_containers_logs_title">ログ · %1$s</string>
+    <string name="app_oci_containers_logs_empty">ログ出力はまだ記録されていません。</string>
+    <string name="app_oci_containers_logs_refresh">更新</string>
 </resources>

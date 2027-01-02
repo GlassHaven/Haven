@@ -174,6 +174,8 @@ fun DesktopManagerScreen(viewModel: DesktopViewModel = hiltViewModel()) {
     val installingPackIds by viewModel.installingPackIds.collectAsState()
     val guestServices by viewModel.guestServices.collectAsState()
     val installingServicePresetIds by viewModel.installingServicePresetIds.collectAsState()
+    val ociContainersMap by viewModel.ociContainersMap.collectAsState()
+    val ociContainerLogsDialog by viewModel.ociContainerLogsDialog.collectAsState()
     val importedRecipes by viewModel.importedRecipeManifest.collectAsState()
     val recipeImportDraft by viewModel.recipeImportDraft.collectAsState()
     val recipeCatalogState by viewModel.recipeCatalogState.collectAsState()
@@ -356,6 +358,28 @@ fun DesktopManagerScreen(viewModel: DesktopViewModel = hiltViewModel()) {
                 onStop = { viewModel.stopGuestService(it) },
                 onDelete = { viewModel.deleteGuestService(it) },
             )
+
+            val sortedContainers = remember(ociContainersMap) {
+                sortedOciContainers(ociContainersMap)
+            }
+            val activeOciImageRef = remember(activeDistroId, catalogRev, isRootfsReady) {
+                if (isRootfsReady) viewModel.activeDistroOciImageRef(activeDistroId) else null
+            }
+            val activeDistroLabelForOci = remember(activeDistroId, installedDistros) {
+                installedDistros.firstOrNull { it.id == activeDistroId }?.label ?: activeDistroId
+            }
+            OciContainersSection(
+                containers = sortedContainers,
+                activeOciDistroLabel = if (activeOciImageRef != null) activeDistroLabelForOci else null,
+                onRunActiveDistro = { viewModel.runActiveOciDistroContainer() },
+                onPullOciImage = { viewModel.openPullOciImage() },
+                onStart = { viewModel.startOciContainer(it) },
+                onStop = { viewModel.stopOciContainer(it, forceKill = false) },
+                onKill = { viewModel.stopOciContainer(it, forceKill = true) },
+                onLogs = { viewModel.openOciContainerLogs(it) },
+                onOpenShell = { viewModel.openShellForDistro(it) },
+                onDelete = { viewModel.removeOciContainer(it) },
+            )
         }
 
         // The QEMU system VM stays last: it's the slowest, most niche path
@@ -398,6 +422,14 @@ fun DesktopManagerScreen(viewModel: DesktopViewModel = hiltViewModel()) {
             onClearPreview = { viewModel.clearRecipeImportPreview() },
             onConfirm = { viewModel.confirmRecipeImport() },
             onDismiss = { viewModel.dismissRecipeImportDialog() },
+        )
+    }
+
+    ociContainerLogsDialog?.let { logsState ->
+        OciContainerLogsDialog(
+            state = logsState,
+            onRefresh = { viewModel.refreshOciContainerLogs() },
+            onDismiss = { viewModel.dismissOciContainerLogs() },
         )
     }
 
@@ -778,6 +810,204 @@ private fun AppWindowsSection(
             )
         }
     }
+}
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun OciContainersSection(
+    containers: List<sh.haven.core.local.OciContainerStatus>,
+    activeOciDistroLabel: String?,
+    onRunActiveDistro: () -> Unit,
+    onPullOciImage: () -> Unit,
+    onStart: (String) -> Unit,
+    onStop: (String) -> Unit,
+    onKill: (String) -> Unit,
+    onLogs: (String) -> Unit,
+    onOpenShell: (String) -> Unit,
+    onDelete: (String) -> Unit,
+) {
+    Card(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 8.dp),
+    ) {
+        Column(modifier = Modifier.padding(16.dp)) {
+            Text(stringResource(AppR.string.app_oci_containers_title), style = MaterialTheme.typography.titleMedium)
+            Spacer(Modifier.height(4.dp))
+            Text(
+                stringResource(AppR.string.app_oci_containers_description),
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(8.dp))
+
+            if (containers.isEmpty()) {
+                Text(
+                    stringResource(AppR.string.app_oci_containers_empty),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+            } else {
+                containers.forEach { st ->
+                    val spec = st.spec
+                    val portsSummary = remember(spec.ports) {
+                        spec.ports.joinToString(", ") { pm ->
+                            if (pm.published == pm.target) pm.published.toString()
+                            else "${pm.published}->${pm.target}"
+                        }
+                    }
+                    val statusText = when (st.state) {
+                        sh.haven.core.local.OciContainerState.RUNNING ->
+                            if (portsSummary.isNotEmpty()) {
+                                stringResource(AppR.string.app_oci_containers_running_ports, portsSummary)
+                            } else {
+                                stringResource(AppR.string.app_oci_containers_running)
+                            }
+                        sh.haven.core.local.OciContainerState.STARTING ->
+                            stringResource(AppR.string.app_system_vm_starting)
+                        sh.haven.core.local.OciContainerState.STOPPED ->
+                            stringResource(AppR.string.app_oci_containers_stopped)
+                        sh.haven.core.local.OciContainerState.EXITED ->
+                            stringResource(AppR.string.app_oci_containers_exited, st.lastExitCode ?: 0)
+                        sh.haven.core.local.OciContainerState.ERROR ->
+                            st.errorMessage?.takeIf { it.isNotBlank() }
+                                ?: stringResource(AppR.string.app_uml_desktop_failed)
+                    }
+                    val subtitleLine = remember(spec.imageRef, spec.composeProject, statusText) {
+                        val prefix = if (!spec.composeProject.isNullOrBlank()) {
+                            "${spec.composeProject} · ${spec.imageRef}"
+                        } else {
+                            spec.imageRef
+                        }
+                        "$prefix · $statusText"
+                    }
+                    Column(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(vertical = 6.dp),
+                    ) {
+                        Row(
+                            modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Column(modifier = Modifier.weight(1f)) {
+                                Text(spec.name, style = MaterialTheme.typography.bodyLarge, maxLines = 1)
+                                Text(
+                                    subtitleLine,
+                                    style = MaterialTheme.typography.bodySmall,
+                                    color = if (st.state == sh.haven.core.local.OciContainerState.ERROR) {
+                                        MaterialTheme.colorScheme.error
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                    maxLines = 2,
+                                    overflow = TextOverflow.Ellipsis,
+                                )
+                            }
+                            when (st.state) {
+                                sh.haven.core.local.OciContainerState.STARTING -> {
+                                    Box(modifier = Modifier.size(48.dp), contentAlignment = Alignment.Center) {
+                                        CircularProgressIndicator(modifier = Modifier.size(24.dp))
+                                    }
+                                }
+                                sh.haven.core.local.OciContainerState.RUNNING -> {
+                                    TextButton(onClick = { onStop(spec.id) }) {
+                                        Text(stringResource(AppR.string.app_system_vm_stop))
+                                    }
+                                    TextButton(onClick = { onKill(spec.id) }) {
+                                        Text(stringResource(AppR.string.app_oci_containers_kill))
+                                    }
+                                }
+                                else -> {
+                                    IconButton(onClick = { onStart(spec.id) }) {
+                                        Icon(
+                                            Icons.Filled.PlayArrow,
+                                            contentDescription = stringResource(AppR.string.app_system_vm_start_cd, spec.name),
+                                        )
+                                    }
+                                }
+                            }
+                            TextButton(onClick = { onLogs(spec.id) }) {
+                                Text(stringResource(AppR.string.app_oci_containers_logs))
+                            }
+                            IconButton(onClick = { onOpenShell(spec.distroId) }) {
+                                Icon(
+                                    Icons.Filled.Terminal,
+                                    contentDescription = stringResource(AppR.string.app_oci_containers_shell_cd, spec.name),
+                                )
+                            }
+                            IconButton(onClick = { onDelete(spec.id) }) {
+                                Icon(
+                                    Icons.Filled.Delete,
+                                    contentDescription = stringResource(AppR.string.app_system_vm_delete_cd, spec.name),
+                                )
+                            }
+                        }
+                    }
+                    HorizontalDivider()
+                }
+            }
+
+            Spacer(Modifier.height(8.dp))
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (activeOciDistroLabel != null) {
+                    TextButton(onClick = onRunActiveDistro) {
+                        Text(stringResource(AppR.string.app_oci_containers_run_active, activeOciDistroLabel))
+                    }
+                }
+                TextButton(onClick = onPullOciImage) {
+                    Text(stringResource(AppR.string.app_desktop_pull_oci_image))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+private fun OciContainerLogsDialog(
+    state: DesktopViewModel.OciContainerLogDialogState,
+    onRefresh: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(AppR.string.app_oci_containers_logs_title, state.containerName),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        text = {
+            val body = if (state.lines.isEmpty()) {
+                stringResource(AppR.string.app_oci_containers_logs_empty)
+            } else {
+                state.lines.joinToString("\n")
+            }
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(320.dp)
+                    .verticalScroll(rememberScrollState()),
+            ) {
+                Text(
+                    text = body,
+                    fontFamily = FontFamily.Monospace,
+                    style = MaterialTheme.typography.bodySmall,
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onRefresh) {
+                Text(stringResource(AppR.string.app_oci_containers_logs_refresh))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(AppR.string.common_close))
+            }
+        },
+    )
 }
 
 @Composable

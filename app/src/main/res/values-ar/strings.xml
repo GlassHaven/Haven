@@ -509,4 +509,18 @@
     <string name="app_item_auth_subtitle">يرجى المصادقة لتعديل %1$s</string>
     <string name="app_system_vm_delete_confirm_title">حذف %1$s؟</string>
     <string name="app_system_vm_delete_confirm_body">سيؤدي هذا إلى إزالة صورة قرص الجهاز الافتراضي نهائيًا من تخزين الجهاز.</string>
+    <string name="app_oci_containers_title">حاويات OCI / Docker</string>
+    <string name="app_oci_containers_description">إدارة الحاويات وخدمات Compose المنشأة من صور OCI المسحوبة أو أوامر docker وdocker compose داخل النظام.</string>
+    <string name="app_oci_containers_empty">لا توجد حاويات بعد. اسحب صورة OCI أو شغّل docker / docker compose داخل طرفية Linux.</string>
+    <string name="app_oci_containers_run_active">تشغيل %1$s</string>
+    <string name="app_oci_containers_running">قيد التشغيل</string>
+    <string name="app_oci_containers_running_ports">قيد التشغيل · TCP %1$s</string>
+    <string name="app_oci_containers_stopped">متوقف</string>
+    <string name="app_oci_containers_exited">انتهى (%1$d)</string>
+    <string name="app_oci_containers_kill">إنهاء قسري</string>
+    <string name="app_oci_containers_logs">السجلات</string>
+    <string name="app_oci_containers_shell_cd">فتح طرفية في %1$s</string>
+    <string name="app_oci_containers_logs_title">السجلات · %1$s</string>
+    <string name="app_oci_containers_logs_empty">لم يتم التقاط أي مخرجات سجل بعد.</string>
+    <string name="app_oci_containers_logs_refresh">تحديث</string>
 </resources>

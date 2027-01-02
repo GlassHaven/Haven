@@ -536,4 +536,18 @@
     <string name="app_item_auth_subtitle">Authenticate to modify %1$s</string>
     <string name="app_system_vm_delete_confirm_title">Delete %1$s?</string>
     <string name="app_system_vm_delete_confirm_body">This permanently removes the virtual machine disk image from device storage.</string>
+    <string name="app_oci_containers_title">OCI / Docker containers</string>
+    <string name="app_oci_containers_description">Supervise containers and Compose services created from pulled OCI images or in-guest docker and docker compose commands.</string>
+    <string name="app_oci_containers_empty">No containers yet. Pull an OCI image or run docker / docker compose inside a Linux shell.</string>
+    <string name="app_oci_containers_run_active">Run %1$s</string>
+    <string name="app_oci_containers_running">Running</string>
+    <string name="app_oci_containers_running_ports">Running · TCP %1$s</string>
+    <string name="app_oci_containers_stopped">Stopped</string>
+    <string name="app_oci_containers_exited">Exited (%1$d)</string>
+    <string name="app_oci_containers_kill">Kill</string>
+    <string name="app_oci_containers_logs">Logs</string>
+    <string name="app_oci_containers_shell_cd">Open shell in %1$s</string>
+    <string name="app_oci_containers_logs_title">Logs · %1$s</string>
+    <string name="app_oci_containers_logs_empty">No log output captured yet.</string>
+    <string name="app_oci_containers_logs_refresh">Refresh</string>
 </resources>

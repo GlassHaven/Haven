@@ -493,4 +493,18 @@
     <string name="app_item_auth_subtitle">%1$s পরিবর্তন করতে প্রমাণীকরণ করুন</string>
     <string name="app_system_vm_delete_confirm_title">%1$s মুছে ফেলবেন?</string>
     <string name="app_system_vm_delete_confirm_body">এটি ডিভাইস স্টোরেজ থেকে ভার্চুয়াল মেশিন ডিস্ক ইমেজ স্থায়ীভাবে মুছে ফেলবে।</string>
+    <string name="app_oci_containers_title">OCI / Docker কন্টেইনার</string>
+    <string name="app_oci_containers_description">ডাউনলোড করা OCI ইমেজ বা গেস্টের ভেতরের docker এবং docker compose কমান্ড থেকে তৈরি কন্টেইনার ও Compose সার্ভিস পরিচালনা করুন।</string>
+    <string name="app_oci_containers_empty">এখনও কোনো কন্টেইনার নেই। একটি OCI ইমেজ পুল করুন বা Linux শেলে docker / docker compose চালান।</string>
+    <string name="app_oci_containers_run_active">%1$s চালান</string>
+    <string name="app_oci_containers_running">চলমান</string>
+    <string name="app_oci_containers_running_ports">চলমান · TCP %1$s</string>
+    <string name="app_oci_containers_stopped">বন্ধ</string>
+    <string name="app_oci_containers_exited">প্রস্থান করেছে (%1$d)</string>
+    <string name="app_oci_containers_kill">জোরপূর্বক বন্ধ</string>
+    <string name="app_oci_containers_logs">লগ</string>
+    <string name="app_oci_containers_shell_cd">%1$s-এ শেল খুলুন</string>
+    <string name="app_oci_containers_logs_title">লগ · %1$s</string>
+    <string name="app_oci_containers_logs_empty">এখনও কোনো লগ আউটপুট পাওয়া যায়নি।</string>
+    <string name="app_oci_containers_logs_refresh">রিফ্রেশ</string>
 </resources>

@@ -493,4 +493,18 @@
     <string name="app_item_auth_subtitle">Authentifiez-vous pour modifier %1$s</string>
     <string name="app_system_vm_delete_confirm_title">Supprimer %1$s ?</string>
     <string name="app_system_vm_delete_confirm_body">Cela supprime définitivement l\'image disque de la machine virtuelle du stockage de l\'appareil.</string>
+    <string name="app_oci_containers_title">Conteneurs OCI / Docker</string>
+    <string name="app_oci_containers_description">Supervisez les conteneurs et services Compose créés à partir d\'images OCI téléchargées ou des commandes docker et docker compose dans l\'invité.</string>
+    <string name="app_oci_containers_empty">Aucun conteneur pour l\'instant. Téléchargez une image OCI ou exécutez docker / docker compose dans un shell Linux.</string>
+    <string name="app_oci_containers_run_active">Exécuter %1$s</string>
+    <string name="app_oci_containers_running">En cours</string>
+    <string name="app_oci_containers_running_ports">En cours · TCP %1$s</string>
+    <string name="app_oci_containers_stopped">Arrêté</string>
+    <string name="app_oci_containers_exited">Terminé (%1$d)</string>
+    <string name="app_oci_containers_kill">Tuer</string>
+    <string name="app_oci_containers_logs">Journaux</string>
+    <string name="app_oci_containers_shell_cd">Ouvrir un shell dans %1$s</string>
+    <string name="app_oci_containers_logs_title">Journaux · %1$s</string>
+    <string name="app_oci_containers_logs_empty">Aucune sortie de journal capturée pour l\'instant.</string>
+    <string name="app_oci_containers_logs_refresh">Actualiser</string>
 </resources>

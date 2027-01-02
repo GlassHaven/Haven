@@ -493,4 +493,18 @@
     <string name="app_item_auth_subtitle">Authentifizieren, um %1$s zu ändern</string>
     <string name="app_system_vm_delete_confirm_title">%1$s löschen?</string>
     <string name="app_system_vm_delete_confirm_body">Dadurch wird das Festplattenabbild der virtuellen Maschine dauerhaft vom Gerätespeicher entfernt.</string>
+    <string name="app_oci_containers_title">OCI- / Docker-Container</string>
+    <string name="app_oci_containers_description">Container und Compose-Dienste verwalten, die aus geladenen OCI-Images oder docker- und docker-compose-Befehlen im Gastsystem erstellt wurden.</string>
+    <string name="app_oci_containers_empty">Noch keine Container vorhanden. Laden Sie ein OCI-Image oder führen Sie docker / docker compose in einer Linux-Shell aus.</string>
+    <string name="app_oci_containers_run_active">%1$s starten</string>
+    <string name="app_oci_containers_running">Läuft</string>
+    <string name="app_oci_containers_running_ports">Läuft · TCP %1$s</string>
+    <string name="app_oci_containers_stopped">Gestoppt</string>
+    <string name="app_oci_containers_exited">Beendet (%1$d)</string>
+    <string name="app_oci_containers_kill">Erzwingen</string>
+    <string name="app_oci_containers_logs">Protokolle</string>
+    <string name="app_oci_containers_shell_cd">Shell in %1$s öffnen</string>
+    <string name="app_oci_containers_logs_title">Protokolle · %1$s</string>
+    <string name="app_oci_containers_logs_empty">Noch keine Protokollausgabe erfasst.</string>
+    <string name="app_oci_containers_logs_refresh">Aktualisieren</string>
 </resources>

@@ -9386,6 +9386,296 @@
       "sr": "Овим се трајно уклања слика диска виртуелне машине са уређаја.",
       "zh": "将从设备存储中永久删除该虚拟机磁盘镜像。"
      }
+    },
+    {
+     "name": "app_oci_containers_title",
+     "en": "OCI / Docker containers",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "حاويات OCI / Docker",
+      "bn": "OCI / Docker কন্টেইনার",
+      "de": "OCI- / Docker-Container",
+      "es": "Contenedores OCI / Docker",
+      "fr": "Conteneurs OCI / Docker",
+      "hi": "OCI / Docker कंटेनर",
+      "ja": "OCI / Docker コンテナ",
+      "ko": "OCI / Docker 컨테이너",
+      "pt": "Contêineres OCI / Docker",
+      "ru": "Контейнеры OCI / Docker",
+      "sr": "OCI / Docker контејнери",
+      "zh": "OCI / Docker 容器"
+     }
+    },
+    {
+     "name": "app_oci_containers_description",
+     "en": "Supervise containers and Compose services created from pulled OCI images or in-guest docker and docker compose commands.",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "إدارة الحاويات وخدمات Compose المنشأة من صور OCI المسحوبة أو أوامر docker وdocker compose داخل النظام.",
+      "bn": "ডাউনলোড করা OCI ইমেজ বা গেস্টের ভেতরের docker এবং docker compose কমান্ড থেকে তৈরি কন্টেইনার ও Compose সার্ভিস পরিচালনা করুন।",
+      "de": "Container und Compose-Dienste verwalten, die aus geladenen OCI-Images oder docker- und docker-compose-Befehlen im Gastsystem erstellt wurden.",
+      "es": "Supervisa contenedores y servicios de Compose creados desde imágenes OCI descargadas o comandos docker y docker compose en el invitado.",
+      "fr": "Supervisez les conteneurs et services Compose créés à partir d\\'images OCI téléchargées ou des commandes docker et docker compose dans l\\'invité.",
+      "hi": "पुल की गई OCI इमेज या गेस्ट के भीतर docker और docker compose कमांड से बनाए गए कंटेनर और Compose सेवाओं की निगरानी करें।",
+      "ja": "取得した OCI イメージやゲスト内の docker / docker compose コマンドで作成されたコンテナと Compose サービスを管理します。",
+      "ko": "풀한 OCI 이미지 또는 게스트 내부의 docker 및 docker compose 명령으로 생성된 컨테이너와 Compose 서비스를 관리합니다.",
+      "pt": "Supervisione contêineres e serviços do Compose criados a partir de imagens OCI baixadas ou comandos docker e docker compose no convidado.",
+      "ru": "Управление контейнерами и сервисами Compose, созданными из загруженных образов OCI или команд docker и docker compose внутри гостевой ОС.",
+      "sr": "Надгледајте контејнере и Compose сервисе направљене из преузетих OCI слика или docker и docker compose команди у госту.",
+      "zh": "管理由拉取的 OCI 镜像或客户机内 docker 与 docker compose 命令创建的容器及 Compose 服务。"
+     }
+    },
+    {
+     "name": "app_oci_containers_empty",
+     "en": "No containers yet. Pull an OCI image or run docker / docker compose inside a Linux shell.",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "لا توجد حاويات بعد. اسحب صورة OCI أو شغّل docker / docker compose داخل طرفية Linux.",
+      "bn": "এখনও কোনো কন্টেইনার নেই। একটি OCI ইমেজ পুল করুন বা Linux শেলে docker / docker compose চালান।",
+      "de": "Noch keine Container vorhanden. Laden Sie ein OCI-Image oder führen Sie docker / docker compose in einer Linux-Shell aus.",
+      "es": "Aún no hay contenedores. Descarga una imagen OCI o ejecuta docker / docker compose en una terminal Linux.",
+      "fr": "Aucun conteneur pour l\\'instant. Téléchargez une image OCI ou exécutez docker / docker compose dans un shell Linux.",
+      "hi": "अभी कोई कंटेनर नहीं है। कोई OCI इमेज पुल करें या Linux शेल में docker / docker compose चलाएं।",
+      "ja": "コンテナはまだありません。OCI イメージを取得するか、Linux シェルで docker / docker compose を実行してください。",
+      "ko": "아직 컨테이너가 없습니다. OCI 이미지를 풀하거나 Linux 셸에서 docker / docker compose를 실행하세요.",
+      "pt": "Nenhum contêiner ainda. Baixe uma imagem OCI ou execute docker / docker compose em um shell Linux.",
+      "ru": "Контейнеров пока нет. Загрузите образ OCI или выполните docker / docker compose в оболочке Linux.",
+      "sr": "Још нема контејнера. Преузмите OCI слику или покрените docker / docker compose у Linux конзоли.",
+      "zh": "暂无容器。请拉取 OCI 镜像或在 Linux 终端内运行 docker / docker compose。"
+     }
+    },
+    {
+     "name": "app_oci_containers_run_active",
+     "en": "Run %1$s",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "تشغيل %1$s",
+      "bn": "%1$s চালান",
+      "de": "%1$s starten",
+      "es": "Ejecutar %1$s",
+      "fr": "Exécuter %1$s",
+      "hi": "%1$s चलाएं",
+      "ja": "%1$s を実行",
+      "ko": "%1$s 실행",
+      "pt": "Executar %1$s",
+      "ru": "Запустить %1$s",
+      "sr": "Покрени %1$s",
+      "zh": "运行 %1$s"
+     }
+    },
+    {
+     "name": "app_oci_containers_running",
+     "en": "Running",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "قيد التشغيل",
+      "bn": "চলমান",
+      "de": "Läuft",
+      "es": "En ejecución",
+      "fr": "En cours",
+      "hi": "चालू",
+      "ja": "実行中",
+      "ko": "실행 중",
+      "pt": "Em execução",
+      "ru": "Работает",
+      "sr": "Покренуто",
+      "zh": "运行中"
+     }
+    },
+    {
+     "name": "app_oci_containers_running_ports",
+     "en": "Running · TCP %1$s",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "قيد التشغيل · TCP %1$s",
+      "bn": "চলমান · TCP %1$s",
+      "de": "Läuft · TCP %1$s",
+      "es": "En ejecución · TCP %1$s",
+      "fr": "En cours · TCP %1$s",
+      "hi": "चालू · TCP %1$s",
+      "ja": "実行中 · TCP %1$s",
+      "ko": "실행 중 · TCP %1$s",
+      "pt": "Em execução · TCP %1$s",
+      "ru": "Работает · TCP %1$s",
+      "sr": "Покренуто · TCP %1$s",
+      "zh": "运行中 · TCP %1$s"
+     }
+    },
+    {
+     "name": "app_oci_containers_stopped",
+     "en": "Stopped",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "متوقف",
+      "bn": "বন্ধ",
+      "de": "Gestoppt",
+      "es": "Detenido",
+      "fr": "Arrêté",
+      "hi": "रुका हुआ",
+      "ja": "停止中",
+      "ko": "중지됨",
+      "pt": "Parado",
+      "ru": "Остановлен",
+      "sr": "Заустављено",
+      "zh": "已停止"
+     }
+    },
+    {
+     "name": "app_oci_containers_exited",
+     "en": "Exited (%1$d)",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "انتهى (%1$d)",
+      "bn": "প্রস্থান করেছে (%1$d)",
+      "de": "Beendet (%1$d)",
+      "es": "Finalizado (%1$d)",
+      "fr": "Terminé (%1$d)",
+      "hi": "समाप्त (%1$d)",
+      "ja": "終了 (%1$d)",
+      "ko": "종료됨 (%1$d)",
+      "pt": "Encerrado (%1$d)",
+      "ru": "Завершён (%1$d)",
+      "sr": "Завршено (%1$d)",
+      "zh": "已退出 (%1$d)"
+     }
+    },
+    {
+     "name": "app_oci_containers_kill",
+     "en": "Kill",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "إنهاء قسري",
+      "bn": "জোরপূর্বক বন্ধ",
+      "de": "Erzwingen",
+      "es": "Forzar cierre",
+      "fr": "Tuer",
+      "hi": "बलपूर्वक रोकें",
+      "ja": "強制終了",
+      "ko": "강제 종료",
+      "pt": "Forçar parada",
+      "ru": "Завершить",
+      "sr": "Присилно заустави",
+      "zh": "强制终止"
+     }
+    },
+    {
+     "name": "app_oci_containers_logs",
+     "en": "Logs",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "السجلات",
+      "bn": "লগ",
+      "de": "Protokolle",
+      "es": "Registros",
+      "fr": "Journaux",
+      "hi": "लॉग",
+      "ja": "ログ",
+      "ko": "로그",
+      "pt": "Logs",
+      "ru": "Журнал",
+      "sr": "Дневник",
+      "zh": "日志"
+     }
+    },
+    {
+     "name": "app_oci_containers_shell_cd",
+     "en": "Open shell in %1$s",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "فتح طرفية في %1$s",
+      "bn": "%1$s-এ শেল খুলুন",
+      "de": "Shell in %1$s öffnen",
+      "es": "Abrir shell en %1$s",
+      "fr": "Ouvrir un shell dans %1$s",
+      "hi": "%1$s में शेल खोलें",
+      "ja": "%1$s でシェルを開く",
+      "ko": "%1$s에서 셸 열기",
+      "pt": "Abrir shell em %1$s",
+      "ru": "Открыть оболочку в %1$s",
+      "sr": "Отвори конзолу у %1$s",
+      "zh": "在 %1$s 中打开终端"
+     }
+    },
+    {
+     "name": "app_oci_containers_logs_title",
+     "en": "Logs · %1$s",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "السجلات · %1$s",
+      "bn": "লগ · %1$s",
+      "de": "Protokolle · %1$s",
+      "es": "Registros · %1$s",
+      "fr": "Journaux · %1$s",
+      "hi": "लॉग · %1$s",
+      "ja": "ログ · %1$s",
+      "ko": "로그 · %1$s",
+      "pt": "Logs · %1$s",
+      "ru": "Журнал · %1$s",
+      "sr": "Дневник · %1$s",
+      "zh": "日志 · %1$s"
+     }
+    },
+    {
+     "name": "app_oci_containers_logs_empty",
+     "en": "No log output captured yet.",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "لم يتم التقاط أي مخرجات سجل بعد.",
+      "bn": "এখনও কোনো লগ আউটপুট পাওয়া যায়নি।",
+      "de": "Noch keine Protokollausgabe erfasst.",
+      "es": "Aún no se ha capturado salida de registro.",
+      "fr": "Aucune sortie de journal capturée pour l\\'instant.",
+      "hi": "अभी तक कोई लॉग आउटपुट दर्ज नहीं हुआ है।",
+      "ja": "ログ出力はまだ記録されていません。",
+      "ko": "아직 캡처된 로그 출력이 없습니다.",
+      "pt": "Nenhuma saída de log capturada ainda.",
+      "ru": "Вывод журнала пока отсутствует.",
+      "sr": "Још нема забележеног излаза у дневнику.",
+      "zh": "暂未捕获到日志输出。"
+     }
+    },
+    {
+     "name": "app_oci_containers_logs_refresh",
+     "en": "Refresh",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "تحديث",
+      "bn": "রিফ্রেশ",
+      "de": "Aktualisieren",
+      "es": "Actualizar",
+      "fr": "Actualiser",
+      "hi": "रीफ़्रेश करें",
+      "ja": "更新",
+      "ko": "새로고침",
+      "pt": "Atualizar",
+      "ru": "Обновить",
+      "sr": "Освежи",
+      "zh": "刷新"
+     }
     }
    ]
   },

@@ -2324,6 +2324,86 @@ class DesktopViewModel @Inject constructor(
         }
     }
 
+    // --- OCI / Docker container & Compose lifecycle (#863) ---
+
+    data class OciContainerLogDialogState(
+        val containerId: String,
+        val containerName: String,
+        val lines: List<String>,
+    )
+
+    val ociContainersMap: StateFlow<Map<String, sh.haven.core.local.OciContainerStatus>>
+        get() = prootManager.ociContainerManager.containers
+
+    private val _ociContainerLogsDialog = MutableStateFlow<OciContainerLogDialogState?>(null)
+    val ociContainerLogsDialog: StateFlow<OciContainerLogDialogState?> = _ociContainerLogsDialog.asStateFlow()
+
+    fun activeDistroOciImageRef(distroId: String): String? =
+        runCatching { prootManager.readOciMetadata(distroId)?.imageRef?.takeIf { it.isNotBlank() } }
+            .getOrNull()
+
+    fun runActiveOciDistroContainer() {
+        val distroId = prootManager.activeDistroId
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                prootManager.ociContainerManager.createContainerFromDistro(
+                    distroId = distroId,
+                    autoStart = true,
+                )
+            }.onFailure {
+                _userMessages.emit("Couldn't start container: ${it.message}")
+            }
+        }
+    }
+
+    fun startOciContainer(id: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { prootManager.ociContainerManager.startContainer(id) }
+                .onFailure { _userMessages.emit("Couldn't start container: ${it.message}") }
+        }
+    }
+
+    fun stopOciContainer(id: String, forceKill: Boolean = false) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { prootManager.ociContainerManager.stopContainer(id, forceKill = forceKill) }
+                .onFailure { _userMessages.emit("Couldn't stop container: ${it.message}") }
+        }
+    }
+
+    fun removeOciContainer(id: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching { prootManager.ociContainerManager.removeContainer(id, force = true) }
+                .onSuccess {
+                    if (_ociContainerLogsDialog.value?.containerId == id) {
+                        _ociContainerLogsDialog.value = null
+                    }
+                }
+                .onFailure { _userMessages.emit("Couldn't remove container: ${it.message}") }
+        }
+    }
+
+    fun openOciContainerLogs(id: String) {
+        viewModelScope.launch(Dispatchers.IO) {
+            val mgr = prootManager.ociContainerManager
+            val st = mgr.resolveContainer(id) ?: return@launch
+            val lines = runCatching { mgr.readLogs(st.spec.id, tailLines = 200) }.getOrDefault(emptyList())
+            _ociContainerLogsDialog.value = OciContainerLogDialogState(
+                containerId = st.spec.id,
+                containerName = st.spec.name,
+                lines = lines,
+            )
+        }
+    }
+
+    fun refreshOciContainerLogs() {
+        val cur = _ociContainerLogsDialog.value ?: return
+        openOciContainerLogs(cur.containerId)
+    }
+
+    fun dismissOciContainerLogs() {
+        _ociContainerLogsDialog.value = null
+    }
+
     /** The custom-binds editor's rows as (host, guest) pairs — a plain list, replaced wholesale on each edit. */
     private val _showCustomBinds = MutableStateFlow(false)
     val showCustomBinds: StateFlow<Boolean> = _showCustomBinds.asStateFlow()
@@ -4691,3 +4771,11 @@ internal fun vncForwardTarget(vncHost: String?, jumpHost: String?): String = whe
     !jumpHost.isNullOrBlank() && vncHost.trim() == jumpHost.trim() -> "127.0.0.1"
     else -> vncHost.trim()
 }
+
+internal fun sortedOciContainers(
+    map: Map<String, sh.haven.core.local.OciContainerStatus>,
+): List<sh.haven.core.local.OciContainerStatus> =
+    map.values.sortedWith(
+        compareBy<sh.haven.core.local.OciContainerStatus> { it.spec.composeProject.orEmpty() }
+            .thenBy { it.spec.name },
+    )

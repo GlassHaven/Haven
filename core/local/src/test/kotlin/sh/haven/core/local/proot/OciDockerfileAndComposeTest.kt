@@ -690,4 +690,47 @@ class OciDockerfileAndComposeTest {
         assertEquals("warning: port 80 remapped\n", f2.text)
         assertEquals(0, f3.exitCode)
     }
+
+    @Test
+    fun `createContainerFromDistro populates OCI metadata entrypoint env workdir and remapped low ports`() {
+        val distroId = "nginx-alpine"
+        val rootfs = prootManager.rootfsDirFor(distroId).apply { mkdirs() }
+        File(rootfs, "bin").apply { mkdirs() }.resolve("sh").writeText("#!/bin/sh\n", Charsets.UTF_8)
+        File(rootfs, ROOTFS_READY_MARKER).writeText("ok\n", Charsets.UTF_8)
+        val meta = OciImageMetadata(
+            imageRef = "nginx:alpine",
+            resolvedDigest = "sha256:" + "a".repeat(64),
+            architecture = "arm64",
+            env = listOf("NGINX_PORT=80", "APP_ENV=prod"),
+            entrypoint = listOf("/docker-entrypoint.sh"),
+            cmd = listOf("nginx", "-g", "daemon off;"),
+            workingDir = "/srv/www",
+            user = "nginx",
+            layerCount = 3,
+            exposedPorts = listOf(80, 8080),
+        )
+        File(rootfs, ".haven-oci.json").writeText(meta.toJson(), Charsets.UTF_8)
+
+        val status = prootManager.ociContainerManager.createContainerFromDistro(
+            distroId = distroId,
+            autoStart = false,
+        )
+        assertEquals("nginx-alpine", status.spec.id)
+        assertEquals("nginx-alpine", status.spec.name)
+        assertEquals("nginx:alpine", status.spec.imageRef)
+        assertEquals("/srv/www", status.spec.workdir)
+        assertEquals("nginx", status.spec.user)
+        assertEquals("80", status.spec.env["NGINX_PORT"])
+        assertEquals("prod", status.spec.env["APP_ENV"])
+        assertTrue(status.spec.remapLowPorts)
+        assertEquals(
+            listOf(
+                ComposePortMapping(published = 2080, target = 80),
+                ComposePortMapping(published = 8080, target = 8080),
+            ),
+            status.spec.ports,
+        )
+        assertTrue(status.spec.command.contains("/docker-entrypoint.sh"))
+        assertTrue(status.spec.command.contains("daemon off;"))
+    }
 }

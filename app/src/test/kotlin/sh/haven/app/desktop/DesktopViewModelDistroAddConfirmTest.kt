@@ -503,4 +503,64 @@ class DesktopViewModelDistroAddConfirmTest {
             tempDir.deleteRecursively()
         }
     }
+
+    @Test
+    fun `ociContainers lifecycle actions and logs dialog delegate to OciContainerManager`() = runTest {
+        val ociMgr = mockk<sh.haven.core.local.OciContainerManager>(relaxed = true)
+        every { prootManager.ociContainerManager } returns ociMgr
+        every { prootManager.activeDistroId } returns "redis-alpine"
+
+        val c2 = sh.haven.core.local.OciContainerStatus(
+            spec = sh.haven.core.local.OciContainerSpec(
+                id = "web",
+                name = "web",
+                distroId = "nginx-alpine",
+                imageRef = "nginx:alpine",
+                command = "nginx -g 'daemon off;'",
+                composeProject = "stack",
+            ),
+            state = sh.haven.core.local.OciContainerState.RUNNING,
+        )
+        val c1 = sh.haven.core.local.OciContainerStatus(
+            spec = sh.haven.core.local.OciContainerSpec(
+                id = "redis-alpine",
+                name = "redis-alpine",
+                distroId = "redis-alpine",
+                imageRef = "redis:alpine",
+                command = "redis-server",
+            ),
+            state = sh.haven.core.local.OciContainerState.STOPPED,
+        )
+        val sorted = sortedOciContainers(mapOf("web" to c2, "redis-alpine" to c1))
+        assertEquals(listOf("redis-alpine", "web"), sorted.map { it.spec.id })
+
+        every { ociMgr.resolveContainer("web") } returns c2
+        every { ociMgr.readLogs("web", 200) } returns listOf("listening on :2080", "ready")
+
+        vm.runActiveOciDistroContainer()
+        vm.startOciContainer("redis-alpine")
+        vm.stopOciContainer("web", forceKill = true)
+        vm.openOciContainerLogs("web")
+
+        val deadline = System.currentTimeMillis() + 2_000L
+        while (vm.ociContainerLogsDialog.value == null && System.currentTimeMillis() < deadline) {
+            Thread.sleep(15)
+        }
+        assertEquals("web", vm.ociContainerLogsDialog.value?.containerId)
+        assertEquals(listOf("listening on :2080", "ready"), vm.ociContainerLogsDialog.value?.lines)
+
+        io.mockk.verify(timeout = 2_000L) {
+            ociMgr.createContainerFromDistro(distroId = "redis-alpine", autoStart = true)
+            ociMgr.startContainer("redis-alpine")
+            ociMgr.stopContainer("web", forceKill = true)
+        }
+
+        vm.removeOciContainer("web")
+        val rmDeadline = System.currentTimeMillis() + 2_000L
+        while (vm.ociContainerLogsDialog.value != null && System.currentTimeMillis() < rmDeadline) {
+            Thread.sleep(15)
+        }
+        assertNull(vm.ociContainerLogsDialog.value)
+        io.mockk.verify(timeout = 2_000L) { ociMgr.removeContainer("web", force = true) }
+    }
 }

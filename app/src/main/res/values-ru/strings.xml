@@ -507,4 +507,18 @@
     <string name="app_item_auth_subtitle">Подтвердите личность для изменения %1$s</string>
     <string name="app_system_vm_delete_confirm_title">Удалить %1$s?</string>
     <string name="app_system_vm_delete_confirm_body">Образ диска виртуальной машины будет безвозвратно удалён из памяти устройства.</string>
+    <string name="app_oci_containers_title">Контейнеры OCI / Docker</string>
+    <string name="app_oci_containers_description">Управление контейнерами и сервисами Compose, созданными из загруженных образов OCI или команд docker и docker compose внутри гостевой ОС.</string>
+    <string name="app_oci_containers_empty">Контейнеров пока нет. Загрузите образ OCI или выполните docker / docker compose в оболочке Linux.</string>
+    <string name="app_oci_containers_run_active">Запустить %1$s</string>
+    <string name="app_oci_containers_running">Работает</string>
+    <string name="app_oci_containers_running_ports">Работает · TCP %1$s</string>
+    <string name="app_oci_containers_stopped">Остановлен</string>
+    <string name="app_oci_containers_exited">Завершён (%1$d)</string>
+    <string name="app_oci_containers_kill">Завершить</string>
+    <string name="app_oci_containers_logs">Журнал</string>
+    <string name="app_oci_containers_shell_cd">Открыть оболочку в %1$s</string>
+    <string name="app_oci_containers_logs_title">Журнал · %1$s</string>
+    <string name="app_oci_containers_logs_empty">Вывод журнала пока отсутствует.</string>
+    <string name="app_oci_containers_logs_refresh">Обновить</string>
 </resources>

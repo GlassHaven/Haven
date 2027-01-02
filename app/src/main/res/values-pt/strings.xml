@@ -493,4 +493,18 @@
     <string name="app_item_auth_subtitle">Autentique-se para modificar %1$s</string>
     <string name="app_system_vm_delete_confirm_title">Excluir %1$s?</string>
     <string name="app_system_vm_delete_confirm_body">Isso remove permanentemente a imagem de disco da máquina virtual do armazenamento do dispositivo.</string>
+    <string name="app_oci_containers_title">Contêineres OCI / Docker</string>
+    <string name="app_oci_containers_description">Supervisione contêineres e serviços do Compose criados a partir de imagens OCI baixadas ou comandos docker e docker compose no convidado.</string>
+    <string name="app_oci_containers_empty">Nenhum contêiner ainda. Baixe uma imagem OCI ou execute docker / docker compose em um shell Linux.</string>
+    <string name="app_oci_containers_run_active">Executar %1$s</string>
+    <string name="app_oci_containers_running">Em execução</string>
+    <string name="app_oci_containers_running_ports">Em execução · TCP %1$s</string>
+    <string name="app_oci_containers_stopped">Parado</string>
+    <string name="app_oci_containers_exited">Encerrado (%1$d)</string>
+    <string name="app_oci_containers_kill">Forçar parada</string>
+    <string name="app_oci_containers_logs">Logs</string>
+    <string name="app_oci_containers_shell_cd">Abrir shell em %1$s</string>
+    <string name="app_oci_containers_logs_title">Logs · %1$s</string>
+    <string name="app_oci_containers_logs_empty">Nenhuma saída de log capturada ainda.</string>
+    <string name="app_oci_containers_logs_refresh">Atualizar</string>
 </resources>

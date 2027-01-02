@@ -288,6 +288,69 @@ class OciContainerManager(
         }
     }
 
+    /**
+     * Register (and optionally start) a supervised container from an installed OCI/PRoot distro
+     * [distroId], inheriting `<rootfs>/.haven-oci.json` (`ENTRYPOINT`, `CMD`, `WORKDIR`, `USER`,
+     * `ENV`, and `EXPOSE` ports, remapping `< 1024` exposed ports up by `+2000` on unrooted
+     * Android) unless overridden (#863).
+     */
+    fun createContainerFromDistro(
+        distroId: String,
+        name: String? = null,
+        commandOverride: String? = null,
+        ports: List<ComposePortMapping> = emptyList(),
+        autoStart: Boolean = true,
+    ): OciContainerStatus {
+        val rootfs = prootManager.rootfsDirFor(distroId)
+        if (!isRootfsComplete(rootfs)) {
+            throw IllegalStateException("Rootfs for distro '$distroId' is not installed.")
+        }
+        val cleanName = (name?.trim()?.takeIf { it.isNotEmpty() } ?: distroId)
+            .replace(Regex("[^A-Za-z0-9._-]+"), "-")
+        val meta = prootManager.readOciMetadata(distroId)
+        val mergedEnv = LinkedHashMap<String, String>()
+        meta?.env?.forEach { entry ->
+            val eq = entry.indexOf('=')
+            if (eq > 0) mergedEnv[entry.substring(0, eq)] = entry.substring(eq + 1)
+        }
+        val effectiveWorkdir = meta?.workingDir?.ifEmpty { "/" } ?: "/"
+        val effectiveUser = meta?.user.orEmpty()
+        val trimmedCmd = commandOverride?.trim()?.takeIf { it.isNotEmpty() }
+        val shellCmd = trimmedCmd ?: assembleEffectiveShellCommand(
+            entrypointOverride = null,
+            commandOverride = null,
+            imageEntrypoint = meta?.entrypoint.orEmpty(),
+            imageCmd = meta?.cmd.orEmpty(),
+            serviceLabel = cleanName,
+        )
+        val remapLow = ports.any { it.target in 1..1023 } || meta?.exposedPorts.orEmpty().any { it in 1..1023 }
+        val effectivePorts = if (ports.isNotEmpty()) {
+            ports
+        } else {
+            meta?.exposedPorts.orEmpty().distinct().sorted().mapNotNull { exp ->
+                when {
+                    exp in 1..1023 -> ComposePortMapping(published = exp + 2000, target = exp)
+                    exp in 1024..65535 -> ComposePortMapping(published = exp, target = exp)
+                    else -> null
+                }
+            }
+        }
+        val spec = OciContainerSpec(
+            id = cleanName,
+            name = cleanName,
+            distroId = distroId,
+            imageRef = meta?.imageRef?.takeIf { it.isNotBlank() } ?: distroId,
+            command = shellCmd,
+            workdir = effectiveWorkdir,
+            user = effectiveUser,
+            env = mergedEnv,
+            ports = effectivePorts,
+            remapLowPorts = remapLow,
+        )
+        val registered = registerContainer(spec)
+        return if (autoStart) startContainer(spec.id) else registered
+    }
+
     fun startContainer(idOrName: String): OciContainerStatus {
         val spec = resolveContainer(idOrName)?.spec
             ?: throw IllegalArgumentException("No container '$idOrName' found.")

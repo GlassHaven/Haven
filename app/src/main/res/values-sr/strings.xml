@@ -454,5 +454,19 @@
     <string name="app_item_auth_subtitle">Потврдите идентитет да измените %1$s</string>
     <string name="app_system_vm_delete_confirm_title">Обрисати %1$s?</string>
     <string name="app_system_vm_delete_confirm_body">Овим се трајно уклања слика диска виртуелне машине са уређаја.</string>
+    <string name="app_oci_containers_title">OCI / Docker контејнери</string>
+    <string name="app_oci_containers_description">Надгледајте контејнере и Compose сервисе направљене из преузетих OCI слика или docker и docker compose команди у госту.</string>
+    <string name="app_oci_containers_empty">Још нема контејнера. Преузмите OCI слику или покрените docker / docker compose у Linux конзоли.</string>
+    <string name="app_oci_containers_run_active">Покрени %1$s</string>
+    <string name="app_oci_containers_running">Покренуто</string>
+    <string name="app_oci_containers_running_ports">Покренуто · TCP %1$s</string>
+    <string name="app_oci_containers_stopped">Заустављено</string>
+    <string name="app_oci_containers_exited">Завршено (%1$d)</string>
+    <string name="app_oci_containers_kill">Присилно заустави</string>
+    <string name="app_oci_containers_logs">Дневник</string>
+    <string name="app_oci_containers_shell_cd">Отвори конзолу у %1$s</string>
+    <string name="app_oci_containers_logs_title">Дневник · %1$s</string>
+    <string name="app_oci_containers_logs_empty">Још нема забележеног излаза у дневнику.</string>
+    <string name="app_oci_containers_logs_refresh">Освежи</string>
 </resources>
 

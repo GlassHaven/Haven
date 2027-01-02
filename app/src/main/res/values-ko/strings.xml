@@ -499,4 +499,18 @@
     <string name="app_item_auth_subtitle">%1$s 항목을 변경하려면 인증하세요</string>
     <string name="app_system_vm_delete_confirm_title">%1$s 항목을 삭제하시겠습니까?</string>
     <string name="app_system_vm_delete_confirm_body">가상 머신 디스크 이미지를 기기 저장소에서 영구적으로 삭제합니다.</string>
+    <string name="app_oci_containers_title">OCI / Docker 컨테이너</string>
+    <string name="app_oci_containers_description">풀한 OCI 이미지 또는 게스트 내부의 docker 및 docker compose 명령으로 생성된 컨테이너와 Compose 서비스를 관리합니다.</string>
+    <string name="app_oci_containers_empty">아직 컨테이너가 없습니다. OCI 이미지를 풀하거나 Linux 셸에서 docker / docker compose를 실행하세요.</string>
+    <string name="app_oci_containers_run_active">%1$s 실행</string>
+    <string name="app_oci_containers_running">실행 중</string>
+    <string name="app_oci_containers_running_ports">실행 중 · TCP %1$s</string>
+    <string name="app_oci_containers_stopped">중지됨</string>
+    <string name="app_oci_containers_exited">종료됨 (%1$d)</string>
+    <string name="app_oci_containers_kill">강제 종료</string>
+    <string name="app_oci_containers_logs">로그</string>
+    <string name="app_oci_containers_shell_cd">%1$s에서 셸 열기</string>
+    <string name="app_oci_containers_logs_title">로그 · %1$s</string>
+    <string name="app_oci_containers_logs_empty">아직 캡처된 로그 출력이 없습니다.</string>
+    <string name="app_oci_containers_logs_refresh">새로고침</string>
 </resources>

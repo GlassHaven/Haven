@@ -1,0 +1,2 @@
+- Add built-in SFTP server (Files -> Share via SFTP) across all 13 UI locales and editions: share SAF or local folders over SSHv2/SFTPv3 with public-key auth, read-only default, per-key write toggles, stable Tink ssh-ed25519 host key, active Wi-Fi supervision, screen-off foreground service, and live client key revocation (#1014, thanks del26).
+- Add MCP tools get_sftp_share_status, start_sftp_share, stop_sftp_share, and revoke_sftp_share_client (#1014).

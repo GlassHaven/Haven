@@ -5,6 +5,11 @@ the corresponding GitHub Release; a release can't ship without its section
 (enforced by `scripts/check-changelog.sh` in CI). The GitHub "Full Changelog"
 compare link is appended automatically — don't add it here.
 
+## v6.1.12
+
+- Add a built-in SFTP server (`Files -> Share via SFTP`) across all 13 UI locales and all three Haven editions (`Full`, `Storage`, `Terminal`) without requiring PRoot or root: serve selected Android SAF folder grants (`SafTreeShareBackend`) or local directories (`ChrootedFileShareBackend`) over in-process SSHv2 (`curve25519-sha256`, Terrapin-hardened `kex-strict-s-v00@openssh.com`, `aes256-gcm@openssh.com` / `aes256-ctr` + `hmac-sha2-256-etm@openssh.com`, `publickey`-only auth for Ed25519, ECDSA, and RSA-SHA2) and SFTPv3 (`posix-rename@openssh.com` and `statvfs@openssh.com` for SSHFS `df`), reject interactive shell, `exec`, and port-forwarding requests, persist the `ssh-ed25519` host key in Tink (`SftpServerHostKeyStore`) for a stable host-key fingerprint across restarts, default shares to read-only with per-folder and per-key write toggles, enforce chroot / symlink / SAF-revocation boundaries, supervise active non-VPN Wi-Fi listeners via `SftpShareManager` and `SshConnectionService` (`Stop SFTP share` notification action) with optional auto-stop timers and one-tap live client key revocation (#1014, thanks del26).
+- Add MCP tools `get_sftp_share_status`, `start_sftp_share`, `stop_sftp_share`, and `revoke_sftp_share_client`, and document `Share via SFTP` in the bundled `Files & cloud storage` User Guide (#1014).
+
 ## v6.1.11
 
 - Add live `/proc` container process inspection for running OCI containers and Compose services: display the container's `/proc` process tree (`PID`, `PPID`, state, and command line) inside the `Logs` dialog, support `docker top <container>` in the shell, expose `includeProcesses` on MCP `list_oci_containers`, and resolve live container PIDs via public `Process.pid()` on Android 13+ (`API 33+`) before falling back to `UNIXProcess.pid` reflection so descendant `/proc` walks and `stopContainer` tracee cleanup work across Android 13–17 (#863, thanks DragonXen).

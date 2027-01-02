@@ -154,3 +154,61 @@ object SftpServerHostKeyStore {
         return hostKey
     }
 }
+
+/**
+ * Device-bound Tink AES-256-GCM encrypted blob store for Haven's saved SFTP share
+ * profiles (#1014 Stage 2).
+ *
+ * Encrypts authorized client public keys, SAF folder grants, and trusted Wi-Fi network
+ * identifiers at rest in `filesDir/sftp-share-profiles.enc` under a dedicated Android
+ * Keystore master key ([MASTER_KEY_URI]).
+ */
+object SftpServerProfileBlobStore {
+
+    private const val KEYSET_NAME = "haven_sftp_share_profiles_keyset"
+    private const val PREFERENCE_FILE = "haven_sftp_share_profiles_keyset_prefs"
+    private const val MASTER_KEY_URI = "android-keystore://haven_sftp_share_profiles_master"
+    private const val FILE_NAME = "sftp-share-profiles.enc"
+    private val ASSOCIATED_DATA = "haven-sftp-share-profiles-v1".toByteArray(Charsets.US_ASCII)
+
+    @Volatile
+    private var aead: Aead? = null
+
+    private fun getAead(context: Context): Aead {
+        aead?.let { return it }
+        synchronized(this) {
+            aead?.let { return it }
+            AeadConfig.register()
+            val keysetHandle = AndroidKeysetManager.Builder()
+                .withSharedPref(context.applicationContext, KEYSET_NAME, PREFERENCE_FILE)
+                .withKeyTemplate(KeyTemplates.get("AES256_GCM"))
+                .withMasterKeyUri(MASTER_KEY_URI)
+                .build()
+                .keysetHandle
+            return keysetHandle.getPrimitive(Aead::class.java).also { aead = it }
+        }
+    }
+
+    private fun file(context: Context): File = File(context.applicationContext.filesDir, FILE_NAME)
+
+    fun readEncryptedJson(context: Context): String? = synchronized(this) {
+        val f = file(context)
+        if (!f.exists()) return null
+        return try {
+            val plain = getAead(context).decrypt(f.readBytes(), ASSOCIATED_DATA)
+            String(plain, Charsets.UTF_8)
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    fun writeEncryptedJson(context: Context, json: String) = synchronized(this) {
+        val enc = getAead(context).encrypt(json.toByteArray(Charsets.UTF_8), ASSOCIATED_DATA)
+        val tmp = File(context.applicationContext.filesDir, "$FILE_NAME.tmp")
+        tmp.writeBytes(enc)
+        if (!tmp.renameTo(file(context))) {
+            file(context).writeBytes(enc)
+            tmp.delete()
+        }
+    }
+}

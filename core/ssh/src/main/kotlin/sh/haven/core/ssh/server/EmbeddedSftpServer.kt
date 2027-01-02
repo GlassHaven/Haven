@@ -291,6 +291,7 @@ class EmbeddedSftpServer(
     private val handshakeTimeoutMs: Int = 30_000,
     private val idleSessionTimeoutMs: Int = 300_000,
     private val onShareUnavailable: ((String) -> Unit)? = null,
+    private val onUnexpectedExit: ((String) -> Unit)? = null,
 ) : Closeable {
 
     private val authorizedKeys = ConcurrentHashMap<String, SftpAuthorizedClientKey>().apply {
@@ -348,6 +349,11 @@ class EmbeddedSftpServer(
     }
 
     override fun close() = stop()
+
+    /** Closes the underlying [ServerSocket] without marking [running] false, simulating an unexpected OS socket reset in tests. */
+    internal fun simulateUnexpectedListenerCloseForTest() {
+        runCatching { serverSocket?.close() }
+    }
 
     fun listAuthorizedKeys(): List<SftpAuthorizedClientKey> =
         authorizedKeys.values.sortedBy { it.fingerprintSha256 }
@@ -415,10 +421,20 @@ class EmbeddedSftpServer(
         while (running.get() && !sock.isClosed) {
             val client = try {
                 sock.accept()
-            } catch (_: SocketException) {
+            } catch (e: SocketException) {
+                if (running.getAndSet(false)) {
+                    tearDownUnexpectedly(e.message ?: "Listener socket closed unexpectedly")
+                }
                 break
-            } catch (_: IOException) {
-                if (!running.get()) break else continue
+            } catch (e: IOException) {
+                if (!running.get()) break
+                if (sock.isClosed) {
+                    if (running.getAndSet(false)) {
+                        tearDownUnexpectedly(e.message ?: "Listener I/O failure")
+                    }
+                    break
+                }
+                continue
             }
             if (!running.get()) {
                 runCatching { client.close() }
@@ -435,6 +451,17 @@ class EmbeddedSftpServer(
                 }
             }
         }
+    }
+
+    private fun tearDownUnexpectedly(reason: String) {
+        serverSocket = null
+        for (conn in liveConnections.values) {
+            conn.closeQuietly()
+        }
+        liveConnections.clear()
+        publishActiveSessions()
+        onUnexpectedExit?.invoke(reason)
+        executor.shutdownNow()
     }
 
     private class ActiveConnectionHandle(

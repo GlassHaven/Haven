@@ -14,6 +14,7 @@ import kotlin.math.abs
  * [MIN_SP] (`7sp`, ~2.2% of viewport height) lets `A−` / `A+` shrink or grow
  * subtitles cleanly on both phone displays and large external TVs.
  */
+@OptIn(UnstableApi::class)
 object SubtitleTextSize {
     const val DEFAULT_SP: Float = 17f
     const val MIN_SP: Float = 7f

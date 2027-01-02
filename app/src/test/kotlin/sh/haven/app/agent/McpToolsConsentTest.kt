@@ -187,6 +187,8 @@ class McpToolsConsentTest {
             "get_mutiny_session_tree",
             // Read-only SSH key / known_hosts / server crypto posture audit.
             "audit_ssh_crypto",
+            // Read-only listing of supervised OCI / Docker containers and logs (#863).
+            "list_oci_containers",
         )) {
             val c = tools.consentFor(name)
                 ?: error("$name not registered")
@@ -266,6 +268,8 @@ class McpToolsConsentTest {
             // Opening a mux session or throwing a notice/media onto a paired Mutiny peer.
             "handoff_session_to_mutiny",
             "present_to_mutiny",
+            // OCI container lifecycle actions (run/start/stop/kill/restart/remove) (#863).
+            "manage_oci_container",
         )) {
             val c = tools.consentFor(name)
                 ?: error("$name not registered")

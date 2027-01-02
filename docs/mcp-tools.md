@@ -42,8 +42,8 @@ expand one for its description and arguments. The tag after each name is its
 consent level:
 
 - **asks every call** — side-effectful or sensitive; a consent sheet describing the specific action on every call (89 tools).
-- **asks once per session** — reversible actions and screen-reading; prompts the first time each session, then proceeds (78 tools).
-- **no per-call prompt** — read-only queries and tap-equivalent UI actions; still behind the endpoint being enabled and the client paired (100 tools).
+- **asks once per session** — reversible actions and screen-reading; prompts the first time each session, then proceeds (79 tools).
+- **no per-call prompt** — read-only queries and tap-equivalent UI actions; still behind the endpoint being enabled and the client paired (101 tools).
 
 ## Sections
 
@@ -54,7 +54,7 @@ consent level:
 - [**Files, media & clipboard**](#sec-files) — 23 tools
 - [**Cloud storage (rclone)**](#sec-rclone) — 15 tools
 - [**Email**](#sec-email) — 15 tools
-- [**Linux guest (proot / UML) & desktops**](#sec-linux) — 65 tools
+- [**Linux guest (proot / UML) & desktops**](#sec-linux) — 67 tools
 - [**Networking — tunnels, port forwarding & egress**](#sec-networking) — 17 tools
 - [**Desktop terminal peering (Mutiny)**](#sec-mutiny) — 6 tools
 - [**USB & host-device brokers**](#sec-usb) — 21 tools
@@ -1351,7 +1351,7 @@ Send a plain-text email from a connected EMAIL profile. Pass profileId (from lis
 
 <a id="sec-linux"></a>
 
-## Linux guest (proot / UML) & desktops (65)
+## Linux guest (proot / UML) & desktops (67)
 
 The on-device Linux distros, kernel-isolated UML sandbox, desktop environments and windows, guest services, the audio bridge, and guest-file access.
 
@@ -1744,6 +1744,19 @@ List guest services registered on the active distro with their live state (STOPP
 </details>
 
 <details markdown="1">
+<summary><code>list_oci_containers</code> · no per-call prompt</summary>
+
+List supervised OCI / Docker containers and Compose services registered in Haven's daemonless container runtime (#863), including live state (`RUNNING`, `STARTING`, `STOPPED`, `EXITED`, `ERROR`), backing `distroId`, image reference, command, workdir, loopback TCP port relays, exit code, and optional rolling log tails. Read-only.
+
+- `composeProject` (string) — Optional Compose project name filter.
+- `id` (string) — Optional container ID, prefix, or container name to inspect a single container.
+- `includeLogs` (boolean) — Include recent stdout/stderr log lines for each returned container. Default false.
+- `state` (string, one of: RUNNING | STARTING | STOPPED | EXITED | ERROR) — Optional container state filter: RUNNING | STARTING | STOPPED | EXITED | ERROR.
+- `tailLines` (integer) — When `includeLogs=true`, max trailing log lines per container (clamped 1..500). Default 50.
+
+</details>
+
+<details markdown="1">
 <summary><code>list_service_presets</code> · no per-call prompt</summary>
 
 List curated and imported guest background service presets (#734, #891), such as MariaDB or community loopback daemons. Reports id, label, port, source (builtin/imported), supported families/arches, compatibleWithActive, installedOnActive, and registeredOnActive. Install with install_service_preset.
@@ -1754,6 +1767,21 @@ List curated and imported guest background service presets (#734, #891), such as
 <summary><code>list_system_vm_images</code> · no per-call prompt</summary>
 
 List the stored system-VM disk images (#326, #829, #934) and the current VM's state. A system VM is a full QEMU VM (x86_64 or aarch64, Linux, Android, or Windows 11) booted inside the active proot and viewed over VNC on loopback — distinct from a desktop environment (list_desktop_environments) and the USB-drive appliance (#287). Returns { vm: { status, vncPort, arch, accel, accelReason, usbRedirPort, gpuMode, uefi, tpm2, portForwards }, host: { arch, kvm: { usable, detail } }, count, images:[{ id, label, sizeBytes, arch, gpuMode, uefi, tpm2, portForwards }] }. `status` is one of stopped/starting/running/error; when running, `vncPort` is the loopback port a VNC connection points at (create_connection type=VNC host=127.0.0.1 vncPort=<port>) and `portForwards` lists active loopback TCP `hostPort:guestPort` rules (e.g. `2222:22` SSH or `5555:5555` ADB). `gpuMode` is one of std/virgl/venus (`venus` forwards guest Vulkan and DirectX 11 over `VIRGL_RENDER_SERVER_SOCKET` to Android's native `libvirgl_render_server.so` when `/opt/qemu11` is installed via upgrade_system_vm_qemu). Images are qcow2, normalised on import.
+
+</details>
+
+<details markdown="1">
+<summary><code>manage_oci_container</code> · asks once per session</summary>
+
+Create/run, start, stop, force-kill, restart, or remove a supervised OCI / Docker container in Haven's daemonless PRoot container runtime (#863). Use `action="run"` with `distroId` (defaults to the active distro) to create and optionally start a container inheriting `.haven-oci.json` (`ENTRYPOINT`, `CMD`, `WORKDIR`, `USER`, `ENV`, and `EXPOSE` port relays with `+2000` low-port remapping for `< 1024`). Use `start`, `stop`, `kill`, `restart`, or `remove` with `id` (container ID, prefix, or name from `list_oci_containers`).
+
+- `action` (string, required, one of: run | start | stop | kill | restart | remove) — Lifecycle action to execute.
+- `autoStart` (boolean) — For `action="run"`, start the container immediately after registering it. Default true.
+- `command` (string) — Optional shell command override for `action="run"` (defaults to `.haven-oci.json` `ENTRYPOINT` + `CMD`, or `/bin/sh`).
+- `distroId` (string) — Installed OCI / Linux distro slug for `action="run"`. Defaults to the active distro.
+- `force` (boolean) — For `action="remove"`, force-stop a running container before removing it. Default true.
+- `id` (string) — Container ID, prefix, or name (required for `start`, `stop`, `kill`, `restart`, and `remove`).
+- `name` (string) — Optional container name for `action="run"`.
 
 </details>
 

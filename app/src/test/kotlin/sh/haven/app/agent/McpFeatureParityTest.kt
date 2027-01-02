@@ -333,4 +333,86 @@ class McpFeatureParityTest {
         assertEquals(2, ext.getJSONArray("displays").getJSONObject(0).getInt("displayId"))
         assertEquals("HDMI-1", ext.getJSONArray("displays").getJSONObject(0).getString("name"))
     }
+
+    @Test
+    fun `list_oci_containers and manage_oci_container expose OCI container lifecycle and logs`() = runTest {
+        val spec = sh.haven.core.local.OciContainerSpec(
+            id = "c-nginx-1",
+            name = "nginx-web",
+            distroId = "oci-nginx-alpine",
+            imageRef = "docker.io/library/nginx:alpine",
+            command = "nginx -g 'daemon off;'",
+            workdir = "/usr/share/nginx/html",
+            composeProject = "demo",
+            composeService = "web",
+            ports = listOf(sh.haven.core.local.proot.ComposePortMapping("127.0.0.1", 2080, 80)),
+        )
+        val runningStatus = sh.haven.core.local.OciContainerStatus(
+            spec = spec,
+            state = sh.haven.core.local.OciContainerState.RUNNING,
+        )
+        val stoppedStatus = runningStatus.copy(state = sh.haven.core.local.OciContainerState.STOPPED)
+        val stateFlow = MutableStateFlow(mapOf(spec.id to runningStatus))
+
+        val ociMgr = mockk<sh.haven.core.local.OciContainerManager>(relaxed = true)
+        every { ociMgr.containers } returns stateFlow
+        every { ociMgr.resolveContainer("c-nginx-1") } answers { stateFlow.value["c-nginx-1"] }
+        every { ociMgr.resolveContainer("nginx-web") } answers { stateFlow.value["c-nginx-1"] }
+        every { ociMgr.readLogs("c-nginx-1", any()) } returns listOf("127.0.0.1 - GET / 200")
+        every { ociMgr.createContainerFromDistro("oci-nginx-alpine", "nginx-web", null, any(), true) } returns runningStatus
+        every { ociMgr.stopContainer("c-nginx-1", forceKill = false) } answers {
+            stateFlow.value = mapOf(spec.id to stoppedStatus)
+        }
+        every { ociMgr.startContainer("c-nginx-1") } answers {
+            stateFlow.value = mapOf(spec.id to runningStatus)
+            runningStatus
+        }
+        every { ociMgr.removeContainer("c-nginx-1", force = true) } answers {
+            stateFlow.value = emptyMap()
+            true
+        }
+
+        val pm = mockk<ProotManager>(relaxed = true)
+        every { pm.activeDistroId } returns "oci-nginx-alpine"
+        every { pm.ociContainerManager } returns ociMgr
+        val lsm = mockk<LocalSessionManager>(relaxed = true)
+        every { lsm.prootManager } returns pm
+
+        val tools = newTools(localSessionManager = lsm)
+
+        val listed = tools.call(
+            "list_oci_containers",
+            JSONObject().put("composeProject", "demo").put("includeLogs", true).put("tailLines", 20),
+        )
+        assertEquals(1, listed.getInt("count"))
+        val first = listed.getJSONArray("containers").getJSONObject(0)
+        assertEquals("nginx-web", first.getString("name"))
+        assertEquals("RUNNING", first.getString("state"))
+        assertEquals("127.0.0.1 - GET / 200", first.getJSONArray("logs").getString(0))
+
+        val created = tools.call(
+            "manage_oci_container",
+            JSONObject().put("action", "run").put("name", "nginx-web"),
+        )
+        assertEquals("run", created.getString("action"))
+        assertEquals("RUNNING", created.getJSONObject("container").getString("state"))
+
+        val stopped = tools.call(
+            "manage_oci_container",
+            JSONObject().put("action", "stop").put("id", "nginx-web"),
+        )
+        assertEquals("STOPPED", stopped.getJSONObject("container").getString("state"))
+
+        val restarted = tools.call(
+            "manage_oci_container",
+            JSONObject().put("action", "restart").put("id", "c-nginx-1"),
+        )
+        assertEquals("RUNNING", restarted.getJSONObject("container").getString("state"))
+
+        val removed = tools.call(
+            "manage_oci_container",
+            JSONObject().put("action", "remove").put("id", "c-nginx-1"),
+        )
+        assertTrue(removed.getBoolean("removed"))
+    }
 }

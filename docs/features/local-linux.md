@@ -25,6 +25,7 @@ Haven includes a daemonless OCI container engine that runs inside PRoot without 
 - **In-guest `docker` and `docker-compose` CLI:** Inside any installed guest shell, Haven provides `docker`, `docker-compose`, and `haven-docker` commands backed by a Unix-socket host broker:
   - Build single- and multi-stage `Dockerfile` projects (`FROM ... AS`, `COPY --from`, `.dockerignore`, `ARG`/`ENV`, `WORKDIR`, `COPY`, `ADD`, `RUN`, `USER`, `EXPOSE`, `ENTRYPOINT`, `CMD`).
   - Run multi-service `docker-compose.yml` stacks with `.env` / `env_file:` interpolation, `depends_on` startup ordering, `/etc/hosts` service-name aliases on `127.0.0.1`, loopback port relays, bind mounts, and rolling service logs.
+- **Container supervision (`Desktop -> Manage -> OCI / Docker containers`):** Start, stop, force-kill, remove, or tail live stdout/stderr logs for individual containers and Compose services, launch a pulled OCI image with its `.haven-oci.json` `ENTRYPOINT` / `CMD` (automatically remapping exposed ports below `1024` up by `+2000` on unrooted Android), or jump straight into an interactive shell inside the container's rootfs. Paired MCP clients can inspect and control containers with `list_oci_containers`, `manage_oci_container`, and `compose_oci_project`.
 
 ## Guest DNS and per-distro network routing
 

@@ -221,6 +221,43 @@ internal class ProotAndGuestToolProvider(
             },
         ) { args -> composeOciProjectTool(args) },
 
+        "list_oci_containers" to ToolHandler(
+            description = "List supervised OCI / Docker containers and Compose services registered in Haven's daemonless container runtime (#863), including live state (`RUNNING`, `STARTING`, `STOPPED`, `EXITED`, `ERROR`), backing `distroId`, image reference, command, workdir, loopback TCP port relays, exit code, and optional rolling log tails. Read-only.",
+            inputSchema = objectSchema {
+                string("id", "Optional container ID, prefix, or container name to inspect a single container.")
+                string("composeProject", "Optional Compose project name filter.")
+                string("state", "Optional container state filter: RUNNING | STARTING | STOPPED | EXITED | ERROR.", enum = listOf("RUNNING", "STARTING", "STOPPED", "EXITED", "ERROR"))
+                boolean("includeLogs", "Include recent stdout/stderr log lines for each returned container. Default false.")
+                integer("tailLines", "When `includeLogs=true`, max trailing log lines per container (clamped 1..500). Default 50.")
+            },
+        ) { args -> listOciContainersTool(args) },
+
+        "manage_oci_container" to ToolHandler(
+            description = "Create/run, start, stop, force-kill, restart, or remove a supervised OCI / Docker container in Haven's daemonless PRoot container runtime (#863). Use `action=\"run\"` with `distroId` (defaults to the active distro) to create and optionally start a container inheriting `.haven-oci.json` (`ENTRYPOINT`, `CMD`, `WORKDIR`, `USER`, `ENV`, and `EXPOSE` port relays with `+2000` low-port remapping for `< 1024`). Use `start`, `stop`, `kill`, `restart`, or `remove` with `id` (container ID, prefix, or name from `list_oci_containers`).",
+            inputSchema = objectSchema {
+                string(
+                    "action",
+                    "Lifecycle action to execute.",
+                    required = true,
+                    enum = listOf("run", "start", "stop", "kill", "restart", "remove"),
+                )
+                string("id", "Container ID, prefix, or name (required for `start`, `stop`, `kill`, `restart`, and `remove`).")
+                string("distroId", "Installed OCI / Linux distro slug for `action=\"run\"`. Defaults to the active distro.")
+                string("name", "Optional container name for `action=\"run\"`.")
+                string("command", "Optional shell command override for `action=\"run\"` (defaults to `.haven-oci.json` `ENTRYPOINT` + `CMD`, or `/bin/sh`).")
+                boolean("autoStart", "For `action=\"run\"`, start the container immediately after registering it. Default true.")
+                boolean("force", "For `action=\"remove\"`, force-stop a running container before removing it. Default true.")
+            },
+            consentLevel = ConsentLevel.ONCE_PER_SESSION,
+            summarise = { args ->
+                val act = args.optString("action").ifBlank { "manage" }
+                val target = args.optString("id").ifBlank {
+                    args.optString("distroId").ifBlank { prootManager.activeDistroId }
+                }
+                "OCI container $act on '$target'?"
+            },
+        ) { args -> manageOciContainerTool(args) },
+
         "export_distro" to ToolHandler(
             description = "Export a proot distro's full rootfs directly from the Android host filesystem to a POSIX.1-2001 PAX/ustar archive (.tar.gz or .tar) with all filesystem attributes preserved (#793): permissions (including setuid/setgid/sticky and read-only directory modes), modification timestamps (including PAX sub-second mtime), ownership (uid/gid/uname/gname), symlinks, hardlinks (including PRoot link2symlink `.l2s.` chains), and PAX extended attributes (`SCHILY.xattr.*`). Runs host-side without invoking `proot` or the guest shell, so a distro whose `/bin/sh` or `libc` broke during an upgrade can still be backed up and rescued.",
             inputSchema = objectSchema {
@@ -1883,6 +1920,128 @@ internal class ProotAndGuestToolProvider(
                 }
             }
             else -> throw McpError(-32602, "Unsupported action '$action' (expected up|build|ps|logs|stop|start|restart|kill|down)")
+        }
+    }
+
+    private fun listOciContainersTool(args: JSONObject): JSONObject {
+        val mgr = prootManager.ociContainerManager
+        val idArg = args.optString("id").trim().takeIf { it.isNotEmpty() }
+        val projectFilter = args.optString("composeProject").trim().takeIf { it.isNotEmpty() }
+        val stateFilter = args.optString("state").trim().uppercase().takeIf { it.isNotEmpty() }
+        val includeLogs = args.optBoolean("includeLogs", false)
+        val tailLines = args.optInt("tailLines", 50).coerceIn(1, 500)
+
+        val candidates = if (idArg != null) {
+            val single = mgr.resolveContainer(idArg)
+                ?: throw McpError(-32602, "No OCI container matching '$idArg'")
+            listOf(single)
+        } else {
+            mgr.containers.value.values.sortedWith(
+                compareBy<sh.haven.core.local.OciContainerStatus> { it.spec.composeProject ?: "" }
+                    .thenBy { it.spec.name },
+            )
+        }
+
+        val filtered = candidates.filter { st ->
+            (projectFilter == null || st.spec.composeProject == projectFilter) &&
+                (stateFilter == null || st.state.name == stateFilter)
+        }
+
+        return JSONObject().apply {
+            put("count", filtered.size)
+            put(
+                "containers",
+                JSONArray().apply {
+                    for (st in filtered) {
+                        val obj = ociContainerStatusToJson(st)
+                        if (includeLogs) {
+                            val lines = runCatching { mgr.readLogs(st.spec.id, tailLines) }.getOrDefault(emptyList())
+                            obj.put("logs", JSONArray().apply { lines.forEach { put(it) } })
+                        }
+                        put(obj)
+                    }
+                },
+            )
+        }
+    }
+
+    private fun manageOciContainerTool(args: JSONObject): JSONObject {
+        val action = args.optString("action").trim().lowercase()
+        if (action.isEmpty()) {
+            throw McpError(-32602, "action is required (run | start | stop | kill | restart | remove)")
+        }
+        val mgr = prootManager.ociContainerManager
+        return try {
+            when (action) {
+                "run" -> {
+                    val distroId = args.optString("distroId").trim().ifEmpty { prootManager.activeDistroId }
+                    val name = args.optString("name").trim().takeIf { it.isNotEmpty() }
+                    val cmd = args.optString("command").trim().takeIf { it.isNotEmpty() }
+                    val autoStart = args.optBoolean("autoStart", true)
+                    val created = mgr.createContainerFromDistro(
+                        distroId = distroId,
+                        name = name,
+                        commandOverride = cmd,
+                        autoStart = autoStart,
+                    )
+                    JSONObject().apply {
+                        put("action", "run")
+                        put("container", ociContainerStatusToJson(created))
+                    }
+                }
+                "start" -> {
+                    val id = args.optString("id").trim().takeIf { it.isNotEmpty() }
+                        ?: throw McpError(-32602, "id is required for action='start'")
+                    val started = mgr.startContainer(id)
+                    JSONObject().apply {
+                        put("action", "start")
+                        put("container", ociContainerStatusToJson(started))
+                    }
+                }
+                "stop", "kill" -> {
+                    val id = args.optString("id").trim().takeIf { it.isNotEmpty() }
+                        ?: throw McpError(-32602, "id is required for action='$action'")
+                    val resolved = mgr.resolveContainer(id)
+                        ?: throw McpError(-32602, "No OCI container matching '$id'")
+                    mgr.stopContainer(resolved.spec.id, forceKill = action == "kill")
+                    val after = mgr.resolveContainer(resolved.spec.id) ?: resolved
+                    JSONObject().apply {
+                        put("action", action)
+                        put("container", ociContainerStatusToJson(after))
+                    }
+                }
+                "restart" -> {
+                    val id = args.optString("id").trim().takeIf { it.isNotEmpty() }
+                        ?: throw McpError(-32602, "id is required for action='restart'")
+                    val resolved = mgr.resolveContainer(id)
+                        ?: throw McpError(-32602, "No OCI container matching '$id'")
+                    mgr.stopContainer(resolved.spec.id, forceKill = false)
+                    val restarted = mgr.startContainer(resolved.spec.id)
+                    JSONObject().apply {
+                        put("action", "restart")
+                        put("container", ociContainerStatusToJson(restarted))
+                    }
+                }
+                "remove" -> {
+                    val id = args.optString("id").trim().takeIf { it.isNotEmpty() }
+                        ?: throw McpError(-32602, "id is required for action='remove'")
+                    val resolved = mgr.resolveContainer(id)
+                        ?: throw McpError(-32602, "No OCI container matching '$id'")
+                    val force = args.optBoolean("force", true)
+                    val removed = mgr.removeContainer(resolved.spec.id, force = force)
+                    JSONObject().apply {
+                        put("action", "remove")
+                        put("id", resolved.spec.id)
+                        put("name", resolved.spec.name)
+                        put("removed", removed)
+                    }
+                }
+                else -> throw McpError(-32602, "Unsupported action '$action' (expected run|start|stop|kill|restart|remove)")
+            }
+        } catch (e: McpError) {
+            throw e
+        } catch (e: Exception) {
+            throw McpError(-32602, e.message ?: "OCI container '$action' failed")
         }
     }
 

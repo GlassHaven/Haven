@@ -795,6 +795,15 @@ echo "=== Shared library names collapsed to lib<name>.so ==="
 echo "=== Building FFmpeg for $ABI ==="
 (
     cd "$BUILD_DIR"
+    # FFmpeg n8.0 attaches order-only $(OUTDIRS) prerequisites to $(OBJS)
+    # (ffbuild/common.mak:245), which does not order intermediate pattern-rule
+    # prerequisites such as fftools/resources/graph.html.gz (common.mak:165)
+    # or graph.css.min (common.mak:144). Under parallel `make -j`, gzip/sed
+    # can run before `mkdir -p fftools/resources` and fail with "Directory
+    # nonexistent". Materialize all source subdirectories up front.
+    (cd "$FFMPEG_SRC" && find fftools libav* libsw* compat tools -type d 2>/dev/null) | while IFS= read -r sub; do
+        mkdir -p "$sub"
+    done
     make -j"$(nproc)" 2>&1 | tail -30
     make install 2>&1 | tail -10
 )

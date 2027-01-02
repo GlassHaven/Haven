@@ -284,6 +284,8 @@ class McpTools private constructor(
         mutinyPeerRepository: sh.haven.core.data.agent.PairedMutinyPeerRepository =
             sh.haven.core.data.agent.PairedMutinyPeerRepository(context),
         stunnelProfileSessionManager: sh.haven.core.tunnel.StunnelProfileSessionManager? = null,
+        sftpShareManager: sh.haven.core.ssh.server.SftpShareManager =
+            sh.haven.core.ssh.server.SftpShareManager(context, dagger.Lazy { sessionManagerRegistry }),
     ) : this(
         injectedProviders = linkedSetOf<ToolProvider>(
             KeyStoreToolProvider(
@@ -362,6 +364,12 @@ class McpTools private constructor(
                 pendingAuthPromptHolder = pendingAuthPromptHolder,
                 sessionSelectionHolder = sessionSelectionHolder,
                 stunnelProfileSessionManager = stunnelProfileSessionManager,
+            ),
+            SftpShareToolProvider(
+                context = context,
+                shareManager = sftpShareManager,
+                connectionRepository = connectionRepository,
+                sshKeyRepository = sshKeyRepository,
             ),
         ) + extraProviders,
         context = context,

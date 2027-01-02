@@ -55832,6 +55832,621 @@
       "sr": "Користи се FFmpeg из Linux госта",
       "zh": "正在使用 Linux 容器中的 FFmpeg"
      }
+    },
+    {
+     "name": "sftp_share_action",
+     "en": "Share via SFTP",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "مشاركة عبر SFTP",
+      "bn": "SFTP-এর মাধ্যমে শেয়ার করুন",
+      "de": "Per SFTP freigeben",
+      "es": "Compartir por SFTP",
+      "fr": "Partager via SFTP",
+      "hi": "SFTP से साझा करें",
+      "ja": "SFTP で共有",
+      "ko": "SFTP로 공유",
+      "pt": "Compartilhar via SFTP",
+      "ru": "Поделиться по SFTP",
+      "sr": "Дели преко SFTP-а",
+      "zh": "通过 SFTP 共享"
+     }
+    },
+    {
+     "name": "sftp_share_title",
+     "en": "Share via SFTP",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "مشاركة عبر SFTP",
+      "bn": "SFTP-এর মাধ্যমে শেয়ার করুন",
+      "de": "Per SFTP freigeben",
+      "es": "Compartir por SFTP",
+      "fr": "Partager via SFTP",
+      "hi": "SFTP से साझा करें",
+      "ja": "SFTP で共有",
+      "ko": "SFTP로 공유",
+      "pt": "Compartilhar via SFTP",
+      "ru": "Поделиться по SFTP",
+      "sr": "Дели преко SFTP-а",
+      "zh": "通过 SFTP 共享"
+     }
+    },
+    {
+     "name": "sftp_share_status_active_ro",
+     "en": "Sharing %1$s (read-only)",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "جارٍ مشاركة %1$s (للقراءة فقط)",
+      "bn": "%1$s শেয়ার করা হচ্ছে (শুধু পড়া)",
+      "de": "%1$s wird freigegeben (schreibgeschützt)",
+      "es": "Compartiendo %1$s (solo lectura)",
+      "fr": "Partage de %1$s (lecture seule)",
+      "hi": "%1$s साझा हो रहा है (केवल पढ़ने योग्य)",
+      "ja": "%1$s を共有中（読み取り専用）",
+      "ko": "%1$s 공유 중 (읽기 전용)",
+      "pt": "Compartilhando %1$s (somente leitura)",
+      "ru": "Доступ открыт: %1$s (только чтение)",
+      "sr": "Дељење %1$s (само читање)",
+      "zh": "正在共享 %1$s（只读）"
+     }
+    },
+    {
+     "name": "sftp_share_status_active_rw",
+     "en": "Sharing %1$s (read &amp; write)",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [
+      "%1$s"
+     ],
+     "t": {
+      "ar": "جارٍ مشاركة %1$s (قراءة وكتابة)",
+      "bn": "%1$s শেয়ার করা হচ্ছে (পড়া ও লেখা)",
+      "de": "%1$s wird freigegeben (Lesen &amp; Schreiben)",
+      "es": "Compartiendo %1$s (lectura y escritura)",
+      "fr": "Partage de %1$s (lecture et écriture)",
+      "hi": "%1$s साझा हो रहा है (पढ़ें और लिखें)",
+      "ja": "%1$s を共有中（読み書き可能）",
+      "ko": "%1$s 공유 중 (읽기 및 쓰기)",
+      "pt": "Compartilhando %1$s (leitura e gravação)",
+      "ru": "Доступ открыт: %1$s (чтение и запись)",
+      "sr": "Дељење %1$s (читање и писање)",
+      "zh": "正在共享 %1$s（读写）"
+     }
+    },
+    {
+     "name": "sftp_share_copy_uri",
+     "en": "Copy SFTP address",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "نسخ عنوان SFTP",
+      "bn": "SFTP ঠিকানা কপি করুন",
+      "de": "SFTP-Adresse kopieren",
+      "es": "Copiar dirección SFTP",
+      "fr": "Copier l\\'adresse SFTP",
+      "hi": "SFTP पता कॉपी करें",
+      "ja": "SFTP アドレスをコピー",
+      "ko": "SFTP 주소 복사",
+      "pt": "Copiar endereço SFTP",
+      "ru": "Скопировать адрес SFTP",
+      "sr": "Копирај SFTP адресу",
+      "zh": "复制 SFTP 地址"
+     }
+    },
+    {
+     "name": "sftp_share_folder_label",
+     "en": "Folder",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "المجلد",
+      "bn": "ফোল্ডার",
+      "de": "Ordner",
+      "es": "Carpeta",
+      "fr": "Dossier",
+      "hi": "फ़ोल्डर",
+      "ja": "フォルダー",
+      "ko": "폴더",
+      "pt": "Pasta",
+      "ru": "Папка",
+      "sr": "Фасцикла",
+      "zh": "文件夹"
+     }
+    },
+    {
+     "name": "sftp_share_no_folder",
+     "en": "No folder selected",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "لم يتم اختيار مجلد",
+      "bn": "কোনো ফোল্ডার নির্বাচন করা হয়নি",
+      "de": "Kein Ordner ausgewählt",
+      "es": "Ninguna carpeta seleccionada",
+      "fr": "Aucun dossier sélectionné",
+      "hi": "कोई फ़ोल्डर नहीं चुना गया",
+      "ja": "フォルダー未選択",
+      "ko": "선택된 폴더 없음",
+      "pt": "Nenhuma pasta selecionada",
+      "ru": "Папка не выбрана",
+      "sr": "Није изабрана фасцикла",
+      "zh": "未选择文件夹"
+     }
+    },
+    {
+     "name": "sftp_share_pick_folder",
+     "en": "Choose folder",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "اختيار مجلد",
+      "bn": "ফোল্ডার বেছে নিন",
+      "de": "Ordner wählen",
+      "es": "Elegir carpeta",
+      "fr": "Choisir un dossier",
+      "hi": "फ़ोल्डर चुनें",
+      "ja": "フォルダーを選択",
+      "ko": "폴더 선택",
+      "pt": "Escolher pasta",
+      "ru": "Выбрать папку",
+      "sr": "Изабери фасциклу",
+      "zh": "选择文件夹"
+     }
+    },
+    {
+     "name": "sftp_share_read_only_label",
+     "en": "Read-only",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "للقراءة فقط",
+      "bn": "শুধু পড়া",
+      "de": "Schreibgeschützt",
+      "es": "Solo lectura",
+      "fr": "Lecture seule",
+      "hi": "केवल पढ़ने योग्य",
+      "ja": "読み取り専用",
+      "ko": "읽기 전용",
+      "pt": "Somente leitura",
+      "ru": "Только чтение",
+      "sr": "Само читање",
+      "zh": "只读"
+     }
+    },
+    {
+     "name": "sftp_share_read_only_help",
+     "en": "Clients can browse and download files without modifying or deleting them",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "يمكن للعملاء التصفح والتنزيل دون تعديل الملفات أو حذفها",
+      "bn": "ক্লায়েন্টরা ফাইল পরিবর্তন বা মুছে ফেলা ছাড়াই ব্রাউজ ও ডাউনলোড করতে পারবে",
+      "de": "Clients können Dateien durchsuchen und herunterladen, ohne sie zu ändern oder zu löschen",
+      "es": "Los clientes pueden explorar y descargar archivos sin modificarlos ni eliminarlos",
+      "fr": "Les clients peuvent parcourir et télécharger les fichiers sans les modifier ni les supprimer",
+      "hi": "क्लाइंट फ़ाइलों को बदले या हटाए बिना ब्राउज़ और डाउनलोड कर सकते हैं",
+      "ja": "クライアントはファイルの変更や削除を行わずに閲覧とダウンロードのみ可能です",
+      "ko": "클라이언트가 파일을 수정하거나 삭제하지 않고 탐색 및 다운로드만 할 수 있습니다",
+      "pt": "Os clientes podem navegar e baixar arquivos sem modificá-los ou excluí-los",
+      "ru": "Клиенты могут просматривать и скачивать файлы без изменения и удаления",
+      "sr": "Клијенти могу да прегледају и преузимају датотеке без измене или брисања",
+      "zh": "客户端可浏览和下载文件，但无法修改或删除文件"
+     }
+    },
+    {
+     "name": "sftp_share_username_label",
+     "en": "Username",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "اسم المستخدم",
+      "bn": "ব্যবহারকারীর নাম",
+      "de": "Benutzername",
+      "es": "Usuario",
+      "fr": "Nom d\\'utilisateur",
+      "hi": "उपयोगकर्ता नाम",
+      "ja": "ユーザー名",
+      "ko": "사용자 이름",
+      "pt": "Usuário",
+      "ru": "Имя пользователя",
+      "sr": "Корисничко име",
+      "zh": "用户名"
+     }
+    },
+    {
+     "name": "sftp_share_port_label",
+     "en": "TCP port",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "منفذ TCP",
+      "bn": "TCP পোর্ট",
+      "de": "TCP-Port",
+      "es": "Puerto TCP",
+      "fr": "Port TCP",
+      "hi": "TCP पोर्ट",
+      "ja": "TCP ポート",
+      "ko": "TCP 포트",
+      "pt": "Porta TCP",
+      "ru": "Порт TCP",
+      "sr": "TCP порт",
+      "zh": "TCP 端口"
+     }
+    },
+    {
+     "name": "sftp_share_duration_label",
+     "en": "Auto-stop timer",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "مؤقت الإيقاف التلقائي",
+      "bn": "স্বয়ংক্রিয় বন্ধের সময়",
+      "de": "Automatischer Stopp",
+      "es": "Temporizador de parada",
+      "fr": "Arrêt automatique",
+      "hi": "स्वतः बंद टाइमर",
+      "ja": "自動停止タイマー",
+      "ko": "자동 중지 타이머",
+      "pt": "Parada automática",
+      "ru": "Таймер автоостановки",
+      "sr": "Аутоматско заустављање",
+      "zh": "自动停止定时"
+     }
+    },
+    {
+     "name": "sftp_share_duration_manual",
+     "en": "Until stopped",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "حتى الإيقاف يدويًا",
+      "bn": "বন্ধ না করা পর্যন্ত",
+      "de": "Bis zum Stoppen",
+      "es": "Hasta detenerlo",
+      "fr": "Jusqu\\'à l\\'arrêt",
+      "hi": "रोकने तक",
+      "ja": "停止するまで",
+      "ko": "직접 중지할 때까지",
+      "pt": "Até parar",
+      "ru": "До остановки",
+      "sr": "До заустављања",
+      "zh": "直到手动停止"
+     }
+    },
+    {
+     "name": "sftp_share_duration_minutes",
+     "en": "%1$d min",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "%1$d دقيقة",
+      "bn": "%1$d মিনিট",
+      "de": "%1$d Min.",
+      "es": "%1$d min",
+      "fr": "%1$d min",
+      "hi": "%1$d मिनट",
+      "ja": "%1$d 分",
+      "ko": "%1$d분",
+      "pt": "%1$d min",
+      "ru": "%1$d мин",
+      "sr": "%1$d мин",
+      "zh": "%1$d 分钟"
+     }
+    },
+    {
+     "name": "sftp_share_host_key_label",
+     "en": "Server host key (SHA-256)",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "مفتاح المضيف للخادم (SHA-256)",
+      "bn": "সার্ভার হোস্ট কী (SHA-256)",
+      "de": "Server-Hostschlüssel (SHA-256)",
+      "es": "Clave de host del servidor (SHA-256)",
+      "fr": "Clé d\\'hôte du serveur (SHA-256)",
+      "hi": "सर्वर होस्ट कुंजी (SHA-256)",
+      "ja": "サーバーホスト鍵 (SHA-256)",
+      "ko": "서버 호스트 키 (SHA-256)",
+      "pt": "Chave do host do servidor (SHA-256)",
+      "ru": "Ключ хоста сервера (SHA-256)",
+      "sr": "Кључ домаћина сервера (SHA-256)",
+      "zh": "服务器主机密钥 (SHA-256)"
+     }
+    },
+    {
+     "name": "sftp_share_copy_host_key",
+     "en": "Copy host public key",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "نسخ مفتاح المضيف العام",
+      "bn": "হোস্ট পাবলিক কী কপি করুন",
+      "de": "Öffentlichen Hostschlüssel kopieren",
+      "es": "Copiar clave pública del host",
+      "fr": "Copier la clé publique de l\\'hôte",
+      "hi": "होस्ट सार्वजनिक कुंजी कॉपी करें",
+      "ja": "ホスト公開鍵をコピー",
+      "ko": "호스트 공개 키 복사",
+      "pt": "Copiar chave pública do host",
+      "ru": "Скопировать открытый ключ хоста",
+      "sr": "Копирај јавни кључ домаћина",
+      "zh": "复制主机公钥"
+     }
+    },
+    {
+     "name": "sftp_share_clients_keys_heading",
+     "en": "Authorized client SSH public keys",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "مفاتيح SSH العامة المصرّح بها للعملاء",
+      "bn": "অনুমোদিত ক্লায়েন্ট SSH পাবলিক কী",
+      "de": "Autorisierte öffentliche SSH-Clientschlüssel",
+      "es": "Claves públicas SSH autorizadas",
+      "fr": "Clés publiques SSH clientes autorisées",
+      "hi": "अधिकृत क्लाइंट SSH सार्वजनिक कुंजियाँ",
+      "ja": "許可されたクライアント SSH 公開鍵",
+      "ko": "허용된 클라이언트 SSH 공개 키",
+      "pt": "Chaves públicas SSH autorizadas",
+      "ru": "Разрешённые открытые SSH-ключи клиентов",
+      "sr": "Овлашћени јавни SSH кључеви клијената",
+      "zh": "已授权的客户端 SSH 公钥"
+     }
+    },
+    {
+     "name": "sftp_share_paste_key_label",
+     "en": "Client SSH public key",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "مفتاح SSH العام للعميل",
+      "bn": "ক্লায়েন্ট SSH পাবলিক কী",
+      "de": "Öffentlicher SSH-Schlüssel des Clients",
+      "es": "Clave pública SSH del cliente",
+      "fr": "Clé publique SSH du client",
+      "hi": "क्लाइंट SSH सार्वजनिक कुंजी",
+      "ja": "クライアント SSH 公開鍵",
+      "ko": "클라이언트 SSH 공개 키",
+      "pt": "Chave pública SSH do cliente",
+      "ru": "Открытый SSH-ключ клиента",
+      "sr": "Јавни SSH кључ клијента",
+      "zh": "客户端 SSH 公钥"
+     }
+    },
+    {
+     "name": "sftp_share_paste_key_hint",
+     "en": "ssh-ed25519 AAAA...",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {}
+    },
+    {
+     "name": "sftp_share_key_allow_write",
+     "en": "Allow write for this key",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "السماح بالكتابة لهذا المفتاح",
+      "bn": "এই কী-কে লেখার অনুমতি দিন",
+      "de": "Schreibzugriff für diesen Schlüssel erlauben",
+      "es": "Permitir escritura con esta clave",
+      "fr": "Autoriser l\\'écriture pour cette clé",
+      "hi": "इस कुंजी को लिखने की अनुमति दें",
+      "ja": "この鍵に書き込みを許可",
+      "ko": "이 키에 쓰기 권한 허용",
+      "pt": "Permitir gravação para esta chave",
+      "ru": "Разрешить запись для этого ключа",
+      "sr": "Дозволи упис за овај кључ",
+      "zh": "允许此密钥写入"
+     }
+    },
+    {
+     "name": "sftp_share_add_key",
+     "en": "Add key",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "إضافة مفتاح",
+      "bn": "কী যোগ করুন",
+      "de": "Schlüssel hinzufügen",
+      "es": "Añadir clave",
+      "fr": "Ajouter la clé",
+      "hi": "कुंजी जोड़ें",
+      "ja": "鍵を追加",
+      "ko": "키 추가",
+      "pt": "Adicionar chave",
+      "ru": "Добавить ключ",
+      "sr": "Додај кључ",
+      "zh": "添加密钥"
+     }
+    },
+    {
+     "name": "sftp_share_revoke_key",
+     "en": "Revoke client key",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "إلغاء مفتاح العميل",
+      "bn": "ক্লায়েন্ট কী বাতিল করুন",
+      "de": "Clientschlüssel widerrufen",
+      "es": "Revocar clave de cliente",
+      "fr": "Révoquer la clé du client",
+      "hi": "क्लाइंट कुंजी रद्द करें",
+      "ja": "クライアント鍵を失効",
+      "ko": "클라이언트 키 철회",
+      "pt": "Revogar chave do cliente",
+      "ru": "Отозвать ключ клиента",
+      "sr": "Опозови кључ клијента",
+      "zh": "撤销客户端密钥"
+     }
+    },
+    {
+     "name": "sftp_share_active_clients_heading",
+     "en": "Active clients (%1$d)",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "العملاء المتصلون (%1$d)",
+      "bn": "সক্রিয় ক্লায়েন্ট (%1$d)",
+      "de": "Aktive Clients (%1$d)",
+      "es": "Clientes activos (%1$d)",
+      "fr": "Clients actifs (%1$d)",
+      "hi": "सक्रिय क्लाइंट (%1$d)",
+      "ja": "接続中のクライアント (%1$d)",
+      "ko": "접속 중인 클라이언트 (%1$d)",
+      "pt": "Clientes ativos (%1$d)",
+      "ru": "Активные клиенты (%1$d)",
+      "sr": "Активни клијенти (%1$d)",
+      "zh": "活动客户端 (%1$d)"
+     }
+    },
+    {
+     "name": "sftp_share_no_active_clients",
+     "en": "No clients connected",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "لا يوجد عملاء متصلون",
+      "bn": "কোনো ক্লায়েন্ট সংযুক্ত নেই",
+      "de": "Keine Clients verbunden",
+      "es": "No hay clientes conectados",
+      "fr": "Aucun client connecté",
+      "hi": "कोई क्लाइंट जुड़ा नहीं है",
+      "ja": "接続中のクライアントはありません",
+      "ko": "접속 중인 클라이언트가 없습니다",
+      "pt": "Nenhum cliente conectado",
+      "ru": "Нет подключённых клиентов",
+      "sr": "Нема повезаних клијената",
+      "zh": "暂无客户端连接"
+     }
+    },
+    {
+     "name": "sftp_share_disconnect_client",
+     "en": "Disconnect client",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "قطع اتصال العميل",
+      "bn": "ক্লায়েন্ট বিচ্ছিন্ন করুন",
+      "de": "Client trennen",
+      "es": "Desconectar cliente",
+      "fr": "Déconnecter le client",
+      "hi": "क्लाइंट डिस्कनेक्ट करें",
+      "ja": "クライアントを切断",
+      "ko": "클라이언트 연결 해제",
+      "pt": "Desconectar cliente",
+      "ru": "Отключить клиента",
+      "sr": "Прекини везу са клијентом",
+      "zh": "断开客户端"
+     }
+    },
+    {
+     "name": "sftp_share_start_button",
+     "en": "Start SFTP server",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "تشغيل خادم SFTP",
+      "bn": "SFTP সার্ভার চালু করুন",
+      "de": "SFTP-Server starten",
+      "es": "Iniciar servidor SFTP",
+      "fr": "Démarrer le serveur SFTP",
+      "hi": "SFTP सर्वर शुरू करें",
+      "ja": "SFTP サーバーを開始",
+      "ko": "SFTP 서버 시작",
+      "pt": "Iniciar servidor SFTP",
+      "ru": "Запустить SFTP-сервер",
+      "sr": "Покрени SFTP сервер",
+      "zh": "启动 SFTP 服务器"
+     }
+    },
+    {
+     "name": "sftp_share_stop_button",
+     "en": "Stop sharing",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "إيقاف المشاركة",
+      "bn": "শেয়ারিং বন্ধ করুন",
+      "de": "Freigabe beenden",
+      "es": "Detener uso compartido",
+      "fr": "Arrêter le partage",
+      "hi": "साझा करना बंद करें",
+      "ja": "共有を停止",
+      "ko": "공유 중지",
+      "pt": "Parar compartilhamento",
+      "ru": "Остановить раздачу",
+      "sr": "Заустави дељење",
+      "zh": "停止共享"
+     }
+    },
+    {
+     "name": "sftp_share_err_no_folder",
+     "en": "Select a folder to share",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "اختر مجلدًا للمشاركة",
+      "bn": "শেয়ার করার জন্য একটি ফোল্ডার নির্বাচন করুন",
+      "de": "Ordner zum Freigeben auswählen",
+      "es": "Selecciona una carpeta para compartir",
+      "fr": "Sélectionnez un dossier à partager",
+      "hi": "साझा करने के लिए फ़ोल्डर चुनें",
+      "ja": "共有するフォルダーを選択してください",
+      "ko": "공유할 폴더를 선택하세요",
+      "pt": "Selecione uma pasta para compartilhar",
+      "ru": "Выберите папку для общего доступа",
+      "sr": "Изаберите фасциклу за дељење",
+      "zh": "请选择要共享的文件夹"
+     }
+    },
+    {
+     "name": "sftp_share_err_bad_port",
+     "en": "Enter a TCP port between 1024 and 65535",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "أدخل منفذ TCP بين 1024 و65535",
+      "bn": "1024 থেকে 65535-এর মধ্যে একটি TCP পোর্ট দিন",
+      "de": "TCP-Port zwischen 1024 und 65535 eingeben",
+      "es": "Introduce un puerto TCP entre 1024 y 65535",
+      "fr": "Entrez un port TCP entre 1024 et 65535",
+      "hi": "1024 और 65535 के बीच TCP पोर्ट दर्ज करें",
+      "ja": "1024〜65535 の TCP ポートを入力してください",
+      "ko": "1024~65535 사이의 TCP 포트를 입력하세요",
+      "pt": "Informe uma porta TCP entre 1024 e 65535",
+      "ru": "Укажите TCP-порт от 1024 до 65535",
+      "sr": "Унесите TCP порт између 1024 и 65535",
+      "zh": "请输入 1024 到 65535 之间的 TCP 端口"
+     }
+    },
+    {
+     "name": "sftp_share_err_no_keys",
+     "en": "Add at least one authorized client SSH public key",
+     "comment": "#135 third pass: hardcoded literals in SftpScreen + media UI",
+     "args": [],
+     "t": {
+      "ar": "أضف مفتاح SSH عامًا واحدًا على الأقل للعميل",
+      "bn": "অন্তত একটি অনুমোদিত ক্লায়েন্ট SSH পাবলিক কী যোগ করুন",
+      "de": "Mindestens einen öffentlichen SSH-Clientschlüssel hinzufügen",
+      "es": "Añade al menos una clave pública SSH de cliente",
+      "fr": "Ajoutez au moins une clé publique SSH cliente autorisée",
+      "hi": "कम से कम एक अधिकृत क्लाइंट SSH सार्वजनिक कुंजी जोड़ें",
+      "ja": "クライアントの SSH 公開鍵を少なくとも 1 つ追加してください",
+      "ko": "허용할 클라이언트 SSH 공개 키를 하나 이상 추가하세요",
+      "pt": "Adicione pelo menos uma chave pública SSH autorizada",
+      "ru": "Добавьте хотя бы один открытый SSH-ключ клиента",
+      "sr": "Додајте бар један овлашћени јавни SSH кључ клијента",
+      "zh": "请至少添加一个已授权的客户端 SSH 公钥"
+     }
     }
    ]
   },

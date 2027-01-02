@@ -188,7 +188,11 @@ fun SftpScreen(
      * as Desktop → Manage → "Open USB drive…". */
     onOpenUsbDrive: () -> Unit = {},
     viewModel: SftpViewModel = hiltViewModel(),
+    sftpShareViewModel: SftpShareViewModel = hiltViewModel(),
 ) {
+    val sftpShareUiState by sftpShareViewModel.uiState.collectAsState()
+    val sftpShareState by sftpShareViewModel.shareState.collectAsState()
+    val savedSshKeysForShare by sftpShareViewModel.savedSshKeys.collectAsState()
     val connectedProfiles by viewModel.connectedProfiles.collectAsState()
     val activeProfileId by viewModel.activeProfileId.collectAsState()
     val currentPath by viewModel.currentPath.collectAsState()
@@ -763,6 +767,22 @@ fun SftpScreen(
                         }
                         IconButton(onClick = { viewModel.refresh() }) {
                             Icon(Icons.Filled.Refresh, stringResource(R.string.sftp_refresh))
+                        }
+                        val activeProfileObj = connectedProfiles.find { it.id == activeProfileId }
+                        if (activeProfileId == "local" || activeProfileObj?.isSaf == true || sftpShareState.running) {
+                            IconButton(onClick = {
+                                sftpShareViewModel.openDialog(activeProfileObj?.takeIf { it.isSaf })
+                            }) {
+                                Icon(
+                                    Icons.Filled.Share,
+                                    contentDescription = stringResource(R.string.sftp_share_action),
+                                    tint = if (sftpShareState.running) {
+                                        MaterialTheme.colorScheme.primary
+                                    } else {
+                                        MaterialTheme.colorScheme.onSurfaceVariant
+                                    },
+                                )
+                            }
                         }
                         // #415: remove the active SAF "local folder" location (release the
                         // grant + drop the tab). Only a SAF tab has a location to remove.
@@ -1711,6 +1731,28 @@ fun SftpScreen(
             dismissButton = {
                 TextButton(onClick = { safToRemove = null }) { Text(stringResource(R.string.common_cancel)) }
             },
+        )
+    }
+
+    if (sftpShareUiState.visible) {
+        SftpShareDialog(
+            uiState = sftpShareUiState,
+            shareState = sftpShareState,
+            savedSshKeys = savedSshKeysForShare,
+            onPickSafFolder = { uri -> sftpShareViewModel.onSafFolderPicked(uri) },
+            onPortChange = { sftpShareViewModel.updatePortText(it) },
+            onUsernameChange = { sftpShareViewModel.updateUsername(it) },
+            onReadOnlyChange = { sftpShareViewModel.updateReadOnly(it) },
+            onDurationChange = { sftpShareViewModel.updateDurationMinutes(it) },
+            onPastedKeyChange = { sftpShareViewModel.updatePastedPublicKey(it) },
+            onNewKeyAllowWriteChange = { sftpShareViewModel.updateNewKeyAllowWrite(it) },
+            onAddPastedKey = { sftpShareViewModel.addPastedClientKey() },
+            onAddSavedKey = { sftpShareViewModel.addSavedSshKey(it) },
+            onRevokeKey = { sftpShareViewModel.revokeAuthorizedKey(it) },
+            onDisconnectClient = { sftpShareViewModel.disconnectClient(it) },
+            onStart = { sftpShareViewModel.startSharing() },
+            onStop = { sftpShareViewModel.stopSharing() },
+            onDismiss = { sftpShareViewModel.dismissDialog() },
         )
     }
 

@@ -314,5 +314,35 @@
     <string name="sftp_convert_install_guest_ffmpeg">Linux গেস্টে FFmpeg ইনস্টল করুন</string>
     <string name="sftp_convert_installing_guest_ffmpeg">Linux গেস্টে FFmpeg ইনস্টল হচ্ছে…</string>
     <string name="sftp_convert_guest_ffmpeg_ready">গেস্ট Linux FFmpeg ব্যবহৃত হচ্ছে</string>
+    <string name="sftp_share_action">SFTP-এর মাধ্যমে শেয়ার করুন</string>
+    <string name="sftp_share_title">SFTP-এর মাধ্যমে শেয়ার করুন</string>
+    <string name="sftp_share_status_active_ro">%1$s শেয়ার করা হচ্ছে (শুধু পড়া)</string>
+    <string name="sftp_share_status_active_rw">%1$s শেয়ার করা হচ্ছে (পড়া ও লেখা)</string>
+    <string name="sftp_share_copy_uri">SFTP ঠিকানা কপি করুন</string>
+    <string name="sftp_share_folder_label">ফোল্ডার</string>
+    <string name="sftp_share_no_folder">কোনো ফোল্ডার নির্বাচন করা হয়নি</string>
+    <string name="sftp_share_pick_folder">ফোল্ডার বেছে নিন</string>
+    <string name="sftp_share_read_only_label">শুধু পড়া</string>
+    <string name="sftp_share_read_only_help">ক্লায়েন্টরা ফাইল পরিবর্তন বা মুছে ফেলা ছাড়াই ব্রাউজ ও ডাউনলোড করতে পারবে</string>
+    <string name="sftp_share_username_label">ব্যবহারকারীর নাম</string>
+    <string name="sftp_share_port_label">TCP পোর্ট</string>
+    <string name="sftp_share_duration_label">স্বয়ংক্রিয় বন্ধের সময়</string>
+    <string name="sftp_share_duration_manual">বন্ধ না করা পর্যন্ত</string>
+    <string name="sftp_share_duration_minutes">%1$d মিনিট</string>
+    <string name="sftp_share_host_key_label">সার্ভার হোস্ট কী (SHA-256)</string>
+    <string name="sftp_share_copy_host_key">হোস্ট পাবলিক কী কপি করুন</string>
+    <string name="sftp_share_clients_keys_heading">অনুমোদিত ক্লায়েন্ট SSH পাবলিক কী</string>
+    <string name="sftp_share_paste_key_label">ক্লায়েন্ট SSH পাবলিক কী</string>
+    <string name="sftp_share_key_allow_write">এই কী-কে লেখার অনুমতি দিন</string>
+    <string name="sftp_share_add_key">কী যোগ করুন</string>
+    <string name="sftp_share_revoke_key">ক্লায়েন্ট কী বাতিল করুন</string>
+    <string name="sftp_share_active_clients_heading">সক্রিয় ক্লায়েন্ট (%1$d)</string>
+    <string name="sftp_share_no_active_clients">কোনো ক্লায়েন্ট সংযুক্ত নেই</string>
+    <string name="sftp_share_disconnect_client">ক্লায়েন্ট বিচ্ছিন্ন করুন</string>
+    <string name="sftp_share_start_button">SFTP সার্ভার চালু করুন</string>
+    <string name="sftp_share_stop_button">শেয়ারিং বন্ধ করুন</string>
+    <string name="sftp_share_err_no_folder">শেয়ার করার জন্য একটি ফোল্ডার নির্বাচন করুন</string>
+    <string name="sftp_share_err_bad_port">1024 থেকে 65535-এর মধ্যে একটি TCP পোর্ট দিন</string>
+    <string name="sftp_share_err_no_keys">অন্তত একটি অনুমোদিত ক্লায়েন্ট SSH পাবলিক কী যোগ করুন</string>
 </resources>
 

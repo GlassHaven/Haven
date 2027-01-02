@@ -271,4 +271,19 @@ object McpToolProviderModule {
         mutinyPeerClient = mutinyPeerClient,
         sshSessionManager = sshSessionManager,
     )
+
+    @Provides
+    @IntoSet
+    @Singleton
+    fun provideSftpShareToolProvider(
+        @ApplicationContext context: Context,
+        sftpShareManager: sh.haven.core.ssh.server.SftpShareManager,
+        connectionRepository: ConnectionRepository,
+        sshKeyRepository: SshKeyRepository,
+    ): ToolProvider = SftpShareToolProvider(
+        context = context,
+        shareManager = sftpShareManager,
+        connectionRepository = connectionRepository,
+        sshKeyRepository = sshKeyRepository,
+    )
 }

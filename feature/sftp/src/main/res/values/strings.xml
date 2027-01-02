@@ -348,4 +348,35 @@
     <string name="sftp_convert_install_guest_ffmpeg">Install FFmpeg in Linux guest</string>
     <string name="sftp_convert_installing_guest_ffmpeg">Installing FFmpeg in Linux guest…</string>
     <string name="sftp_convert_guest_ffmpeg_ready">Using guest Linux FFmpeg</string>
+    <string name="sftp_share_action">Share via SFTP</string>
+    <string name="sftp_share_title">Share via SFTP</string>
+    <string name="sftp_share_status_active_ro">Sharing %1$s (read-only)</string>
+    <string name="sftp_share_status_active_rw">Sharing %1$s (read &amp; write)</string>
+    <string name="sftp_share_copy_uri">Copy SFTP address</string>
+    <string name="sftp_share_folder_label">Folder</string>
+    <string name="sftp_share_no_folder">No folder selected</string>
+    <string name="sftp_share_pick_folder">Choose folder</string>
+    <string name="sftp_share_read_only_label">Read-only</string>
+    <string name="sftp_share_read_only_help">Clients can browse and download files without modifying or deleting them</string>
+    <string name="sftp_share_username_label">Username</string>
+    <string name="sftp_share_port_label">TCP port</string>
+    <string name="sftp_share_duration_label">Auto-stop timer</string>
+    <string name="sftp_share_duration_manual">Until stopped</string>
+    <string name="sftp_share_duration_minutes">%1$d min</string>
+    <string name="sftp_share_host_key_label">Server host key (SHA-256)</string>
+    <string name="sftp_share_copy_host_key">Copy host public key</string>
+    <string name="sftp_share_clients_keys_heading">Authorized client SSH public keys</string>
+    <string name="sftp_share_paste_key_label">Client SSH public key</string>
+    <string name="sftp_share_paste_key_hint" translatable="false">ssh-ed25519 AAAA...</string>
+    <string name="sftp_share_key_allow_write">Allow write for this key</string>
+    <string name="sftp_share_add_key">Add key</string>
+    <string name="sftp_share_revoke_key">Revoke client key</string>
+    <string name="sftp_share_active_clients_heading">Active clients (%1$d)</string>
+    <string name="sftp_share_no_active_clients">No clients connected</string>
+    <string name="sftp_share_disconnect_client">Disconnect client</string>
+    <string name="sftp_share_start_button">Start SFTP server</string>
+    <string name="sftp_share_stop_button">Stop sharing</string>
+    <string name="sftp_share_err_no_folder">Select a folder to share</string>
+    <string name="sftp_share_err_bad_port">Enter a TCP port between 1024 and 65535</string>
+    <string name="sftp_share_err_no_keys">Add at least one authorized client SSH public key</string>
 </resources>

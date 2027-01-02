@@ -41,9 +41,9 @@ Tools are grouped into sections by what they touch, and each tool is collapsed �
 expand one for its description and arguments. The tag after each name is its
 consent level:
 
-- **asks every call** — side-effectful or sensitive; a consent sheet describing the specific action on every call (89 tools).
+- **asks every call** — side-effectful or sensitive; a consent sheet describing the specific action on every call (90 tools).
 - **asks once per session** — reversible actions and screen-reading; prompts the first time each session, then proceeds (79 tools).
-- **no per-call prompt** — read-only queries and tap-equivalent UI actions; still behind the endpoint being enabled and the client paired (101 tools).
+- **no per-call prompt** — read-only queries and tap-equivalent UI actions; still behind the endpoint being enabled and the client paired (104 tools).
 
 ## Sections
 
@@ -51,7 +51,7 @@ consent level:
 - [**GPS — precise fixes, logging & NTP service**](#sec-gps) — 9 tools
 - [**Connections & profiles**](#sec-connections) — 11 tools
 - [**Terminal, selection & sessions**](#sec-terminal) — 32 tools
-- [**Files, media & clipboard**](#sec-files) — 23 tools
+- [**Files, media & clipboard**](#sec-files) — 27 tools
 - [**Cloud storage (rclone)**](#sec-rclone) — 15 tools
 - [**Email**](#sec-email) — 15 tools
 - [**Linux guest (proot / UML) & desktops**](#sec-linux) — 67 tools
@@ -764,7 +764,7 @@ Simulate a tap inside an active terminal session at (row, col). When the user ha
 
 <a id="sec-files"></a>
 
-## Files, media & clipboard (23)
+## Files, media & clipboard (27)
 
 The unified file browser (local and SFTP), format conversion, media playback/streaming, encryption, and the clipboard.
 
@@ -820,6 +820,13 @@ Encrypt the file at `path` on `profileId` to age recipients, producing `<name>.a
 - `path` (string, required) — Absolute path to the file to encrypt.
 - `profileId` (string, required) — Connection profile id (or 'local'). From list_connections.
 - `recipients` (string[]) — age1… recipients. Omit to encrypt to all stored identities.
+
+</details>
+
+<details markdown="1">
+<summary><code>get_sftp_share_status</code> · no per-call prompt</summary>
+
+Return the live status of Haven's built-in SFTP server (#1014), including whether a share is running, connection URI (`sftp://user@host:port`), CLI command, bound Wi-Fi/loopback IP, port, shared folder label, read-only mode, stable `ssh-ed25519` host key fingerprint (`SHA256:...`) and `known_hosts` public key, detected device Wi-Fi addresses, authorized client public keys, active connected SFTP clients, optional expiry timestamp, and last stop reason. Read-only.
 
 </details>
 
@@ -922,6 +929,16 @@ Read a directory watch's state and events (from watch_directory): new entries si
 </details>
 
 <details markdown="1">
+<summary><code>revoke_sftp_share_client</code> · no per-call prompt</summary>
+
+Revoke an authorized client public key by `fingerprintSha256` (removing it and immediately disconnecting any active SFTP sessions using it) and/or disconnect a single active SFTP client session by `sessionId` (#1014).
+
+- `fingerprintSha256` (string) — Optional client key SHA-256 fingerprint (`SHA256:...`) from `get_sftp_share_status` to revoke.
+- `sessionId` (string) — Optional active client `sessionId` from `get_sftp_share_status` to disconnect.
+
+</details>
+
+<details markdown="1">
 <summary><code>serve_file</code> · asks every call</summary>
 
 *Extra capability switch — off by default: agent file read is disabled — enable in Settings → Agent endpoint.*
@@ -930,6 +947,32 @@ Publish a single file from any connected backend (local, SFTP, SMB, rclone) as a
 
 - `path` (string, required) — Absolute path of the file on the chosen backend.
 - `profileId` (string, required) — Connection profile ID, or 'local' for the device filesystem.
+
+</details>
+
+<details markdown="1">
+<summary><code>start_sftp_share</code> · asks every call</summary>
+
+Start Haven's built-in SFTP-only SSHv2 server (#1014) to expose a selected folder (a saved SAF folder profile `safProfileId`, a persisted SAF `treeUri`, or an app-accessible local `path`) over active Wi-Fi (or `loopbackOnly=true` on `127.0.0.1`). Authenticates clients exclusively via `publickey` (`authorizedPublicKeys` lines and/or saved Haven `sshKeyIds`), defaults to `readOnly=true` on port `8022`, rejects shell/exec/port-forwarding channels, and tears down active sessions immediately if Wi-Fi drops or folder permission is revoked.
+
+- `authorizedPublicKeys` (string[]) — OpenSSH client public key lines (`ssh-ed25519 ...`, `ecdsa-sha2-...`, `ssh-rsa ...`) allowed to connect.
+- `durationMinutes` (integer) — Optional auto-stop timer in minutes (1..10080). Omit for manual stop.
+- `label` (string) — Optional human-readable label for the shared folder.
+- `loopbackOnly` (boolean) — Bind to 127.0.0.1 instead of the active Wi-Fi interface. Default false.
+- `path` (string) — Optional local directory path accessible to Haven (defaults to Haven's app Downloads directory when `safProfileId` and `treeUri` are omitted).
+- `port` (integer) — Unprivileged TCP port to listen on (1024..65535). Default 8022.
+- `readOnly` (boolean) — Serve the folder read-only (recommended for backups). Default true.
+- `safProfileId` (string) — Optional ID of a saved SAF folder location from `list_connections` (`connectionType == 'SAF'`).
+- `sshKeyIds` (string[]) — IDs of saved SSH keys from `list_ssh_keys` whose public keys should be authorized.
+- `treeUri` (string) — Optional persisted Android SAF `content://` tree URI to share.
+- `username` (string) — Required SSH username for clients. Default 'haven'.
+
+</details>
+
+<details markdown="1">
+<summary><code>stop_sftp_share</code> · no per-call prompt</summary>
+
+Stop Haven's built-in SFTP server (#1014) immediately and disconnect all active SFTP client sessions.
 
 </details>
 

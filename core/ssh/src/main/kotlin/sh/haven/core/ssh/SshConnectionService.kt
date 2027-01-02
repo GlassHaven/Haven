@@ -26,6 +26,7 @@ import kotlinx.coroutines.flow.drop
 import kotlinx.coroutines.flow.merge
 import kotlinx.coroutines.launch
 import sh.haven.core.data.agent.McpStatusHolder
+import sh.haven.core.ssh.server.SftpShareManager
 import javax.inject.Inject
 
 @AndroidEntryPoint
@@ -72,6 +73,9 @@ class SshConnectionService : Service() {
     @Inject
     lateinit var backgroundDisconnectDetector: BackgroundDisconnectDetector
 
+    @Inject
+    lateinit var sftpShareManager: dagger.Lazy<SftpShareManager>
+
     private val serviceScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
 
     /**
@@ -104,6 +108,7 @@ class SshConnectionService : Service() {
         const val CHANNEL_ID = "haven_connection"
         const val NOTIFICATION_ID = 1
         const val ACTION_DISCONNECT_ALL = "sh.haven.action.DISCONNECT_ALL"
+        const val ACTION_STOP_SFTP_SHARE = "sh.haven.action.STOP_SFTP_SHARE"
 
         /**
          * Boolean extra on the launch intent fired by the notification's
@@ -225,6 +230,19 @@ class SshConnectionService : Service() {
         }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP_SFTP_SHARE) {
+            sftpShareManager.get().stopShare(reason = null)
+            val nextNotification = notificationForCurrentSessions()
+            if (nextNotification == null) {
+                stopForeground(STOP_FOREGROUND_REMOVE)
+                stopSelf()
+                return START_NOT_STICKY
+            }
+            runCatching {
+                getSystemService(NotificationManager::class.java)?.notify(NOTIFICATION_ID, nextNotification)
+            }
+            return START_STICKY
+        }
         if (intent?.action == ACTION_DISCONNECT_ALL) {
             disconnectedAll = true
             participants.forEach { it.disconnectAll() }
@@ -322,6 +340,19 @@ class SshConnectionService : Service() {
                     ),
                 )
             }
+        }
+        if (sftpShareManager.get().isRunning) {
+            val stopShareIntent = Intent(this, SshConnectionService::class.java).apply {
+                action = ACTION_STOP_SFTP_SHARE
+            }
+            builder.addAction(
+                R.drawable.ic_haven_notification,
+                "Stop SFTP share",
+                PendingIntent.getService(
+                    this, 3, stopShareIntent,
+                    PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
+                ),
+            )
         }
         return builder.build()
     }

@@ -355,7 +355,7 @@ class SftpShareManagerTest {
 
         // Simulate unexpected OS listener socket reset -> manager automatically recovers on the same port
         manager.simulateUnexpectedServerExitForTest()
-        val deadline = System.currentTimeMillis() + 3_000L
+        val deadline = System.currentTimeMillis() + 10_000L
         while ((!manager.isRunning || manager.serverGenerationForTest <= initialGen) &&
             System.currentTimeMillis() < deadline
         ) {
@@ -365,24 +365,15 @@ class SftpShareManagerTest {
         assertEquals(assignedPort, manager.state.value.port)
         assertTrue("note.txt" in connectAndListRoot(assignedPort, manager.state.value.knownHostsLine))
 
-        // Now test persistent port conflict: grab the port right when the listener crashes so all 3 retries fail
+        // Now test persistent port conflict: atomically grab assignedPort under lock right when the listener closes
         ServerSocket().use { blocker ->
             blocker.reuseAddress = true
-            manager.simulateUnexpectedServerExitForTest()
-            // Bind a competing socket on assignedPort before the 25ms retry fires
-            var boundBlocker = false
-            for (i in 0 until 20) {
-                try {
-                    blocker.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), assignedPort))
-                    boundBlocker = true
-                    break
-                } catch (_: IOException) {
-                    Thread.sleep(2L)
-                }
+            manager.simulateUnexpectedServerExitForTest {
+                blocker.bind(InetSocketAddress(InetAddress.getByName("127.0.0.1"), assignedPort))
             }
-            assertTrue("Test setup should win port $assignedPort", boundBlocker)
+            assertTrue("Test setup should bind port $assignedPort", blocker.isBound)
 
-            val failDeadline = System.currentTimeMillis() + 3_000L
+            val failDeadline = System.currentTimeMillis() + 10_000L
             while ((manager.isRunning || !manager.state.value.lastStopReason.orEmpty().startsWith("Stopped after 3 failed restart attempts")) &&
                 System.currentTimeMillis() < failDeadline
             ) {
@@ -393,6 +384,33 @@ class SftpShareManagerTest {
                 "Expected bounded retry exhaustion message, got: ${manager.state.value.lastStopReason}",
                 manager.state.value.lastStopReason.orEmpty().startsWith("Stopped after 3 failed restart attempts"),
             )
+        }
+    }
+
+    @Test
+    fun `EmbeddedSftpServer fires onUnexpectedExit even when socket closes before acceptLoop enters accept`() {
+        val backend = ChrootedFileShareBackend(tempDir.toFile(), readOnly = true)
+        repeat(100) { iter ->
+            val exited = java.util.concurrent.CountDownLatch(1)
+            val srv = EmbeddedSftpServer(
+                bindAddress = InetAddress.getByName("127.0.0.1"),
+                requestedPort = 0,
+                hostKey = hostKey,
+                backend = backend,
+                requiredUsername = "haven",
+                initialAuthorizedKeys = listOf(clientAuthorizedKey),
+                onUnexpectedExit = { exited.countDown() },
+            )
+            srv.start()
+            srv.simulateUnexpectedListenerCloseForTest()
+            try {
+                assertTrue(
+                    "Iteration $iter missed onUnexpectedExit when listener closed immediately after start()",
+                    exited.await(2, java.util.concurrent.TimeUnit.SECONDS),
+                )
+            } finally {
+                srv.stop()
+            }
         }
     }
 

@@ -418,7 +418,7 @@ class EmbeddedSftpServer(
     }
 
     private fun acceptLoop(sock: ServerSocket) {
-        while (running.get() && !sock.isClosed) {
+        while (running.get()) {
             val client = try {
                 sock.accept()
             } catch (e: SocketException) {
@@ -437,7 +437,10 @@ class EmbeddedSftpServer(
                 continue
             }
             if (!running.get()) {
-                runCatching { client.close() }
+                try {
+                    client.close()
+                } catch (_: Exception) {
+                }
                 break
             }
             executor.execute {
@@ -450,6 +453,9 @@ class EmbeddedSftpServer(
                     handler.cleanup()
                 }
             }
+        }
+        if (running.getAndSet(false)) {
+            tearDownUnexpectedly("Listener loop exited unexpectedly")
         }
     }
 

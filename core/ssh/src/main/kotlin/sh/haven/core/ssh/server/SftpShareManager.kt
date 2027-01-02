@@ -607,9 +607,12 @@ class SftpShareManager internal constructor(
     }
 
     /** Test seam simulating an unexpected OS socket reset on the active [EmbeddedSftpServer]. */
-    internal fun simulateUnexpectedServerExitForTest() {
-        val srv = synchronized(lock) { activeServer } ?: return
-        srv.simulateUnexpectedListenerCloseForTest()
+    internal fun simulateUnexpectedServerExitForTest(afterSocketClosedLocked: (() -> Unit)? = null) {
+        synchronized(lock) {
+            val srv = activeServer ?: return
+            srv.simulateUnexpectedListenerCloseForTest()
+            afterSocketClosedLocked?.invoke()
+        }
     }
 
     private fun onServerUnexpectedExit(exitedServer: EmbeddedSftpServer, reason: String) {

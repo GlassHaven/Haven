@@ -503,4 +503,10 @@
     <string name="app_oci_containers_logs_title">ログ · %1$s</string>
     <string name="app_oci_containers_logs_empty">ログ出力はまだ記録されていません。</string>
     <string name="app_oci_containers_logs_refresh">更新</string>
+    <string name="app_oci_containers_processes_heading">プロセス (%1$d)</string>
+    <string name="app_oci_containers_run_name_label">コンテナ名</string>
+    <string name="app_oci_containers_run_command_label">起動コマンド</string>
+    <string name="app_oci_containers_run_ports_label">ポート中継 (ホスト:コンテナ)</string>
+    <string name="app_oci_containers_run_ports_hint">127.0.0.1 上のカンマ区切り TCP 中継 (例: 2080:80, 8443:443)。不要な場合は空欄にします。</string>
+    <string name="app_oci_containers_run_confirm">実行</string>
 </resources>

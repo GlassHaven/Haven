@@ -238,6 +238,28 @@ internal class LoopbackPortRelay(
 }
 
 /**
+ * Snapshot of a live `/proc/<pid>` entry belonging to an OCI container's PRoot process tree (#863).
+ */
+data class OciContainerProcess(
+    val pid: Int,
+    val ppid: Int,
+    val state: String,
+    val command: String,
+)
+
+/**
+ * Pre-filled container run parameters derived from an installed OCI/PRoot distro's
+ * `.haven-oci.json` metadata (#863).
+ */
+data class OciContainerRunDraft(
+    val distroId: String,
+    val imageRef: String,
+    val name: String,
+    val command: String,
+    val portsSpec: String,
+)
+
+/**
  * Supervises daemonless OCI containers and multi-service `docker-compose.yml` stacks across
  * PRoot / `chroot-ng` guest rootfses, and dispatches `docker` / `docker compose` CLI commands (#863).
  */
@@ -286,6 +308,37 @@ class OciContainerManager(
             persistRegistryLocked()
             return next
         }
+    }
+
+    /**
+     * Build pre-filled run parameters (`name`, `command`, and `published:target` port specs) for
+     * [distroId] from `<rootfs>/.haven-oci.json` (#863).
+     */
+    fun defaultRunDraftForDistro(distroId: String): OciContainerRunDraft {
+        val cleanName = distroId.removePrefix("oci-").ifBlank { distroId }
+            .replace(Regex("[^A-Za-z0-9._-]+"), "-")
+        val meta = prootManager.readOciMetadata(distroId)
+        val cmd = assembleEffectiveShellCommand(
+            entrypointOverride = null,
+            commandOverride = null,
+            imageEntrypoint = meta?.entrypoint.orEmpty(),
+            imageCmd = meta?.cmd.orEmpty(),
+            serviceLabel = cleanName,
+        )
+        val defaultPorts = meta?.exposedPorts.orEmpty().distinct().sorted().mapNotNull { exp ->
+            when {
+                exp in 1..1023 -> "${exp + 2000}:$exp"
+                exp in 1024..65535 -> "$exp:$exp"
+                else -> null
+            }
+        }.joinToString(", ")
+        return OciContainerRunDraft(
+            distroId = distroId,
+            imageRef = meta?.imageRef?.takeIf { it.isNotBlank() } ?: distroId,
+            name = cleanName,
+            command = cmd,
+            portsSpec = defaultPorts,
+        )
     }
 
     /**
@@ -566,6 +619,75 @@ class OciContainerManager(
         return map.values.firstOrNull {
             it.spec.name == trimmed || it.spec.id.startsWith(trimmed)
         }
+    }
+
+    /**
+     * Walk `<procRoot>/<pid>/stat` and `<procRoot>/<pid>/cmdline` starting at the container's
+     * launcher PID and return the container's live `/proc` process subtree in BFS order (#863).
+     */
+    fun listContainerProcesses(
+        idOrName: String,
+        procRoot: File = File("/proc"),
+        rootPidOverride: Int? = null,
+    ): List<OciContainerProcess> {
+        val status = resolveContainer(idOrName)
+            ?: throw IllegalArgumentException("No container '$idOrName' found.")
+        val rootPid = rootPidOverride ?: synchronized(lock) { processes[status.spec.id] }?.let { pidOf(it) }
+            ?: return emptyList()
+        if (rootPid <= 0) return emptyList()
+
+        data class RawProc(val pid: Int, val ppid: Int, val state: String, val comm: String, val cmdline: String)
+
+        val procDirs = procRoot.listFiles { f -> f.isDirectory && f.name.all(Char::isDigit) }
+            ?: return emptyList()
+        val byPid = HashMap<Int, RawProc>(procDirs.size)
+        val childrenOf = HashMap<Int, MutableList<Int>>()
+
+        for (dir in procDirs) {
+            val pid = dir.name.toIntOrNull() ?: continue
+            val statText = runCatching { File(dir, "stat").readText(Charsets.UTF_8) }.getOrNull() ?: continue
+            val openParen = statText.indexOf('(')
+            val closeParen = statText.lastIndexOf(')')
+            if (openParen < 0 || closeParen <= openParen) continue
+            val comm = statText.substring(openParen + 1, closeParen)
+            val fields = statText.substring(closeParen + 1).trim().split(Regex("\\s+"))
+            val state = fields.getOrNull(0)?.takeIf { it.isNotEmpty() } ?: "?"
+            val ppid = fields.getOrNull(1)?.toIntOrNull() ?: continue
+            val cmdBytes = runCatching { File(dir, "cmdline").readBytes() }.getOrDefault(ByteArray(0))
+            val cmdline = if (cmdBytes.isNotEmpty()) {
+                cmdBytes.toString(Charsets.UTF_8)
+                    .trimEnd('\u0000')
+                    .split('\u0000')
+                    .filter { it.isNotEmpty() }
+                    .joinToString(" ")
+            } else {
+                ""
+            }
+            byPid[pid] = RawProc(pid = pid, ppid = ppid, state = state, comm = comm, cmdline = cmdline)
+            childrenOf.getOrPut(ppid) { mutableListOf() }.add(pid)
+        }
+
+        childrenOf.values.forEach { it.sort() }
+        val out = ArrayList<OciContainerProcess>()
+        val visited = HashSet<Int>()
+        val queue = ArrayDeque<Int>().apply { add(rootPid) }
+        while (queue.isNotEmpty()) {
+            val pid = queue.removeFirst()
+            if (!visited.add(pid)) continue
+            val raw = byPid[pid]
+            if (raw != null) {
+                out.add(
+                    OciContainerProcess(
+                        pid = raw.pid,
+                        ppid = raw.ppid,
+                        state = raw.state,
+                        command = raw.cmdline.ifBlank { "[${raw.comm}]" },
+                    ),
+                )
+            }
+            childrenOf[pid]?.forEach { child -> queue.add(child) }
+        }
+        return out
     }
 
     // ---- Docker Compose operations ----
@@ -864,6 +986,7 @@ class OciContainerManager(
                 "restart" -> cliLifecycle("restart", args.drop(1), onStdout, onStderr)
                 "rm" -> cliRm(args.drop(1), onStdout, onStderr)
                 "logs" -> cliLogs(args.drop(1), onStdout, onStderr)
+                "top" -> cliTop(args.drop(1), onStdout, onStderr)
                 "compose" -> cliCompose(callerDistroId, guestCwd, args.drop(1), onStdout, onStderr)
                 else -> {
                     onStderr("docker: unknown command '$sub'. Run 'docker --help' for usage.\n")
@@ -1292,6 +1415,19 @@ class OciContainerManager(
         return 0
     }
 
+    private fun cliTop(args: List<String>, onStdout: (String) -> Unit, onStderr: (String) -> Unit): Int {
+        val target = args.firstOrNull { !it.startsWith("-") } ?: run {
+            onStderr("Usage: docker top <container>\n")
+            return 1
+        }
+        val procs = listContainerProcesses(target)
+        onStdout(String.format(Locale.ROOT, "%-8s %-8s %-6s %s\n", "PID", "PPID", "STAT", "CMD"))
+        for (p in procs) {
+            onStdout(String.format(Locale.ROOT, "%-8d %-8d %-6s %s\n", p.pid, p.ppid, p.state, p.command))
+        }
+        return 0
+    }
+
     private suspend fun cliCompose(
         callerDistroId: String,
         guestCwd: String,
@@ -1656,15 +1792,20 @@ class OciContainerManager(
         return out
     }
 
-    private fun pidOf(p: Process): Int? = try {
-        val v = p.javaClass.getDeclaredField("pid").apply { isAccessible = true }.get(p)
-        when (v) {
-            is Int -> v
-            is Long -> v.toInt()
-            else -> null
+    private fun pidOf(p: Process): Int? {
+        runCatching {
+            val m = Process::class.java.getMethod("pid")
+            val v = m.invoke(p)
+            if (v is Number && v.toInt() > 0) return v.toInt()
         }
-    } catch (_: Throwable) {
-        null
+        runCatching {
+            val v = p.javaClass.getDeclaredField("pid").apply { isAccessible = true }.get(p)
+            when (v) {
+                is Int -> if (v > 0) return v
+                is Long -> if (v > 0L) return v.toInt()
+            }
+        }
+        return Regex("pid=(\\d+)").find(p.toString())?.groupValues?.getOrNull(1)?.toIntOrNull()
     }
 
     private fun readPpid(statFile: File): Int? = try {
@@ -1691,6 +1832,7 @@ class OciContainerManager(
               docker start | stop | kill | restart <container>...
               docker rm [-f] <container>...
               docker logs [--tail N] <container>
+              docker top <container>
 
             Docker Compose:
               docker compose [-f <file>] [-p <project>] up [-d] [--build] [service...]
@@ -1715,5 +1857,50 @@ class OciContainerManager(
               restart [service...]             Restart services
               down [-v] [--rmi]                Stop and remove project containers (-v removes volumes)
         """.trimIndent() + "\n"
+
+        /**
+         * Parse comma- or whitespace-separated port mapping tokens (`published:target`,
+         * `hostIp:published:target[/tcp]`, or single `port`) into validated [ComposePortMapping]s (#863).
+         */
+        fun parsePortMappingsSpec(specText: String): List<ComposePortMapping> {
+            val tokens = specText.split(Regex("[,\\s]+"))
+                .map { it.trim() }
+                .filter { it.isNotEmpty() }
+            if (tokens.isEmpty()) return emptyList()
+            val out = ArrayList<ComposePortMapping>(tokens.size)
+            for (raw in tokens) {
+                val proto = if (raw.contains('/')) raw.substringAfterLast('/').lowercase(Locale.ROOT) else "tcp"
+                val withoutProto = raw.substringBefore('/')
+                val parts = withoutProto.split(':')
+                val mapping = when (parts.size) {
+                    1 -> {
+                        val p = parts[0].toIntOrNull()
+                            ?: throw IllegalArgumentException("Invalid port '$raw'")
+                        ComposePortMapping(published = p, target = p, protocol = proto)
+                    }
+                    2 -> {
+                        val pub = parts[0].toIntOrNull()
+                            ?: throw IllegalArgumentException("Invalid host port in '$raw'")
+                        val tgt = parts[1].toIntOrNull()
+                            ?: throw IllegalArgumentException("Invalid container port in '$raw'")
+                        ComposePortMapping(published = pub, target = tgt, protocol = proto)
+                    }
+                    3 -> {
+                        val ip = parts[0].ifEmpty { "127.0.0.1" }
+                        val pub = parts[1].toIntOrNull()
+                            ?: throw IllegalArgumentException("Invalid host port in '$raw'")
+                        val tgt = parts[2].toIntOrNull()
+                            ?: throw IllegalArgumentException("Invalid container port in '$raw'")
+                        ComposePortMapping(hostIp = ip, published = pub, target = tgt, protocol = proto)
+                    }
+                    else -> throw IllegalArgumentException("Invalid port mapping '$raw'")
+                }
+                if (mapping.published !in 1..65535 || mapping.target !in 1..65535) {
+                    throw IllegalArgumentException("Port out of 1..65535 range in '$raw'")
+                }
+                out.add(mapping)
+            }
+            return out
+        }
     }
 }

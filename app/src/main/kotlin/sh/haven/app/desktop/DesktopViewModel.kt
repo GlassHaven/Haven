@@ -2330,6 +2330,7 @@ class DesktopViewModel @Inject constructor(
         val containerId: String,
         val containerName: String,
         val lines: List<String>,
+        val processes: List<sh.haven.core.local.OciContainerProcess> = emptyList(),
     )
 
     val ociContainersMap: StateFlow<Map<String, sh.haven.core.local.OciContainerStatus>>
@@ -2338,9 +2339,62 @@ class DesktopViewModel @Inject constructor(
     private val _ociContainerLogsDialog = MutableStateFlow<OciContainerLogDialogState?>(null)
     val ociContainerLogsDialog: StateFlow<OciContainerLogDialogState?> = _ociContainerLogsDialog.asStateFlow()
 
+    private val _ociRunDialog = MutableStateFlow<sh.haven.core.local.OciContainerRunDraft?>(null)
+    val ociRunDialog: StateFlow<sh.haven.core.local.OciContainerRunDraft?> = _ociRunDialog.asStateFlow()
+
     fun activeDistroOciImageRef(distroId: String): String? =
         runCatching { prootManager.readOciMetadata(distroId)?.imageRef?.takeIf { it.isNotBlank() } }
             .getOrNull()
+
+    fun openRunActiveOciDistroDialog() {
+        val distroId = prootManager.activeDistroId
+        _ociRunDialog.value = prootManager.ociContainerManager.defaultRunDraftForDistro(distroId)
+    }
+
+    fun updateRunOciContainerDraft(
+        name: String? = null,
+        command: String? = null,
+        portsSpec: String? = null,
+    ) {
+        _ociRunDialog.update { cur ->
+            cur?.copy(
+                name = name ?: cur.name,
+                command = command ?: cur.command,
+                portsSpec = portsSpec ?: cur.portsSpec,
+            )
+        }
+    }
+
+    fun dismissRunOciContainerDialog() {
+        _ociRunDialog.value = null
+    }
+
+    fun confirmRunOciContainer() {
+        val draft = _ociRunDialog.value ?: return
+        val parsedPorts = try {
+            sh.haven.core.local.OciContainerManager.parsePortMappingsSpec(draft.portsSpec)
+        } catch (e: Exception) {
+            viewModelScope.launch {
+                _userMessages.emit("Invalid port relays: ${e.message}")
+            }
+            return
+        }
+        viewModelScope.launch(Dispatchers.IO) {
+            runCatching {
+                prootManager.ociContainerManager.createContainerFromDistro(
+                    distroId = draft.distroId,
+                    name = draft.name,
+                    commandOverride = draft.command,
+                    ports = parsedPorts,
+                    autoStart = true,
+                )
+            }.onSuccess {
+                _ociRunDialog.value = null
+            }.onFailure {
+                _userMessages.emit("Couldn't start container: ${it.message}")
+            }
+        }
+    }
 
     fun runActiveOciDistroContainer() {
         val distroId = prootManager.activeDistroId
@@ -2387,10 +2441,12 @@ class DesktopViewModel @Inject constructor(
             val mgr = prootManager.ociContainerManager
             val st = mgr.resolveContainer(id) ?: return@launch
             val lines = runCatching { mgr.readLogs(st.spec.id, tailLines = 200) }.getOrDefault(emptyList())
+            val procs = runCatching { mgr.listContainerProcesses(st.spec.id) }.getOrDefault(emptyList())
             _ociContainerLogsDialog.value = OciContainerLogDialogState(
                 containerId = st.spec.id,
                 containerName = st.spec.name,
                 lines = lines,
+                processes = procs,
             )
         }
     }

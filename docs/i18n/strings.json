@@ -9676,6 +9676,128 @@
       "sr": "Освежи",
       "zh": "刷新"
      }
+    },
+    {
+     "name": "app_oci_containers_processes_heading",
+     "en": "Processes (%1$d)",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [
+      "%1$d"
+     ],
+     "t": {
+      "ar": "العمليات (%1$d)",
+      "bn": "প্রসেস (%1$d)",
+      "de": "Prozesse (%1$d)",
+      "es": "Procesos (%1$d)",
+      "fr": "Processus (%1$d)",
+      "hi": "प्रक्रियाएं (%1$d)",
+      "ja": "プロセス (%1$d)",
+      "ko": "프로세스 (%1$d)",
+      "pt": "Processos (%1$d)",
+      "ru": "Процессы (%1$d)",
+      "sr": "Процеси (%1$d)",
+      "zh": "进程 (%1$d)"
+     }
+    },
+    {
+     "name": "app_oci_containers_run_name_label",
+     "en": "Container name",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "اسم الحاوية",
+      "bn": "কন্টেইনারের নাম",
+      "de": "Containername",
+      "es": "Nombre del contenedor",
+      "fr": "Nom du conteneur",
+      "hi": "कंटेनर का नाम",
+      "ja": "コンテナ名",
+      "ko": "컨테이너 이름",
+      "pt": "Nome do contêiner",
+      "ru": "Имя контейнера",
+      "sr": "Назив контејнера",
+      "zh": "容器名称"
+     }
+    },
+    {
+     "name": "app_oci_containers_run_command_label",
+     "en": "Startup command",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "أمر بدء التشغيل",
+      "bn": "স্টার্টআপ কমান্ড",
+      "de": "Startbefehl",
+      "es": "Comando de inicio",
+      "fr": "Commande de démarrage",
+      "hi": "स्टार्टअप कमांड",
+      "ja": "起動コマンド",
+      "ko": "시작 명령",
+      "pt": "Comando de inicialização",
+      "ru": "Команда запуска",
+      "sr": "Команда за покретање",
+      "zh": "启动命令"
+     }
+    },
+    {
+     "name": "app_oci_containers_run_ports_label",
+     "en": "Port relays (host:container)",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "توجيه المنافذ (المضيف:الحاوية)",
+      "bn": "পোর্ট রিলে (হোস্ট:কন্টেইনার)",
+      "de": "Portweiterleitungen (Host:Container)",
+      "es": "Reenvíos de puerto (anfitrión:contenedor)",
+      "fr": "Relais de ports (hôte:conteneur)",
+      "hi": "पोर्ट रिले (होस्ट:कंटेनर)",
+      "ja": "ポート中継 (ホスト:コンテナ)",
+      "ko": "포트 릴레이 (호스트:컨테이너)",
+      "pt": "Redirecionamento de portas (host:contêiner)",
+      "ru": "Проброс портов (хост:контейнер)",
+      "sr": "Преусмеравање портова (домаћин:контејнер)",
+      "zh": "端口转发 (宿主机:容器)"
+     }
+    },
+    {
+     "name": "app_oci_containers_run_ports_hint",
+     "en": "Comma-separated TCP relays on 127.0.0.1 (for example 2080:80, 8443:443). Leave blank for none.",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "منافذ TCP مفصولة بفواصل على 127.0.0.1 (مثل 2080:80, 8443:443). اتركه فارغًا لعدم التوجيه.",
+      "bn": "127.0.0.1-এ কমা দিয়ে আলাদা করা TCP রিলে (যেমন 2080:80, 8443:443)। না থাকলে খালি রাখুন।",
+      "de": "Kommagetrennte TCP-Weiterleitungen auf 127.0.0.1 (z. B. 2080:80, 8443:443). Leer lassen für keine.",
+      "es": "Reenvíos TCP separados por comas en 127.0.0.1 (por ejemplo 2080:80, 8443:443). Déjalo vacío si no hay ninguno.",
+      "fr": "Relais TCP séparés par des virgules sur 127.0.0.1 (par exemple 2080:80, 8443:443). Laissez vide pour aucun.",
+      "hi": "127.0.0.1 पर अल्पविराम से अलग किए गए TCP रिले (उदाहरण 2080:80, 8443:443)। कोई न होने पर खाली छोड़ें।",
+      "ja": "127.0.0.1 上のカンマ区切り TCP 中継 (例: 2080:80, 8443:443)。不要な場合は空欄にします。",
+      "ko": "127.0.0.1의 쉼표로 구분된 TCP 릴레이 (예: 2080:80, 8443:443). 없으면 비워 두세요.",
+      "pt": "Redirecionamentos TCP separados por vírgula em 127.0.0.1 (por exemplo 2080:80, 8443:443). Deixe em branco para nenhum.",
+      "ru": "TCP-порты через запятую на 127.0.0.1 (например, 2080:80, 8443:443). Оставьте пустым, если не требуется.",
+      "sr": "TCP релеји раздвојени зарезом на 127.0.0.1 (на пример 2080:80, 8443:443). Оставите празно ако није потребно.",
+      "zh": "127.0.0.1 上以逗号分隔的 TCP 转发（例如 2080:80, 8443:443）。留空则不转发。"
+     }
+    },
+    {
+     "name": "app_oci_containers_run_confirm",
+     "en": "Run",
+     "comment": "Forwarded SSH agent: ask before each signature",
+     "args": [],
+     "t": {
+      "ar": "تشغيل",
+      "bn": "চালান",
+      "de": "Starten",
+      "es": "Ejecutar",
+      "fr": "Exécuter",
+      "hi": "चलाएं",
+      "ja": "実行",
+      "ko": "실행",
+      "pt": "Executar",
+      "ru": "Запустить",
+      "sr": "Покрени",
+      "zh": "运行"
+     }
     }
    ]
   },

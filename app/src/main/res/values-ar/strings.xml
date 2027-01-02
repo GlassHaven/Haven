@@ -523,4 +523,10 @@
     <string name="app_oci_containers_logs_title">السجلات · %1$s</string>
     <string name="app_oci_containers_logs_empty">لم يتم التقاط أي مخرجات سجل بعد.</string>
     <string name="app_oci_containers_logs_refresh">تحديث</string>
+    <string name="app_oci_containers_processes_heading">العمليات (%1$d)</string>
+    <string name="app_oci_containers_run_name_label">اسم الحاوية</string>
+    <string name="app_oci_containers_run_command_label">أمر بدء التشغيل</string>
+    <string name="app_oci_containers_run_ports_label">توجيه المنافذ (المضيف:الحاوية)</string>
+    <string name="app_oci_containers_run_ports_hint">منافذ TCP مفصولة بفواصل على 127.0.0.1 (مثل 2080:80, 8443:443). اتركه فارغًا لعدم التوجيه.</string>
+    <string name="app_oci_containers_run_confirm">تشغيل</string>
 </resources>

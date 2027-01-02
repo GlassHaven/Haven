@@ -550,4 +550,10 @@
     <string name="app_oci_containers_logs_title">Logs · %1$s</string>
     <string name="app_oci_containers_logs_empty">No log output captured yet.</string>
     <string name="app_oci_containers_logs_refresh">Refresh</string>
+    <string name="app_oci_containers_processes_heading">Processes (%1$d)</string>
+    <string name="app_oci_containers_run_name_label">Container name</string>
+    <string name="app_oci_containers_run_command_label">Startup command</string>
+    <string name="app_oci_containers_run_ports_label">Port relays (host:container)</string>
+    <string name="app_oci_containers_run_ports_hint">Comma-separated TCP relays on 127.0.0.1 (for example 2080:80, 8443:443). Leave blank for none.</string>
+    <string name="app_oci_containers_run_confirm">Run</string>
 </resources>

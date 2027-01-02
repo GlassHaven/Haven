@@ -503,4 +503,10 @@
     <string name="app_oci_containers_logs_title">日志 · %1$s</string>
     <string name="app_oci_containers_logs_empty">暂未捕获到日志输出。</string>
     <string name="app_oci_containers_logs_refresh">刷新</string>
+    <string name="app_oci_containers_processes_heading">进程 (%1$d)</string>
+    <string name="app_oci_containers_run_name_label">容器名称</string>
+    <string name="app_oci_containers_run_command_label">启动命令</string>
+    <string name="app_oci_containers_run_ports_label">端口转发 (宿主机:容器)</string>
+    <string name="app_oci_containers_run_ports_hint">127.0.0.1 上以逗号分隔的 TCP 转发（例如 2080:80, 8443:443）。留空则不转发。</string>
+    <string name="app_oci_containers_run_confirm">运行</string>
 </resources>

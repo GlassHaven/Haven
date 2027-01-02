@@ -507,4 +507,10 @@
     <string name="app_oci_containers_logs_title">Journaux · %1$s</string>
     <string name="app_oci_containers_logs_empty">Aucune sortie de journal capturée pour l\'instant.</string>
     <string name="app_oci_containers_logs_refresh">Actualiser</string>
+    <string name="app_oci_containers_processes_heading">Processus (%1$d)</string>
+    <string name="app_oci_containers_run_name_label">Nom du conteneur</string>
+    <string name="app_oci_containers_run_command_label">Commande de démarrage</string>
+    <string name="app_oci_containers_run_ports_label">Relais de ports (hôte:conteneur)</string>
+    <string name="app_oci_containers_run_ports_hint">Relais TCP séparés par des virgules sur 127.0.0.1 (par exemple 2080:80, 8443:443). Laissez vide pour aucun.</string>
+    <string name="app_oci_containers_run_confirm">Exécuter</string>
 </resources>

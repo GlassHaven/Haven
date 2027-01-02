@@ -513,4 +513,10 @@
     <string name="app_oci_containers_logs_title">Registros · %1$s</string>
     <string name="app_oci_containers_logs_empty">Aún no se ha capturado salida de registro.</string>
     <string name="app_oci_containers_logs_refresh">Actualizar</string>
+    <string name="app_oci_containers_processes_heading">Procesos (%1$d)</string>
+    <string name="app_oci_containers_run_name_label">Nombre del contenedor</string>
+    <string name="app_oci_containers_run_command_label">Comando de inicio</string>
+    <string name="app_oci_containers_run_ports_label">Reenvíos de puerto (anfitrión:contenedor)</string>
+    <string name="app_oci_containers_run_ports_hint">Reenvíos TCP separados por comas en 127.0.0.1 (por ejemplo 2080:80, 8443:443). Déjalo vacío si no hay ninguno.</string>
+    <string name="app_oci_containers_run_confirm">Ejecutar</string>
 </resources>

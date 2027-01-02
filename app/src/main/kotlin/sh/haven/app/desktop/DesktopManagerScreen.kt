@@ -176,6 +176,7 @@ fun DesktopManagerScreen(viewModel: DesktopViewModel = hiltViewModel()) {
     val installingServicePresetIds by viewModel.installingServicePresetIds.collectAsState()
     val ociContainersMap by viewModel.ociContainersMap.collectAsState()
     val ociContainerLogsDialog by viewModel.ociContainerLogsDialog.collectAsState()
+    val ociRunDialog by viewModel.ociRunDialog.collectAsState()
     val importedRecipes by viewModel.importedRecipeManifest.collectAsState()
     val recipeImportDraft by viewModel.recipeImportDraft.collectAsState()
     val recipeCatalogState by viewModel.recipeCatalogState.collectAsState()
@@ -371,7 +372,7 @@ fun DesktopManagerScreen(viewModel: DesktopViewModel = hiltViewModel()) {
             OciContainersSection(
                 containers = sortedContainers,
                 activeOciDistroLabel = if (activeOciImageRef != null) activeDistroLabelForOci else null,
-                onRunActiveDistro = { viewModel.runActiveOciDistroContainer() },
+                onRunActiveDistro = { viewModel.openRunActiveOciDistroDialog() },
                 onPullOciImage = { viewModel.openPullOciImage() },
                 onStart = { viewModel.startOciContainer(it) },
                 onStop = { viewModel.stopOciContainer(it, forceKill = false) },
@@ -430,6 +431,17 @@ fun DesktopManagerScreen(viewModel: DesktopViewModel = hiltViewModel()) {
             state = logsState,
             onRefresh = { viewModel.refreshOciContainerLogs() },
             onDismiss = { viewModel.dismissOciContainerLogs() },
+        )
+    }
+
+    ociRunDialog?.let { runDraft ->
+        OciRunContainerDialog(
+            draft = runDraft,
+            onNameChange = { viewModel.updateRunOciContainerDraft(name = it) },
+            onCommandChange = { viewModel.updateRunOciContainerDraft(command = it) },
+            onPortsChange = { viewModel.updateRunOciContainerDraft(portsSpec = it) },
+            onConfirm = { viewModel.confirmRunOciContainer() },
+            onDismiss = { viewModel.dismissRunOciContainerDialog() },
         )
     }
 
@@ -979,19 +991,42 @@ private fun OciContainerLogsDialog(
             )
         },
         text = {
-            val body = if (state.lines.isEmpty()) {
+            val logsBody = if (state.lines.isEmpty()) {
                 stringResource(AppR.string.app_oci_containers_logs_empty)
             } else {
                 state.lines.joinToString("\n")
             }
-            Box(
+            Column(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .height(320.dp)
+                    .height(340.dp)
                     .verticalScroll(rememberScrollState()),
             ) {
+                if (state.processes.isNotEmpty()) {
+                    Text(
+                        text = stringResource(AppR.string.app_oci_containers_processes_heading, state.processes.size),
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Spacer(Modifier.height(4.dp))
+                    val procTable = remember(state.processes) {
+                        buildString {
+                            append(String.format(java.util.Locale.ROOT, "%-7s %-7s %-5s %s\n", "PID", "PPID", "STAT", "CMD"))
+                            state.processes.forEach { p ->
+                                append(String.format(java.util.Locale.ROOT, "%-7d %-7d %-5s %s\n", p.pid, p.ppid, p.state, p.command))
+                            }
+                        }.trimEnd()
+                    }
+                    Text(
+                        text = procTable,
+                        fontFamily = FontFamily.Monospace,
+                        style = MaterialTheme.typography.bodySmall,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    HorizontalDivider()
+                    Spacer(Modifier.height(8.dp))
+                }
                 Text(
-                    text = body,
+                    text = logsBody,
                     fontFamily = FontFamily.Monospace,
                     style = MaterialTheme.typography.bodySmall,
                 )
@@ -1005,6 +1040,69 @@ private fun OciContainerLogsDialog(
         dismissButton = {
             TextButton(onClick = onDismiss) {
                 Text(stringResource(AppR.string.common_close))
+            }
+        },
+    )
+}
+
+@Composable
+private fun OciRunContainerDialog(
+    draft: sh.haven.core.local.OciContainerRunDraft,
+    onNameChange: (String) -> Unit,
+    onCommandChange: (String) -> Unit,
+    onPortsChange: (String) -> Unit,
+    onConfirm: () -> Unit,
+    onDismiss: () -> Unit,
+) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        title = {
+            Text(
+                stringResource(AppR.string.app_oci_containers_run_active, draft.imageRef),
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        },
+        text = {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .verticalScroll(rememberScrollState()),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                OutlinedTextField(
+                    value = draft.name,
+                    onValueChange = onNameChange,
+                    label = { Text(stringResource(AppR.string.app_oci_containers_run_name_label)) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = draft.command,
+                    onValueChange = onCommandChange,
+                    label = { Text(stringResource(AppR.string.app_oci_containers_run_command_label)) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
+                OutlinedTextField(
+                    value = draft.portsSpec,
+                    onValueChange = onPortsChange,
+                    label = { Text(stringResource(AppR.string.app_oci_containers_run_ports_label)) },
+                    supportingText = {
+                        Text(stringResource(AppR.string.app_oci_containers_run_ports_hint))
+                    },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth(),
+                )
+            }
+        },
+        confirmButton = {
+            TextButton(onClick = onConfirm, enabled = draft.name.isNotBlank()) {
+                Text(stringResource(AppR.string.app_oci_containers_run_confirm))
+            }
+        },
+        dismissButton = {
+            TextButton(onClick = onDismiss) {
+                Text(stringResource(AppR.string.common_cancel))
             }
         },
     )

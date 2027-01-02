@@ -507,4 +507,10 @@
     <string name="app_oci_containers_logs_title">লগ · %1$s</string>
     <string name="app_oci_containers_logs_empty">এখনও কোনো লগ আউটপুট পাওয়া যায়নি।</string>
     <string name="app_oci_containers_logs_refresh">রিফ্রেশ</string>
+    <string name="app_oci_containers_processes_heading">প্রসেস (%1$d)</string>
+    <string name="app_oci_containers_run_name_label">কন্টেইনারের নাম</string>
+    <string name="app_oci_containers_run_command_label">স্টার্টআপ কমান্ড</string>
+    <string name="app_oci_containers_run_ports_label">পোর্ট রিলে (হোস্ট:কন্টেইনার)</string>
+    <string name="app_oci_containers_run_ports_hint">127.0.0.1-এ কমা দিয়ে আলাদা করা TCP রিলে (যেমন 2080:80, 8443:443)। না থাকলে খালি রাখুন।</string>
+    <string name="app_oci_containers_run_confirm">চালান</string>
 </resources>

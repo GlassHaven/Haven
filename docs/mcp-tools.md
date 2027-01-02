@@ -1746,11 +1746,12 @@ List guest services registered on the active distro with their live state (STOPP
 <details markdown="1">
 <summary><code>list_oci_containers</code> · no per-call prompt</summary>
 
-List supervised OCI / Docker containers and Compose services registered in Haven's daemonless container runtime (#863), including live state (`RUNNING`, `STARTING`, `STOPPED`, `EXITED`, `ERROR`), backing `distroId`, image reference, command, workdir, loopback TCP port relays, exit code, and optional rolling log tails. Read-only.
+List supervised OCI / Docker containers and Compose services registered in Haven's daemonless container runtime (#863), including live state (`RUNNING`, `STARTING`, `STOPPED`, `EXITED`, `ERROR`), backing `distroId`, image reference, command, workdir, loopback TCP port relays, exit code, optional rolling log tails, and optional live `/proc` process trees (`includeProcesses=true`). Read-only.
 
 - `composeProject` (string) — Optional Compose project name filter.
 - `id` (string) — Optional container ID, prefix, or container name to inspect a single container.
 - `includeLogs` (boolean) — Include recent stdout/stderr log lines for each returned container. Default false.
+- `includeProcesses` (boolean) — Include live `/proc` process tree entries (`pid`, `ppid`, `state`, `command`) for running containers. Default false.
 - `state` (string, one of: RUNNING | STARTING | STOPPED | EXITED | ERROR) — Optional container state filter: RUNNING | STARTING | STOPPED | EXITED | ERROR.
 - `tailLines` (integer) — When `includeLogs=true`, max trailing log lines per container (clamped 1..500). Default 50.
 
@@ -1773,7 +1774,7 @@ List the stored system-VM disk images (#326, #829, #934) and the current VM's st
 <details markdown="1">
 <summary><code>manage_oci_container</code> · asks once per session</summary>
 
-Create/run, start, stop, force-kill, restart, or remove a supervised OCI / Docker container in Haven's daemonless PRoot container runtime (#863). Use `action="run"` with `distroId` (defaults to the active distro) to create and optionally start a container inheriting `.haven-oci.json` (`ENTRYPOINT`, `CMD`, `WORKDIR`, `USER`, `ENV`, and `EXPOSE` port relays with `+2000` low-port remapping for `< 1024`). Use `start`, `stop`, `kill`, `restart`, or `remove` with `id` (container ID, prefix, or name from `list_oci_containers`).
+Create/run, start, stop, force-kill, restart, or remove a supervised OCI / Docker container in Haven's daemonless PRoot container runtime (#863). Use `action="run"` with `distroId` (defaults to the active distro) to create and optionally start a container inheriting `.haven-oci.json` (`ENTRYPOINT`, `CMD`, `WORKDIR`, `USER`, `ENV`, and `EXPOSE` port relays with `+2000` low-port remapping for `< 1024`), with optional `command` and `ports` overrides. Use `start`, `stop`, `kill`, `restart`, or `remove` with `id` (container ID, prefix, or name from `list_oci_containers`).
 
 - `action` (string, required, one of: run | start | stop | kill | restart | remove) — Lifecycle action to execute.
 - `autoStart` (boolean) — For `action="run"`, start the container immediately after registering it. Default true.
@@ -1782,6 +1783,7 @@ Create/run, start, stop, force-kill, restart, or remove a supervised OCI / Docke
 - `force` (boolean) — For `action="remove"`, force-stop a running container before removing it. Default true.
 - `id` (string) — Container ID, prefix, or name (required for `start`, `stop`, `kill`, `restart`, and `remove`).
 - `name` (string) — Optional container name for `action="run"`.
+- `ports` (string) — Optional comma-separated `host:container` TCP port relays on `127.0.0.1` for `action="run"` (e.g. "2080:80, 8443:443"; overrides default `EXPOSE` relays).
 
 </details>
 

@@ -521,4 +521,10 @@
     <string name="app_oci_containers_logs_title">Журнал · %1$s</string>
     <string name="app_oci_containers_logs_empty">Вывод журнала пока отсутствует.</string>
     <string name="app_oci_containers_logs_refresh">Обновить</string>
+    <string name="app_oci_containers_processes_heading">Процессы (%1$d)</string>
+    <string name="app_oci_containers_run_name_label">Имя контейнера</string>
+    <string name="app_oci_containers_run_command_label">Команда запуска</string>
+    <string name="app_oci_containers_run_ports_label">Проброс портов (хост:контейнер)</string>
+    <string name="app_oci_containers_run_ports_hint">TCP-порты через запятую на 127.0.0.1 (например, 2080:80, 8443:443). Оставьте пустым, если не требуется.</string>
+    <string name="app_oci_containers_run_confirm">Запустить</string>
 </resources>

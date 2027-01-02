@@ -359,7 +359,18 @@ class McpFeatureParityTest {
         every { ociMgr.resolveContainer("c-nginx-1") } answers { stateFlow.value["c-nginx-1"] }
         every { ociMgr.resolveContainer("nginx-web") } answers { stateFlow.value["c-nginx-1"] }
         every { ociMgr.readLogs("c-nginx-1", any()) } returns listOf("127.0.0.1 - GET / 200")
-        every { ociMgr.createContainerFromDistro("oci-nginx-alpine", "nginx-web", null, any(), true) } returns runningStatus
+        every { ociMgr.listContainerProcesses("c-nginx-1", any(), any()) } returns listOf(
+            sh.haven.core.local.OciContainerProcess(pid = 4200, ppid = 1, state = "S", command = "nginx: worker"),
+        )
+        every {
+            ociMgr.createContainerFromDistro(
+                "oci-nginx-alpine",
+                "nginx-web",
+                "nginx -g 'daemon off;'",
+                listOf(sh.haven.core.local.proot.ComposePortMapping(published = 2080, target = 80)),
+                true,
+            )
+        } returns runningStatus
         every { ociMgr.stopContainer("c-nginx-1", forceKill = false) } answers {
             stateFlow.value = mapOf(spec.id to stoppedStatus)
         }
@@ -382,17 +393,26 @@ class McpFeatureParityTest {
 
         val listed = tools.call(
             "list_oci_containers",
-            JSONObject().put("composeProject", "demo").put("includeLogs", true).put("tailLines", 20),
+            JSONObject()
+                .put("composeProject", "demo")
+                .put("includeLogs", true)
+                .put("tailLines", 20)
+                .put("includeProcesses", true),
         )
         assertEquals(1, listed.getInt("count"))
         val first = listed.getJSONArray("containers").getJSONObject(0)
         assertEquals("nginx-web", first.getString("name"))
         assertEquals("RUNNING", first.getString("state"))
         assertEquals("127.0.0.1 - GET / 200", first.getJSONArray("logs").getString(0))
+        assertEquals(4200, first.getJSONArray("processes").getJSONObject(0).getInt("pid"))
 
         val created = tools.call(
             "manage_oci_container",
-            JSONObject().put("action", "run").put("name", "nginx-web"),
+            JSONObject()
+                .put("action", "run")
+                .put("name", "nginx-web")
+                .put("command", "nginx -g 'daemon off;'")
+                .put("ports", "2080:80"),
         )
         assertEquals("run", created.getString("action"))
         assertEquals("RUNNING", created.getJSONObject("container").getString("state"))

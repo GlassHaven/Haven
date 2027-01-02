@@ -507,4 +507,10 @@
     <string name="app_oci_containers_logs_title">लॉग · %1$s</string>
     <string name="app_oci_containers_logs_empty">अभी तक कोई लॉग आउटपुट दर्ज नहीं हुआ है।</string>
     <string name="app_oci_containers_logs_refresh">रीफ़्रेश करें</string>
+    <string name="app_oci_containers_processes_heading">प्रक्रियाएं (%1$d)</string>
+    <string name="app_oci_containers_run_name_label">कंटेनर का नाम</string>
+    <string name="app_oci_containers_run_command_label">स्टार्टअप कमांड</string>
+    <string name="app_oci_containers_run_ports_label">पोर्ट रिले (होस्ट:कंटेनर)</string>
+    <string name="app_oci_containers_run_ports_hint">127.0.0.1 पर अल्पविराम से अलग किए गए TCP रिले (उदाहरण 2080:80, 8443:443)। कोई न होने पर खाली छोड़ें।</string>
+    <string name="app_oci_containers_run_confirm">चलाएं</string>
 </resources>

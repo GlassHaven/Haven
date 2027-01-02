@@ -222,18 +222,19 @@ internal class ProotAndGuestToolProvider(
         ) { args -> composeOciProjectTool(args) },
 
         "list_oci_containers" to ToolHandler(
-            description = "List supervised OCI / Docker containers and Compose services registered in Haven's daemonless container runtime (#863), including live state (`RUNNING`, `STARTING`, `STOPPED`, `EXITED`, `ERROR`), backing `distroId`, image reference, command, workdir, loopback TCP port relays, exit code, and optional rolling log tails. Read-only.",
+            description = "List supervised OCI / Docker containers and Compose services registered in Haven's daemonless container runtime (#863), including live state (`RUNNING`, `STARTING`, `STOPPED`, `EXITED`, `ERROR`), backing `distroId`, image reference, command, workdir, loopback TCP port relays, exit code, optional rolling log tails, and optional live `/proc` process trees (`includeProcesses=true`). Read-only.",
             inputSchema = objectSchema {
                 string("id", "Optional container ID, prefix, or container name to inspect a single container.")
                 string("composeProject", "Optional Compose project name filter.")
                 string("state", "Optional container state filter: RUNNING | STARTING | STOPPED | EXITED | ERROR.", enum = listOf("RUNNING", "STARTING", "STOPPED", "EXITED", "ERROR"))
                 boolean("includeLogs", "Include recent stdout/stderr log lines for each returned container. Default false.")
                 integer("tailLines", "When `includeLogs=true`, max trailing log lines per container (clamped 1..500). Default 50.")
+                boolean("includeProcesses", "Include live `/proc` process tree entries (`pid`, `ppid`, `state`, `command`) for running containers. Default false.")
             },
         ) { args -> listOciContainersTool(args) },
 
         "manage_oci_container" to ToolHandler(
-            description = "Create/run, start, stop, force-kill, restart, or remove a supervised OCI / Docker container in Haven's daemonless PRoot container runtime (#863). Use `action=\"run\"` with `distroId` (defaults to the active distro) to create and optionally start a container inheriting `.haven-oci.json` (`ENTRYPOINT`, `CMD`, `WORKDIR`, `USER`, `ENV`, and `EXPOSE` port relays with `+2000` low-port remapping for `< 1024`). Use `start`, `stop`, `kill`, `restart`, or `remove` with `id` (container ID, prefix, or name from `list_oci_containers`).",
+            description = "Create/run, start, stop, force-kill, restart, or remove a supervised OCI / Docker container in Haven's daemonless PRoot container runtime (#863). Use `action=\"run\"` with `distroId` (defaults to the active distro) to create and optionally start a container inheriting `.haven-oci.json` (`ENTRYPOINT`, `CMD`, `WORKDIR`, `USER`, `ENV`, and `EXPOSE` port relays with `+2000` low-port remapping for `< 1024`), with optional `command` and `ports` overrides. Use `start`, `stop`, `kill`, `restart`, or `remove` with `id` (container ID, prefix, or name from `list_oci_containers`).",
             inputSchema = objectSchema {
                 string(
                     "action",
@@ -245,6 +246,7 @@ internal class ProotAndGuestToolProvider(
                 string("distroId", "Installed OCI / Linux distro slug for `action=\"run\"`. Defaults to the active distro.")
                 string("name", "Optional container name for `action=\"run\"`.")
                 string("command", "Optional shell command override for `action=\"run\"` (defaults to `.haven-oci.json` `ENTRYPOINT` + `CMD`, or `/bin/sh`).")
+                string("ports", "Optional comma-separated `host:container` TCP port relays on `127.0.0.1` for `action=\"run\"` (e.g. \"2080:80, 8443:443\"; overrides default `EXPOSE` relays).")
                 boolean("autoStart", "For `action=\"run\"`, start the container immediately after registering it. Default true.")
                 boolean("force", "For `action=\"remove\"`, force-stop a running container before removing it. Default true.")
             },
@@ -1930,6 +1932,7 @@ internal class ProotAndGuestToolProvider(
         val stateFilter = args.optString("state").trim().uppercase().takeIf { it.isNotEmpty() }
         val includeLogs = args.optBoolean("includeLogs", false)
         val tailLines = args.optInt("tailLines", 50).coerceIn(1, 500)
+        val includeProcesses = args.optBoolean("includeProcesses", false)
 
         val candidates = if (idArg != null) {
             val single = mgr.resolveContainer(idArg)
@@ -1958,6 +1961,24 @@ internal class ProotAndGuestToolProvider(
                             val lines = runCatching { mgr.readLogs(st.spec.id, tailLines) }.getOrDefault(emptyList())
                             obj.put("logs", JSONArray().apply { lines.forEach { put(it) } })
                         }
+                        if (includeProcesses) {
+                            val procs = runCatching { mgr.listContainerProcesses(st.spec.id) }.getOrDefault(emptyList())
+                            obj.put(
+                                "processes",
+                                JSONArray().apply {
+                                    procs.forEach { p ->
+                                        put(
+                                            JSONObject().apply {
+                                                put("pid", p.pid)
+                                                put("ppid", p.ppid)
+                                                put("state", p.state)
+                                                put("command", p.command)
+                                            },
+                                        )
+                                    }
+                                },
+                            )
+                        }
                         put(obj)
                     }
                 },
@@ -1977,11 +1998,18 @@ internal class ProotAndGuestToolProvider(
                     val distroId = args.optString("distroId").trim().ifEmpty { prootManager.activeDistroId }
                     val name = args.optString("name").trim().takeIf { it.isNotEmpty() }
                     val cmd = args.optString("command").trim().takeIf { it.isNotEmpty() }
+                    val portsRaw = args.optString("ports").trim()
+                    val parsedPorts = if (portsRaw.isNotEmpty()) {
+                        sh.haven.core.local.OciContainerManager.parsePortMappingsSpec(portsRaw)
+                    } else {
+                        emptyList()
+                    }
                     val autoStart = args.optBoolean("autoStart", true)
                     val created = mgr.createContainerFromDistro(
                         distroId = distroId,
                         name = name,
                         commandOverride = cmd,
+                        ports = parsedPorts,
                         autoStart = autoStart,
                     )
                     JSONObject().apply {

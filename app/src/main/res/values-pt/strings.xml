@@ -507,4 +507,10 @@
     <string name="app_oci_containers_logs_title">Logs · %1$s</string>
     <string name="app_oci_containers_logs_empty">Nenhuma saída de log capturada ainda.</string>
     <string name="app_oci_containers_logs_refresh">Atualizar</string>
+    <string name="app_oci_containers_processes_heading">Processos (%1$d)</string>
+    <string name="app_oci_containers_run_name_label">Nome do contêiner</string>
+    <string name="app_oci_containers_run_command_label">Comando de inicialização</string>
+    <string name="app_oci_containers_run_ports_label">Redirecionamento de portas (host:contêiner)</string>
+    <string name="app_oci_containers_run_ports_hint">Redirecionamentos TCP separados por vírgula em 127.0.0.1 (por exemplo 2080:80, 8443:443). Deixe em branco para nenhum.</string>
+    <string name="app_oci_containers_run_confirm">Executar</string>
 </resources>

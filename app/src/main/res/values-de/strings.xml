@@ -507,4 +507,10 @@
     <string name="app_oci_containers_logs_title">Protokolle · %1$s</string>
     <string name="app_oci_containers_logs_empty">Noch keine Protokollausgabe erfasst.</string>
     <string name="app_oci_containers_logs_refresh">Aktualisieren</string>
+    <string name="app_oci_containers_processes_heading">Prozesse (%1$d)</string>
+    <string name="app_oci_containers_run_name_label">Containername</string>
+    <string name="app_oci_containers_run_command_label">Startbefehl</string>
+    <string name="app_oci_containers_run_ports_label">Portweiterleitungen (Host:Container)</string>
+    <string name="app_oci_containers_run_ports_hint">Kommagetrennte TCP-Weiterleitungen auf 127.0.0.1 (z. B. 2080:80, 8443:443). Leer lassen für keine.</string>
+    <string name="app_oci_containers_run_confirm">Starten</string>
 </resources>

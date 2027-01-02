@@ -513,4 +513,10 @@
     <string name="app_oci_containers_logs_title">로그 · %1$s</string>
     <string name="app_oci_containers_logs_empty">아직 캡처된 로그 출력이 없습니다.</string>
     <string name="app_oci_containers_logs_refresh">새로고침</string>
+    <string name="app_oci_containers_processes_heading">프로세스 (%1$d)</string>
+    <string name="app_oci_containers_run_name_label">컨테이너 이름</string>
+    <string name="app_oci_containers_run_command_label">시작 명령</string>
+    <string name="app_oci_containers_run_ports_label">포트 릴레이 (호스트:컨테이너)</string>
+    <string name="app_oci_containers_run_ports_hint">127.0.0.1의 쉼표로 구분된 TCP 릴레이 (예: 2080:80, 8443:443). 없으면 비워 두세요.</string>
+    <string name="app_oci_containers_run_confirm">실행</string>
 </resources>

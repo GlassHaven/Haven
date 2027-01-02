@@ -536,21 +536,43 @@ class DesktopViewModelDistroAddConfirmTest {
 
         every { ociMgr.resolveContainer("web") } returns c2
         every { ociMgr.readLogs("web", 200) } returns listOf("listening on :2080", "ready")
+        every { ociMgr.listContainerProcesses("web") } returns listOf(
+            sh.haven.core.local.OciContainerProcess(pid = 1001, ppid = 1, state = "S", command = "nginx: master process"),
+        )
+        every { ociMgr.defaultRunDraftForDistro("redis-alpine") } returns sh.haven.core.local.OciContainerRunDraft(
+            distroId = "redis-alpine",
+            imageRef = "redis:alpine",
+            name = "redis-alpine",
+            command = "redis-server",
+            portsSpec = "6379:6379",
+        )
 
-        vm.runActiveOciDistroContainer()
+        vm.openRunActiveOciDistroDialog()
+        assertEquals("redis:alpine", vm.ociRunDialog.value?.imageRef)
+        vm.updateRunOciContainerDraft(name = "redis-custom", command = "redis-server --appendonly yes", portsSpec = "16379:6379")
+        vm.confirmRunOciContainer()
+
         vm.startOciContainer("redis-alpine")
         vm.stopOciContainer("web", forceKill = true)
         vm.openOciContainerLogs("web")
 
         val deadline = System.currentTimeMillis() + 2_000L
-        while (vm.ociContainerLogsDialog.value == null && System.currentTimeMillis() < deadline) {
+        while ((vm.ociContainerLogsDialog.value == null || vm.ociRunDialog.value != null) && System.currentTimeMillis() < deadline) {
             Thread.sleep(15)
         }
+        assertNull(vm.ociRunDialog.value)
         assertEquals("web", vm.ociContainerLogsDialog.value?.containerId)
         assertEquals(listOf("listening on :2080", "ready"), vm.ociContainerLogsDialog.value?.lines)
+        assertEquals(1001, vm.ociContainerLogsDialog.value?.processes?.single()?.pid)
 
         io.mockk.verify(timeout = 2_000L) {
-            ociMgr.createContainerFromDistro(distroId = "redis-alpine", autoStart = true)
+            ociMgr.createContainerFromDistro(
+                distroId = "redis-alpine",
+                name = "redis-custom",
+                commandOverride = "redis-server --appendonly yes",
+                ports = listOf(sh.haven.core.local.proot.ComposePortMapping(published = 16379, target = 6379)),
+                autoStart = true,
+            )
             ociMgr.startContainer("redis-alpine")
             ociMgr.stopContainer("web", forceKill = true)
         }

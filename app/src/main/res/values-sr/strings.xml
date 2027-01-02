@@ -468,5 +468,11 @@
     <string name="app_oci_containers_logs_title">Дневник · %1$s</string>
     <string name="app_oci_containers_logs_empty">Још нема забележеног излаза у дневнику.</string>
     <string name="app_oci_containers_logs_refresh">Освежи</string>
+    <string name="app_oci_containers_processes_heading">Процеси (%1$d)</string>
+    <string name="app_oci_containers_run_name_label">Назив контејнера</string>
+    <string name="app_oci_containers_run_command_label">Команда за покретање</string>
+    <string name="app_oci_containers_run_ports_label">Преусмеравање портова (домаћин:контејнер)</string>
+    <string name="app_oci_containers_run_ports_hint">TCP релеји раздвојени зарезом на 127.0.0.1 (на пример 2080:80, 8443:443). Оставите празно ако није потребно.</string>
+    <string name="app_oci_containers_run_confirm">Покрени</string>
 </resources>
 

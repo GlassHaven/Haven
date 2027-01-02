@@ -733,4 +733,108 @@ class OciDockerfileAndComposeTest {
         assertTrue(status.spec.command.contains("/docker-entrypoint.sh"))
         assertTrue(status.spec.command.contains("daemon off;"))
     }
+
+    @Test
+    fun `listContainerProcesses walks synthetic proc tree handles paren comm docker top and parsePortMappingsSpec`() {
+        val distroId = "oci-proc-test"
+        val rootfs = prootManager.rootfsDirFor(distroId).apply { mkdirs() }
+        File(rootfs, "bin").apply { mkdirs() }.resolve("sh").writeText("#!/bin/sh\n", Charsets.UTF_8)
+        File(rootfs, ROOTFS_READY_MARKER).writeText("ok\n", Charsets.UTF_8)
+        val meta = OciImageMetadata(
+            imageRef = "demo/web:1.0",
+            resolvedDigest = "sha256:" + "b".repeat(64),
+            architecture = "arm64",
+            env = listOf("PORT=80"),
+            entrypoint = listOf("/usr/bin/webd"),
+            cmd = listOf("--port", "80"),
+            workingDir = "/srv",
+            user = "root",
+            layerCount = 2,
+            exposedPorts = listOf(80, 9090),
+        )
+        File(rootfs, ".haven-oci.json").writeText(meta.toJson(), Charsets.UTF_8)
+
+        val draft = prootManager.ociContainerManager.defaultRunDraftForDistro(distroId)
+        assertEquals("proc-test", draft.name)
+        assertTrue(draft.command.contains("/usr/bin/webd"))
+        assertTrue(draft.command.contains("--port"))
+        assertEquals("2080:80, 9090:9090", draft.portsSpec)
+
+        val parsedPorts = sh.haven.core.local.OciContainerManager.parsePortMappingsSpec(
+            "2080:80, 127.0.0.1:8443:443/tcp 9090",
+        )
+        assertEquals(
+            listOf(
+                ComposePortMapping(hostIp = "127.0.0.1", published = 2080, target = 80, protocol = "tcp"),
+                ComposePortMapping(hostIp = "127.0.0.1", published = 8443, target = 443, protocol = "tcp"),
+                ComposePortMapping(hostIp = "127.0.0.1", published = 9090, target = 9090, protocol = "tcp"),
+            ),
+            parsedPorts,
+        )
+        try {
+            sh.haven.core.local.OciContainerManager.parsePortMappingsSpec("99999:80")
+            fail("Expected IllegalArgumentException on out-of-range port")
+        } catch (e: IllegalArgumentException) {
+            assertTrue(e.message!!.contains("99999"))
+        }
+
+        val mgr = OciContainerManager(
+            context = prootManager.appContextForTests,
+            prootManager = prootManager,
+            processLauncher = {
+                ProcessBuilder("/bin/sh", "-c", "exec sleep 30").redirectErrorStream(true).start()
+            },
+        )
+        val created = mgr.createContainerFromDistro(
+            distroId = distroId,
+            name = "web-box",
+            commandOverride = "/usr/bin/webd --fg",
+            ports = parsedPorts,
+            autoStart = false,
+        )
+        assertEquals("/usr/bin/webd --fg", created.spec.command)
+        assertEquals(parsedPorts, created.spec.ports)
+
+        // Synthetic /proc tree: rootPid 500 -> child 512 (with spaces & parens in comm) -> grandchild 530 (empty cmdline), plus unrelated pid 999.
+        val fakeProc = File(tmpBase, "fake-proc").apply { mkdirs() }
+        fun seedProc(pid: Int, comm: String, state: String, ppid: Int, cmdlineBytes: ByteArray) {
+            val d = File(fakeProc, pid.toString()).apply { mkdirs() }
+            File(d, "stat").writeText("$pid ($comm) $state $ppid $pid $pid 0 -1 0 0 0 0 0 1 1 0 0 20 0 1 0 100\n")
+            File(d, "cmdline").writeBytes(cmdlineBytes)
+        }
+        seedProc(500, "proot", "S", 1, "proot\u0000-r\u0000/rootfs\u0000/bin/sh\u0000".toByteArray())
+        seedProc(512, "web worker (1)", "R", 500, "/usr/bin/webd\u0000--fg\u0000".toByteArray())
+        seedProc(530, "khelper-z", "S", 512, ByteArray(0))
+        seedProc(999, "unrelated", "S", 1, "/bin/unrelated\u0000".toByteArray())
+
+        val procs = mgr.listContainerProcesses("web-box", procRoot = fakeProc, rootPidOverride = 500)
+        assertEquals(listOf(500, 512, 530), procs.map { it.pid })
+        assertEquals("S", procs[0].state)
+        assertEquals("proot -r /rootfs /bin/sh", procs[0].command)
+        assertEquals("R", procs[1].state)
+        assertEquals(500, procs[1].ppid)
+        assertEquals("/usr/bin/webd --fg", procs[1].command)
+        assertEquals("[khelper-z]", procs[2].command)
+
+        // Live running container + `docker top web-box`
+        mgr.startContainer("web-box")
+        try {
+            val topOut = StringBuilder()
+            val topErr = StringBuilder()
+            val topExit = runBlocking {
+                mgr.executeCli(
+                    callerDistroId = distroId,
+                    guestCwd = "/",
+                    args = listOf("top", "web-box"),
+                    onStdout = { topOut.append(it) },
+                    onStderr = { topErr.append(it) },
+                )
+            }
+            assertEquals("stderr=$topErr", 0, topExit)
+            assertTrue("Expected PID header in docker top, got: $topOut", topOut.toString().contains("PID"))
+            assertTrue("Expected running process in docker top, got: $topOut", topOut.toString().contains("sleep"))
+        } finally {
+            mgr.stopContainer("web-box", forceKill = true)
+        }
+    }
 }
